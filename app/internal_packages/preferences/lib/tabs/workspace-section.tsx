@@ -164,18 +164,6 @@ const WorkspaceSection = (props: { config: any; configSchema: any }) => {
       />
 
       <ConfigSchemaItem
-        configSchema={props.configSchema.properties.workspace.properties.showImportant}
-        keyPath="core.workspace.showImportant"
-        config={props.config}
-      />
-
-      <ConfigSchemaItem
-        configSchema={props.configSchema.properties.workspace.properties.showUnreadForAllCategories}
-        keyPath="core.workspace.showUnreadForAllCategories"
-        config={props.config}
-      />
-
-      <ConfigSchemaItem
         configSchema={props.configSchema.properties.workspace.properties.use24HourClock}
         keyPath="core.workspace.use24HourClock"
         config={props.config}

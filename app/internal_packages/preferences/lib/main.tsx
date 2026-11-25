@@ -104,6 +104,14 @@ export function activate() {
   );
   PreferencesUIStore.registerPreferencesTab(
     new PreferencesUIStore.TabItem({
+      tabId: 'Mail',
+      displayName: localized('Mail'),
+      componentClassFn: () => require('./tabs/preferences-mail').default,
+      order: 4,
+    })
+  );
+  PreferencesUIStore.registerPreferencesTab(
+    new PreferencesUIStore.TabItem({
       tabId: 'Shortcuts',
       displayName: localized('Shortcuts'),
       componentClassFn: () => require('./tabs/preferences-keymaps').default,

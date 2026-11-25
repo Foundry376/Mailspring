@@ -22,9 +22,9 @@ test('Cmd+, opens preferences panel', async () => {
 });
 
 test('preferences shows all expected tabs', async () => {
-  const tabs = ['General', 'Accounts', 'Subscription', 'Appearance', 'Notifications', 'Shortcuts', 'Mail Rules', 'Folders', 'Signatures', 'Templates'];
+  const tabs = ['General', 'Accounts', 'Subscription', 'Appearance', 'Notifications', 'Mail', 'Shortcuts', 'Mail Rules', 'Folders', 'Signatures', 'Templates'];
   for (const tab of tabs) {
-    await expect(mainWindow.locator(`.preferences-sidebar .item:has-text("${tab}")`)).toBeVisible();
+    await expect(mainWindow.locator('.preferences-sidebar').getByText(tab, { exact: true })).toBeVisible();
   }
 });
 
