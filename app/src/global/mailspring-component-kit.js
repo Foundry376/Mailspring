@@ -95,6 +95,8 @@ lazyLoadFrom('ProposeTimePopover', 'propose-time-popover');
 lazyLoadFrom('AnswerSection', 'answer-section');
 lazyLoadFrom('rsvpActions', 'answer-section');
 lazyLoadFrom('TextSelect', 'text-select');
+lazyLoadFrom('SettingsGroup', 'settings-group');
+lazyLoadFrom('SettingsRow', 'settings-group');
 lazyLoad('InjectedComponent', 'injected-component');
 lazyLoad('TokenizingTextField', 'tokenizing-text-field');
 lazyLoad('ParticipantsTextField', 'participants-text-field');
