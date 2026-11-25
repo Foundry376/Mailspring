@@ -13,6 +13,7 @@ const ICONS_BY_TAB_ID = {
   Accounts: SVGIcons.AtSign,
   Subscription: SVGIcons.PersonCircle,
   Appearance: SVGIcons.Palette,
+  Notifications: SVGIcons.BellOutline,
   Shortcuts: SVGIcons.Keyboard,
   'Mail Rules': SVGIcons.Split,
   MCP: SVGIcons.Plug,

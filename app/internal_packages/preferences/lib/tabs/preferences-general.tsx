@@ -88,21 +88,14 @@ class PreferencesGeneral extends React.Component<{
         <div className="two-columns-flexbox" style={{ paddingTop: 30 }}>
           <div style={{ flex: 1 }}>
             <ConfigSchemaItem
-              configSchema={this.props.configSchema.properties.notifications}
-              keyName={localized('Notifications')}
-              keyPath="core.notifications"
-              config={this.props.config}
-            />
-          </div>
-          <div style={{ width: 30 }} />
-          <div style={{ flex: 1 }}>
-            <ConfigSchemaItem
               configSchema={this.props.configSchema.properties.attachments}
               keyName={localized('Attachments')}
               keyPath="core.attachments"
               config={this.props.config}
             />
           </div>
+          <div style={{ width: 30 }} />
+          <div style={{ flex: 1 }} />
         </div>
 
         <SettingsGroup heading={localized('Local Data')}>

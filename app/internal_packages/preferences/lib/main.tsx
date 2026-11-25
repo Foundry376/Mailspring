@@ -96,6 +96,14 @@ export function activate() {
   );
   PreferencesUIStore.registerPreferencesTab(
     new PreferencesUIStore.TabItem({
+      tabId: 'Notifications',
+      displayName: localized('Notifications'),
+      componentClassFn: () => require('./tabs/preferences-notifications').default,
+      order: 3,
+    })
+  );
+  PreferencesUIStore.registerPreferencesTab(
+    new PreferencesUIStore.TabItem({
       tabId: 'Shortcuts',
       displayName: localized('Shortcuts'),
       componentClassFn: () => require('./tabs/preferences-keymaps').default,
