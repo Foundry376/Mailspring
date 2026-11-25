@@ -1,4 +1,5 @@
 @import 'ui-variables';
+@import 'ui-mixins';
 
 .text-select {
   position: relative;
@@ -33,7 +34,11 @@
     background-color: @text-color-very-subtle;
   }
 
-  &:hover img.content-mask {
-    visibility: visible;
+  &:hover {
+    .field-hover();
+
+    img.content-mask {
+      visibility: visible;
+    }
   }
 }

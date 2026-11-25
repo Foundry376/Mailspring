@@ -442,16 +442,12 @@
     }
   }
 
-  // Overhangs by the shadow, so the row doesn't move on hover. Times, dates and choices hover on
-  // their value alone.
+  // Times and dates hover on their value alone.
   .editable:hover,
-  .text-select:hover,
   .event-panel-invitee-add .tokenizing-field-input:hover,
   .time-picker-wrap input:hover,
   .date-picker .day-text:hover {
-    border-radius: 2px;
-    background: @list-hover-bg;
-    box-shadow: 0 0 0 4px @list-hover-bg;
+    .field-hover();
   }
 
   // Times and dates break between their parts, rather than clipping, in a narrow panel.
