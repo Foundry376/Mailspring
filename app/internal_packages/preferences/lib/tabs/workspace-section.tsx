@@ -140,7 +140,11 @@ class LaunchSystemStartItem extends React.Component {
   }
 }
 
-const WorkspaceSection = (props: { config: any; configSchema: any }) => {
+const WorkspaceSection = (props: {
+  config: any;
+  configSchema: any;
+  children?: React.ReactNode;
+}) => {
   const footnote =
     process.platform === 'linux'
       ? [
@@ -176,12 +180,7 @@ const WorkspaceSection = (props: { config: any; configSchema: any }) => {
           config={props.config}
         />
       )}
-
-      <ConfigSchemaItem
-        configSchema={props.configSchema.properties.workspace.properties.interfaceZoom}
-        keyPath="core.workspace.interfaceZoom"
-        config={props.config}
-      />
+      {props.children}
     </SettingsGroup>
   );
 };

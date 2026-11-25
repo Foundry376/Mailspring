@@ -44,8 +44,9 @@ class PreferencesGeneral extends React.Component<{
   render() {
     return (
       <div className="container-general">
-        <WorkspaceSection config={this.props.config} configSchema={this.props.configSchema} />
-        <LanguageSection config={this.props.config} configSchema={this.props.configSchema} />
+        <WorkspaceSection config={this.props.config} configSchema={this.props.configSchema}>
+          <LanguageSection config={this.props.config} configSchema={this.props.configSchema} />
+        </WorkspaceSection>
         <SettingsGroup heading={localized('Local Data')}>
           <ResetRow label={localized('Cache')} onReset={this._onResetEmailCache} />
           <ResetRow
