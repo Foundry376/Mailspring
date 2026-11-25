@@ -67,13 +67,12 @@ class PreferencesGeneral extends React.Component<{
         </div>
         <div className="two-columns-flexbox" style={{ paddingTop: 30 }}>
           <div style={{ flex: 1 }}>
-            <SendingSection config={this.props.config} configSchema={this.props.configSchema} />
-            <SettingsGroup>
+            <SendingSection config={this.props.config} configSchema={this.props.configSchema}>
               <ResetRow
                 label={localized('Emails that Ignore Warnings')}
                 onReset={this._onResetEmailsThatIgnoreWarnings}
               />
-            </SettingsGroup>
+            </SendingSection>
           </div>
           <div style={{ width: 30 }} />
           <div style={{ flex: 1 }}>

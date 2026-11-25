@@ -29,7 +29,8 @@
   input[type='radio'] {
     margin: 0 7px 0 0;
   }
-  select {
+  // A TextSelect reads as text, in line with its row's label.
+  select:not(.text-select select) {
     margin: 4px 0 0 0;
   }
 
