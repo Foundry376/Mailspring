@@ -2,7 +2,9 @@
 import React from 'react';
 import fs from 'fs';
 import { localized } from 'mailspring-exports';
+import { SettingsGroup } from 'mailspring-component-kit';
 import ConfigSchemaItem from './config-schema-item';
+import { ResetRow } from './reset-row';
 import WorkspaceSection from './workspace-section';
 import SendingSection from './sending-section';
 import LanguageSection from './language-section';
@@ -26,26 +28,18 @@ class PreferencesGeneral extends React.Component<{
   };
 
   _onResetAccountsAndSettings = () => {
-    const chosen = require('@electron/remote').dialog.showMessageBoxSync({
-      type: 'info',
-      message: localized('Are you sure?'),
-      buttons: [localized('Cancel'), localized('Reset')],
+    fs.rm(AppEnv.getConfigDirPath(), { recursive: true, force: true }, (err) => {
+      if (err) {
+        return AppEnv.showErrorDialog(
+          localized(
+            `Could not reset accounts and settings. Please delete the folder %@ manually.\n\n%@`,
+            AppEnv.getConfigDirPath(),
+            err.toString()
+          )
+        );
+      }
+      this._onReboot();
     });
-
-    if (chosen === 1) {
-      fs.rm(AppEnv.getConfigDirPath(), { recursive: true, force: true }, (err) => {
-        if (err) {
-          return AppEnv.showErrorDialog(
-            localized(
-              `Could not reset accounts and settings. Please delete the folder %@ manually.\n\n%@`,
-              AppEnv.getConfigDirPath(),
-              err.toString()
-            )
-          );
-        }
-        this._onReboot();
-      });
-    }
   };
 
   _onResetEmailCache = () => {
@@ -74,13 +68,12 @@ class PreferencesGeneral extends React.Component<{
         <div className="two-columns-flexbox" style={{ paddingTop: 30 }}>
           <div style={{ flex: 1 }}>
             <SendingSection config={this.props.config} configSchema={this.props.configSchema} />
-            <div
-              className="btn"
-              onClick={this._onResetEmailsThatIgnoreWarnings}
-              style={{ marginLeft: 0, marginTop: 5 }}
-            >
-              {localized('Reset Emails that Ignore Warnings')}
-            </div>
+            <SettingsGroup>
+              <ResetRow
+                label={localized('Emails that Ignore Warnings')}
+                onReset={this._onResetEmailsThatIgnoreWarnings}
+              />
+            </SettingsGroup>
           </div>
           <div style={{ width: 30 }} />
           <div style={{ flex: 1 }}>
@@ -113,15 +106,13 @@ class PreferencesGeneral extends React.Component<{
           </div>
         </div>
 
-        <div className="local-data">
-          <h6>{localized('Local Data')}</h6>
-          <div className="btn" onClick={this._onResetEmailCache} style={{ marginLeft: 0 }}>
-            {localized('Reset Cache')}
-          </div>
-          <div className="btn" onClick={this._onResetAccountsAndSettings}>
-            {localized('Reset Accounts and Settings')}
-          </div>
-        </div>
+        <SettingsGroup heading={localized('Local Data')}>
+          <ResetRow label={localized('Cache')} onReset={this._onResetEmailCache} />
+          <ResetRow
+            label={localized('Accounts and Settings')}
+            onReset={this._onResetAccountsAndSettings}
+          />
+        </SettingsGroup>
       </div>
     );
   }
