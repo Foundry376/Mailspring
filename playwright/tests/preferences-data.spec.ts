@@ -29,7 +29,7 @@ function readConfig(): any {
 // --- Signatures ---
 
 test('creating a signature persists it to config.json', async () => {
-  await mainWindow.locator('.preferences-tabs .item:has-text("Signatures")').click();
+  await mainWindow.locator('.preferences-sidebar .item:has-text("Signatures")').click();
   await mainWindow.waitForTimeout(500);
 
   // Click the + button to add a new signature
@@ -75,7 +75,7 @@ test('creating a signature persists it to config.json', async () => {
 // --- Templates ---
 
 test('creating a template persists it as an HTML file and renaming updates the file', async () => {
-  await mainWindow.locator('.preferences-tabs .item:has-text("Templates")').click();
+  await mainWindow.locator('.preferences-sidebar .item:has-text("Templates")').click();
   await mainWindow.waitForTimeout(500);
 
   const templatesContainer = mainWindow.locator('.preferences-templates-container');
@@ -156,7 +156,7 @@ test("a template's subject line is saved into the template file", async () => {
 // --- Mail Rules ---
 
 test('creating a mail rule persists it to localStorage', async () => {
-  await mainWindow.locator('.preferences-tabs .item:has-text("Mail Rules")').click();
+  await mainWindow.locator('.preferences-sidebar .item:has-text("Mail Rules")').click();
   await mainWindow.waitForTimeout(500);
 
   const rulesContainer = mainWindow.locator('.container-mail-rules');
