@@ -40,17 +40,9 @@ class ConfigSchemaItem extends React.Component<ConfigSchemaItemProps> {
     if (!isShown(configSchema)) return false;
 
     if (configSchema.type === 'object') {
-      const shown = Object.entries(configSchema.properties).filter(([, value]) => isShown(value));
-      // A setting's note reads under the box, with the group's own.
-      const notes = [configSchema, ...shown.map(([, value]) => value)]
-        .map((schema) => schema.note)
-        .filter(Boolean);
       return (
-        <SettingsGroup
-          heading={keyName && _str.humanize(keyName)}
-          footnote={notes.join(' ') || undefined}
-        >
-          {shown.map(([key, value]) => (
+        <SettingsGroup heading={keyName && _str.humanize(keyName)} footnote={configSchema.note}>
+          {Object.entries(configSchema.properties).map(([key, value]) => (
             <ConfigSchemaItem
               key={key}
               keyName={key}
@@ -64,7 +56,7 @@ class ConfigSchemaItem extends React.Component<ConfigSchemaItemProps> {
       );
     } else if (configSchema.enum) {
       return (
-        <SettingsRow label={configSchema.title}>
+        <SettingsRow label={configSchema.title} hint={configSchema.note}>
           <TextSelect
             aria-label={configSchema.title}
             onChange={this._onChangeValue}
@@ -80,7 +72,7 @@ class ConfigSchemaItem extends React.Component<ConfigSchemaItemProps> {
       );
     } else if (configSchema.type === 'boolean') {
       return (
-        <SettingsRow label={configSchema.title}>
+        <SettingsRow label={configSchema.title} hint={configSchema.note}>
           <Switch
             checked={!!config.get(keyPath)}
             onChange={this._onToggle}

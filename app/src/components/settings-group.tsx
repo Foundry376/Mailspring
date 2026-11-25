@@ -17,12 +17,18 @@ export const SettingsGroup = ({ heading, footnote, children }: SettingsGroupProp
 
 interface SettingsRowProps {
   label?: React.ReactNode;
+  hint?: React.ReactNode;
   children: React.ReactNode;
 }
 
-export const SettingsRow = ({ label, children }: SettingsRowProps) => (
+export const SettingsRow = ({ label, hint, children }: SettingsRowProps) => (
   <div className="settings-row">
-    {label && <span>{label}</span>}
+    {label && (
+      <div className="settings-row-label">
+        {label}
+        {hint && <div className="settings-row-hint">{hint}</div>}
+      </div>
+    )}
     {children}
   </div>
 );

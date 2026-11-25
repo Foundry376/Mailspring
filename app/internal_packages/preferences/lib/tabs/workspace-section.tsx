@@ -129,7 +129,13 @@ class LaunchSystemStartItem extends React.Component {
 
     const label = localized('Launch on system start');
     return (
-      <SettingsRow label={label}>
+      <SettingsRow
+        label={label}
+        hint={
+          process.platform === 'linux' &&
+          localized('Only works in XDG-compliant desktop environments.')
+        }
+      >
         <Switch
           checked={this.state.launchOnStart}
           onChange={this._toggleLaunchOnStart}
@@ -145,18 +151,8 @@ const WorkspaceSection = (props: {
   configSchema: any;
   children?: React.ReactNode;
 }) => {
-  const footnote =
-    process.platform === 'linux'
-      ? [
-          props.configSchema.properties.workspace.properties.systemTray.note,
-          localized(
-            `"Launch on system start" only works in XDG-compliant desktop environments. To enable the Mailspring icon in the system tray, you may need to install libappindicator or libayatana-appindicator.`
-          ),
-        ].join(' ')
-      : undefined;
-
   return (
-    <SettingsGroup footnote={footnote}>
+    <SettingsGroup>
       <DefaultMailClientItem />
 
       <LaunchSystemStartItem />

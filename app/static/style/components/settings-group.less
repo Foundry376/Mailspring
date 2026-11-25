@@ -33,9 +33,18 @@
   }
 }
 
+// A one-line label still fits the row's 36px; one with a hint keeps the same space around it.
+.settings-row-label {
+  padding: 7px 0;
+}
+
+.settings-row-hint,
 .settings-group-footnote {
   font-size: @font-size-smaller;
   line-height: 16px;
   color: fadeout(@text-color, 35%);
+}
+
+.settings-group-footnote {
   margin: 6px @padding-small-horizontal 0;
 }
