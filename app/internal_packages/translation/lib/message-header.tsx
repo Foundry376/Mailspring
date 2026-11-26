@@ -11,7 +11,15 @@ import {
   FeatureUsageStore,
 } from 'mailspring-exports';
 
-import { translateMessageBody, AllLanguages, TranslationsUsedLexicon } from './service';
+import {
+  translateMessageBody,
+  AllLanguages,
+  TranslationsUsedLexicon,
+  isSameLanguage,
+  includesLanguage,
+  withoutLanguage,
+  nameForDetectedLanguage,
+} from './service';
 import { Menu, ButtonDropdown, LoadingSpinner } from 'mailspring-component-kit';
 
 interface TranslateMessageHeaderProps {
@@ -160,15 +168,15 @@ export class TranslateMessageHeader extends React.Component<
       // no-op if the current and detected language are the same
       const detected = result.languages[0].language;
       const current = getCurrentLocale().split('-')[0];
-      if (current === detected) return;
+      if (isSameLanguage(current, detected)) return;
 
       // no-op if we don't know how to translate this language pair
       if (!AllLanguages[current] || !AllLanguages[detected]) return;
 
       const prefs = getPrefs();
-      if (prefs.disabled.includes(detected)) return;
+      if (includesLanguage(prefs.disabled, detected)) return;
       this.setState({ detected });
-      if (prefs.automatic.includes(detected) && IdentityStore.hasProFeatures()) {
+      if (includesLanguage(prefs.automatic, detected) && IdentityStore.hasProFeatures()) {
         this._onTranslate('auto');
       }
     });
@@ -231,7 +239,7 @@ export class TranslateMessageHeader extends React.Component<
 
   _onDisableAlwaysForLanguage = () => {
     const prefs = getPrefs();
-    prefs.automatic = prefs.automatic.filter((p) => p !== this.state.detected);
+    prefs.automatic = withoutLanguage(prefs.automatic, this.state.detected);
     setPrefs(prefs);
     this.forceUpdate();
   };
@@ -252,7 +260,7 @@ export class TranslateMessageHeader extends React.Component<
     }
 
     const prefs = getPrefs();
-    prefs.disabled = prefs.disabled.filter((p) => p !== this.state.detected);
+    prefs.disabled = withoutLanguage(prefs.disabled, this.state.detected);
     prefs.automatic = prefs.automatic.concat([this.state.detected]);
     setPrefs(prefs);
 
@@ -269,13 +277,13 @@ export class TranslateMessageHeader extends React.Component<
       message: localized('Are you sure?'),
       detail: localized(
         'Mailspring will no longer offer to translate messages written in %@.',
-        AllLanguages[this.state.detected]
+        nameForDetectedLanguage(this.state.detected)
       ),
     });
     if (response === 0) {
       const prefs = getPrefs();
       prefs.disabled = prefs.disabled.concat([this.state.detected]);
-      prefs.automatic = prefs.automatic.filter((p) => p !== this.state.detected);
+      prefs.automatic = withoutLanguage(prefs.automatic, this.state.detected);
       setPrefs(prefs);
       this.setState({ detected: null });
     }
@@ -309,12 +317,15 @@ export class TranslateMessageHeader extends React.Component<
       );
     }
 
-    if (!this.state.detected) {
+    // Besides not having detected a language, we may have loaded one from a translation saved
+    // before we treated it as the same as the user's, which there's no reason to offer again.
+    const current = getCurrentLocale().split('-')[0];
+    if (!this.state.detected || isSameLanguage(current, this.state.detected)) {
       return <span />;
     }
 
-    const fromLanguage = AllLanguages[this.state.detected];
-    const toLanguage = AllLanguages[getCurrentLocale().split('-')[0]];
+    const fromLanguage = nameForDetectedLanguage(this.state.detected);
+    const toLanguage = AllLanguages[current];
     const prefs = getPrefs();
 
     const spinner = <LoadingSpinner />;
@@ -355,7 +366,7 @@ export class TranslateMessageHeader extends React.Component<
             menu={
               <Menu
                 items={[
-                  prefs.automatic.includes(this.state.detected)
+                  includesLanguage(prefs.automatic, this.state.detected)
                     ? {
                         key: 'always',
                         label: localized('Stop translating %@', fromLanguage),
