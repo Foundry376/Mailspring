@@ -93,6 +93,7 @@ export default class OnboardingRoot extends React.Component<
       <div className="page-frame">
         <PageTopBar
           pageDepth={this.state.pageDepth}
+          firstRun={OnboardingStore.isFirstRun()}
           allowMoveBack={!['initial-preferences', 'account-choose'].includes(this.state.page)}
         />
         <TransitionGroup component={null}>
