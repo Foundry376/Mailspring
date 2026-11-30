@@ -45,7 +45,8 @@ export function description(t: FieldType): string | undefined {
   return typeof t === 'string' ? undefined : (t as any).description;
 }
 
-function hint(t: FieldType): string {
+/** What the model should write for a field, so dates and numbers come back as values. */
+export function hint(t: FieldType): string {
   switch (fieldType(t)) {
     case 'money':
       return 'the amount as written with its currency, or null if the email states no such amount';

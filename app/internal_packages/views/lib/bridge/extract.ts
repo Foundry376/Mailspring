@@ -143,6 +143,9 @@ function extractFromStructured(schema: Schema, items: object[]): { [field: strin
   return null;
 }
 
+// Twelve fields' descriptions must fit beside an ai.generate prompt's instructions and input.
+const MAX_DESCRIPTION_CHARS = 200;
+
 export function validateSchema(schema: any): Schema {
   if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
     throw new Error('schema must be an object of field types');
@@ -158,6 +161,12 @@ export function validateSchema(schema: any): Schema {
     }
     if (t === 'enum' && !Array.isArray(schema[field].values)) {
       throw new Error(`enum field "${field}" needs a values array`);
+    }
+    const desc = schema[field] && schema[field].description;
+    if (typeof desc === 'string' && desc.length > MAX_DESCRIPTION_CHARS) {
+      throw new Error(
+        `schema field "${field}" has a description over ${MAX_DESCRIPTION_CHARS} characters`
+      );
     }
   }
   return schema;
@@ -268,14 +277,14 @@ async function run(
       const content = contentFor(message, { text: true, structured: true });
       const value = extractFromStructured(schema, content.structured);
       if (value || !modelAvailable || !content.text) {
-        results.push(
-          remember({
-            messageId: id,
-            value,
-            confidence: value ? 1 : 0,
-            tier: value ? 'structured' : 'model',
-          })
-        );
+        const result: ExtractResult = {
+          messageId: id,
+          value,
+          confidence: value ? 1 : 0,
+          tier: value ? 'structured' : 'model',
+        };
+        // A miss only because the model wasn't available may have a value once it is.
+        results.push(value || modelAvailable || !content.text ? remember(result) : result);
         processed += 1;
         continue;
       }
@@ -310,14 +319,14 @@ async function run(
           message.date || new Date(),
           emailBlock(promptMessage(message, text))
         );
-        chunkResults.push(
-          remember({
-            messageId: message.id,
-            value,
-            confidence: value ? MODEL_CONFIDENCE : 0,
-            tier: 'model',
-          })
-        );
+        const result: ExtractResult = {
+          messageId: message.id,
+          value,
+          confidence: value ? MODEL_CONFIDENCE : 0,
+          tier: 'model',
+        };
+        // A prompt that failed (network, key, model) may succeed later, so it isn't remembered.
+        chunkResults.push(answer.failed ? result : remember(result));
         processed += 1;
       });
       onProgress({
@@ -402,7 +411,7 @@ export async function runEventExtractJob(
           confidence: value ? MODEL_CONFIDENCE : 0,
           tier: 'model',
         };
-        cache.set(key(e), result);
+        if (!answer.failed) cache.set(key(e), result);
         results.push(result);
       });
       onProgress({ results, processed, total, status: 'running', modelAvailable });
