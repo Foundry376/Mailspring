@@ -29,6 +29,7 @@ export type {
  */
 class LocalModelStore extends MailspringStore {
   private _status: LocalModelStatus | null = null;
+  private _remoteError: string | null = null;
   private _listening = false;
 
   /** The last status received; null until the main process first answers. */
@@ -53,6 +54,19 @@ class LocalModelStore extends MailspringStore {
   /** Drops every queued prompt `ownerId` asked for, returning how many were dropped. */
   cancel(ownerId: string): Promise<number> {
     return ipcRenderer.invoke('local-ai:cancel', ownerId);
+  }
+
+  /** Why the last OpenRouter prompt failed, e.g. a revoked key; null once one succeeds. */
+  remoteError() {
+    this._listen();
+    return this._remoteError;
+  }
+
+  /** Checks an OpenRouter key: its label and spending, or why OpenRouter refused it. */
+  openRouterKeyInfo(
+    apiKey: string
+  ): Promise<{ info?: { label?: string; usage?: number; limit?: number | null }; error?: string }> {
+    return ipcRenderer.invoke('local-ai:openrouter-key-info', apiKey);
   }
 
   /** `force` skips the free-space check. */
@@ -100,7 +114,19 @@ class LocalModelStore extends MailspringStore {
     ipcRenderer.on('local-ai:model-status', (_event, status: LocalModelStatus) =>
       this._set(status)
     );
+    ipcRenderer.on('local-ai:remote-error', (_event, message: string | null) => {
+      this._remoteError = message;
+      this.trigger();
+    });
     this.refresh();
+    // A failure from before this window listened is only in the service's status.
+    this.availability().then(
+      (status) => {
+        this._remoteError = status.remoteError;
+        this.trigger();
+      },
+      () => {}
+    );
   }
 }
 

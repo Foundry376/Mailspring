@@ -38,6 +38,21 @@ export const CONSENTED_PERMISSIONS: ViewPermission[] = [
   'ai',
 ];
 
+/**
+ * The approval record behind a permission. Allowing `ai` with AI on this computer doesn't
+ * cover sending mail to OpenRouter, so that's approved separately as `ai.remote`, and
+ * switching backends asks again. `ai.remote` also covers local AI, which shares less.
+ */
+function approvalNames(permission: string): string[] {
+  if (permission !== 'ai') return [permission];
+  return AIStore.willRunRemotely() ? ['ai.remote'] : ['ai', 'ai.remote'];
+}
+
+function approvedIn(record: ViewGrants | undefined, permission: string) {
+  const approved = (record && record.permissions) || [];
+  return approvalNames(permission).some((name) => (approved as string[]).includes(name));
+}
+
 export interface ViewGrants {
   permissions: ViewPermission[];
   network: string[];
@@ -68,7 +83,7 @@ export function declaredGrants(json: any): ViewGrants {
 }
 
 export function approvedPermissions(viewId: string, declared: string[]) {
-  return approvedSubset(declared, approvals(), viewId, 'permissions');
+  return declared.filter((p) => approvedIn(approvals()[viewId], p));
 }
 
 export function hasApproval(viewId: string) {
@@ -80,7 +95,7 @@ export function unapprovedGrants(view: ViewManifest): ViewGrants | null {
   const declared = declaredGrants(view.json);
   const all = approvals();
   const approved = {
-    permissions: approvedSubset(declared.permissions, all, view.id, 'permissions'),
+    permissions: declared.permissions.filter((p) => approvedIn(all[view.id], p)),
     network: approvedSubset(declared.network, all, view.id, 'network'),
   };
   const missing: ViewGrants = {
@@ -97,8 +112,9 @@ export function approveView(viewId: string) {
   const declared = declaredGrants(view.json);
   const previous = approvals()[viewId] || { permissions: [], network: [] };
   const union = (a: string[], b: string[]) => [...new Set([...(a || []), ...b])];
+  const names = declared.permissions.map((p) => approvalNames(p)[0]);
   saveApproval(viewId, {
-    permissions: union(previous.permissions, declared.permissions) as ViewPermission[],
+    permissions: union(previous.permissions, names) as ViewPermission[],
     network: union(previous.network, declared.network),
   });
 }
@@ -136,7 +152,9 @@ export function narrowApprovalToCurrent(viewId: string) {
   const declared = declaredGrants(view.json);
   const previous = approvals()[viewId];
   saveApproval(viewId, {
-    permissions: declared.permissions.filter((p) => (previous.permissions || []).includes(p)),
+    permissions: (previous.permissions || []).filter((name: string) =>
+      declared.permissions.some((p) => name === p || approvalNames(p).includes(name))
+    ) as ViewPermission[],
     network: declared.network.filter((h) => (previous.network || []).includes(h)),
   });
 }

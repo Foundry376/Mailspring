@@ -5,8 +5,14 @@ import AIStore from '../flux/stores/ai-store';
 import LocalModelStore, { LocalModelStatus } from '../flux/stores/local-model-store';
 import { LocalModelSettings, formatModelBytes } from './local-model-settings';
 
-/** What turning AI on will do: use the system model, or download one. */
+/** What turning AI on will do: send mail to OpenRouter, use the system model, or download one. */
 function plan(status: LocalModelStatus | null) {
+  if (AIStore.willRunRemotely()) {
+    return localized(
+      'Mailspring will send the text it reads to OpenRouter and the provider of %@, the model you chose in Settings.',
+      AIStore.openRouterModel()
+    );
+  }
   if (!status || status.system.reason === 'checking') {
     return localized("Mailspring runs AI on this computer, so your mail isn't sent anywhere.");
   }
@@ -88,8 +94,8 @@ const cardLayout = ({ title, body, actions, footer }: EnableAIPromptParts) => (
 
 /**
  * Asks the user to turn AI on where a feature needs it, so they needn't go to Preferences. It
- * turns AI on (AIStore.turnOn), then shows the model's progress until AI is ready. "More
- * options" opens Preferences > AI.
+ * turns AI on (AIStore.turnOn), then shows the model's progress, or the missing OpenRouter key,
+ * until AI is ready. Backends are chosen in Preferences > AI, which "More options" opens.
  *
  * Shown over a View that declares `ai` while AI isn't ready for it (view-host.tsx), in the
  * Views badge, and as a modal from `AIStore.requestEnable`.
@@ -109,6 +115,25 @@ export function EnableAIPrompt({
   React.useEffect(() => {
     if (readiness === 'ready' && onReady) onReady();
   }, [readiness]);
+
+  if (readiness === 'no-key') {
+    return layout({
+      title: localized('Add your OpenRouter key'),
+      body: (
+        <div className="enable-ai-prompt-body">
+          <p className="enable-ai-prompt-reason">
+            {localized('AI is set to run on OpenRouter, but no API key is saved yet.')}
+          </p>
+        </div>
+      ),
+      actions: (
+        <button className="btn btn-emphasis" onClick={() => AIStore.openSettings()}>
+          {localized('Open AI Settings')}
+        </button>
+      ),
+      footer: null,
+    });
+  }
 
   if (readiness !== 'off') {
     return layout({
