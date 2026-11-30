@@ -1,6 +1,6 @@
 import React from 'react';
 
-interface EventPanelTextFieldProps {
+interface TextFieldProps {
   value: string;
   placeholder: string;
   onSave: (value: string) => void;
@@ -9,36 +9,41 @@ interface EventPanelTextFieldProps {
   multiline?: boolean;
   /** Shown instead of the field until it is clicked, e.g. notes with their links live. */
   display?: React.ReactNode;
+  /** Saves text still being edited when the field is removed, which doesn't blur it. */
+  saveOnUnmount?: boolean;
 }
 
-interface EventPanelTextFieldState {
+interface TextFieldState {
   /** What the field holds while focused; null when not editing. */
   draft: string | null;
-  /** The value just saved, shown until the saved event comes back. */
+  /** The value just saved, shown until `value` changes. */
   saved: string | null;
 }
 
 /**
- * Text the event panel saves when the field loses focus, or on Enter in a single line. Esc puts
- * back the saved value without saving.
+ * Text saved when the field loses focus, or on Enter in a single line. Esc puts back the saved
+ * value without saving.
  */
-export class EventPanelTextField extends React.Component<
-  EventPanelTextFieldProps,
-  EventPanelTextFieldState
-> {
-  static displayName = 'EventPanelTextField';
+export class TextField extends React.Component<TextFieldProps, TextFieldState> {
+  static displayName = 'TextField';
 
-  state: EventPanelTextFieldState = { draft: null, saved: null };
+  state: TextFieldState = { draft: null, saved: null };
 
   _field = React.createRef<HTMLInputElement & HTMLTextAreaElement>();
   _reverting = false;
 
-  componentDidUpdate(prevProps: EventPanelTextFieldProps, prevState: EventPanelTextFieldState) {
+  componentDidUpdate(prevProps: TextFieldProps, prevState: TextFieldState) {
     if (prevProps.value !== this.props.value && this.state.saved !== null) {
       this.setState({ saved: null });
     }
     if (this.props.multiline) this._fitHeight();
     if (prevState.draft === null && this.state.draft !== null) this._field.current?.focus();
+  }
+
+  componentWillUnmount() {
+    if (this.props.saveOnUnmount && this._hasUnsavedDraft()) {
+      this.props.onSave(this.state.draft);
+    }
   }
 
   focus() {
@@ -69,25 +74,36 @@ export class EventPanelTextField extends React.Component<
 
   _onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
-      this._reverting = true;
-      // Kept in the panel, so the next Esc reaches the calendar's.
-      this._field.current?.closest<HTMLElement>('.event-panel')?.focus();
+      this._revert();
     } else if (e.key === 'Enter' && !this.props.multiline) {
       this._field.current?.blur();
     }
   };
 
+  // Focus moves to a parent such as the event panel, whose handlers then get the next Esc.
+  _revert() {
+    const field = this._field.current;
+    const parent = field.parentElement.closest<HTMLElement>('[tabindex]');
+    this._reverting = true;
+    if (parent) parent.focus();
+    else field.blur();
+    this._reverting = false;
+  }
+
   _onBlur = () => {
     const { draft } = this.state;
-    const reverting = this._reverting;
-    this._reverting = false;
-    if (reverting || draft === null || draft === this._savedOrValue()) {
+    if (this._reverting || !this._hasUnsavedDraft()) {
       this.setState({ draft: null });
       return;
     }
     this.setState({ draft: null, saved: draft });
     this.props.onSave(draft);
   };
+
+  _hasUnsavedDraft() {
+    const { draft } = this.state;
+    return draft !== null && draft !== this._savedOrValue();
+  }
 
   _savedOrValue() {
     return this.state.saved ?? this.props.value;

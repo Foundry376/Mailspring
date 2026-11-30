@@ -52,6 +52,7 @@ export const withSmallMeridiem: typeof import('../components/small-meridiem').de
 export const ProposeTimePopover: typeof import('../components/propose-time-popover').ProposeTimePopover;
 export const AnswerSection: typeof import('../components/answer-section').AnswerSection;
 export const rsvpActions: typeof import('../components/answer-section').rsvpActions;
+export const TextField: typeof import('../components/text-field').TextField;
 export const TextSelect: typeof import('../components/text-select').TextSelect;
 export const SettingsGroup: typeof import('../components/settings-group').SettingsGroup;
 export const SettingsRow: typeof import('../components/settings-group').SettingsRow;
