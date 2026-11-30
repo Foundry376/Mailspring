@@ -59,7 +59,7 @@ export default {
             note:
               process.platform === 'linux'
                 ? localized(
-                    'On Linux you need to restart Mailspring for the tray icon to disappear.'
+                    'Needs libappindicator or libayatana-appindicator. Turning it off takes effect after a restart.'
                   )
                 : undefined,
           },

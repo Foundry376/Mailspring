@@ -13,6 +13,7 @@ export function activate() {
     tabId: 'Signatures',
     displayName: localized('Signatures'),
     componentClassFn: () => require('./preferences-signatures').default, // eslint-disable-line
+    order: 5,
   });
 
   ExtensionRegistry.Composer.register(SignatureComposerExtension);

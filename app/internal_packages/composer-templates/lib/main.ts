@@ -15,6 +15,7 @@ export function activate(state = {}) {
     tabId: 'Templates',
     displayName: localized('Templates'),
     componentClassFn: () => require('./preferences-templates').default,
+    order: 6,
   });
   ComponentRegistry.register(TemplatePicker, { role: 'Composer:ActionButton' });
   ComponentRegistry.register(TemplateStatusBar, { role: 'Composer:Footer' });

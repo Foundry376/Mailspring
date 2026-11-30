@@ -1,0 +1,50 @@
+@import 'ui-variables';
+
+// One class each, so a theme's own rules win.
+.settings-group-heading {
+  font-size: @font-size-large;
+  font-weight: @font-weight-semi-bold;
+  line-height: 1.3;
+  color: @text-color;
+  margin: 28px @padding-small-horizontal 8px;
+}
+
+.settings-group {
+  border: 1px solid fadeout(@text-color, 93%);
+  border-radius: @border-radius-large;
+  background: fadeout(@text-color, 98%);
+}
+
+.settings-group + .settings-group,
+.settings-group-footnote + .settings-group {
+  margin-top: 20px;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 36px;
+  margin: 0 @padding-small-horizontal;
+
+  & + & {
+    border-top: 1px solid fadeout(@text-color, 92%);
+  }
+}
+
+// A one-line label still fits the row's 36px; one with a hint keeps the same space around it.
+.settings-row-label {
+  padding: 7px 0;
+}
+
+.settings-row-hint,
+.settings-group-footnote {
+  font-size: @font-size-smaller;
+  line-height: 16px;
+  color: fadeout(@text-color, 35%);
+}
+
+.settings-group-footnote {
+  margin: 6px @padding-small-horizontal 0;
+}

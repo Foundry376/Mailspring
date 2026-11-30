@@ -1236,7 +1236,7 @@ export class EventPanel extends React.PureComponent<EventPanelProps, EventPanelS
       <>
         {alarms.length === 0 && (
           <div className="event-panel-row">
-            <SVGIcons.Bell className="event-panel-icon" />
+            <SVGIcons.BellOutline className="event-panel-icon" />
             {adder}
           </div>
         )}
@@ -1245,7 +1245,7 @@ export class EventPanel extends React.PureComponent<EventPanelProps, EventPanelS
             key={index}
             className={`event-panel-row event-panel-alert ${row > 0 ? 'indented' : ''}`}
           >
-            {row === 0 && <SVGIcons.Bell className="event-panel-icon" />}
+            {row === 0 && <SVGIcons.BellOutline className="event-panel-icon" />}
             {editable ? (
               <AlertSelector
                 value={trigger}

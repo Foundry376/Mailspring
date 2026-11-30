@@ -185,6 +185,16 @@ export const FileText = lineIcon(
   <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2zM14 2v5a1 1 0 0 0 1 1h5M10 9H8M16 13H8M16 17H8" />
 );
 
+export const EnvelopeOutline = lineIcon(
+  'EnvelopeOutline',
+  <path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
+);
+
+export const BellOutline = lineIcon(
+  'BellOutline',
+  <path d="M10.268 21a2 2 0 0 0 3.464 0M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
+);
+
 /**
  * The knob is part of the outline, and the rim is notched where the clapper hangs. Its fill is
  * the sidebar icons' faint gradient, so each instance needs its own gradient and mask ids. The

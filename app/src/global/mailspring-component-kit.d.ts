@@ -53,6 +53,8 @@ export const ProposeTimePopover: typeof import('../components/propose-time-popov
 export const AnswerSection: typeof import('../components/answer-section').AnswerSection;
 export const rsvpActions: typeof import('../components/answer-section').rsvpActions;
 export const TextSelect: typeof import('../components/text-select').TextSelect;
+export const SettingsGroup: typeof import('../components/settings-group').SettingsGroup;
+export const SettingsRow: typeof import('../components/settings-group').SettingsRow;
 export const Table: typeof import('../components/table/table').default;
 export const TableRow: typeof import('../components/table/table').TableRow;
 export const TableCell: typeof import('../components/table/table').TableCell;

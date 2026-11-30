@@ -28,8 +28,13 @@ function getExtendedSendingSchema(configSchema) {
   return configSchema.properties.sending;
 }
 
-function SendingSection(props: { config?: any; configSchema?: any; sendingConfigSchema?: any }) {
-  const { config, sendingConfigSchema } = props;
+function SendingSection(props: {
+  config?: any;
+  configSchema?: any;
+  sendingConfigSchema?: any;
+  children?: React.ReactNode;
+}) {
+  const { config, sendingConfigSchema, children } = props;
 
   return (
     <ConfigSchemaItem
@@ -37,7 +42,9 @@ function SendingSection(props: { config?: any; configSchema?: any; sendingConfig
       configSchema={sendingConfigSchema}
       keyName={localized('Sending')}
       keyPath="core.sending"
-    />
+    >
+      {children}
+    </ConfigSchemaItem>
   );
 }
 

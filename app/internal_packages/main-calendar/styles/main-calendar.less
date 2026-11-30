@@ -442,16 +442,12 @@
     }
   }
 
-  // Overhangs by the shadow, so the row doesn't move on hover. Times, dates and choices hover on
-  // their value alone.
+  // Times and dates hover on their value alone.
   .editable:hover,
-  .text-select:hover,
   .event-panel-invitee-add .tokenizing-field-input:hover,
   .time-picker-wrap input:hover,
   .date-picker .day-text:hover {
-    border-radius: 2px;
-    background: @list-hover-bg;
-    box-shadow: 0 0 0 4px @list-hover-bg;
+    .field-hover();
   }
 
   // Times and dates break between their parts, rather than clipping, in a narrow panel.
@@ -769,28 +765,6 @@
     input {
       width: auto;
       field-sizing: content;
-    }
-  }
-
-  // The All day switch, at the design's 22x12.
-  .slide-switch {
-    flex-shrink: 0;
-    width: 22px;
-    height: 12px;
-    border-radius: 6px;
-    box-shadow: none;
-
-    .handle {
-      top: 1px;
-      left: 1px;
-      width: 10px;
-      height: 10px;
-      border-radius: 5px;
-      box-shadow: none;
-    }
-
-    &.active .handle {
-      left: 11px;
     }
   }
 

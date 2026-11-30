@@ -29,7 +29,8 @@
   input[type='radio'] {
     margin: 0 7px 0 0;
   }
-  select {
+  // A TextSelect reads as text, in line with its row's label.
+  select:not(.text-select select) {
     margin: 4px 0 0 0;
   }
 
@@ -86,20 +87,13 @@
     }
   }
 
-  .container-general {
+  .container-general,
+  .container-notifications,
+  .container-mail {
     width: 100%;
     min-width: 430px;
     max-width: 800px;
     margin: 0 auto;
-
-    .local-data {
-      .btn {
-        margin: 4px 0 0 8px;
-        border: 1px solid @dropdown-default-border-color;
-        box-shadow: none;
-        border-radius: 5px;
-      }
-    }
   }
 
   .container-appearance {
@@ -156,12 +150,6 @@
           background-color: @component-active-color;
         }
       }
-    }
-  }
-
-  .container-general {
-    .two-columns-flexbox {
-      display: flex;
     }
   }
 
@@ -425,11 +413,6 @@ body.platform-win32 {
 
 @media (max-width: 680px) {
   .preferences-wrap {
-    .container-general {
-      .two-columns-flexbox {
-        flex-direction: column;
-      }
-    }
     .preferences-content > .scroll-region-content {
       padding-left: @padding-large-horizontal * 1;
       padding-right: @padding-large-horizontal * 1;

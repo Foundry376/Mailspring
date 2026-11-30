@@ -5,6 +5,7 @@ export function activate() {
     tabId: 'Folders',
     displayName: localized('Folders'),
     componentClassFn: () => require('./preferences-category-mapper').default,
+    order: 12,
   });
 
   PreferencesUIStore.registerPreferencesTab(this.preferencesTab);
