@@ -9,6 +9,11 @@
   margin: 28px @padding-small-horizontal 8px;
 }
 
+.settings-group-description {
+  // 2px below the heading, whose own margin leaves 8px.
+  margin: -6px @padding-small-horizontal 8px;
+}
+
 .settings-group {
   border: 1px solid fadeout(@text-color, 93%);
   border-radius: @border-radius-large;
@@ -38,6 +43,7 @@
   padding: 7px 0;
 }
 
+.settings-group-description,
 .settings-row-hint,
 .settings-group-footnote {
   font-size: @font-size-smaller;
