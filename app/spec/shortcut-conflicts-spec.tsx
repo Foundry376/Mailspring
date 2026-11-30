@@ -117,7 +117,7 @@ describe('Shortcut conflicts on the Shortcuts page', function () {
     it('removes the key from the other command', function () {
       renderRow(['s']);
       ReactTestUtils.Simulate.click(host.querySelector('.remove-from-others'));
-      expect(onRemoveFrom).toHaveBeenCalledWith('core:star-item', 's');
+      expect(onRemoveFrom).toHaveBeenCalledWith(['core:star-item'], 's');
     });
 
     it('removes the key from this command', function () {
@@ -180,10 +180,28 @@ describe('Shortcut conflicts on the Shortcuts page', function () {
       expect(row('Star').querySelector('.shortcut-chip.conflict')).not.toBe(null);
     });
 
-    it('takes the key off the other command when asked', function () {
+    it('takes the key off every other command when asked', function () {
+      all['core:reply'] = ['r', 's'];
       render({ 'core:archive-item': ['e', 's'] });
       ReactTestUtils.Simulate.click(row('Archive').querySelector('.remove-from-others'));
-      expect(saved()).toEqual({ 'core:archive-item': ['e', 's'], 'core:star-item': ['*'] });
+      expect(saved()).toEqual({
+        'core:archive-item': ['e', 's'],
+        'core:star-item': ['*'],
+        'core:reply': ['r'],
+      });
+    });
+
+    it("saves none of the change after restoring a keymap.json it can't read", function () {
+      all['core:reply'] = ['r', 's'];
+      render({ 'core:archive-item': ['e', 's'] });
+      fs.writeFileSync(keymapPath, '{ not json');
+      const showDialog = spyOn(
+        require('@electron/remote').dialog,
+        'showMessageBoxSync'
+      ).andCallFake((win, { buttons }) => buttons.indexOf('Restore Defaults'));
+      ReactTestUtils.Simulate.click(row('Archive').querySelector('.remove-from-others'));
+      expect(showDialog.callCount).toBe(1);
+      expect(saved()).toEqual({});
     });
 
     it("leaves a keymap.json it can't read as it was when taking a key off, and says so", function () {

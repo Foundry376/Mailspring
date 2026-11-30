@@ -129,13 +129,15 @@ export default class PreferencesKeymaps extends React.Component<
     return added;
   }
 
-  _onRemoveFrom = (command: string, binding: string) => {
+  _onRemoveFrom = (commands: string[], binding: string) => {
     updateUserKeymap((keymap) => {
-      keymap[command] = withoutBinding(
-        AppEnv.keymaps.getBindingsForCommand(command),
-        binding,
-        process.platform
-      );
+      for (const command of commands) {
+        keymap[command] = withoutBinding(
+          AppEnv.keymaps.getBindingsForCommand(command),
+          binding,
+          process.platform
+        );
+      }
       return keymap;
     });
   };

@@ -16,7 +16,7 @@ interface CommandKeybindingProps {
   added: string[];
   /** For each of this command's keys that another command also runs on, those commands. */
   conflicts: { [binding: string]: { command: string; label: string }[] };
-  onRemoveFrom: (command: string, binding: string) => void;
+  onRemoveFrom: (commands: string[], binding: string) => void;
   /** Whether keys without Ctrl, Alt or Cmd are turned off, so this row shows them as off. */
   singleKeysOff: boolean;
 }
@@ -86,7 +86,12 @@ export default class CommandKeybinding extends React.Component<
         {renderKeystrokes(binding, 0)} {localized('also runs %@.', names)}{' '}
         <a
           className="remove-from-others"
-          onClick={() => others.forEach((o) => this.props.onRemoveFrom(o.command, binding))}
+          onClick={() =>
+            this.props.onRemoveFrom(
+              others.map((o) => o.command),
+              binding
+            )
+          }
         >
           {localized('Remove from %@', names)}
         </a>{' '}
