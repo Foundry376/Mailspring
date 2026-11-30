@@ -6,6 +6,7 @@ import { Utils, localized } from 'mailspring-exports';
 import { ScrollRegion } from './scroll-region';
 import { KeyCommandsRegion } from './key-commands-region';
 import { RetinaImg } from './retina-img';
+import { InsertionPoint, indexAfterMove, insertionIndexAt } from './insertion-point';
 import * as SVGIcons from './svg-icons';
 
 /**
@@ -316,16 +317,8 @@ class EditableList extends Component<EditableListProps, EditableListState> {
     let dropInsertionIndex = 0;
 
     if (event.currentTarget === wrapperNode && originSameList) {
-      const itemNodes = wrapperNode.querySelectorAll('[data-item-idx]');
-      for (let i = 0; i < itemNodes.length; i++) {
-        const itemNode = itemNodes[i] as HTMLElement;
-        const rect = itemNode.getBoundingClientRect();
-        if (event.clientY > rect.top + rect.height / 2) {
-          dropInsertionIndex = Number(itemNode.dataset.itemIdx) + 1;
-        } else {
-          break;
-        }
-      }
+      const itemNodes = Array.from(wrapperNode.querySelectorAll('[data-item-idx]'));
+      dropInsertionIndex = insertionIndexAt(itemNodes, event.clientY);
     } else {
       dropInsertionIndex = -1;
     }
@@ -347,10 +340,7 @@ class EditableList extends Component<EditableListProps, EditableListState> {
         if (this.state.dropInsertionIndex !== startIdx) {
           const item = this.props.items[startIdx];
 
-          let endIdx = this.state.dropInsertionIndex;
-          if (endIdx > startIdx) {
-            endIdx -= 1;
-          }
+          const endIdx = indexAfterMove(startIdx, this.state.dropInsertionIndex);
 
           this.props.onReorderItem(item, startIdx, endIdx);
           this.setState({ dropInsertionIndex: -1 });
@@ -458,14 +448,6 @@ class EditableList extends Component<EditableListProps, EditableListState> {
     );
   };
 
-  _renderDropInsertion = () => {
-    return (
-      <div className="insertion-point" key="insertion-point">
-        <div />
-      </div>
-    );
-  };
-
   render() {
     let items = this.props.items.map((item, idx) => this._renderItem(item, idx));
     if (this.state.creatingItem === true) {
@@ -473,7 +455,7 @@ class EditableList extends Component<EditableListProps, EditableListState> {
     }
 
     if (this.state.dropInsertionIndex !== -1) {
-      items.splice(this.state.dropInsertionIndex, 0, this._renderDropInsertion());
+      items.splice(this.state.dropInsertionIndex, 0, <InsertionPoint key="insertion-point" />);
     }
 
     return (
