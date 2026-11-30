@@ -9,8 +9,10 @@ import {
   bindingFromKeys,
   withBinding,
   readUserKeymap,
+  updateUserKeymap,
 } from '../internal_packages/preferences/lib/tabs/keymaps/user-keymap';
 
+const BROKEN_KEYMAP = '{ "core:star-item": ["s"] "core:reply": ["r"] }';
 const KEY_CODES = { e: 69, g: 71, i: 73, k: 75, esc: 27, ctrl: 17, meta: 91 };
 
 describe('bindingFromKeys', function () {
@@ -48,6 +50,81 @@ describe('readUserKeymap', function () {
     expect(readUserKeymap(path.join(dir, 'broken.json'))).toEqual({});
     expect(console.error).toHaveBeenCalled();
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('updateUserKeymap', function () {
+  const remote = require('@electron/remote');
+  let dir: string;
+  let keymapPath: string;
+  let answer: string;
+  let options: Electron.MessageBoxSyncOptions;
+
+  beforeEach(function () {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'keymap-update-'));
+    keymapPath = path.join(dir, 'keymap.json');
+    answer = 'Cancel';
+    options = undefined;
+    spyOn(AppEnv.keymaps, 'getUserKeymapPath').andReturn(keymapPath);
+    spyOn(remote.shell, 'showItemInFolder');
+    spyOn(remote.dialog, 'showMessageBoxSync').andCallFake((win, opts) => {
+      options = opts;
+      return opts.buttons.indexOf(answer);
+    });
+  });
+
+  afterEach(function () {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const fileText = () => fs.readFileSync(keymapPath).toString();
+  const update = () => updateUserKeymap((keymap) => ({ ...keymap, 'core:archive-item': ['e'] }));
+  const updateAnswering = (contents: string, chosen: string) => {
+    fs.writeFileSync(keymapPath, contents);
+    answer = chosen;
+    update();
+  };
+
+  it('starts a keymap when there is no file yet', function () {
+    update();
+    expect(remote.dialog.showMessageBoxSync).not.toHaveBeenCalled();
+    expect(JSON.parse(fileText())).toEqual({ 'core:archive-item': ['e'] });
+  });
+
+  it('shows a broken file when you choose to edit it, and leaves it alone', function () {
+    updateAnswering(BROKEN_KEYMAP, 'Edit custom shortcuts');
+    expect(remote.shell.showItemInFolder).toHaveBeenCalledWith(keymapPath);
+    expect(fileText()).toBe(BROKEN_KEYMAP);
+  });
+
+  it('leaves a broken file alone when cancelled', function () {
+    updateAnswering(BROKEN_KEYMAP, 'Cancel');
+    expect(remote.shell.showItemInFolder).not.toHaveBeenCalled();
+    expect(fileText()).toBe(BROKEN_KEYMAP);
+  });
+
+  it('replaces a broken file only when you choose to restore the defaults', function () {
+    updateAnswering(BROKEN_KEYMAP, 'Restore Defaults');
+    expect(fileText()).toBe('{}');
+  });
+
+  it('keeps Enter and Esc from deleting the shortcuts in a broken file', function () {
+    updateAnswering(BROKEN_KEYMAP, 'Cancel');
+    expect(options.buttons[options.defaultId]).toBe('Edit custom shortcuts');
+    expect(options.buttons[options.cancelId]).toBe('Cancel');
+  });
+
+  it("doesn't take a file it can't open for an empty one", function () {
+    fs.mkdirSync(keymapPath);
+    update();
+    expect(options.buttons).toEqual(['Edit custom shortcuts', 'Restore Defaults', 'Cancel']);
+  });
+
+  it('offers only to restore the defaults when the file is empty or blank', function () {
+    updateAnswering(' \n', 'Restore Defaults');
+    expect(options.buttons).toEqual(['Restore Defaults', 'Cancel']);
+    expect(options.buttons[options.cancelId]).toBe('Cancel');
+    expect(fileText()).toBe('{}');
   });
 });
 
@@ -117,6 +194,18 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     expect(saved()).toEqual({ 'core:star-item': ['s'], 'core:archive-item': ['e', 'k'] });
     expect(AppEnv.keymaps.resumeAllKeymaps).toHaveBeenCalled();
     expect(document.activeElement).toBe(addButton());
+  });
+
+  it("leaves a keymap.json it can't read as it was, and says so", function () {
+    fs.writeFileSync(keymapPath, BROKEN_KEYMAP);
+    const showDialog = spyOn(require('@electron/remote').dialog, 'showMessageBoxSync').andCallFake(
+      (win, { buttons }) => buttons.indexOf('Cancel')
+    );
+    startRecording();
+    press('k');
+    advanceClock(1000);
+    expect(fs.readFileSync(keymapPath).toString()).toBe(BROKEN_KEYMAP);
+    expect(showDialog).toHaveBeenCalled();
   });
 
   it('records two plain keys as a sequence, without a second save when the timeout passes', function () {

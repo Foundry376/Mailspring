@@ -9,7 +9,7 @@ import displayedKeybindings from './keymaps/displayed-keybindings';
 import CommandItem from './keymaps/command-item';
 import {
   readUserKeymap,
-  writeUserKeymap,
+  updateUserKeymap,
   clearedKeymap,
   withoutBinding,
   addedBindings,
@@ -129,20 +129,21 @@ export default class PreferencesKeymaps extends React.Component<
     return added;
   }
 
-  _onRemoveFrom = (command: string, binding: string) => {
-    const keymapPath = AppEnv.keymaps.getUserKeymapPath();
-    const keymap = readUserKeymap(keymapPath);
-    keymap[command] = withoutBinding(
-      AppEnv.keymaps.getBindingsForCommand(command),
-      binding,
-      process.platform
-    );
-    writeUserKeymap(keymapPath, keymap);
+  _onRemoveFrom = (commands: string[], binding: string) => {
+    updateUserKeymap((keymap) => {
+      for (const command of commands) {
+        keymap[command] = withoutBinding(
+          AppEnv.keymaps.getBindingsForCommand(command),
+          binding,
+          process.platform
+        );
+      }
+      return keymap;
+    });
   };
 
   _onClear(commands: string[]) {
-    const keymapPath = AppEnv.keymaps.getUserKeymapPath();
-    writeUserKeymap(keymapPath, clearedKeymap(readUserKeymap(keymapPath), commands));
+    updateUserKeymap((keymap) => clearedKeymap(keymap, commands));
   }
 
   _onClearAll = () => {
