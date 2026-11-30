@@ -59,6 +59,8 @@ type OutlineViewItemState = {
  * count.
  * @param {CounterStyles} props.item.counterStyle - One of the possible
  * CounterStyles
+ * @param {object} props.item.status - Mark shown at the end of the item. Its label is the
+ * mark's tooltip, and screen readers read it after the item's name.
  * @param {string} props.item.inputPlaceholder - Placehodler to use when editing
  * item
  * @param {boolean} props.item.collapsed - Whether the OutlineViewItem is collapsed or
@@ -383,6 +385,11 @@ class OutlineViewItem extends Component<OutlineViewItemProps, OutlineViewItemSta
             {item.name}
           </div>
         )}
+        {item.status && (
+          <div className="item-status" title={item.status.label}>
+            {item.status.icon}
+          </div>
+        )}
         {this._shouldShowContextMenu() && !state.editing && this.props.item.onEdited && (
           <div
             className="item-action-button"
@@ -448,9 +455,9 @@ class OutlineViewItem extends Component<OutlineViewItemProps, OutlineViewItemSta
         aria-expanded={
           hasChildren || showAsExpanded ? !(item.collapsed && !showAsExpanded) : undefined
         }
-        aria-label={
-          this.props.sectionTitle ? `${this.props.sectionTitle}, ${item.name}` : item.name
-        }
+        aria-label={[this.props.sectionTitle, item.name, item.status?.label]
+          .filter(Boolean)
+          .join(', ')}
         tabIndex={item.selected || this.props.isFirst ? 0 : -1}
       >
         <span className={containerClasses}>

@@ -18,6 +18,7 @@ export interface IOutlineViewItem {
   className?: string;
   count?: number;
   counterStyle?: string;
+  status?: { icon: React.ReactNode; label: string };
   inputPlaceholder?: string;
   editing?: boolean;
   selected?: boolean;
