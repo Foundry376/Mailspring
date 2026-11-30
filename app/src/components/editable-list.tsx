@@ -343,9 +343,9 @@ class EditableList extends Component<EditableListProps, EditableListState> {
           const endIdx = indexAfterMove(startIdx, this.state.dropInsertionIndex);
 
           this.props.onReorderItem(item, startIdx, endIdx);
-          this.setState({ dropInsertionIndex: -1 });
         }
       }
+      this.setState({ dropInsertionIndex: -1 });
     }
   };
 
