@@ -4,7 +4,7 @@ import { keysFromKeystroke } from '../../../../../src/keymap-manager';
 
 export type UserKeymap = { [command: string]: string | string[] };
 
-function keymapText(keymapPath: string): string {
+function readUserKeymapText(keymapPath: string): string {
   try {
     return fs.readFileSync(keymapPath).toString();
   } catch (err) {
@@ -13,13 +13,10 @@ function keymapText(keymapPath: string): string {
   }
 }
 
-/**
- * The user's keymap.json, or an empty keymap when it is missing or unreadable. Save changes with
- * updateUserKeymap instead: saving over an unreadable file would lose the keys in it.
- */
+/** Don't save what this returns: an unreadable file reads as empty. Use updateUserKeymap. */
 export function readUserKeymap(keymapPath: string): UserKeymap {
   try {
-    return JSON.parse(keymapText(keymapPath));
+    return JSON.parse(readUserKeymapText(keymapPath));
   } catch (err) {
     console.error(err);
     return {};
@@ -39,23 +36,21 @@ function writeUserKeymap(keymapPath: string, keymap: UserKeymap) {
   }
 }
 
-function showUnreadableKeymapDialog(keymapPath: string, isEmpty: boolean, err: Error) {
-  const { dialog, shell } = require('@electron/remote');
-  const edit = {
-    label: localized('Edit custom shortcuts'),
-    run: () => shell.showItemInFolder(keymapPath),
-  };
-  const restore = {
-    label: localized('Restore Defaults'),
-    run: () => writeUserKeymap(keymapPath, {}),
-  };
-  const cancel = { label: localized('Cancel'), run: () => {} };
+type UnreadableKeymapChoice = 'edit' | 'restore' | 'cancel';
 
-  const choices = isEmpty ? [restore, cancel] : [edit, restore, cancel];
+function showUnreadableKeymapDialog(isEmpty: boolean, err: Error): UnreadableKeymapChoice {
+  const choices: UnreadableKeymapChoice[] = isEmpty
+    ? ['restore', 'cancel']
+    : ['edit', 'restore', 'cancel'];
+  const labels = {
+    edit: localized('Edit custom shortcuts'),
+    restore: localized('Restore Defaults'),
+    cancel: localized('Cancel'),
+  };
   const explanation = localized(
     `This change wasn't saved, and the file is untouched. Edit it to fix the problem, or restore the defaults, which deletes the custom shortcuts in it.`
   );
-  const chosen = dialog.showMessageBoxSync(AppEnv.getCurrentWindow(), {
+  const chosen = require('@electron/remote').dialog.showMessageBoxSync(AppEnv.getCurrentWindow(), {
     type: 'warning',
     message: isEmpty
       ? localized('Your shortcuts file is empty')
@@ -63,11 +58,11 @@ function showUnreadableKeymapDialog(keymapPath: string, isEmpty: boolean, err: E
     detail: isEmpty
       ? localized(`This change wasn't saved. Restore the defaults, then try again.`)
       : `${explanation}\n\n${err.toString()}`,
-    buttons: choices.map(({ label }) => label),
+    buttons: choices.map((choice) => labels[choice]),
     defaultId: 0,
-    cancelId: choices.indexOf(cancel),
+    cancelId: choices.indexOf('cancel'),
   });
-  choices[chosen].run();
+  return choices[chosen];
 }
 
 export function updateUserKeymap(change: (keymap: UserKeymap) => UserKeymap) {
@@ -75,10 +70,15 @@ export function updateUserKeymap(change: (keymap: UserKeymap) => UserKeymap) {
   let text: string | undefined;
   let keymap: UserKeymap;
   try {
-    text = keymapText(keymapPath);
+    text = readUserKeymapText(keymapPath);
     keymap = JSON.parse(text);
   } catch (err) {
-    showUnreadableKeymapDialog(keymapPath, text?.trim() === '', err);
+    const choice = showUnreadableKeymapDialog(text?.trim() === '', err);
+    if (choice === 'edit') {
+      require('@electron/remote').shell.showItemInFolder(keymapPath);
+    } else if (choice === 'restore') {
+      writeUserKeymap(keymapPath, {});
+    }
     return;
   }
   writeUserKeymap(keymapPath, change(keymap));
