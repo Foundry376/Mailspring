@@ -421,6 +421,7 @@ export class ViewBridge {
           }),
           params
         );
+        requirePermission(this.grant, 'ai');
         requirePermission(this.grant, events !== undefined ? 'calendar.read' : 'mail.bodies');
         let validSchema;
         try {

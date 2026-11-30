@@ -56,6 +56,12 @@ export interface AIBackend {
   capabilities: ReadonlySet<AICapability>;
 }
 
+/**
+ * Whether AI can answer now. `checking` means the main process hasn't reported the local
+ * model's state yet, so callers wait rather than show a setup card that would vanish.
+ */
+export type AIReadiness = 'off' | 'checking' | 'preparing' | 'ready';
+
 export interface AIFeature {
   id: string;
   displayName: string;
@@ -106,6 +112,18 @@ class AIStore extends MailspringStore {
     AppEnv.config.set(AI_CONFIG.enabled, enabled);
   }
 
+  /** Turns AI on where a feature asks for it. */
+  turnOn() {
+    this.setEnabled(true);
+  }
+
+  readiness(): AIReadiness {
+    if (!this.isEnabled()) return 'off';
+    const status = LocalModelStore.status();
+    if (!status) return 'checking';
+    return status.state.kind === 'system' || status.state.kind === 'ready' ? 'ready' : 'preparing';
+  }
+
   can(...capabilities: AICapability[]) {
     const { capabilities: available } = this.backend();
     return capabilities.every((c) => available.has(c));
@@ -147,6 +165,15 @@ class AIStore extends MailspringStore {
   openSettings() {
     Actions.openPreferences();
     Actions.switchPreferencesTab('AI');
+  }
+
+  /**
+   * Asks the user to turn AI on, in a modal, for a feature that needs it. Resolves with
+   * whether AI is ready afterwards. Prefer rendering EnableAIPrompt where there's room for it.
+   */
+  requestEnable(reason: string): Promise<boolean> {
+    // Required lazily: the prompt is a component, and it reads this store.
+    return require('../../components/enable-ai-prompt').requestAIEnabled(reason);
   }
 
   /** Sends prompts to the AI service; one answer per item, in order. */

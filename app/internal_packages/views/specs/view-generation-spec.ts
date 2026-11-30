@@ -173,15 +173,18 @@ describe('View generation', function viewGenerationSpec() {
       return null;
     };
 
-    it('require mail.bodies', async () => {
-      const error = await errorFrom([], 'ai.generate', { jobId: 'j1', instructions: 'Hi.' });
-      expect(error && error.code).toBe('permission');
-      const summarize = await errorFrom([], 'ai.summarize', { jobId: 'j1', ids: ['a'] });
-      expect(summarize && summarize.code).toBe('permission');
+    it('require mail.bodies and ai', async () => {
+      const error = await errorFrom(['ai'], 'ai.generate', { jobId: 'j1', instructions: 'Hi.' });
+      expect(error && error.permission).toBe('mail.bodies');
+      const summarize = await errorFrom(['mail.bodies'], 'ai.summarize', {
+        jobId: 'j1',
+        ids: ['a'],
+      });
+      expect(summarize && summarize.permission).toBe('ai');
     });
 
     it('reject the task-based shape with a hint', async () => {
-      const error = await errorFrom(['mail.bodies'], 'ai.generate', {
+      const error = await errorFrom(['mail.bodies', 'ai'], 'ai.generate', {
         jobId: 'j1',
         task: 'summarize',
         ids: ['a'],
@@ -199,7 +202,7 @@ describe('View generation', function viewGenerationSpec() {
         { ...ok, maxTokens: 601 },
         { ...ok, schema: { a: 'nope' } },
       ]) {
-        const error = await errorFrom(['mail.bodies'], 'ai.generate', params);
+        const error = await errorFrom(['mail.bodies', 'ai'], 'ai.generate', params);
         expect(error && error.code).toBe('invalid');
       }
     });
@@ -209,7 +212,7 @@ describe('View generation', function viewGenerationSpec() {
     const grant: ViewGrant = {
       viewId: 'spec-gen',
       namespace: 'view:spec-gen',
-      permissions: new Set(['mail.bodies']),
+      permissions: new Set(['mail.bodies', 'ai']),
       scope: FULL_GRANT,
     };
     let requests;

@@ -23,6 +23,7 @@ import {
 } from './types';
 import { editButtonRect } from './launch';
 import { ViewsNavStore } from '../views-nav';
+import { HostCardEvents, hostCardShowing } from '../authoring/hosts';
 
 const GEOMETRY_KEY = 'views-authoring-panel-geometry';
 const EDGE = 12;
@@ -306,6 +307,11 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
   _answerEl: HTMLTextAreaElement = null;
   /** The last refused message the composer took back, so each hand-back is applied once. */
   _returnedDraftSeq = 0;
+  /** Collapsed to uncover a consent or AI card over the View; expands again when it's answered. */
+  _collapsedForCard = false;
+  _panelEl: HTMLDivElement = null;
+  /** The panel's size before a card collapsed or expanded it; animated from after the render. */
+  _resizeFrom: DOMRect = null;
 
   state: State = {
     session: null,
@@ -326,11 +332,13 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
   componentDidMount() {
     this._subscribe();
     window.addEventListener('resize', this._onWindowResize);
+    HostCardEvents.on('changed', this._onHostCard);
   }
 
   componentWillUnmount() {
     if (this._unlisten) this._unlisten();
     window.removeEventListener('resize', this._onWindowResize);
+    HostCardEvents.removeListener('changed', this._onHostCard);
     this._endPointer();
     clearTimeout(this._exitTimer);
     clearInterval(this._ticker);
@@ -370,6 +378,12 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
     if (prevState.draft && !this.state.draft) autoGrow(this._composerEl);
     if (prevState.answer && !this.state.answer) autoGrow(this._answerEl);
     this._takeReturnedDraft();
+    if (this._resizeFrom && prevState.geometry.collapsed !== this.state.geometry.collapsed) {
+      this._runResizeAnimation();
+    }
+    if (next && (!prev || prev.viewId !== next.viewId) && hostCardShowing(next.viewId)) {
+      this._followHostCard(true);
+    }
 
     // The elapsed timer ticks only while the agent is working.
     if (this.state.busySince && !this._ticker) {
@@ -607,7 +621,55 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
     }
   };
 
+  _onHostCard = (viewId: string, showing: boolean) => {
+    const { session } = this.state;
+    if (session && session.viewId === viewId) this._followHostCard(showing);
+  };
+
+  /**
+   * The panel floats over the View, so it collapses while the View's host asks the user
+   * something (Allow, Turn On AI) whose buttons it could cover, and expands once they answer.
+   * It stays collapsed if the user expanded or collapsed it themselves in between.
+   */
+  _followHostCard(showing: boolean) {
+    const g = this.state.geometry;
+    if (showing && !g.collapsed) {
+      this._collapsedForCard = true;
+      this._resizeCollapsed(true);
+    } else if (!showing && this._collapsedForCard) {
+      this._collapsedForCard = false;
+      if (g.collapsed) this._resizeCollapsed(false);
+    }
+  }
+
+  /**
+   * Collapses or expands by animating the panel's size, anchored at its corner, so it visibly
+   * shrinks out of the way. Its height is often `auto` (a compact intro), which CSS can't
+   * transition, so the size is measured before and after the render and animated between.
+   */
+  _resizeCollapsed(collapsed: boolean) {
+    this._resizeFrom = this._panelEl ? this._panelEl.getBoundingClientRect() : null;
+    this.setState({ anim: null });
+    this._setGeometry({ ...this.state.geometry, collapsed }, false);
+  }
+
+  _runResizeAnimation() {
+    const from = this._resizeFrom;
+    this._resizeFrom = null;
+    const el = this._panelEl;
+    if (!from || !el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const to = el.getBoundingClientRect();
+    el.animate(
+      [
+        { width: `${from.width}px`, height: `${from.height}px` },
+        { width: `${to.width}px`, height: `${to.height}px` },
+      ],
+      { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+    );
+  }
+
   _toggleCollapsed = () => {
+    this._collapsedForCard = false;
     const g = this.state.geometry;
     // Over its own View the panel minimizes back into the Edit button rather than to a pill.
     if (!g.collapsed && this.state.session && morphFor(this.state.session.viewId, g)) {
@@ -1173,6 +1235,7 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
           'has-request': !!session.pendingRequest,
         })}
         style={style}
+        ref={(el) => (this._panelEl = el)}
         onDragEnter={this._onDragEnter}
         onDragOver={this._onDragOver}
         onDragLeave={this._onDragLeave}

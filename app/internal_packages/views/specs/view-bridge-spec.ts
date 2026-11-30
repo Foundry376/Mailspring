@@ -279,7 +279,7 @@ describe('ui.compose', function () {
 });
 
 describe('ai.extract over events', function () {
-  it('requires calendar.read rather than mail.bodies', async () => {
+  it('requires ai, and calendar.read rather than mail.bodies', async () => {
     const replies = [];
     let listener = null;
     const webview = {
@@ -308,14 +308,16 @@ describe('ai.extract over events', function () {
       });
       return replies[replies.length - 1];
     };
-    const denied = await call(['mail.bodies']);
+    const withoutAI = await call(['calendar.read']);
+    expect(withoutAI.error.permission).toBe('ai');
+    const denied = await call(['mail.bodies', 'ai']);
     expect(denied.error.code).toBe('permission');
     expect(denied.error.permission).toBe('calendar.read');
     spyOn(DatabaseStore, 'findAll').andCallFake(
       (klass) =>
         (klass === Calendar ? Promise.resolve([]) : { where: () => Promise.resolve([]) }) as any
     );
-    const allowed = await call(['calendar.read']);
+    const allowed = await call(['calendar.read', 'ai']);
     expect(allowed.result).toEqual({ jobId: 'j1', total: 0 });
     bridge.dispose();
   });

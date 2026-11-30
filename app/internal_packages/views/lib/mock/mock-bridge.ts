@@ -268,6 +268,7 @@ export class MockSource {
           }),
           params
         );
+        requirePermission(this.grant, 'ai');
         requirePermission(this.grant, events !== undefined ? 'calendar.read' : 'mail.bodies');
         const shape = (value: object | null) => {
           if (!value) return null;
@@ -304,6 +305,7 @@ export class MockSource {
       },
       'ai.summarize': (ctx, params) => {
         requirePermission(this.grant, 'mail.bodies');
+        requirePermission(this.grant, 'ai');
         const { jobId, ids, query } = params || ({} as any);
         const targets = this.targetIds(ids, query, 200);
         const results = targets.map((id) => {
@@ -316,6 +318,7 @@ export class MockSource {
       },
       'ai.generate': (ctx, params) => {
         requirePermission(this.grant, 'mail.bodies');
+        requirePermission(this.grant, 'ai');
         const { jobId } = params || ({} as any);
         const generated = data.generate || {};
         this.emitDone(ctx, jobId, {
