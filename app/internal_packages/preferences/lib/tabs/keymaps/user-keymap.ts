@@ -1,22 +1,87 @@
 import fs from 'fs';
+import { localized } from 'mailspring-exports';
 import { keysFromKeystroke } from '../../../../../src/keymap-manager';
 
 export type UserKeymap = { [command: string]: string | string[] };
 
-/** The user's keymap.json, or an empty keymap when it is missing or unreadable. */
+function keymapText(keymapPath: string): string {
+  try {
+    return fs.readFileSync(keymapPath).toString();
+  } catch (err) {
+    if (err.code === 'ENOENT') return '{}';
+    throw err;
+  }
+}
+
+/**
+ * The user's keymap.json, or an empty keymap when it is missing or unreadable. Save changes with
+ * updateUserKeymap instead: saving over an unreadable file would lose the keys in it.
+ */
 export function readUserKeymap(keymapPath: string): UserKeymap {
   try {
-    return JSON.parse(fs.readFileSync(keymapPath).toString());
+    return JSON.parse(keymapText(keymapPath));
   } catch (err) {
-    if (err.code !== 'ENOENT') {
-      console.error(err);
-    }
+    console.error(err);
     return {};
   }
 }
 
-export function writeUserKeymap(keymapPath: string, keymap: UserKeymap) {
-  fs.writeFileSync(keymapPath, JSON.stringify(keymap, null, 2));
+function writeUserKeymap(keymapPath: string, keymap: UserKeymap) {
+  try {
+    fs.writeFileSync(keymapPath, JSON.stringify(keymap, null, 2));
+  } catch (err) {
+    AppEnv.showErrorDialog(
+      localized(`Mailspring was unable to modify your keymaps at %@.`, keymapPath) +
+        ' ' +
+        err.toString(),
+      { showInMainWindow: true }
+    );
+  }
+}
+
+function showUnreadableKeymapDialog(keymapPath: string, isEmpty: boolean, err: Error) {
+  const { dialog, shell } = require('@electron/remote');
+  const edit = {
+    label: localized('Edit custom shortcuts'),
+    run: () => shell.showItemInFolder(keymapPath),
+  };
+  const restore = {
+    label: localized('Restore Defaults'),
+    run: () => writeUserKeymap(keymapPath, {}),
+  };
+  const cancel = { label: localized('Cancel'), run: () => {} };
+
+  const choices = isEmpty ? [restore, cancel] : [edit, restore, cancel];
+  const explanation = localized(
+    `This change wasn't saved, and the file is untouched. Edit it to fix the problem, or restore the defaults, which deletes the custom shortcuts in it.`
+  );
+  const chosen = dialog.showMessageBoxSync(AppEnv.getCurrentWindow(), {
+    type: 'warning',
+    message: isEmpty
+      ? localized('Your shortcuts file is empty')
+      : localized(`Mailspring can't read your shortcuts file`),
+    detail: isEmpty
+      ? localized(`This change wasn't saved. Restore the defaults, then try again.`)
+      : `${explanation}\n\n${err.toString()}`,
+    buttons: choices.map(({ label }) => label),
+    defaultId: 0,
+    cancelId: choices.indexOf(cancel),
+  });
+  choices[chosen].run();
+}
+
+export function updateUserKeymap(change: (keymap: UserKeymap) => UserKeymap) {
+  const keymapPath = AppEnv.keymaps.getUserKeymapPath();
+  let text: string | undefined;
+  let keymap: UserKeymap;
+  try {
+    text = keymapText(keymapPath);
+    keymap = JSON.parse(text);
+  } catch (err) {
+    showUnreadableKeymapDialog(keymapPath, text?.trim() === '', err);
+    return;
+  }
+  writeUserKeymap(keymapPath, change(keymap));
 }
 
 /**

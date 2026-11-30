@@ -2,13 +2,7 @@ import React from 'react';
 import { Flexbox } from 'mailspring-component-kit';
 import { localized } from 'mailspring-exports';
 
-import {
-  readUserKeymap,
-  writeUserKeymap,
-  withBinding,
-  withoutBinding,
-  pressedKeys,
-} from './user-keymap';
+import { updateUserKeymap, withBinding, withoutBinding, pressedKeys } from './user-keymap';
 import { renderKeystrokes } from './keystrokes';
 import { ShortcutRecorder } from './shortcut-recorder';
 
@@ -56,22 +50,14 @@ export default class CommandKeybinding extends React.Component<
 
   /** Writes this command's keys to the user keymap, or removes its entry when given null. */
   _saveBindings(bindings: string[] | null) {
-    const keymapPath = AppEnv.keymaps.getUserKeymapPath();
-    const keymap = readUserKeymap(keymapPath);
-    if (bindings) {
-      keymap[this.props.command] = bindings;
-    } else {
-      delete keymap[this.props.command];
-    }
-    try {
-      writeUserKeymap(keymapPath, keymap);
-    } catch (err) {
-      AppEnv.showErrorDialog(
-        localized(`Mailspring was unable to modify your keymaps at %@.`, keymapPath) +
-          ' ' +
-          err.toString()
-      );
-    }
+    updateUserKeymap((keymap) => {
+      if (bindings) {
+        keymap[this.props.command] = bindings;
+      } else {
+        delete keymap[this.props.command];
+      }
+      return keymap;
+    });
   }
 
   _onRecord = (binding: string) => {

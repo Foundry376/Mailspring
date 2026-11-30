@@ -186,6 +186,19 @@ describe('Shortcut conflicts on the Shortcuts page', function () {
       expect(saved()).toEqual({ 'core:archive-item': ['e', 's'], 'core:star-item': ['*'] });
     });
 
+    it("leaves a keymap.json it can't read as it was when taking a key off, and says so", function () {
+      render({ 'core:archive-item': ['e', 's'] });
+      const unreadable = '{ "core:star-item": ["s"] "core:reply": ["r"] }';
+      fs.writeFileSync(keymapPath, unreadable);
+      const showDialog = spyOn(
+        require('@electron/remote').dialog,
+        'showMessageBoxSync'
+      ).andCallFake((win, { buttons }) => buttons.indexOf('Cancel'));
+      ReactTestUtils.Simulate.click(row('Archive').querySelector('.remove-from-others'));
+      expect(fs.readFileSync(keymapPath).toString()).toBe(unreadable);
+      expect(showDialog).toHaveBeenCalled();
+    });
+
     it('counts every added key that clashes, once, whichever command it clashes with', function () {
       all['core:reply'] = ['r', 'e'];
       render({ 'core:archive-item': ['e', 's'], 'core:reply': ['r', 'e'] });

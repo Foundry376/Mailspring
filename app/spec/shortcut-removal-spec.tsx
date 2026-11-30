@@ -216,6 +216,18 @@ describe('Removing shortcuts on the Shortcuts page', function () {
       expect(saved()).toEqual(expected);
     });
 
+    it("leaves a keymap.json it can't read as it was when clearing, and says so", function () {
+      const unreadable = '{ "core:star-item": ["s"] "core:reply": ["r"] }';
+      fs.writeFileSync(keymapPath, unreadable);
+      const showDialog = spyOn(
+        require('@electron/remote').dialog,
+        'showMessageBoxSync'
+      ).andCallFake((win, { buttons }) => buttons.indexOf('Cancel'));
+      ReactTestUtils.Simulate.click(host.querySelector('.clear-section'));
+      expect(fs.readFileSync(keymapPath).toString()).toBe(unreadable);
+      expect(showDialog).toHaveBeenCalled();
+    });
+
     it('clears every command once Clear All is confirmed', function () {
       const remote = require('@electron/remote');
       spyOn(remote.dialog, 'showMessageBoxSync').andReturn(1);
