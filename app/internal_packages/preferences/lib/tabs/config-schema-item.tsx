@@ -19,7 +19,6 @@ interface ConfigSchemaItemProps {
   children?: React.ReactNode;
 }
 
-// In the future, we may add an option to reveal "advanced settings"
 const isShown = (schema: ConfigSchemaLike) =>
   !schema.advanced && (!schema.platforms || schema.platforms.includes(process.platform));
 
