@@ -152,7 +152,16 @@ class KeymapFile {
 
   watch() {
     try {
-      fs.watch(this._path, this.load);
+      const realPath = fs.realpathSync(this._path);
+      const watcher = fs.watch(path.dirname(realPath), (_eventType, filename) => {
+        if (!filename || filename === path.basename(realPath)) this.load();
+      });
+      // On Windows, deleting the watched folder emits EPERM, as Reset Accounts and Settings
+      // does; unhandled, it would be an uncaught exception in every window.
+      watcher.on('error', (err) => {
+        console.warn(`Stopped watching your keymap file for changes: ${err.toString()}`);
+        watcher.close();
+      });
     } catch (err) {
       // usually an ENOSPC error
       console.warn(`Unable to watch your keymap file for changes: ${err.toString()}`);
