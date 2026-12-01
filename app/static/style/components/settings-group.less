@@ -9,6 +9,11 @@
   margin: 28px @padding-small-horizontal 8px;
 }
 
+.settings-group-description {
+  // 2px below the heading, whose own margin leaves 8px.
+  margin: -6px @padding-small-horizontal 8px;
+}
+
 .settings-group {
   border: 1px solid fadeout(@text-color, 93%);
   border-radius: @border-radius-large;
@@ -22,9 +27,8 @@
 
 .settings-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  flex-direction: column;
+  justify-content: center;
   min-height: 36px;
   margin: 0 @padding-small-horizontal;
 
@@ -33,11 +37,47 @@
   }
 }
 
-// A one-line label still fits the row's 36px; one with a hint keeps the same space around it.
+.settings-row-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.settings-row-main > .text-field {
+  flex: 1;
+}
+
+// Ends where the other rows' controls do.
+.settings-row-label + .text-field {
+  flex: 0 1 60%;
+  text-align: right;
+}
+
+.settings-row-controls {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+// A one-line label still fits the row's 36px.
 .settings-row-label {
   padding: 7px 0;
 }
 
+// Right under the label, with the label's space below it instead.
+.settings-row-hint {
+  margin-top: -7px;
+  padding-bottom: 7px;
+}
+
+// Buttons are taller than a one-line label.
+.settings-row-main:has(.btn) + .settings-row-hint {
+  margin-top: 0;
+}
+
+.settings-group-description,
 .settings-row-hint,
 .settings-group-footnote {
   font-size: @font-size-smaller;

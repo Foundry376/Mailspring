@@ -299,12 +299,18 @@ export default class MailsyncBridge {
     this._clients[accountId].sendMessage(json);
   }
 
+  isResettingCache(accountId: string) {
+    return this._resettingAccountIds.has(accountId);
+  }
+
   async resetCacheForAccount(account: Account, { silent }: { silent?: boolean } = {}) {
     // grab the existing client, if there is one
     const syncingClient = this._clients[account.id];
 
     // create a new client that will perform the reset
     const resetClient = new MailsyncProcess(this._getClientConfiguration());
+    // Before the wait for the keychain, during which a second reset could start.
+    this._resettingAccountIds.add(account.id);
     resetClient.account = (await KeyManager.insertAccountSecrets(account)).toJSON();
     resetClient.identity = IdentityStore.identity();
 
@@ -313,7 +319,6 @@ export default class MailsyncBridge {
     resetClient.kill = () => {};
 
     this._clients[account.id] = resetClient;
-    this._resettingAccountIds.add(account.id);
 
     // kill the old client, ensureClients will be a no-op because the
     // client has already been replaced in our lookup table.
@@ -353,8 +358,9 @@ export default class MailsyncBridge {
       });
     } finally {
       delete this._clients[account.id];
-      Actions.mailsyncProcessExited(resetClient);
+      // Before the action, whose listeners run at once and may call isResettingCache.
       this._resettingAccountIds.delete(account.id);
+      Actions.mailsyncProcessExited(resetClient);
       process.nextTick(() => {
         this.ensureClients();
       });

@@ -94,6 +94,7 @@ lazyLoadFrom('TabGroupContext', 'tab-group-region');
 lazyLoadFrom('ProposeTimePopover', 'propose-time-popover');
 lazyLoadFrom('AnswerSection', 'answer-section');
 lazyLoadFrom('rsvpActions', 'answer-section');
+lazyLoadFrom('TextField', 'text-field');
 lazyLoadFrom('TextSelect', 'text-select');
 lazyLoadFrom('SettingsGroup', 'settings-group');
 lazyLoadFrom('SettingsRow', 'settings-group');

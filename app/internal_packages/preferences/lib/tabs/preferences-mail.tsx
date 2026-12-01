@@ -1,6 +1,6 @@
 import React from 'react';
-import { localized } from 'mailspring-exports';
-import { SettingsGroup } from 'mailspring-component-kit';
+import { localized, AccountStore, Actions } from 'mailspring-exports';
+import { SettingsGroup, SettingsRow, TextField } from 'mailspring-component-kit';
 import ConfigSchemaItem from './config-schema-item';
 import SendingSection from './sending-section';
 import { ResetRow } from './reset-row';
@@ -29,6 +29,20 @@ const PreferencesMail = ({
         keyPath="core.workspace.showUnreadForAllCategories"
         config={config}
       />
+      <SettingsRow
+        label={localized('Default Container Folder')}
+        hint={localized(
+          'Only used for some new accounts, such as ones on your own mail server. Not used for Gmail, Outlook or iCloud.'
+        )}
+      >
+        <TextField
+          aria-label={localized('Default Container Folder')}
+          placeholder="Mailspring"
+          value={AccountStore.containerFolderDefaultGetter()}
+          onSave={(value) => Actions.updateContainerFolderDefault(value)}
+          saveOnUnmount
+        />
+      </SettingsRow>
     </SettingsGroup>
     <ConfigSchemaItem
       configSchema={configSchema.properties.reading}

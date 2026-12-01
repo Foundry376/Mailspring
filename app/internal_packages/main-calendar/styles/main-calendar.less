@@ -684,26 +684,7 @@
   .event-panel-invitee-add input,
   .time-picker-wrap input,
   select {
-    border: none;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    color: inherit;
-    outline: none;
-
-    &::placeholder {
-      color: @text-color-very-subtle;
-    }
-  }
-
-  .event-panel-title input,
-  input.event-panel-location,
-  textarea.event-panel-notes,
-  .event-panel-invitee-add input,
-  .time-picker-wrap input,
-  select {
-    padding: 0;
-    font: inherit;
+    .field-text();
   }
 
   .event-panel-title input {

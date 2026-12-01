@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
+import ReactTestUtils from 'react-dom/test-utils';
 import moment from 'moment';
 import { AccountStore, DatabaseStore, DateUtils } from 'mailspring-exports';
 import { EventPanel } from '../internal_packages/main-calendar/lib/core/event-panel';
@@ -80,6 +81,15 @@ describe('EventPanel', function () {
     const text = host.querySelector('.event-panel-section').textContent;
 
     expect(text).toContain(`${pickerDay(START)}–${pickerDay(end)}`);
+  });
+
+  it('keeps focus in the panel on Esc in a text field, so the next Esc can close it', function () {
+    render(invitation({ organizer: null, isMine: true }));
+    const title = host.querySelector<HTMLInputElement>('.event-panel-title input');
+    title.focus();
+    ReactTestUtils.Simulate.keyDown(title, { key: 'Escape' });
+
+    expect(document.activeElement).toBe(host.querySelector('.event-panel'));
   });
 
   describe("the guest list's answer dots", function () {

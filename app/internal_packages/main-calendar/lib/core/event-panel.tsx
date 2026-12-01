@@ -27,6 +27,7 @@ import {
   ScrollRegion,
   SVGIcons,
   Switch,
+  TextField,
   TextSelect,
   TimePicker,
 } from 'mailspring-component-kit';
@@ -99,7 +100,6 @@ import {
   ownRecurrenceId,
   updateEventAlarm,
 } from './recurring-event-actions';
-import { EventPanelTextField } from './event-panel-text-field';
 import {
   UnsentChange,
   attendeesWith,
@@ -251,7 +251,7 @@ export class EventPanel extends React.PureComponent<EventPanelProps, EventPanelS
   };
 
   _el = React.createRef<HTMLElement>();
-  _title = React.createRef<EventPanelTextField>();
+  _title = React.createRef<TextField>();
   _when = React.createRef<HTMLDivElement>();
   // Read as well as kept in state: the time picker reports its last change during the same blur
   // that saves the times, before a setState would land.
@@ -686,7 +686,7 @@ export class EventPanel extends React.PureComponent<EventPanelProps, EventPanelS
     const title = event.title || localized('(No title)');
     if (this._canEdit('title')) {
       return (
-        <EventPanelTextField
+        <TextField
           ref={this._title}
           className="editable"
           value={this._shown('summary', event.title)}
@@ -1108,7 +1108,7 @@ export class EventPanel extends React.PureComponent<EventPanelProps, EventPanelS
         {editable ? (
           <div className="event-panel-row">
             {this._renderLocationIcon(shownLocation)}
-            <EventPanelTextField
+            <TextField
               className="event-panel-location editable"
               value={shownLocation}
               placeholder={localized('Add Location or Video Call')}
@@ -1134,7 +1134,7 @@ export class EventPanel extends React.PureComponent<EventPanelProps, EventPanelS
       const shownNotes = this._shown('description', notes);
       return (
         <div className="event-panel-section">
-          <EventPanelTextField
+          <TextField
             className="event-panel-notes editable"
             multiline
             value={shownNotes}

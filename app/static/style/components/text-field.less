@@ -1,0 +1,11 @@
+@import 'ui-variables';
+@import 'ui-mixins';
+
+// One class, so a theme's own rules win.
+.text-field {
+  .field-text();
+
+  &:hover {
+    .field-hover();
+  }
+}

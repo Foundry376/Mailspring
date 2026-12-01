@@ -1,10 +1,10 @@
 import React from 'react';
-import { Actions, localized } from 'mailspring-exports';
+import { ipcRenderer } from 'electron';
+import { localized } from 'mailspring-exports';
 
 export function CalendarEmptyState() {
-  const onOpenAccountPreferences = () => {
-    Actions.switchPreferencesTab('Accounts');
-    Actions.openPreferences();
+  const onAddAccount = () => {
+    ipcRenderer.send('command', 'application:add-account');
   };
 
   return (
@@ -16,7 +16,7 @@ export function CalendarEmptyState() {
             'None of your connected accounts provide calendars. Mailspring supports calendars from Gmail and other providers with CalDAV support.'
           )}
         </p>
-        <button className="btn btn-large btn-emphasis" onClick={onOpenAccountPreferences}>
+        <button className="btn btn-large btn-emphasis" onClick={onAddAccount}>
           {localized('Add a Calendar Account')}
         </button>
       </div>

@@ -48,7 +48,10 @@ class PreferencesRoot extends React.Component<{ tab: any; selection: any }> {
   }
 
   componentDidUpdate(oldProps: { tab: any; selection: any }) {
-    if (oldProps.tab !== this.props.tab) {
+    if (
+      oldProps.tab !== this.props.tab ||
+      oldProps.selection.accountId !== this.props.selection.accountId
+    ) {
       const scrollRegion = document.querySelector('.preferences-content .scroll-region-content');
       scrollRegion.scrollTop = 0;
       this._focusContent();
@@ -57,13 +60,16 @@ class PreferencesRoot extends React.Component<{ tab: any; selection: any }> {
 
   // Focus the first thing with a tabindex when we update.
   // inside the content area. This makes it way easier to interact with prefs.
+  // A `TextField` would open for editing, so the whole page is focused instead.
   _focusContent() {
     const contentEl = ReactDOM.findDOMNode(this._contentComponent) as HTMLElement;
-    const node = contentEl.querySelector(
+    const node = contentEl.querySelector<HTMLElement>(
       'input, select, textarea, [tabindex="0"], button'
-    ) as HTMLElement;
-    if (node) {
-      node.focus();
+    );
+    if (node?.matches('.text-field')) {
+      (ReactDOM.findDOMNode(this) as HTMLElement).focus();
+    } else {
+      node?.focus();
     }
   }
 
@@ -84,7 +90,9 @@ class PreferencesRoot extends React.Component<{ tab: any; selection: any }> {
                 this._contentComponent = el;
               }}
             >
-              {tab ? <TabComponent accountId={selection.accountId} /> : null}
+              {tab ? (
+                <TabComponent key={selection.accountId} accountId={selection.accountId} />
+              ) : null}
             </ConfigPropContainer>
           </ScrollRegion>
         </Flexbox>
