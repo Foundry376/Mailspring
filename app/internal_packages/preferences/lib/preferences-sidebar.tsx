@@ -16,7 +16,6 @@ import { accountStatus } from './account-status';
 
 const ICONS_BY_TAB_ID = {
   General: SVGIcons.Settings,
-  Accounts: SVGIcons.AtSign,
   Subscription: SVGIcons.PersonCircle,
   Appearance: SVGIcons.Palette,
   Notifications: SVGIcons.BellOutline,
@@ -25,7 +24,6 @@ const ICONS_BY_TAB_ID = {
   'Mail Rules': SVGIcons.Split,
   MCP: SVGIcons.Plug,
   Signatures: SVGIcons.Signature,
-  Folders: SVGIcons.Folder,
   Templates: SVGIcons.FileText,
 };
 

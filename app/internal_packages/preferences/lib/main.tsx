@@ -69,14 +69,6 @@ export function activate() {
   );
   PreferencesUIStore.registerPreferencesTab(
     new PreferencesUIStore.TabItem({
-      tabId: 'Accounts',
-      displayName: localized('Accounts'),
-      componentClassFn: () => require('./tabs/preferences-accounts').default,
-      order: 11,
-    })
-  );
-  PreferencesUIStore.registerPreferencesTab(
-    new PreferencesUIStore.TabItem({
       tabId: 'Account',
       displayName: localized('Account'),
       componentClassFn: () => require('./tabs/preferences-account').default,

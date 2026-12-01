@@ -221,7 +221,6 @@ export class PreferencesAccount extends Component<
     // TODO: Ensure that the account color is updated in all places where it is displayed:
     // - internal_packages/composer/lib/account-contict-field.tsx
     // - internal_packages/contacts/lib/ContactsList.tsx
-    // - internal_packages/preferecnes/lib/preferences-account-list.tsx
     // - internal/packages/thread-list/lib/thread-lib-participants.tsx
     // - src/components/outline-view.tsx
     this._saveChanges({ color });
