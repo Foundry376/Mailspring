@@ -5,6 +5,7 @@
   "permissions": [
     "mail.bodies",
     "mail.modify",
-    "calendar.read"
+    "calendar.read",
+    "ai"
   ]
 }

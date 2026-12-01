@@ -141,16 +141,6 @@
   flex: 1;
   background: @background-primary;
 
-  .view-host-consent-box {
-    width: 100%;
-    max-width: 440px;
-    box-sizing: border-box;
-    padding: @padding-large-vertical * 1.5 @padding-large-horizontal;
-    border: 1px solid @border-color-primary;
-    border-radius: @border-radius-base * 2;
-    background: @background-off-primary;
-    text-align: start;
-  }
   .view-host-consent-list {
     margin: 0;
     padding: 0;
@@ -194,6 +184,17 @@
     }
   }
 }
+.view-host-consent .view-host-consent-box {
+  width: 100%;
+  max-width: 440px;
+  box-sizing: border-box;
+  padding: @padding-large-vertical * 1.5 @padding-large-horizontal;
+  border: 1px solid @border-color-primary;
+  border-radius: @border-radius-base * 2;
+  background: @background-off-primary;
+  text-align: start;
+}
+
 .view-host:has(> .view-host-consent) > .view-host-webview {
   display: none;
 }

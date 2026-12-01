@@ -168,6 +168,7 @@ export type {
   AIBackendId,
   AICapability,
   AIFeature,
+  AIReadiness,
   AIRequest,
 } from '../flux/stores/ai-store';
 

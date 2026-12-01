@@ -8,6 +8,7 @@
   "version": "1.0.0",
   "placement": "page",
   "permissions": [
-    "mail.bodies"
+    "mail.bodies",
+    "ai"
   ]
 }

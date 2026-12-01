@@ -1,7 +1,7 @@
 import React from 'react';
 import classnames from 'classnames';
 import { AIStore, LocalModelStatus, LocalModelStore, localized } from 'mailspring-exports';
-import { LocalModelSettings } from 'mailspring-component-kit';
+import { EnableAIPrompt, LocalModelSettings } from 'mailspring-component-kit';
 
 /**
  * The pill's prefix. The badge is about running Views, not building them (that uses cloud AI),
@@ -83,8 +83,8 @@ export class ModelBadge extends React.Component<Record<string, never>, ModelBadg
     }
   };
 
-  // AI is turned on, changed or turned off in Preferences > AI.
-  _renderSettingsLink(label = localized('Change or turn off AI in Settings…')) {
+  // Once AI is on, it's changed or turned off only in Preferences > AI.
+  _renderSettingsLink() {
     return (
       <div className="model-badge-footer">
         <button
@@ -94,23 +94,23 @@ export class ModelBadge extends React.Component<Record<string, never>, ModelBadg
             AIStore.openSettings();
           }}
         >
-          {label}
+          {localized('Change or turn off AI in Settings…')}
         </button>
       </div>
     );
   }
 
   _renderPopover(status: LocalModelStatus) {
+    // Once AI is on, the popover below shows the model's progress.
     if (!AIStore.isEnabled()) {
       return (
         <div className="model-badge-popover" role="dialog">
-          <div className="model-badge-title">{localized('AI inside your Views')}</div>
-          <p className="local-model-intro">
-            {localized(
-              'Some Views summarize mail or pull out details like prices and tracking numbers. AI is off, so they show their other information.'
+          <EnableAIPrompt
+            reason={localized(
+              'Some Views summarize mail or pull out details like prices and tracking numbers.'
             )}
-          </p>
-          {this._renderSettingsLink(localized('Turn on AI in Settings…'))}
+            onNotNow={() => this.setState({ open: false })}
+          />
         </div>
       );
     }

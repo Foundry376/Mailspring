@@ -17,9 +17,14 @@ const DRAFTING = {
 
 describe('AIStore', function () {
   let config: { [key: string]: any };
+  let modelKind: string | null;
 
   beforeEach(function () {
     config = {};
+    modelKind = 'ready';
+    spyOn(LocalModelStore, 'status').andCallFake(() =>
+      modelKind ? ({ state: { kind: modelKind } } as any) : null
+    );
     spyOn(AppEnv.config, 'get').andCallFake((key: string) => config[key]);
     spyOn(AppEnv.config, 'set').andCallFake((key: string, value: any) => {
       config[key] = value;
@@ -55,6 +60,18 @@ describe('AIStore', function () {
     it('is off for features nobody registered', function () {
       AIStore.setEnabled(true);
       expect(AIStore.isFeatureOn('not-registered')).toBe(false);
+    });
+  });
+
+  describe('readiness', function () {
+    it('says why AI can or cannot answer yet', function () {
+      expect(AIStore.readiness()).toBe('off');
+      AIStore.setEnabled(true);
+      expect(AIStore.readiness()).toBe('ready');
+      modelKind = 'downloading';
+      expect(AIStore.readiness()).toBe('preparing');
+      modelKind = null;
+      expect(AIStore.readiness()).toBe('checking');
     });
   });
 

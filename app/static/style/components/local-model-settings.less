@@ -79,3 +79,60 @@
     cursor: default;
   }
 }
+
+// Asks to turn AI on where a feature needs it (components/enable-ai-prompt.tsx). The body and
+// the Settings link are styled on their own so a host with its own layout can reuse them.
+.enable-ai-prompt {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.45;
+  color: @text-color;
+
+  .enable-ai-prompt-title {
+    font-size: 15px;
+    font-weight: @font-weight-semi-bold;
+    color: @text-color-heading;
+    margin-bottom: 8px;
+  }
+
+  .enable-ai-prompt-body {
+    margin-bottom: 14px;
+  }
+
+  .enable-ai-prompt-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .enable-ai-prompt-more {
+    margin: 10px 0 0 auto;
+  }
+}
+
+.enable-ai-prompt-body {
+  text-align: start;
+  line-height: 1.45;
+
+  p {
+    margin: 0 0 8px;
+  }
+
+  .enable-ai-prompt-reason {
+    color: @text-color;
+  }
+
+  .enable-ai-prompt-plan {
+    margin-bottom: 0;
+    color: @text-color-subtle;
+  }
+
+  .local-model-settings {
+    margin-top: 10px;
+  }
+}
+
+
+.enable-ai-prompt-modal {
+  padding: 20px 22px;
+}

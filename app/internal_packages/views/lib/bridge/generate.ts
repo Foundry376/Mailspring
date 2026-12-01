@@ -283,6 +283,7 @@ export function generationHandlers(host: GenerationHost): { [method: string]: Ha
     'ai.summarize': async (ctx, params) => {
       const grant = host.grant();
       requirePermission(grant, 'mail.bodies');
+      requirePermission(grant, 'ai');
       const { jobId, ids, query } = parse(
         z.object({
           jobId: z.string().min(1),
@@ -304,6 +305,7 @@ export function generationHandlers(host: GenerationHost): { [method: string]: Ha
     'ai.generate': async (ctx, params) => {
       const grant = host.grant();
       requirePermission(grant, 'mail.bodies');
+      requirePermission(grant, 'ai');
       if (params && (params.task !== undefined || params.ids !== undefined)) {
         throw new ViewError(
           'invalid',
