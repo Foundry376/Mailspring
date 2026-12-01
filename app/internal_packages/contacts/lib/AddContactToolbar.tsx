@@ -57,7 +57,7 @@ class AddContactToolbarWithData extends React.Component<AddContactToolbarProps> 
                 label={localized('New Contact')}
                 title={account ? localized('New contact in %@', account.label) : undefined}
                 matchWidthOf={[localized('Compose'), localized('New Event')]}
-                icon={<SVGIcons.NewPerson />}
+                icon={<SVGIcons.PersonPlus strokeWidth={1.5} />}
                 className="btn-new-contact"
                 onClick={this.onAdd}
               />
