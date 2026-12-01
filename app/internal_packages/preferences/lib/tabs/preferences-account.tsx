@@ -1,5 +1,6 @@
 /* eslint global-require: 0 */
 import fs from 'fs';
+import classnames from 'classnames';
 import React, { Component } from 'react';
 import { shell, ipcRenderer } from 'electron';
 import {
@@ -23,6 +24,7 @@ import {
 import { developerToolsAvailable } from '../../../../src/developer-tools';
 import { AccountIcon } from '../account-icon';
 import { accountStatus } from '../account-status';
+import { confirm } from './confirm';
 
 interface PreferencesAccountProps {
   account: Account;
@@ -33,15 +35,26 @@ interface PreferencesAccountProps {
 interface PreferencesAccountState {
   /** The color being picked, which changes as the pointer moves; null when not picking. */
   color: string | null;
+  isResettingCache: boolean;
 }
 
 export class PreferencesAccount extends Component<
   PreferencesAccountProps,
   PreferencesAccountState
 > {
-  state: PreferencesAccountState = { color: null };
+  state: PreferencesAccountState = {
+    color: null,
+    isResettingCache: this._isResettingCache(),
+  };
+
+  _unlisten: () => void;
+
+  componentDidMount() {
+    this._unlisten = Actions.mailsyncProcessExited.listen(this._updateIsResettingCache);
+  }
 
   componentWillUnmount() {
+    this._unlisten();
     this._saveColor();
   }
 
@@ -82,6 +95,14 @@ export class PreferencesAccount extends Component<
       this._saveChanges({ color });
     }
   }
+
+  _isResettingCache() {
+    return AppEnv.mailsyncBridge.isResettingCache(this.props.account.id);
+  }
+
+  _updateIsResettingCache = () => {
+    this.setState({ isResettingCache: this._isResettingCache() });
+  };
 
   // Handlers
 
@@ -140,7 +161,58 @@ export class PreferencesAccount extends Component<
   };
 
   _onResetCache = () => {
-    AppEnv.mailsyncBridge.resetCacheForAccount(this.props.account);
+    const { account } = this.props;
+    const confirmed = confirm({
+      message: localized('Rebuild the cache for %@?', account.label),
+      detail: account.rolesAreFixedByServer()
+        ? localized(
+            `This downloads the account's mail again. Its drafts and scheduled messages saved only on this computer will be lost.`
+          )
+        : localized(
+            `This downloads the account's mail again. Its drafts, scheduled messages and folder mapping saved only on this computer will be lost.`
+          ),
+      action: localized('Rebuild'),
+    });
+    if (confirmed) {
+      AppEnv.mailsyncBridge.resetCacheForAccount(account);
+      this._updateIsResettingCache();
+    }
+  };
+
+  _onRemoveAccount = () => {
+    const { account } = this.props;
+    const accounts = AccountStore.accounts();
+    const idx = accounts.findIndex(({ id }) => id === account.id);
+    const nearest = accounts[idx - 1] || accounts[idx + 1];
+
+    const detail = [
+      localized(
+        'This removes the account and its mail. Its settings, drafts and scheduled messages saved only on this computer will be lost.'
+      ),
+    ];
+    if (account.provider === 'gmail') {
+      detail.push(
+        localized(
+          `If you use this account in Mailspring on another computer, you'll need to reconnect it there.`
+        )
+      );
+    }
+    if (!nearest) {
+      detail.push(localized('This is your only account, so Mailspring will restart.'));
+    }
+
+    const confirmed = confirm({
+      message: localized('Remove %@ from this computer?', account.label),
+      detail: detail.join('\n\n'),
+      action: localized('Remove'),
+    });
+    if (!confirmed) {
+      return;
+    }
+    Actions.removeAccount(account.id);
+    if (nearest) {
+      Actions.switchPreferencesTab('Account', { accountId: nearest.id });
+    }
   };
 
   _onAddSharedMailbox = () => {
@@ -320,6 +392,7 @@ export class PreferencesAccount extends Component<
 
   render() {
     const { account } = this.props;
+    const { isResettingCache } = this.state;
     const { aliases, autoaddress, emailAddress, label, name, provider } = account;
 
     return (
@@ -462,7 +535,8 @@ export class PreferencesAccount extends Component<
         <SettingsGroup heading={localized('Local Data')}>
           <SettingsRow label={localized('Cache')}>
             <button
-              className="btn"
+              className={classnames('btn', { 'btn-disabled': isResettingCache })}
+              disabled={isResettingCache}
               aria-label={localized('Rebuild Cache...')}
               onClick={this._onResetCache}
             >
@@ -470,6 +544,9 @@ export class PreferencesAccount extends Component<
             </button>
           </SettingsRow>
         </SettingsGroup>
+        <button className="btn account-remove" onClick={this._onRemoveAccount}>
+          {localized('Remove Account...')}
+        </button>
       </div>
     );
   }

@@ -13,15 +13,6 @@ import CategorySelection from './category-selection';
 
 const SELECTABLE_ROLES = ['inbox', 'sent', 'drafts', 'spam', 'archive', 'trash'];
 
-// Gmail's system labels have fixed roles, which the sync engine sets again on every pass on any
-// server advertising X-GM-EXT-1, so a role chosen here would not last. The hosts cover a Google
-// account added as plain IMAP; imap.googlemail.com is Google's older name for the same server.
-const GMAIL_IMAP_HOSTS = ['imap.gmail.com', 'imap.googlemail.com'];
-
-function rolesAreFixedByServer(account: Account) {
-  return account.provider === 'gmail' || GMAIL_IMAP_HOSTS.includes(account.settings.imap_host);
-}
-
 interface State {
   assignments: {
     [accountId: string]: {
@@ -107,7 +98,7 @@ export default class PreferencesCategoryMapper extends React.Component<
 
   render() {
     const accounts = AccountStore.accounts();
-    const mappableAccounts = accounts.filter((account) => !rolesAreFixedByServer(account));
+    const mappableAccounts = accounts.filter((account) => !account.rolesAreFixedByServer());
 
     return (
       <div className="category-mapper-container">

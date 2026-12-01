@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderIntoDocument } from 'react-dom/test-utils';
-import { cleanup, fireEvent, render, RenderResult } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, RenderResult } from '@testing-library/react';
 import { Account, AccountStore, Actions } from 'mailspring-exports';
 
 import PreferencesAccountPage, { PreferencesAccount } from '../lib/tabs/preferences-account';
@@ -55,6 +55,8 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
 
   let accounts: Account[];
   let view: RenderResult;
+  let askUser: jasmine.Spy;
+  let resettingIds: string[];
 
   const makeAccount = (id: string, overrides: Partial<Account> = {}) =>
     new Account({
@@ -63,12 +65,24 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
       label: `Account ${id}`,
       emailAddress: `${id}@example.com`,
       provider: 'imap',
+      settings: { imap_host: 'imap.example.com' },
       syncState: Account.SYNC_STATE_OK,
       ...overrides,
     } as any);
 
   beforeEach(() => {
     view = null;
+    resettingIds = [];
+    askUser = spyOn(require('@electron/remote').dialog, 'showMessageBoxSync').andReturn(0);
+    spyOn(Actions, 'removeAccount');
+    spyOn(Actions, 'switchPreferencesTab');
+    spyOn(AppEnv.mailsyncBridge, 'isResettingCache').andCallFake((id: string) =>
+      resettingIds.includes(id)
+    );
+    spyOn(AppEnv.mailsyncBridge, 'resetCacheForAccount').andCallFake(({ id }: Account) => {
+      resettingIds.push(id);
+    });
+
     accounts = [makeAccount('a'), makeAccount('b')];
     spyOn(AccountStore, 'accountForId').andCallFake((id: string) =>
       accounts.find((a) => a.id === id)
@@ -271,6 +285,122 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
       view.unmount();
 
       expect(saves()).toEqual([]);
+    });
+  });
+
+  describe('Remove Account...', () => {
+    beforeEach(() => {
+      accounts = ['a', 'b', 'c'].map((id) => makeAccount(id));
+      spyOn(AccountStore, 'accounts').andCallFake(() => accounts);
+    });
+
+    const remove = (accountId: string) => {
+      open(accountId);
+      fireEvent.click(view.getByText('Remove Account...'));
+    };
+    const question = () => askUser.mostRecentCall.args[1];
+    const GOOGLE = 'in Mailspring on another computer';
+    const ONLY = 'your only account';
+
+    it('changes nothing if you cancel', () => {
+      remove('b');
+      expect(question().message).toEqual('Remove Account b from this computer?');
+      expect(Actions.removeAccount).not.toHaveBeenCalled();
+      expect(Actions.switchPreferencesTab).not.toHaveBeenCalled();
+    });
+
+    [
+      { removed: 'a', opened: 'b' },
+      { removed: 'b', opened: 'a' },
+      { removed: 'c', opened: 'b' },
+    ].forEach(({ removed, opened }) => {
+      it(`removes account ${removed}, then opens account ${opened}`, () => {
+        askUser.andReturn(1);
+        remove(removed);
+        expect((Actions.removeAccount as any).calls.map(({ args }) => args)).toEqual([[removed]]);
+        expect((Actions.switchPreferencesTab as any).calls.map(({ args }) => args)).toEqual([
+          ['Account', { accountId: opened }],
+        ]);
+        expect(question().detail).not.toContain(GOOGLE);
+        expect(question().detail).not.toContain(ONLY);
+      });
+    });
+
+    it('removes the only account, and says Mailspring will restart', () => {
+      accounts = [makeAccount('a')];
+      askUser.andReturn(1);
+      remove('a');
+      expect(Actions.removeAccount).toHaveBeenCalledWith('a');
+      expect(Actions.switchPreferencesTab).not.toHaveBeenCalled();
+      expect(question().detail).toContain(ONLY);
+    });
+
+    it('says a Google account must be reconnected on other computers', () => {
+      accounts[0] = makeAccount('a', { provider: 'gmail' });
+      remove('a');
+      expect(question().detail).toContain(GOOGLE);
+    });
+  });
+
+  describe('Rebuild...', () => {
+    const button = () => view.getByText('Rebuild...') as HTMLButtonElement;
+    const rebuild = () => fireEvent.click(button());
+
+    it('changes nothing if you cancel', () => {
+      open('a');
+      rebuild();
+      expect(askUser.mostRecentCall.args[1].message).toEqual('Rebuild the cache for Account a?');
+      expect(AppEnv.mailsyncBridge.resetCacheForAccount).not.toHaveBeenCalled();
+      expect(button().disabled).toBe(false);
+    });
+
+    it('is disabled until the rebuild ends, even if it fails', () => {
+      askUser.andReturn(1);
+      open('a');
+      rebuild();
+      expect(AppEnv.mailsyncBridge.resetCacheForAccount).toHaveBeenCalledWith(accounts[0]);
+      expect(button().disabled).toBe(true);
+
+      // The bridge sends this after a failed rebuild too. Its own spec covers that.
+      resettingIds = [];
+      act(() => Actions.mailsyncProcessExited({}));
+      expect(button().disabled).toBe(false);
+    });
+
+    it("stays disabled when another account's sync process exits", () => {
+      askUser.andReturn(1);
+      open('a');
+      rebuild();
+      act(() => Actions.mailsyncProcessExited({}));
+      expect(button().disabled).toBe(true);
+    });
+
+    it('is disabled only for its own account, and still is when its page opens again', () => {
+      askUser.andReturn(1);
+      open('a');
+      rebuild();
+      open('b');
+      expect(button().disabled).toBe(false);
+      open('a');
+      expect(button().disabled).toBe(true);
+    });
+
+    const warnsAboutFolders = (overrides: Partial<Account>) => {
+      openWith(overrides);
+      rebuild();
+      return askUser.mostRecentCall.args[1].detail.includes('folder mapping');
+    };
+
+    it("warns about losing the folder mapping, unless it can't be changed", () => {
+      expect(warnsAboutFolders({})).toBe(true);
+      cleanup();
+      view = null;
+      expect(warnsAboutFolders({ provider: 'gmail' })).toBe(false);
+      cleanup();
+      view = null;
+      expect(warnsAboutFolders({ settings: { imap_host: 'imap.googlemail.com' } as any })).toBe(
+        false
+      );
     });
   });
 
