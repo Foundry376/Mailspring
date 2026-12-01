@@ -19,7 +19,7 @@ import {
   parse,
 } from './handlers';
 import { validateSchema } from './extract';
-import { Schema, compileJsonSchema, description, schemaHash } from '../extraction/prompt';
+import { Schema, compileJsonSchema, description, hint, schemaHash } from '../extraction/prompt';
 import { normalizeAnswer } from '../extraction/normalize';
 import { localAIForViews, modelStatusForViews } from '../local-model/view-status';
 
@@ -149,7 +149,7 @@ export function generatePrompt(opts: GenerateOpts) {
     ? `\n\nAnswer with these fields:\n${Object.keys(opts.schema)
         .map((f) => {
           const desc = description(opts.schema[f]);
-          return `- ${f}${desc ? `: ${clean(desc)}` : ''}`;
+          return `- ${f}: ${desc ? `${clean(desc)}; ` : ''}${hint(opts.schema[f])}`;
         })
         .join('\n')}`
     : '';
@@ -252,7 +252,11 @@ function track<P extends { status: string }>(
   host.jobs.set(jobId, job);
   const progress = (p: P) => {
     if (job.cancelled) return;
-    ctx.emit('ai.progress', { jobId, ...p, ...modelStatusForViews(LocalModelStore.status()) });
+    ctx.emit('ai.progress', {
+      jobId,
+      ...p,
+      ...modelStatusForViews(LocalModelStore.status()),
+    });
     if (p.status !== 'running') host.jobs.delete(jobId);
   };
   const fail = (err: Error) => {

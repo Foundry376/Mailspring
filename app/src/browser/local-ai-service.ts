@@ -10,11 +10,10 @@ import { isMailspringWindowContents } from './mailspring-window';
 import { cacheKey, DOWNLOADABLE_MODEL_VERSION, ModelSpec } from './local-ai-model';
 import {
   LocalModelController,
-  LocalModelMode,
-  LocalModelProvider,
   LocalModelStatus,
   onSystemModelChange,
   freeBytesOnVolume,
+  removeModelFiles,
 } from './local-model';
 import { appleFMHelper, configureAppleFM, getSystemModel, probeSystemModel } from './apple-fm';
 import {
@@ -23,11 +22,12 @@ import {
   ModelBackendId,
   selectBackend,
 } from './local-model-provider';
+import { AI_CONFIG } from './ai-config';
 
 /**
- * Main-process owner of on-device AI: prompts from any renderer feature (Views' ai.extract,
- * ai.summarize and ai.generate today) run here, one at a time, on Apple's system model or the
- * downloadable model in a utility process (local-ai-worker.js). The model is memory-bound, and
+ * Main-process owner of AI: prompts from any renderer feature (Views' ai.extract, ai.summarize
+ * and ai.generate today) run here, on Apple's system model or the downloadable model in a
+ * utility process (local-ai-worker.js), one prompt at a time: the model is memory-bound, and
  * parallel sequences measured no faster per prompt.
  *
  * Callers build prompts and validate answers; this service decides what runs when and
@@ -35,9 +35,9 @@ import {
  * file. The mail database is read-only outside the sync engine, and a message's body never
  * changes, so an answer is computed once and kept until the model changes.
  *
- * Nothing starts until a renderer first asks (see registerLocalAIIPCHandlers): people who
- * never use a local AI feature never probe the system model, download a model or start the
- * worker.
+ * Nothing starts until the user turns AI on (`core.ai.enabled`) or a renderer asks for the
+ * model's status (see registerLocalAIIPCHandlers): people who leave AI off never probe the
+ * system model, download a model or start the worker.
  */
 
 // Leaves the UI's cores alone; 8 threads measured no faster than 4.
@@ -92,6 +92,12 @@ export interface LocalAIAnswer {
   value: { [field: string]: any } | null;
   cached: boolean;
   ms: number;
+  /**
+   * The prompt didn't get an answer (a network error, an exhausted key, a model that failed),
+   * as opposed to an answer with no value. Callers shouldn't remember it: asking again later
+   * may work.
+   */
+  failed?: boolean;
 }
 
 interface QueuedItem {
@@ -114,7 +120,7 @@ class LocalAIService {
   private nextCallId = 1;
   private queue: QueuedItem[] = [];
   private nextOrder = 0;
-  private running = false;
+  private active = 0;
   private idleTimer: NodeJS.Timeout | null = null;
   private db: any = null;
   private apple: AppleFMBackend | null = null;
@@ -125,12 +131,17 @@ class LocalAIService {
 
   /** Apple's model when it's available and the user hasn't picked Qwen; Qwen otherwise. */
   backend(): ModelBackendId {
-    return selectBackend(this.model.status().provider, getSystemModel());
+    return selectBackend(this.model.provider(), getSystemModel());
   }
 
   /** Part of every cache key, so switching backends or updating macOS never reuses answers. */
   modelVersion(backend = this.backend()) {
     return backendModelVersion(backend, DOWNLOADABLE_MODEL_VERSION, getSystemModel());
+  }
+
+  /** AI is on, and a model could answer. */
+  private canRun(backend = this.backend()) {
+    return this.model.isActive() && (backend === 'apple-fm' || !!this.model.modelPath());
   }
 
   private appleBackend() {
@@ -144,7 +155,7 @@ class LocalAIService {
     const model = this.model.state();
     const backend = this.backend();
     return {
-      available: backend === 'apple-fm' || !!this.model.modelPath(),
+      available: this.canRun(backend),
       modelVersion: this.modelVersion(backend),
       backend,
       // Apple rate-limits background work on battery; answers are waiting, not failing.
@@ -159,7 +170,7 @@ class LocalAIService {
     };
   }
 
-  /** Stops the worker when the model goes away, e.g. after downloads are turned off. */
+  /** Stops the worker when the model goes away, e.g. after AI is turned off. */
   shutdownWorker() {
     if (this.worker) this.worker.kill();
   }
@@ -170,6 +181,8 @@ class LocalAIService {
    * resolve to null.
    */
   async run(req: LocalAIRequest): Promise<(LocalAIAnswer | null)[]> {
+    // With AI off, answers cached while it was on stay unused too.
+    if (!this.canRun()) return req.items.map(() => null);
     const db = this.cache();
     const version = this.modelVersion();
     return Promise.all(
@@ -202,6 +215,16 @@ class LocalAIService {
     );
   }
 
+  /**
+   * Drops every queued prompt, e.g. when AI is turned off or switches models: a prompt queued
+   * for one shouldn't run on the other.
+   */
+  cancelAll() {
+    const dropped = this.queue;
+    this.queue = [];
+    for (const q of dropped) q.resolve(null);
+  }
+
   /** Drops every queued prompt for an owner, e.g. when a View reloads or closes. */
   cancelOwner(ownerId: string) {
     const dropped = this.queue.filter((q) => q.ownerId === ownerId);
@@ -222,48 +245,51 @@ class LocalAIService {
     return this.db;
   }
 
-  private async pump() {
-    if (this.running) return;
-    this.running = true;
-    try {
-      while (this.queue.length) {
-        this.queue.sort((a, b) => a.priority - b.priority || a.order - b.order);
-        const next = this.queue.shift();
-        let answer: LocalAIAnswer | null = null;
-        try {
-          const backend = this.backend();
-          const result =
-            backend === 'apple-fm'
-              ? // A guardrail refusal comes back as `value: null`, the same "no value" callers
-                // already handle for an email that doesn't state a field.
-                await this.appleBackend().run({
-                  prompt: next.item.prompt,
-                  jsonSchema: next.jsonSchema,
-                  maxTokens: next.maxTokens,
-                })
-              : await this.runOnWorker(next);
-          answer = { id: next.item.id, value: result.value, cached: false, ms: result.ms };
-          if (result.value) {
-            this.cache()
-              .prepare('INSERT OR REPLACE INTO answers (key, value, createdAt) VALUES (?, ?, ?)')
-              .run(
-                cacheKey(next.item.id, next.promptKey, this.modelVersion(backend)),
-                JSON.stringify(result.value),
-                Date.now()
-              );
-          }
-        } catch (err) {
-          // Callers treat a failed prompt as "no value"; the code (e.g. Apple's `rateLimited`)
-          // only shows up here.
-          console.warn(`Local AI prompt failed: ${(err && (err.code || err.message)) || err}`);
-          answer = { id: next.item.id, value: null, cached: false, ms: 0 };
-        }
-        next.resolve(answer);
-      }
-    } finally {
-      this.running = false;
-      this.scheduleIdleShutdown();
+  /** Starts the next queued prompt; one runs at a time. */
+  private pump() {
+    while (this.active === 0 && this.queue.length) {
+      this.queue.sort((a, b) => a.priority - b.priority || a.order - b.order);
+      const next = this.queue.shift();
+      this.active++;
+      this.answer(next).finally(() => {
+        this.active--;
+        if (this.queue.length) this.pump();
+        else if (this.active === 0) this.scheduleIdleShutdown();
+      });
     }
+  }
+
+  private async answer(next: QueuedItem) {
+    let answer: LocalAIAnswer | null = null;
+    try {
+      const backend = this.backend();
+      const result =
+        backend === 'apple-fm'
+          ? // A guardrail refusal comes back as `value: null`, the same "no value" callers
+            // already handle for an email that doesn't state a field.
+            await this.appleBackend().run({
+              prompt: next.item.prompt,
+              jsonSchema: next.jsonSchema,
+              maxTokens: next.maxTokens,
+            })
+          : await this.runOnWorker(next);
+      answer = { id: next.item.id, value: result.value, cached: false, ms: result.ms };
+      if (result.value) {
+        this.cache()
+          .prepare('INSERT OR REPLACE INTO answers (key, value, createdAt) VALUES (?, ?, ?)')
+          .run(
+            cacheKey(next.item.id, next.promptKey, this.modelVersion(backend)),
+            JSON.stringify(result.value),
+            Date.now()
+          );
+      }
+    } catch (err) {
+      // Callers treat a failed prompt as "no value"; the code (e.g. Apple's `rateLimited`)
+      // only shows up here.
+      console.warn(`AI prompt failed: ${(err && (err.code || err.message)) || err}`);
+      answer = { id: next.item.id, value: null, cached: false, ms: 0, failed: true };
+    }
+    next.resolve(answer);
   }
 
   private async runOnWorker(next: QueuedItem) {
@@ -280,7 +306,7 @@ class LocalAIService {
   private scheduleIdleShutdown() {
     if (this.idleTimer) clearTimeout(this.idleTimer);
     this.idleTimer = setTimeout(() => {
-      if (this.queue.length === 0 && !this.running && this.worker) {
+      if (this.queue.length === 0 && this.active === 0 && this.worker) {
         this.worker.kill();
       }
     }, IDLE_SHUTDOWN_MS);
@@ -367,7 +393,7 @@ function validRequest(req: any): LocalAIRequest {
 
 interface ConfigLike {
   get: (key: string) => any;
-  set: (key: string, value: any) => void;
+  onDidChange: (keyPath: string, callback: () => void) => unknown;
 }
 
 interface LocalAIDeps {
@@ -401,26 +427,24 @@ function broadcast(channel: string, payload: any) {
   }
 }
 
+/** AI is on (Preferences > AI); off, the model's files are deleted. */
+function aiEnabled(config: ConfigLike) {
+  return config.get(AI_CONFIG.enabled) === true;
+}
+
 /**
  * Builds the model controller and service, and starts the system model's availability probe.
  * Until that probe answers the system model reads `checking` and no Qwen download starts, so
  * Macs with Apple Intelligence never fetch a model they don't need.
- *
- * The settings live under `core.views.*` because Views were their first user; renaming them
- * would reset the choice of anyone who turned model downloads off.
  */
 function startLocalAI({ configDirPath, config, devMode }: LocalAIDeps) {
   let service: LocalAIService | null = null;
   const model = new LocalModelController({
     configDirPath,
     spec: modelSpecOverride(config, devMode),
-    getMode: () => (config.get('core.views.localModel') === 'off' ? 'off' : 'auto'),
-    setMode: (mode: LocalModelMode) => config.set('core.views.localModel', mode),
-    getProvider: () => (config.get('core.views.localModelProvider') === 'qwen' ? 'qwen' : 'auto'),
-    setProvider: (provider: LocalModelProvider) =>
-      config.set('core.views.localModelProvider', provider),
-    getAutoStarted: () => !!config.get('core.views.localModelAutoStarted'),
-    setAutoStarted: () => config.set('core.views.localModelAutoStarted', true),
+    isEnabled: () => aiEnabled(config),
+    isActive: () => aiEnabled(config),
+    getProvider: () => (config.get(AI_CONFIG.localModel) === 'qwen' ? 'qwen' : 'auto'),
     getOverridePath: () => config.get('core.views.extractionModelPath'),
     // Dev mode: `core.views.localModelTestFreeBytes` simulates a nearly full disk.
     freeBytes: (dir: string) => {
@@ -443,13 +467,31 @@ function startLocalAI({ configDirPath, config, devMode }: LocalAIDeps) {
 }
 
 /**
- * Registers the `local-ai:*` channels. Registering is free: the controller, the system-model
- * probe and the cache are created by the first call, and the model is downloaded only when a
- * feature calls `local-ai:prepare` or the user asks.
+ * Registers the `local-ai:*` channels and follows the AI settings. Registering is free while
+ * AI is off: the controller, the system-model probe and the cache are created by the first
+ * call or when the user turns AI on, and the model is downloaded only once AI is on with the
+ * local backend, or when the user asks.
  */
 export function registerLocalAIIPCHandlers(ipcMain: IpcMain, deps: LocalAIDeps) {
+  const { config } = deps;
   let started: ReturnType<typeof startLocalAI> | null = null;
   const localAI = () => started || (started = startLocalAI(deps));
+
+  if (aiEnabled(config)) {
+    localAI().model.reconcile({ startDownload: false });
+  } else {
+    removeModelFiles(deps.configDirPath, modelSpecOverride(config, deps.devMode));
+  }
+  // Only the settings that decide where AI runs: a feature switch under `core.ai` mustn't
+  // restart a download the user cancelled.
+  const placement = () => [aiEnabled(config), config.get(AI_CONFIG.localModel)].join();
+  let lastPlacement = placement();
+  config.onDidChange(AI_CONFIG.root, () => {
+    if (placement() === lastPlacement) return;
+    lastPlacement = placement();
+    if (started) started.service.cancelAll();
+    if (started || aiEnabled(config)) localAI().model.reconcile({ startDownload: true });
+  });
 
   const handle = <T>(
     channel: string,
@@ -462,10 +504,6 @@ export function registerLocalAIIPCHandlers(ipcMain: IpcMain, deps: LocalAIDeps) 
 
   handle('local-ai:status', ({ service }) => service.status());
   handle('local-ai:model-status', ({ model }) => model.status());
-  handle('local-ai:prepare', ({ model }) => {
-    model.prepare();
-    return model.state();
-  });
   handle('local-ai:download', ({ model }, force: boolean) => {
     model.start({ force: !!force });
     return model.state();
@@ -473,11 +511,6 @@ export function registerLocalAIIPCHandlers(ipcMain: IpcMain, deps: LocalAIDeps) 
   handle('local-ai:cancel-download', ({ model }) => {
     model.cancel();
     return model.state();
-  });
-  handle('local-ai:set-enabled', ({ model }, enabled: boolean) => model.setEnabled(!!enabled));
-  handle('local-ai:set-provider', ({ model }, provider: string) => {
-    model.setProvider(provider === 'qwen' ? 'qwen' : 'auto');
-    return model.status();
   });
   handle('local-ai:delete-downloaded', ({ model }) => model.deleteDownloaded());
   handle('local-ai:run', ({ service }, req) => service.run(validRequest(req)));
