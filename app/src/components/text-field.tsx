@@ -1,3 +1,4 @@
+import classnames from 'classnames';
 import React from 'react';
 
 interface TextFieldProps {
@@ -5,6 +6,7 @@ interface TextFieldProps {
   placeholder: string;
   onSave: (value: string) => void;
   className?: string;
+  'aria-label'?: string;
   /** A textarea that grows with its text, where Enter starts a new line. */
   multiline?: boolean;
   /** Shown instead of the field until it is clicked, e.g. notes with their links live. */
@@ -123,7 +125,8 @@ export class TextField extends React.Component<TextFieldProps, TextFieldState> {
     return (
       <Field
         ref={this._field}
-        className={className}
+        className={classnames('text-field', className)}
+        aria-label={this.props['aria-label']}
         value={this._shown()}
         placeholder={placeholder}
         rows={multiline ? 1 : undefined}

@@ -1,6 +1,6 @@
 import React from 'react';
-import { localized } from 'mailspring-exports';
-import { SettingsGroup } from 'mailspring-component-kit';
+import { localized, AccountStore, Actions } from 'mailspring-exports';
+import { SettingsGroup, SettingsRow, TextField } from 'mailspring-component-kit';
 import ConfigSchemaItem from './config-schema-item';
 import SendingSection from './sending-section';
 import { ResetRow } from './reset-row';
@@ -29,6 +29,20 @@ const PreferencesMail = ({
         keyPath="core.workspace.showUnreadForAllCategories"
         config={config}
       />
+      <SettingsRow
+        label={localized('Mailspring Folder')}
+        hint={localized(
+          "Holds Mailspring's own folders, such as Snoozed. Only applies to accounts you add later."
+        )}
+      >
+        <TextField
+          aria-label={localized('Mailspring Folder')}
+          placeholder="Mailspring"
+          value={AccountStore.containerFolderDefaultGetter()}
+          onSave={(value) => Actions.updateContainerFolderDefault(value)}
+          saveOnUnmount
+        />
+      </SettingsRow>
     </SettingsGroup>
     <ConfigSchemaItem
       configSchema={configSchema.properties.reading}

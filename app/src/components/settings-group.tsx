@@ -25,12 +25,10 @@ interface SettingsRowProps {
 
 export const SettingsRow = ({ label, hint, children }: SettingsRowProps) => (
   <div className="settings-row">
-    {label && (
-      <div className="settings-row-label">
-        {label}
-        {hint && <div className="settings-row-hint">{hint}</div>}
-      </div>
-    )}
-    {children}
+    <div className="settings-row-main">
+      {label && <div className="settings-row-label">{label}</div>}
+      {children}
+    </div>
+    {hint && <div className="settings-row-hint">{hint}</div>}
   </div>
 );

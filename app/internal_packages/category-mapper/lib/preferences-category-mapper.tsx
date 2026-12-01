@@ -31,7 +31,6 @@ interface State {
   all: {
     [accountId: string]: Category[];
   };
-  containerFolderDefault: string;
 }
 
 export default class PreferencesCategoryMapper extends React.Component<
@@ -70,8 +69,7 @@ export default class PreferencesCategoryMapper extends React.Component<
       }
     }
 
-    const containerFolderDefault = AccountStore.containerFolderDefaultGetter();
-    return { assignments, all, containerFolderDefault };
+    return { assignments, all };
   }
 
   _onCategorySelection = async (account, role, category) => {
@@ -83,10 +81,6 @@ export default class PreferencesCategoryMapper extends React.Component<
         accountId: account.id,
       })
     );
-  };
-
-  _updateContainerFolderDefault = () => {
-    Actions.updateContainerFolderDefault(this.state.containerFolderDefault);
   };
 
   _renderRoleSection = (account: Account, role: string) => {
@@ -117,13 +111,6 @@ export default class PreferencesCategoryMapper extends React.Component<
 
     return (
       <div className="category-mapper-container">
-        <h6>{localized('Default Container Folder (folder/subfolder)')}</h6>
-        <input
-          type="text"
-          value={this.state.containerFolderDefault}
-          onBlur={(e) => this._updateContainerFolderDefault()}
-          onChange={(e) => this.setState({ containerFolderDefault: e.target.value })}
-        />
         {mappableAccounts.length < accounts.length && (
           <div className="platform-note">
             {localized(
