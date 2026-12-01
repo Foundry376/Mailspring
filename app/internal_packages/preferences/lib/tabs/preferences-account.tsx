@@ -1,9 +1,15 @@
 /* eslint global-require: 0 */
 import fs from 'fs';
-import _ from 'underscore';
 import React, { Component } from 'react';
 import { shell, ipcRenderer } from 'electron';
-import { EditableList, ListensToFluxStore } from 'mailspring-component-kit';
+import {
+  ListensToFluxStore,
+  SettingsGroup,
+  SettingsRow,
+  SVGIcons,
+  TextField,
+  TextSelect,
+} from 'mailspring-component-kit';
 import {
   localized,
   RegExpUtils,
@@ -15,89 +21,28 @@ import {
   OnlineStatusStore,
 } from 'mailspring-exports';
 import { developerToolsAvailable } from '../../../../src/developer-tools';
+import { AccountIcon } from '../account-icon';
+import { accountStatus } from '../account-status';
 
-interface AutoaddressControlProps {
-  autoaddress: AccountAutoaddress;
-  onChange: (obj: AccountAutoaddress) => void;
-  onSaveChanges: () => void;
+interface PreferencesAccountProps {
+  account: Account;
+  isOffline: boolean;
+  onAccountUpdated: (account: Account, updates: Partial<Account>) => void;
 }
 
-class AutoaddressControl extends Component<AutoaddressControlProps> {
-  render() {
-    const { autoaddress, onChange, onSaveChanges } = this.props;
-
-    return (
-      <div>
-        <div style={{ display: 'flex', alignItems: 'baseline', marginBottom: 3 }}>
-          {localized('When composing, automatically')}
-          <select
-            aria-label={localized('Automatically CC or BCC recipients')}
-            style={{ marginTop: 0, marginLeft: 8 }}
-            value={autoaddress.type}
-            onChange={(e) => onChange({ ...autoaddress, type: e.target.value as 'cc' | 'bcc' })}
-            onBlur={onSaveChanges}
-          >
-            <option value="cc">{localized('Cc')}</option>
-            <option value="bcc">{localized('Bcc')}</option>
-          </select>
-          :
-        </div>
-        <input
-          type="text"
-          aria-label={localized('Comma-separated email addresses to automatically CC or BCC')}
-          value={autoaddress.value}
-          onChange={(e) => onChange({ ...autoaddress, value: e.target.value })}
-          onBlur={onSaveChanges}
-          placeholder={localized('Comma-separated email addresses')}
-        />
-      </div>
-    );
-  }
+interface PreferencesAccountState {
+  /** The color being picked, which changes as the pointer moves; null when not picking. */
+  color: string | null;
 }
-
-// Edited in local state and saved on blur, so they can hold text the store hasn't seen yet.
-const FIELDS_SAVED_ON_BLUR = ['label', 'name', 'autoaddress', 'color'] as const;
-const EDITABLE_FIELDS = [...FIELDS_SAVED_ON_BLUR, 'aliases', 'defaultAlias'] as const;
 
 export class PreferencesAccount extends Component<
-  {
-    account: Account;
-    isOffline: boolean;
-    onAccountUpdated: (account: Account, updates: Partial<Account>) => void;
-  },
-  {
-    account: Account;
-  }
+  PreferencesAccountProps,
+  PreferencesAccountState
 > {
-  constructor(props) {
-    super(props);
-    this.state = { account: props.account.clone() };
-  }
-
-  componentDidUpdate(prevProps: {
-    account: Account;
-    onAccountUpdated: (account: Account, updates: Partial<Account>) => void;
-  }) {
-    const incoming = this.props.account;
-    if (prevProps.account === incoming) {
-      return;
-    }
-    if (prevProps.account.id !== incoming.id) {
-      this.setState({ account: incoming.clone() });
-      return;
-    }
-    // The store hands over a new instance of the same account whenever it reloads, which can
-    // land while the user is typing. Take its changes, but keep fields the user has edited.
-    this.setState(({ account: edited }) => {
-      const unsaved = FIELDS_SAVED_ON_BLUR.filter(
-        (field) => !_.isEqual(edited[field], prevProps.account[field])
-      );
-      return { account: Object.assign(incoming.clone(), _.pick(edited, unsaved)) };
-    });
-  }
+  state: PreferencesAccountState = { color: null };
 
   componentWillUnmount() {
-    this._saveChanges();
+    this._saveColor();
   }
 
   // Helpers
@@ -127,82 +72,82 @@ export class PreferencesAccount extends Component<
     return `${name} <${email}>`;
   }
 
-  // Only what was edited: the store changes other fields of this account in place, such as its
-  // sync state, and our copy of those can be out of date.
-  _saveChanges = () => {
-    const { account: edited } = this.state;
-    const { account, onAccountUpdated } = this.props;
-    const changed = EDITABLE_FIELDS.filter((field) => !_.isEqual(edited[field], account[field]));
-    if (changed.length > 0) {
-      onAccountUpdated(account, _.pick(edited, changed));
+  _saveChanges = (updates: Partial<Account>) => {
+    this.props.onAccountUpdated(this.props.account, updates);
+  };
+
+  _saveColor() {
+    const { color } = this.state;
+    if (color !== null) {
+      this._saveChanges({ color });
     }
-  };
-
-  _setState = (updates, callback = () => {}) => {
-    this.setState(
-      ({ account }) => ({ account: Object.assign(account.clone(), updates) }),
-      callback
-    );
-  };
-
-  _setStateAndSave = (updates: Partial<Account>) => {
-    this._setState(updates, () => {
-      this._saveChanges();
-    });
-  };
+  }
 
   // Handlers
-  _onAccountAutoaddressUpdated = (autoaddress: AccountAutoaddress) => {
-    this._setState({ autoaddress });
+
+  // Accounts with no label load with their email as the label.
+  _onLabelUpdated = (newLabel: string) => {
+    const label = newLabel || this.props.account.emailAddress;
+    this._saveChanges({ label });
+    return label;
   };
 
+  _onAccountAutoaddressUpdated = (updates: Partial<AccountAutoaddress>) => {
+    this._saveChanges({ autoaddress: { ...this.props.account.autoaddress, ...updates } });
+  };
+
+  // Empties the field for the next alias.
   _onAccountAliasCreated = (newAlias: string) => {
-    const coercedAlias = this._makeAlias(newAlias);
-    const aliases = this.state.account.aliases.concat([coercedAlias]);
-    this._setStateAndSave({ aliases });
+    this._saveChanges({ aliases: [...this.props.account.aliases, this._makeAlias(newAlias)] });
+    return '';
   };
 
+  // Only the remove button removes an alias, so clearing one puts it back.
   _onAccountAliasUpdated = (newAlias: string, alias: string, idx: number) => {
+    if (!newAlias) {
+      return alias;
+    }
     const coercedAlias = this._makeAlias(newAlias);
-    const aliases = this.state.account.aliases.slice();
-    let defaultAlias = this.state.account.defaultAlias;
+    const aliases = this.props.account.aliases.slice();
+    let defaultAlias = this.props.account.defaultAlias;
     if (defaultAlias === alias) {
       defaultAlias = coercedAlias;
     }
     aliases[idx] = coercedAlias;
-    this._setStateAndSave({ aliases, defaultAlias });
+    this._saveChanges({ aliases, defaultAlias });
+    return coercedAlias;
   };
 
   _onAccountAliasRemoved = (alias: string, idx: number) => {
-    const aliases = this.state.account.aliases.slice();
-    let defaultAlias = this.state.account.defaultAlias;
+    const aliases = this.props.account.aliases.slice();
+    let defaultAlias = this.props.account.defaultAlias;
     if (defaultAlias === alias) {
       defaultAlias = null;
     }
     aliases.splice(idx, 1);
-    this._setStateAndSave({ aliases, defaultAlias });
+    this._saveChanges({ aliases, defaultAlias });
   };
 
   _onDefaultAliasSelected = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const defaultAlias = event.target.value === 'None' ? null : event.target.value;
-    this._setStateAndSave({ defaultAlias });
+    this._saveChanges({ defaultAlias });
   };
 
   _onReconnect = async () => {
     ipcRenderer.send('command', 'application:add-account', {
-      existingAccountJSON: await KeyManager.insertAccountSecrets(this.state.account),
+      existingAccountJSON: await KeyManager.insertAccountSecrets(this.props.account),
     });
   };
 
   _onResetCache = () => {
-    AppEnv.mailsyncBridge.resetCacheForAccount(this.state.account);
+    AppEnv.mailsyncBridge.resetCacheForAccount(this.props.account);
   };
 
   _onAddSharedMailbox = () => {
     // Intentionally omits account secrets — the shared mailbox flow runs a fresh
     // OAuth sign-in and only needs the provider to route to the right settings page.
     ipcRenderer.send('command', 'application:add-account', {
-      existingAccountJSON: this.state.account.toJSON(),
+      existingAccountJSON: this.props.account.toJSON(),
       o365SharedMailbox: true,
     });
   };
@@ -211,19 +156,24 @@ export class PreferencesAccount extends Component<
     ipcRenderer.send('command', 'application:show-contacts', {});
   };
 
-  _onSetColor = (colorChanged: Partial<Account>) => {
+  _onSetColor = (color: string) => {
     // TODO: Ensure that the account color is updated in all places where it is displayed:
     // - internal_packages/composer/lib/account-contict-field.tsx
     // - internal_packages/contacts/lib/ContactsList.tsx
     // - internal_packages/preferecnes/lib/preferences-account-list.tsx
     // - internal/packages/thread-list/lib/thread-lib-participants.tsx
     // - src/components/outline-view.tsx
-    this._setState(colorChanged);
+    this.setState({ color });
+  };
+
+  _onColorBlur = () => {
+    this._saveColor();
+    this.setState({ color: null });
   };
 
   _onResetColor = () => {
-    this.state.account.color = '';
-    this._saveChanges();
+    this.setState({ color: null });
+    this._saveChanges({ color: '' });
   };
 
   _onContactSupport = () => {
@@ -274,25 +224,6 @@ export class PreferencesAccount extends Component<
 
   // Renderers
 
-  _renderErrorDetail(
-    message,
-    actions: { text: string; action: () => void }[],
-    { offline }: { offline?: boolean } = {}
-  ) {
-    return (
-      <div className={`account-error-detail${offline ? ' offline' : ''}`}>
-        <div className="message">{message}</div>
-        <div style={{ display: 'flex', flexShrink: 0 }}>
-          {actions.map(({ text, action }) => (
-            <a className="action" onClick={action} key={text}>
-              {text}
-            </a>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   _authFailureMessage(account: Account) {
     if (!account.hasCertificateSyncError()) {
       return localized(
@@ -314,143 +245,231 @@ export class PreferencesAccount extends Component<
     );
   }
 
-  _renderSyncErrorDetails() {
-    const { account } = this.props;
-
+  _problemMessage(account: Account) {
     switch (account.syncState) {
       case Account.SYNC_STATE_AUTH_FAILED:
-        return this._renderErrorDetail(this._authFailureMessage(account), [
-          { text: localized('Reconnect'), action: this._onReconnect },
-          { text: localized('Error Details...'), action: this._onShowErrorDetails },
-        ]);
+        return this._authFailureMessage(account);
       case Account.SYNC_STATE_ERROR:
-        return this._renderErrorDetail(
-          localized(
-            `Mailspring encountered errors syncing this account. Crash reports have been sent to the Mailspring team and we'll work to fix these errors in the next release.`
-          ),
-          [
-            { text: localized('Reconnect'), action: this._onReconnect },
-            { text: localized('Error Details...'), action: this._onShowErrorDetails },
-          ]
+        return localized(
+          `Mailspring encountered errors syncing this account. Crash reports have been sent to the Mailspring team and we'll work to fix these errors in the next release.`
         );
       default:
-        if (!this.props.isOffline) {
-          return null;
-        }
-        return this._renderErrorDetail(
-          localized(
-            `Mailspring can't connect to %@ and will keep retrying. This usually means your computer is offline. If your internet connection is working, your mail provider may be having trouble.`,
-            account.settings.imap_host || account.emailAddress
-          ),
-          [
-            {
-              text: localized('Try now'),
-              action: () => AppEnv.mailsyncBridge.sendSyncMailNow(),
-            },
-            { text: localized('Error Details...'), action: this._onShowErrorDetails },
-          ],
-          { offline: true }
+        return localized(
+          `Mailspring can't connect to %@ and will keep retrying. This usually means your computer is offline. If your internet connection is working, your mail provider may be having trouble.`,
+          account.settings.imap_host || account.emailAddress
         );
     }
   }
 
+  _renderProblem() {
+    const { account, isOffline } = this.props;
+    const status = accountStatus(account, isOffline);
+    if (!status) {
+      return null;
+    }
+    return (
+      <SettingsGroup>
+        <SettingsRow
+          label={
+            <div className="account-problem">
+              {status.icon}
+              {status.label}
+            </div>
+          }
+          hint={this._problemMessage(account)}
+        >
+          <div className="settings-row-controls">
+            {account.hasSyncStateError() ? (
+              <button className="btn" onClick={this._onReconnect}>
+                {localized('Reconnect')}
+              </button>
+            ) : (
+              <button className="btn" onClick={() => AppEnv.mailsyncBridge.sendSyncMailNow()}>
+                {localized('Try now')}
+              </button>
+            )}
+            <button className="btn" onClick={this._onShowErrorDetails}>
+              {localized('Error Details...')}
+            </button>
+          </div>
+        </SettingsRow>
+      </SettingsGroup>
+    );
+  }
+
+  // Keyed by position, so saving an alias doesn't replace its field, which would save it again.
+  _renderAlias = (alias: string, idx: number) => (
+    <SettingsRow key={idx}>
+      <TextField
+        aria-label={localized('Aliases')}
+        value={alias}
+        placeholder={alias}
+        onSave={(newAlias) => this._onAccountAliasUpdated(newAlias, alias, idx)}
+        saveOnUnmount
+      />
+      <button
+        className="btn-ghost account-alias-remove"
+        title={localized('Remove %@', alias)}
+        aria-label={localized('Remove %@', alias)}
+        onClick={() => this._onAccountAliasRemoved(alias, idx)}
+      >
+        <SVGIcons.Remove />
+      </button>
+    </SettingsRow>
+  );
+
   render() {
-    const { account } = this.state;
-    const aliasPlaceholder = this._makeAlias(`alias@${account.emailAddress.split('@')[1]}`);
-    const aliases = account.aliases;
-    const defaultAlias = account.defaultAlias || 'None';
+    const { account } = this.props;
+    const { aliases, autoaddress, emailAddress, label, name, provider } = account;
 
     return (
-      <div className="account-details">
-        {this._renderSyncErrorDetails()}
-        <label htmlFor="account-label">
-          <h6>{localized('Account Label')}</h6>
-        </label>
-        <input
-          id="account-label"
-          type="text"
-          value={account.label}
-          onBlur={this._saveChanges}
-          onChange={(e) => this._setState({ label: e.target.value })}
-        />
-        <label htmlFor="account-sender-name">
-          <h6>{localized('Sender Name')}</h6>
-        </label>
-        <input
-          id="account-sender-name"
-          type="text"
-          value={account.name}
-          onBlur={this._saveChanges}
-          onChange={(e) => this._setState({ name: e.target.value })}
-        />
-        <h6>{localized('Automatic CC / BCC')}</h6>
-        <AutoaddressControl
-          autoaddress={account.autoaddress}
-          onChange={this._onAccountAutoaddressUpdated}
-          onSaveChanges={this._saveChanges}
-        />
-        <h6>{localized('Aliases')}</h6>
-        <div className="platform-note">
-          {localized(
+      <div className="container-account">
+        <div className="account-header">
+          <AccountIcon provider={provider} size={32} />
+          <div>
+            <div className="account-header-label">{label}</div>
+            {label !== emailAddress && <div className="account-header-email">{emailAddress}</div>}
+          </div>
+        </div>
+        {this._renderProblem()}
+        <SettingsGroup>
+          <SettingsRow label={localized('Account Label')}>
+            <TextField
+              aria-label={localized('Account Label')}
+              value={label}
+              placeholder={emailAddress}
+              onSave={this._onLabelUpdated}
+              saveOnUnmount
+            />
+          </SettingsRow>
+          <SettingsRow label={localized('Sender Name')}>
+            <TextField
+              aria-label={localized('Sender Name')}
+              value={name}
+              placeholder={emailAddress}
+              onSave={(newName) => this._saveChanges({ name: newName })}
+              saveOnUnmount
+            />
+          </SettingsRow>
+          <SettingsRow label={localized('Account Color')}>
+            <div className="settings-row-controls">
+              <button className="btn" onClick={this._onResetColor}>
+                {localized('Reset Account Color')}
+              </button>
+              <input
+                type="color"
+                aria-label={localized('Account Color')}
+                value={this.state.color ?? account.color}
+                onChange={(e) => this._onSetColor(e.target.value)}
+                onBlur={this._onColorBlur}
+              />
+            </div>
+          </SettingsRow>
+        </SettingsGroup>
+        <SettingsGroup
+          heading={localized('Aliases')}
+          footnote={localized(
             'You may need to configure aliases with your mail provider (Outlook, Gmail) before using them.'
           )}
-        </div>
-        <EditableList
-          showEditIcon
-          items={account.aliases}
-          createInputProps={{ placeholder: aliasPlaceholder }}
-          onItemCreated={this._onAccountAliasCreated}
-          onItemEdited={this._onAccountAliasUpdated}
-          onDeleteItem={this._onAccountAliasRemoved}
-        />
-        {aliases.length > 0 ? (
-          <div className="default-alias-selector">
-            <div>{localized('Default for new messages:')}</div>
-            <select value={defaultAlias} onChange={this._onDefaultAliasSelected}>
-              <option value="None">{`${account.name} <${account.emailAddress}>`}</option>
-              {aliases.map((alias, idx) => (
-                <option key={`alias-${idx}`} value={alias}>
-                  {alias}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : undefined}
-        <label htmlFor="account-color">
-          <h6>{localized('Account Color')}</h6>
-        </label>
-        <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-          <input
-            id="account-color"
-            type="color"
-            value={account.color}
-            onBlur={this._saveChanges}
-            onChange={(e) => this._onSetColor({ color: e.target.value })}
-          />
-          <div className="btn" style={{ marginLeft: 6 }} onClick={this._onResetColor}>
-            {localized('Reset Account Color')}
-          </div>
-        </div>
-        <h6>{localized('Account Settings')}</h6>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          <div className="btn" onClick={this._onManageContacts}>
-            {localized('Manage Contacts')}
-          </div>
-          <div className="btn" onClick={this._onReconnect}>
-            {account.provider === 'gmail'
-              ? localized('Re-authenticate...')
-              : localized('Update Connection Settings...')}
-          </div>
-          {account.provider === 'office365' && (
-            <div className="btn" onClick={this._onAddSharedMailbox}>
-              {localized('Add Shared Mailbox...')}
-            </div>
+        >
+          {aliases.map(this._renderAlias)}
+          <SettingsRow>
+            <TextField
+              aria-label={localized('Add alias')}
+              value=""
+              placeholder={localized('Add alias')}
+              onSave={this._onAccountAliasCreated}
+              saveOnUnmount
+            />
+          </SettingsRow>
+          {aliases.length > 0 && (
+            <SettingsRow label={localized('Default for new messages')}>
+              <TextSelect
+                aria-label={localized('Default for new messages')}
+                value={account.defaultAlias || 'None'}
+                onChange={this._onDefaultAliasSelected}
+              >
+                <option value="None">{`${name} <${emailAddress}>`}</option>
+                {aliases.map((alias, idx) => (
+                  <option key={`alias-${idx}`} value={alias}>
+                    {alias}
+                  </option>
+                ))}
+              </TextSelect>
+            </SettingsRow>
           )}
-        </div>
-        <h6>{localized('Local Data')}</h6>
-        <div className="btn" onClick={this._onResetCache}>
-          {localized('Rebuild Cache...')}
-        </div>
+        </SettingsGroup>
+        <SettingsGroup heading={localized('Automatic CC / BCC')}>
+          <SettingsRow label={localized('When composing, automatically')}>
+            <TextSelect
+              aria-label={localized('Automatically CC or BCC recipients')}
+              value={autoaddress.type}
+              onChange={(e) =>
+                this._onAccountAutoaddressUpdated({ type: e.target.value as 'cc' | 'bcc' })
+              }
+            >
+              <option value="cc">{localized('Cc')}</option>
+              <option value="bcc">{localized('Bcc')}</option>
+            </TextSelect>
+          </SettingsRow>
+          <SettingsRow>
+            <TextField
+              aria-label={localized('Comma-separated email addresses to automatically CC or BCC')}
+              value={autoaddress.value}
+              placeholder={localized('Comma-separated email addresses')}
+              onSave={(value) => this._onAccountAutoaddressUpdated({ value })}
+              saveOnUnmount
+            />
+          </SettingsRow>
+        </SettingsGroup>
+        <SettingsGroup heading={localized('Account Settings')}>
+          <SettingsRow label={localized('Contacts')}>
+            <button
+              className="btn"
+              aria-label={localized('Manage Contacts')}
+              onClick={this._onManageContacts}
+            >
+              {localized('Manage')}
+            </button>
+          </SettingsRow>
+          <SettingsRow label={localized('Connection')}>
+            {provider === 'gmail' ? (
+              <button className="btn" onClick={this._onReconnect}>
+                {localized('Re-authenticate...')}
+              </button>
+            ) : (
+              <button
+                className="btn"
+                aria-label={localized('Update Connection Settings...')}
+                onClick={this._onReconnect}
+              >
+                {localized('Update Settings...')}
+              </button>
+            )}
+          </SettingsRow>
+          {provider === 'office365' && (
+            <SettingsRow label={localized('Shared Mailboxes')}>
+              <button
+                className="btn"
+                aria-label={localized('Add Shared Mailbox...')}
+                onClick={this._onAddSharedMailbox}
+              >
+                {localized('Add...')}
+              </button>
+            </SettingsRow>
+          )}
+        </SettingsGroup>
+        <SettingsGroup heading={localized('Local Data')}>
+          <SettingsRow label={localized('Cache')}>
+            <button
+              className="btn"
+              aria-label={localized('Rebuild Cache...')}
+              onClick={this._onResetCache}
+            >
+              {localized('Rebuild...')}
+            </button>
+          </SettingsRow>
+        </SettingsGroup>
       </div>
     );
   }
@@ -469,16 +488,12 @@ const PreferencesAccountPage = ({
   isOffline: boolean;
 }) =>
   account ? (
-    <div className="container-accounts">
-      <div className="accounts-content">
-        <PreferencesAccount
-          key={account.id}
-          account={account}
-          isOffline={isOffline}
-          onAccountUpdated={onAccountUpdated}
-        />
-      </div>
-    </div>
+    <PreferencesAccount
+      key={account.id}
+      account={account}
+      isOffline={isOffline}
+      onAccountUpdated={onAccountUpdated}
+    />
   ) : null;
 PreferencesAccountPage.displayName = 'PreferencesAccountPage';
 

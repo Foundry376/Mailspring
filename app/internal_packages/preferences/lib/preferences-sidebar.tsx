@@ -1,6 +1,6 @@
 import React from 'react';
 import { ipcRenderer } from 'electron';
-import { ListensToFluxStore, OutlineView, RetinaImg, SVGIcons } from 'mailspring-component-kit';
+import { ListensToFluxStore, OutlineView, SVGIcons } from 'mailspring-component-kit';
 import {
   Account,
   AccountStore,
@@ -11,6 +11,7 @@ import {
   PreferencesUIStoreTab,
   localized,
 } from 'mailspring-exports';
+import { AccountIcon } from './account-icon';
 import { accountStatus } from './account-status';
 
 const ICONS_BY_TAB_ID = {
@@ -37,15 +38,6 @@ interface PreferencesSidebarProps {
     tabId: string;
   };
 }
-
-const AccountIcon = ({ provider }: { provider: string }) => (
-  <RetinaImg
-    name={`ic-settings-account-${provider}.png`}
-    fallback="ic-settings-account-imap.png"
-    mode={RetinaImg.Mode.ContentPreserve}
-    style={{ width: 16, height: 16 }}
-  />
-);
 
 const PreferencesSectionList = ({
   tabs,
@@ -74,7 +66,7 @@ const PreferencesSectionList = ({
       items={accounts.map((account) => ({
         id: account.id,
         name: account.label,
-        icon: <AccountIcon provider={account.provider} />,
+        icon: <AccountIcon provider={account.provider} size={16} />,
         status: accountStatus(account, offlineAccountIds.includes(account.id)),
         children: [],
         selected: selection.tabId === 'Account' && selection.accountId === account.id,

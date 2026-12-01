@@ -52,6 +52,23 @@ describe('TextField', function textField() {
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  it('shows the typed text while it saves, unless onSave returns other text', () => {
+    const asTyped = renderField();
+    asTyped.type('Home');
+    fireEvent.blur(asTyped.input);
+    expect(asTyped.input.value).toBe('Home');
+
+    const onSave = jasmine.createSpy('onSave').andReturn('');
+    const changed = renderField({ onSave });
+    changed.type('Home');
+    fireEvent.blur(changed.input);
+    expect(changed.input.value).toBe('');
+
+    changed.type('Home');
+    fireEvent.blur(changed.input);
+    expect(onSave.calls.length).toBe(2);
+  });
+
   [true, false].forEach((inFocusableParent) => {
     const where = inFocusableParent ? 'inside' : 'outside';
 

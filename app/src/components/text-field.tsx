@@ -4,7 +4,8 @@ import React from 'react';
 interface TextFieldProps {
   value: string;
   placeholder: string;
-  onSave: (value: string) => void;
+  /** May return the text to show, if it isn't saved as typed. */
+  onSave: (value: string) => string | void;
   className?: string;
   'aria-label'?: string;
   /** A textarea that grows with its text, where Enter starts a new line. */
@@ -99,7 +100,8 @@ export class TextField extends React.Component<TextFieldProps, TextFieldState> {
       return;
     }
     this.setState({ draft: null, saved: draft });
-    this.props.onSave(draft);
+    const saved = this.props.onSave(draft);
+    if (typeof saved === 'string') this.setState({ saved });
   };
 
   _hasUnsavedDraft() {
