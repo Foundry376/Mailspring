@@ -11,6 +11,7 @@ describe('PreferencesAccount', function preferencesAccount() {
       id: 1,
       name: 'someone',
       emailAddress: 'someone@nylas.com',
+      settings: {},
       aliases: [],
       defaultAlias: null,
     } as any);

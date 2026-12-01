@@ -26,6 +26,7 @@ import { AccountColorPicker } from '../account-color-picker';
 import { AccountIcon } from '../account-icon';
 import { accountStatus } from '../account-status';
 import { confirm } from './confirm';
+import { FolderMappingSection } from './folder-mapping-section';
 
 interface PreferencesAccountProps {
   account: Account;
@@ -462,6 +463,7 @@ export class PreferencesAccount extends Component<
             />
           </SettingsRow>
         </SettingsGroup>
+        <FolderMappingSection account={account} />
         <SettingsGroup heading={localized('Account Settings')}>
           <SettingsRow label={localized('Contacts')}>
             <button

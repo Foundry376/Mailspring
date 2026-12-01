@@ -31,7 +31,7 @@ export class DestroyCategoryTask extends Task {
     let message: string;
     if (key === 'folder-has-role-children') {
       message = localized(
-        'Nothing was deleted, because a folder inside %@ is one Mailspring uses for your mail, such as Sent, Trash or Snoozed. Move it out of %@ or choose a different folder in Preferences > Folders, then try again.',
+        'Nothing was deleted, because a folder inside %@ is one Mailspring uses for your mail, such as Sent, Trash or Snoozed. Move it out of %@ or choose a different folder in Preferences > Accounts, then try again.',
         name,
         name
       );
