@@ -489,7 +489,7 @@ export class ViewHost extends React.Component<ViewHostProps, ViewHostState> {
             <div className="view-host-consent-box">{body}</div>
             {consent.declined && (
               <div className="view-host-cover-detail">
-                {localized('AI is off. The View stays closed until you turn it on.')}
+                {localized('The View stays closed until AI is on and ready.')}
               </div>
             )}
             <div className="view-host-cover-actions">{actions}</div>

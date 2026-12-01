@@ -20,7 +20,7 @@ export { ViewRevision, Diagnostic, ViewDiagnostics, revisionOf };
  */
 function consentMessage(consent: Exclude<ConsentOutcome, 'approved'>, usesAI: boolean) {
   if (consent === 'ai-declined') {
-    return 'The user kept AI turned off. A View that declares "ai" never runs without it. Build a version that works without AI: remove "ai" from the manifest\'s permissions and don\'t call ai.extract, ai.summarize or ai.generate.';
+    return 'The user kept AI turned off, or stopped waiting for its model. A View that declares "ai" never runs without it. Build a version that works without AI: remove "ai" from the manifest\'s permissions and don\'t call ai.extract, ai.summarize or ai.generate.';
   }
   if (consent === 'declined') {
     return usesAI

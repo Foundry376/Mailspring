@@ -65,7 +65,7 @@ export interface EnableAIPromptParts {
 interface EnableAIPromptProps {
   /** Why this place asks, e.g. "“Rides” uses AI and doesn’t work without it." */
   reason: React.ReactNode;
-  /** The user declined: Not Now, or Keep AI Off when `required`. */
+  /** The user declined: Not Now, or Keep AI Off when `required` and AI is off. */
   onNotNow: () => void;
   /** AI is ready. */
   onReady?: () => void;
@@ -119,7 +119,13 @@ export function EnableAIPrompt({
           {status && <LocalModelSettings status={status} intro={null} />}
         </div>
       ),
-      actions: null,
+      // The model may be stuck (a cancelled download, a full disk), so the user can always
+      // decline, and an authoring agent waiting on the answer hears it.
+      actions: (
+        <button className="btn" onClick={onNotNow}>
+          {localized('Not Now')}
+        </button>
+      ),
       footer: null,
     });
   }
