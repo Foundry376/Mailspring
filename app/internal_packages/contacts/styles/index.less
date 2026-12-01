@@ -113,7 +113,7 @@
       svg {
         width: 18px;
         height: 18px;
-        fill: currentColor;
+        stroke-width: 1.5;
       }
     }
     &:hover .contact-quick-action-icon {
@@ -153,7 +153,7 @@
     margin-bottom: 16px;
     padding: 16px 20px 12px;
     border-radius: 12px;
-    background: @background-secondary;
+    .outlined-box();
 
     h2 {
       margin: 0 0 8px;
@@ -176,7 +176,7 @@
       svg {
         width: 16px;
         height: 16px;
-        fill: currentColor;
+        stroke-width: 1.5;
       }
     }
     .contact-detail-row-value {
@@ -230,7 +230,7 @@
     svg {
       width: 18px;
       height: 18px;
-      fill: currentColor;
+      stroke-width: 1.5;
     }
   }
   .contact-edit-section-content {
@@ -403,16 +403,6 @@
   padding: 10px 16px;
   border-top: 1px solid @border-color-divider;
 }
-
-.btn-new-contact {
-  svg {
-    width: 15px;
-    height: 15px;
-    fill: currentColor;
-    vertical-align: text-bottom;
-  }
-}
-
 
 .contacts-empty-state {
   flex: 1;

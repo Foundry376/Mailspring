@@ -260,17 +260,22 @@
           padding-right: 0;
         }
 
-        img.content-mask {
-          display: none;
+        svg {
+          color: @btn-icon-color;
+          vertical-align: middle;
         }
-        img.signature-button {
-          display: inline-block;
+        img.content-mask {
           background-color: @btn-icon-color;
+          // Replaces ButtonDropdown's inline 12px. The image is zoomed to half, so this is 4px.
+          margin: 0 0 0 8px !important;
         }
 
         .button-dropdown {
           &.open {
-            img.signature-button {
+            svg {
+              color: @component-active-color;
+            }
+            img.content-mask {
               background-color: @component-active-color;
             }
           }

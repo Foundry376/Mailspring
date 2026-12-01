@@ -98,7 +98,8 @@ body.is-blurred {
       background: none;
       box-shadow: 0 0.5px 0 @btn-border-color, 0 -0.5px 0 @btn-border-color,
         0.5px 0 0 @btn-border-color, -0.5px 0 0 @btn-border-color;
-      img {
+      img,
+      &.item-compose svg {
         opacity: 0.5;
       }
     }
@@ -150,6 +151,13 @@ body.is-blurred {
 
   .item-compose {
     order: 101;
+    svg {
+      color: fade(@text-color-heading, 80%);
+      vertical-align: middle;
+    }
+    &:active svg {
+      color: fade(@text-color-heading, 90%);
+    }
   }
 
   // Items carry the gap on their left, so a column ends flush and the next column's first item
