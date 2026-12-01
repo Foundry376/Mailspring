@@ -99,7 +99,7 @@ export const ContactDetailRead = ({
           {emails.length > 0 && (
             <QuickAction
               href={`mailto:${emails[0].value}`}
-              icon={<SVGIcons.Envelope />}
+              icon={<SVGIcons.EnvelopeOutline />}
               label={localized('Email')}
             />
           )}
@@ -150,7 +150,7 @@ export const ContactDetailRead = ({
         <section className="contact-card">
           <h2>{localized('Contact Details')}</h2>
           {emails.map((item, idx) => (
-            <DetailRow key={`e${idx}`} icon={<SVGIcons.Envelope />} type={item.type}>
+            <DetailRow key={`e${idx}`} icon={<SVGIcons.EnvelopeOutline />} type={item.type}>
               <a href={`mailto:${item.value}`} title={localized('Send email...')}>
                 {item.value}
               </a>
@@ -164,7 +164,7 @@ export const ContactDetailRead = ({
             </DetailRow>
           ))}
           {addresses.map((item, idx) => (
-            <DetailRow key={`a${idx}`} icon={<SVGIcons.Map />} type={item.type}>
+            <DetailRow key={`a${idx}`} icon={<SVGIcons.MapPin />} type={item.type}>
               <a
                 className="address"
                 href={`https://maps.google.com/?q=${encodeURIComponent(item.formattedValue)}`}
@@ -174,12 +174,12 @@ export const ContactDetailRead = ({
             </DetailRow>
           ))}
           {birthdays.map((text, idx) => (
-            <DetailRow key={`b${idx}`} icon={<SVGIcons.Crown />} type={localized('Birthday')}>
+            <DetailRow key={`b${idx}`} icon={<SVGIcons.Cake />} type={localized('Birthday')}>
               {text}
             </DetailRow>
           ))}
           {relations.map((item, idx) => (
-            <DetailRow key={`r${idx}`} icon={<SVGIcons.PeopleFilled />} type={item.type}>
+            <DetailRow key={`r${idx}`} icon={<SVGIcons.People />} type={item.type}>
               {item.person}
             </DetailRow>
           ))}

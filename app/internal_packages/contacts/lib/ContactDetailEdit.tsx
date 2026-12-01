@@ -133,7 +133,7 @@ export class ContactDetailEdit extends React.Component<{
           </div>
         </div>
 
-        <EditSection icon={<SVGIcons.PersonFilled />}>
+        <EditSection icon={<SVGIcons.PersonRound />}>
           <ContactTextField
             label={localized('First Name')}
             value={data.name.givenName}
@@ -161,7 +161,7 @@ export class ContactDetailEdit extends React.Component<{
           </ListEditor>
         </EditSection>
 
-        <EditSection icon={<SVGIcons.Briefcase />}>
+        <EditSection icon={<SVGIcons.BriefcaseOutline />}>
           <ContactTextField
             label={localized('Company')}
             value={data.company}
@@ -174,7 +174,7 @@ export class ContactDetailEdit extends React.Component<{
           />
         </EditSection>
 
-        <EditSection icon={<SVGIcons.Envelope />}>
+        <EditSection icon={<SVGIcons.EnvelopeOutline />}>
           <ListEditor<ContactBase['emailAddresses'][0]>
             items={data.emailAddresses || []}
             itemTemplate={{
@@ -234,7 +234,7 @@ export class ContactDetailEdit extends React.Component<{
           </ListEditor>
         </EditSection>
 
-        <EditSection icon={<SVGIcons.Map />}>
+        <EditSection icon={<SVGIcons.MapPin />}>
           <ListEditor<ContactBase['addresses'][0]>
             items={data.addresses || []}
             itemTemplate={{
@@ -301,7 +301,7 @@ export class ContactDetailEdit extends React.Component<{
           </ListEditor>
         </EditSection>
 
-        <EditSection icon={<SVGIcons.Crown />}>
+        <EditSection icon={<SVGIcons.Cake />}>
           <ListEditor<ContactBase['birthdays'][0]>
             items={data.birthdays || []}
             itemTemplate={{ date: { year: null, month: null, day: null } }}
@@ -316,7 +316,7 @@ export class ContactDetailEdit extends React.Component<{
         </EditSection>
 
         {data.relations !== undefined && (
-          <EditSection icon={<SVGIcons.PeopleFilled />}>
+          <EditSection icon={<SVGIcons.People />}>
             <ListEditor<ContactBase['relations'][0]>
               items={data.relations || []}
               itemTemplate={{
