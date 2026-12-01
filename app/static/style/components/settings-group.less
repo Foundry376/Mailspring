@@ -1,4 +1,5 @@
 @import 'ui-variables';
+@import 'ui-mixins';
 
 // One class each, so a theme's own rules win.
 .settings-group-heading {
@@ -15,9 +16,8 @@
 }
 
 .settings-group {
-  border: 1px solid fadeout(@text-color, 93%);
+  .outlined-box();
   border-radius: @border-radius-large;
-  background: fadeout(@text-color, 98%);
 }
 
 .settings-group + .settings-group,
