@@ -143,9 +143,6 @@ function extractFromStructured(schema: Schema, items: object[]): { [field: strin
   return null;
 }
 
-// Twelve fields' descriptions must fit beside an ai.generate prompt's instructions and input.
-const MAX_DESCRIPTION_CHARS = 200;
-
 export function validateSchema(schema: any): Schema {
   if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
     throw new Error('schema must be an object of field types');
@@ -161,12 +158,6 @@ export function validateSchema(schema: any): Schema {
     }
     if (t === 'enum' && !Array.isArray(schema[field].values)) {
       throw new Error(`enum field "${field}" needs a values array`);
-    }
-    const desc = schema[field] && schema[field].description;
-    if (typeof desc === 'string' && desc.length > MAX_DESCRIPTION_CHARS) {
-      throw new Error(
-        `schema field "${field}" has a description over ${MAX_DESCRIPTION_CHARS} characters`
-      );
     }
   }
   return schema;

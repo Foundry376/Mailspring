@@ -27,6 +27,7 @@ function setup(
     free?: number | null;
     override?: string;
     system?: SystemModel;
+    freeFn?: () => number;
   } = {}
 ) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'local-model-'));
@@ -65,7 +66,7 @@ function setup(
     isActive: () => config.enabled && config.backend === 'local',
     getProvider: () => config.provider,
     getOverridePath: () => opts.override,
-    freeBytes: () => (opts.free === undefined ? 50e9 : opts.free),
+    freeBytes: opts.freeFn || (() => (opts.free === undefined ? 50e9 : opts.free)),
     download: download as any,
     detectSystem: () => system,
     onChange: (s) => changes.push(s),
@@ -191,6 +192,17 @@ describe('LocalModelController', () => {
     expect(download.callCount).toBe(0);
     expect(controller.state().kind).toBe('insufficient-disk');
     controller.start({ force: true });
+    expect(download.callCount).toBe(1);
+  });
+
+  it('tries a download low disk space blocked again after AI is turned off and on', () => {
+    const disk = { free: MIN_FREE_BYTES_FOR_AUTO_DOWNLOAD - 1 };
+    const { controller, download, change } = setup({ enabled: false, freeFn: () => disk.free });
+    change({ enabled: true });
+    expect(controller.state().kind).toBe('insufficient-disk');
+    change({ enabled: false });
+    disk.free = 50e9;
+    change({ enabled: true });
     expect(download.callCount).toBe(1);
   });
 

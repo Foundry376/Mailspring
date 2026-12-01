@@ -272,10 +272,12 @@ export class LocalModelController {
    */
   reconcile({ startDownload }: { startDownload: boolean }) {
     this.awaitingSystemCheck = null;
+    // Off, or on another model, clears a download that failed or lacked disk space too, so
+    // turning AI back on tries again.
     if (!this.d.isEnabled()) {
-      if (this.abort || this.bytesOnDisk() > 0) this.removeFiles();
+      this.removeFiles();
     } else if (!this.d.isActive() || this.usesSystemModel()) {
-      if (this.abort) this.cancel();
+      this.cancel();
     } else {
       this.ensureDownloaded(startDownload);
     }

@@ -41,8 +41,13 @@ export function fieldType(t: FieldType): string {
   return typeof t === 'string' ? t : t.type;
 }
 
+// Twelve fields' descriptions must fit beside an ai.generate prompt's instructions and input,
+// so longer ones are cut rather than refused.
+const MAX_DESCRIPTION_CHARS = 200;
+
 export function description(t: FieldType): string | undefined {
-  return typeof t === 'string' ? undefined : (t as any).description;
+  const desc = typeof t === 'string' ? undefined : (t as any).description;
+  return typeof desc === 'string' ? desc.slice(0, MAX_DESCRIPTION_CHARS) : desc;
 }
 
 /** What the model should write for a field, so dates and numbers come back as values. */
