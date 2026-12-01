@@ -170,25 +170,60 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
   });
 
   describe('account color', () => {
-    it('saves the picked color once, when the picker loses focus', () => {
+    const choose = (name: string) => fireEvent.click(field(name));
+    const pick = (color: string) => fireEvent.change(field('Custom'), { target: { value: color } });
+    const chosen = () =>
+      view
+        .getAllByRole('radio')
+        .filter((radio) => (radio as HTMLInputElement).checked)
+        .map((radio) => radio.title);
+
+    it('saves a preset right away, and None clears it', () => {
       open('a');
-      const color = field('Account Color');
-      fireEvent.change(color, { target: { value: '#111111' } });
-      fireEvent.change(color, { target: { value: '#222222' } });
+      expect(chosen()).toEqual(['None']);
+
+      choose('Red');
+      expect(chosen()).toEqual(['Red']);
+      choose('None');
+      expect(chosen()).toEqual(['None']);
+
+      expect(saves()).toEqual([
+        ['a', { color: '#dc3e42' }],
+        ['a', { color: '' }],
+      ]);
+    });
+
+    it('saves a custom color once, when the picker loses focus', () => {
+      open('a');
+      pick('#111111');
+      pick('#222222');
       expect(saves()).toEqual([]);
 
-      fireEvent.blur(color);
-      fireEvent.blur(color);
+      fireEvent.blur(field('Custom'));
+      fireEvent.blur(field('Custom'));
       expect(saves()).toEqual([['a', { color: '#222222' }]]);
     });
 
-    it('resets the color, even one just picked', () => {
+    it('clears a saved custom color', () => {
       openWith({ color: '#111111' });
-      fireEvent.change(field('Account Color'), { target: { value: '#222222' } });
-      fireEvent.click(view.getByText('Reset Account Color'));
+      expect(chosen()).toEqual([]);
+
+      choose('None');
+      expect(saves()).toEqual([['a', { color: '' }]]);
+    });
+
+    it("doesn't start on black with no color set, where picking black would change nothing", () => {
+      open('a');
+      expect(field('Custom').value).toEqual('#419bf9');
+    });
+
+    it('drops a color still being picked when another is chosen', () => {
+      openWith({ color: '#111111' });
+      pick('#222222');
+      choose('Red');
       view.unmount();
 
-      expect(saves()).toEqual([['a', { color: '' }]]);
+      expect(saves()).toEqual([['a', { color: '#dc3e42' }]]);
     });
   });
 
@@ -263,7 +298,7 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
 
     expectSavedOnClose('Account Label', 'Work', { label: 'Work' });
     expectSavedOnClose('Sender Name', 'Someone Else', { name: 'Someone Else' });
-    expectSavedOnClose('Account Color', '#222222', { color: '#222222' });
+    expectSavedOnClose('Custom', '#222222', { color: '#222222' });
     expectSavedOnClose('Aliases', BEA, { aliases: [BEA], defaultAlias: undefined });
     expectSavedOnClose('Add alias', BEA, { aliases: [ADA, BEA] });
     expectSavedOnClose(CC_FIELD, 'team@example.com', {

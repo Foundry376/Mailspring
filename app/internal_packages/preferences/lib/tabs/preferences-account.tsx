@@ -22,6 +22,7 @@ import {
   OnlineStatusStore,
 } from 'mailspring-exports';
 import { developerToolsAvailable } from '../../../../src/developer-tools';
+import { AccountColorPicker } from '../account-color-picker';
 import { AccountIcon } from '../account-icon';
 import { accountStatus } from '../account-status';
 import { confirm } from './confirm';
@@ -33,8 +34,6 @@ interface PreferencesAccountProps {
 }
 
 interface PreferencesAccountState {
-  /** The color being picked, which changes as the pointer moves; null when not picking. */
-  color: string | null;
   isResettingCache: boolean;
 }
 
@@ -42,10 +41,7 @@ export class PreferencesAccount extends Component<
   PreferencesAccountProps,
   PreferencesAccountState
 > {
-  state: PreferencesAccountState = {
-    color: null,
-    isResettingCache: this._isResettingCache(),
-  };
+  state: PreferencesAccountState = { isResettingCache: this._isResettingCache() };
 
   _unlisten: () => void;
 
@@ -55,7 +51,6 @@ export class PreferencesAccount extends Component<
 
   componentWillUnmount() {
     this._unlisten();
-    this._saveColor();
   }
 
   // Helpers
@@ -88,13 +83,6 @@ export class PreferencesAccount extends Component<
   _saveChanges = (updates: Partial<Account>) => {
     this.props.onAccountUpdated(this.props.account, updates);
   };
-
-  _saveColor() {
-    const { color } = this.state;
-    if (color !== null) {
-      this._saveChanges({ color });
-    }
-  }
 
   _isResettingCache() {
     return AppEnv.mailsyncBridge.isResettingCache(this.props.account.id);
@@ -235,17 +223,7 @@ export class PreferencesAccount extends Component<
     // - internal_packages/preferecnes/lib/preferences-account-list.tsx
     // - internal/packages/thread-list/lib/thread-lib-participants.tsx
     // - src/components/outline-view.tsx
-    this.setState({ color });
-  };
-
-  _onColorBlur = () => {
-    this._saveColor();
-    this.setState({ color: null });
-  };
-
-  _onResetColor = () => {
-    this.setState({ color: null });
-    this._saveChanges({ color: '' });
+    this._saveChanges({ color });
   };
 
   _onContactSupport = () => {
@@ -425,18 +403,7 @@ export class PreferencesAccount extends Component<
             />
           </SettingsRow>
           <SettingsRow label={localized('Account Color')}>
-            <div className="settings-row-controls">
-              <button className="btn" onClick={this._onResetColor}>
-                {localized('Reset Account Color')}
-              </button>
-              <input
-                type="color"
-                aria-label={localized('Account Color')}
-                value={this.state.color ?? account.color}
-                onChange={(e) => this._onSetColor(e.target.value)}
-                onBlur={this._onColorBlur}
-              />
-            </div>
+            <AccountColorPicker color={account.color} onSave={this._onSetColor} />
           </SettingsRow>
         </SettingsGroup>
         <SettingsGroup
