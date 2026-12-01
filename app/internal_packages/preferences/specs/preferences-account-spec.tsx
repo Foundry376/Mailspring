@@ -57,6 +57,7 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
   let accounts: Account[];
   let view: RenderResult;
   let askUser: jasmine.Spy;
+  let answer: string;
   let resettingIds: string[];
 
   const makeAccount = (id: string, overrides: Partial<Account> = {}) =>
@@ -74,7 +75,10 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
   beforeEach(() => {
     view = null;
     resettingIds = [];
-    askUser = spyOn(require('@electron/remote').dialog, 'showMessageBoxSync').andReturn(0);
+    answer = 'Cancel';
+    askUser = spyOn(require('@electron/remote').dialog, 'showMessageBoxSync').andCallFake(
+      (_win, { buttons }) => buttons.indexOf(answer)
+    );
     spyOn(Actions, 'removeAccount');
     spyOn(Actions, 'switchPreferencesTab');
     spyOn(AppEnv.mailsyncBridge, 'isResettingCache').andCallFake((id: string) =>
@@ -105,6 +109,10 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
     if (view) view.rerender(page);
     else view = render(page);
   };
+  const reloadAccounts = () =>
+    act(() => {
+      AccountStore.trigger();
+    });
   const openWith = (overrides: Partial<Account>) => {
     accounts[0] = makeAccount('a', overrides);
     open('a');
@@ -174,7 +182,7 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
       name: 'Renamed',
       syncState: Account.SYNC_STATE_AUTH_FAILED,
     });
-    open('a');
+    reloadAccounts();
 
     expect(field('Account Label').value).toEqual('Work');
     expect(field('Sender Name').value).toEqual('Renamed');
@@ -278,12 +286,12 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
     });
 
     it('removes only the chosen alias, and the default with it', () => {
-      openWith({ aliases: [ADA, BEA, CAL], defaultAlias: BEA });
-      fireEvent.click(view.getByTitle(`Remove ${CAL}`));
+      openWith({ aliases: [ADA, BEA, CAL], defaultAlias: CAL });
       fireEvent.click(view.getByTitle(`Remove ${BEA}`));
+      fireEvent.click(view.getByTitle(`Remove ${CAL}`));
 
       expect(saves()).toEqual([
-        ['a', { aliases: [ADA, BEA], defaultAlias: BEA }],
+        ['a', { aliases: [ADA, CAL], defaultAlias: CAL }],
         ['a', { aliases: [ADA], defaultAlias: null }],
       ]);
     });
@@ -330,6 +338,7 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
 
     it('saves nothing when nothing was edited', () => {
       open('a');
+      fireEvent.focus(field('Add alias'));
       open('b');
       view.unmount();
 
@@ -364,7 +373,7 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
       { removed: 'c', opened: 'b' },
     ].forEach(({ removed, opened }) => {
       it(`removes account ${removed}, then opens account ${opened}`, () => {
-        askUser.andReturn(1);
+        answer = 'Remove';
         remove(removed);
         expect((Actions.removeAccount as any).calls.map(({ args }) => args)).toEqual([[removed]]);
         expect((Actions.switchPreferencesTab as any).calls.map(({ args }) => args)).toEqual([
@@ -377,7 +386,7 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
 
     it('removes the only account, and says Mailspring will restart', () => {
       accounts = [makeAccount('a')];
-      askUser.andReturn(1);
+      answer = 'Remove';
       remove('a');
       expect(Actions.removeAccount).toHaveBeenCalledWith('a');
       expect(Actions.switchPreferencesTab).not.toHaveBeenCalled();
@@ -404,7 +413,7 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
     });
 
     it('is disabled until the rebuild ends, even if it fails', () => {
-      askUser.andReturn(1);
+      answer = 'Rebuild';
       open('a');
       rebuild();
       expect(AppEnv.mailsyncBridge.resetCacheForAccount).toHaveBeenCalledWith(accounts[0]);
@@ -417,7 +426,7 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
     });
 
     it("stays disabled when another account's sync process exits", () => {
-      askUser.andReturn(1);
+      answer = 'Rebuild';
       open('a');
       rebuild();
       act(() => Actions.mailsyncProcessExited({}));
@@ -425,7 +434,7 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
     });
 
     it('is disabled only for its own account, and still is when its page opens again', () => {
-      askUser.andReturn(1);
+      answer = 'Rebuild';
       open('a');
       rebuild();
       open('b');
@@ -457,7 +466,7 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
     open('a');
     // As AccountStore does: on the same instance.
     accounts[0].syncState = Account.SYNC_STATE_AUTH_FAILED;
-    open('a');
+    reloadAccounts();
 
     expect(view.queryByText('Cannot authenticate')).not.toBe(null);
   });
@@ -465,7 +474,7 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
   it('shows nothing once its account is removed', () => {
     open('a');
     accounts = [];
-    open('a');
+    reloadAccounts();
 
     expect(view.container.innerHTML).toEqual('');
   });

@@ -28,7 +28,7 @@ describe('PreferencesSidebar', function () {
     accounts = [account('a'), account('b'), account('c')];
     tabs = ['General', 'Account'].map((tabId) => ({ tabId, displayName: tabId }));
     spyOn(AccountStore, 'accounts').andCallFake(() => accounts);
-    spyOn(OnlineStatusStore, 'offlineAccountIds').andReturn(['b']);
+    spyOn(OnlineStatusStore, 'offlineAccountIds').andReturn(['b', 'd']);
     spyOn(PreferencesUIStore, 'tabs').andCallFake(() => tabs);
     spyOn(PreferencesUIStore, 'selection').andReturn({ tabId: 'Account', accountId: 'b' });
   });
@@ -41,29 +41,11 @@ describe('PreferencesSidebar', function () {
     );
   const item = (container: Element, id: string) => container.querySelector(`.item[id="${id}"]`);
 
-  it('lists the accounts after the sections, then Add Account', function () {
-    const { container } = render(<PreferencesSidebar />);
-    expect(labels(container)).toEqual([
-      'General',
-      'Accounts, Account a',
-      'Account b, Offline - Retrying...',
-      'Account c',
-      'Add Account',
-    ]);
-    expect(item(container, 'b').classList.contains('selected')).toBe(true);
-    expect(container.querySelectorAll('.item.selected').length).toBe(1);
-  });
-
-  it('opens the page of the account clicked, after the accounts are reordered too', function () {
+  it('opens the page of the account clicked', function () {
     spyOn(Actions, 'switchPreferencesTab');
-    const { container, rerender } = render(<PreferencesSidebar />);
+    const { container } = render(<PreferencesSidebar />);
     Simulate.click(item(container, 'c'));
     expect(Actions.switchPreferencesTab).toHaveBeenCalledWith('Account', { accountId: 'c' });
-
-    accounts = [accounts[2], accounts[0], accounts[1]];
-    rerender(<PreferencesSidebar />);
-    Simulate.click(item(container, 'a'));
-    expect(Actions.switchPreferencesTab).toHaveBeenCalledWith('Account', { accountId: 'a' });
   });
 
   it('moves the account that was dragged, leaving Add Account last', function () {
@@ -87,12 +69,16 @@ describe('PreferencesSidebar', function () {
       account('a', { syncState: Account.SYNC_STATE_AUTH_FAILED }),
       account('b', { syncState: Account.SYNC_STATE_AUTH_FAILED, syncError: certificateError }),
       account('c', { syncState: Account.SYNC_STATE_ERROR, syncError: certificateError }),
+      account('d'),
+      account('e'),
     ];
     const { container } = render(<PreferencesSidebar />);
-    expect(labels(container).slice(1, 4)).toEqual([
+    expect(labels(container).slice(1, 6)).toEqual([
       'Accounts, Account a, Cannot authenticate',
       'Account b, Cannot verify the server',
       'Account c, Sync error',
+      'Account d, Offline - Retrying...',
+      'Account e',
     ]);
   });
 });

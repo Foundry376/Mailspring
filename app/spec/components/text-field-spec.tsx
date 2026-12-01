@@ -11,11 +11,13 @@ describe('TextField', function textField() {
     { inFocusableParent = true } = {}
   ) => {
     const onSave = jasmine.createSpy('onSave');
-    const { container, unmount } = render(
+    const field = (value = 'Work') => (
       <div tabIndex={inFocusableParent ? -1 : undefined}>
-        <TextField value="Work" placeholder="" onSave={onSave} {...props} />
+        <TextField value={value} placeholder="" onSave={onSave} {...props} />
       </div>
     );
+    const { container, rerender, unmount } = render(field());
+    const changeValue = (value: string) => rerender(field(value));
     const input = container.querySelector('input');
     const parent = input.parentElement;
     // Chromium sends no focus or blur events while the spec window is in the background.
@@ -25,7 +27,7 @@ describe('TextField', function textField() {
       fireEvent.focus(input);
       fireEvent.change(input, { target: { value } });
     };
-    return { input, parent, onSave, type, unmount };
+    return { input, parent, onSave, type, changeValue, unmount };
   };
 
   it('saves on blur', () => {
@@ -67,6 +69,18 @@ describe('TextField', function textField() {
     changed.type('Home');
     fireEvent.blur(changed.input);
     expect(onSave.calls.length).toBe(2);
+  });
+
+  it('compares edits with the text just saved, shown until the value changes', () => {
+    const { input, onSave, type, changeValue } = renderField();
+    ['Home', 'Work'].forEach((text) => {
+      type(text);
+      fireEvent.blur(input);
+    });
+    expect((onSave as any).calls.map(({ args }) => args)).toEqual([['Home'], ['Work']]);
+
+    changeValue('School');
+    expect(input.value).toBe('School');
   });
 
   [true, false].forEach((inFocusableParent) => {
