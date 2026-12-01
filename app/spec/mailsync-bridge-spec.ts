@@ -80,6 +80,42 @@ describe('MailsyncBridge account clients', function () {
     await resetting;
     expect(bridge.clients()['acct-1']).not.toBe(resetClient);
   });
+
+  describe('isResettingCache', function () {
+    let endReset: (error?: Error) => void;
+
+    beforeEach(function () {
+      spyOn(AppEnv, 'showErrorDialog');
+      spyOn(IdentityStore, 'identity').andReturn(null);
+      spyOn(MailsyncProcess.prototype, 'resetCache').andCallFake(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            endReset = (error) => (error ? reject(error) : resolve());
+          })
+      );
+    });
+
+    [undefined, new Error('reset failed')].forEach((error) => {
+      const ending = error ? 'fails' : 'finishes';
+
+      it(`is true at once, and false by the time listeners hear the reset ${ending}`, async function () {
+        const heard: boolean[] = [];
+        const unlisten = Actions.mailsyncProcessExited.listen(() =>
+          heard.push(bridge.isResettingCache('acct-1'))
+        );
+        const resetting = bridge.resetCacheForAccount(accounts[0]);
+        expect(bridge.isResettingCache('acct-1')).toBe(true);
+        expect(bridge.isResettingCache('acct-2')).toBe(false);
+        await new Promise((resolve) => process.nextTick(resolve));
+        expect(bridge.isResettingCache('acct-1')).toBe(true);
+
+        endReset(error);
+        await resetting;
+        unlisten();
+        expect(heard).toEqual([false]);
+      });
+    });
+  });
 });
 
 describe('MailsyncBridge', function () {

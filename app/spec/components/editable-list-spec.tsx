@@ -20,6 +20,40 @@ const makeList = (items = [], props: any = {}) => {
 };
 
 describe('EditableList', function editableList() {
+  describe('dragging', () => {
+    const drag = (from: number, clientY: number) => {
+      const onReorderItem = jasmine.createSpy('onReorderItem');
+      const list = makeList(['1', '2', '3'], { onReorderItem });
+      const wrapper = findRenderedDOMComponentWithClass(list, 'items-wrapper');
+      const rows = scryRenderedDOMComponentsWithClass(list, 'list-item');
+      rows.forEach((row, idx) => {
+        (row as any).getBoundingClientRect = () => ({ top: idx * 20, height: 20 });
+      });
+      const data = {};
+      const dataTransfer = {
+        setData: (type: string, value: string) => (data[type] = value),
+        getData: (type: string) => data[type],
+        get types() {
+          return Object.keys(data);
+        },
+      };
+      Simulate.dragStart(rows[from], { dataTransfer } as any);
+      Simulate.dragOver(wrapper, { clientY, dataTransfer } as any);
+      Simulate.drop(wrapper, { dataTransfer } as any);
+      return onReorderItem;
+    };
+
+    it('reports where a dragged item lands', () => {
+      expect(drag(0, 35)).toHaveBeenCalledWith('1', 0, 1);
+      expect(drag(0, 100)).toHaveBeenCalledWith('1', 0, 2);
+      expect(drag(2, 5)).toHaveBeenCalledWith('3', 2, 0);
+    });
+
+    it("reports nothing when an item doesn't move", () => {
+      [5, 15].forEach((clientY) => expect(drag(0, clientY)).not.toHaveBeenCalled());
+    });
+  });
+
   describe('_onItemClick', () => {
     it('calls onSelectItem', () => {
       const onSelectItem = jasmine.createSpy('onSelectItem');

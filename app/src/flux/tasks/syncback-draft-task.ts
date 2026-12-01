@@ -32,7 +32,7 @@ export class SyncbackDraftTask extends Task {
       AppEnv.showErrorDialog({
         title: localized('Drafts folder not found'),
         message: localized(
-          "Mailspring can't find your Drafts folder. To create and send mail, visit Preferences > Folders and choose a Drafts folder."
+          "Mailspring can't find your Drafts folder. To create and send mail, visit Preferences > Accounts and choose a Drafts folder."
         ),
       });
     }

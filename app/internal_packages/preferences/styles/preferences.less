@@ -3,6 +3,11 @@
 
 // Preferences Specific
 
+// `:where` gives this no specificity, so a page's own width always wins.
+:where(.preferences-content > .scroll-region-content > .scroll-region-content-inner > *) {
+  max-width: 800px;
+}
+
 // One class, so a theme's own `.preferences-sidebar` rule wins.
 .preferences-sidebar {
   height: 100%;
@@ -18,9 +23,71 @@
   .item {
     padding-left: @padding-small-horizontal;
   }
+  .icon img {
+    display: block;
+  }
+}
+
+.account-error-icon {
+  color: @color-error;
+}
+
+.account-offline-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: currentColor;
+  opacity: 0.6;
+}
+
+.account-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 6px;
+
+  & + .settings-group {
+    margin-top: 14px;
+  }
+}
+
+.account-header-label {
+  font-size: @font-size-large;
+  font-weight: @font-weight-semi-bold;
+  line-height: 1.3;
+}
+
+.account-header-email {
+  font-size: @font-size-small;
+  color: @text-color-very-subtle;
+}
+
+.account-problem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.account-alias-remove {
+  width: 18px;
+  height: 18px;
+  color: @text-color-very-subtle;
+  visibility: hidden;
+
+  .settings-row:hover &,
+  .settings-row:focus-within & {
+    visibility: visible;
+  }
+}
+
+.account-remove {
+  margin-top: 28px;
 }
 
 .preferences-wrap {
+  // Holds focus to catch shortcuts, not as a control.
+  outline: none;
+
   input[type='checkbox'] {
     margin: 0 7px 0 0;
     position: relative;
@@ -87,18 +154,81 @@
     }
   }
 
+  // In `.preferences-wrap`, so the ring beats the app's rule hiding a clicked control's outline.
+  .account-color-picker {
+    display: flex;
+    flex-shrink: 0;
+    gap: 10px;
+
+    input {
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+    }
+
+    .no-color {
+      border: 1px solid @text-color-very-subtle;
+      background: linear-gradient(
+        to top right,
+        transparent calc(50% - 0.5px),
+        @text-color-very-subtle calc(50% - 0.5px),
+        @text-color-very-subtle calc(50% + 0.5px),
+        transparent calc(50% + 0.5px)
+      );
+    }
+
+    input[type='color'] {
+      padding: 3px;
+      background: conic-gradient(
+        #dc3e42,
+        #f7c82d,
+        #2fbd4a,
+        #419bf9,
+        #7f4fd4,
+        #f361af,
+        #dc3e42
+      );
+
+      &::-webkit-color-swatch-wrapper {
+        padding: 0;
+      }
+
+      &::-webkit-color-swatch {
+        border: 0;
+        border-radius: 50%;
+      }
+
+      // Without a custom color, the rainbow fills the circle.
+      &:not(.chosen)::-webkit-color-swatch {
+        visibility: hidden;
+      }
+    }
+
+    input:checked,
+    .chosen {
+      outline: 1.5px solid @text-color-subtle;
+      outline-offset: 2px;
+    }
+
+    input:focus-visible {
+      outline-color: @accent-primary;
+    }
+  }
+
+  .container-account,
   .container-general,
   .container-notifications,
   .container-mail {
     width: 100%;
     min-width: 430px;
-    max-width: 800px;
-    margin: 0 auto;
   }
 
   .container-appearance {
     width: 600px;
-    margin: 0 auto;
 
     input[type='radio'] {
       vertical-align: middle;
@@ -157,7 +287,6 @@
     width: 100%;
     max-width: 1100px;
     min-width: 430px;
-    margin: 0 auto;
 
     .col-left {
       text-align: right;

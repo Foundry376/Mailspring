@@ -44,10 +44,7 @@ const settingsMenuTemplate = (): Electron.MenuItemConstructorOptions[] => [
   },
   {
     label: `${localized('Manage Accounts')}...`,
-    click: () => {
-      Actions.switchPreferencesTab('Accounts');
-      Actions.openPreferences();
-    },
+    click: () => PreferencesUIStore.manageAccounts(),
   },
 ];
 
@@ -72,10 +69,9 @@ export function activate() {
   );
   PreferencesUIStore.registerPreferencesTab(
     new PreferencesUIStore.TabItem({
-      tabId: 'Accounts',
-      displayName: localized('Accounts'),
-      componentClassFn: () => require('./tabs/preferences-accounts').default,
-      order: 11,
+      tabId: 'Account',
+      displayName: localized('Account'),
+      componentClassFn: () => require('./tabs/preferences-account').default,
     })
   );
   PreferencesUIStore.registerPreferencesTab(

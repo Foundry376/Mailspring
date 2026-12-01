@@ -1,44 +1,52 @@
+import classnames from 'classnames';
 import React from 'react';
 
-interface EventPanelTextFieldProps {
+interface TextFieldProps {
   value: string;
   placeholder: string;
-  onSave: (value: string) => void;
+  /** May return the text to show, if it isn't saved as typed. */
+  onSave: (value: string) => string | void;
   className?: string;
+  'aria-label'?: string;
   /** A textarea that grows with its text, where Enter starts a new line. */
   multiline?: boolean;
   /** Shown instead of the field until it is clicked, e.g. notes with their links live. */
   display?: React.ReactNode;
+  /** Saves text still being edited when the field is removed, which doesn't blur it. */
+  saveOnUnmount?: boolean;
 }
 
-interface EventPanelTextFieldState {
+interface TextFieldState {
   /** What the field holds while focused; null when not editing. */
   draft: string | null;
-  /** The value just saved, shown until the saved event comes back. */
+  /** What to show until `value` changes: the text just saved, or what `onSave` returned. */
   saved: string | null;
 }
 
 /**
- * Text the event panel saves when the field loses focus, or on Enter in a single line. Esc puts
- * back the saved value without saving.
+ * Text saved when the field loses focus, or on Enter in a single line. Esc puts back the saved
+ * value without saving.
  */
-export class EventPanelTextField extends React.Component<
-  EventPanelTextFieldProps,
-  EventPanelTextFieldState
-> {
-  static displayName = 'EventPanelTextField';
+export class TextField extends React.Component<TextFieldProps, TextFieldState> {
+  static displayName = 'TextField';
 
-  state: EventPanelTextFieldState = { draft: null, saved: null };
+  state: TextFieldState = { draft: null, saved: null };
 
   _field = React.createRef<HTMLInputElement & HTMLTextAreaElement>();
   _reverting = false;
 
-  componentDidUpdate(prevProps: EventPanelTextFieldProps, prevState: EventPanelTextFieldState) {
+  componentDidUpdate(prevProps: TextFieldProps, prevState: TextFieldState) {
     if (prevProps.value !== this.props.value && this.state.saved !== null) {
       this.setState({ saved: null });
     }
     if (this.props.multiline) this._fitHeight();
     if (prevState.draft === null && this.state.draft !== null) this._field.current?.focus();
+  }
+
+  componentWillUnmount() {
+    if (this.props.saveOnUnmount && this._hasUnsavedDraft()) {
+      this.props.onSave(this.state.draft);
+    }
   }
 
   focus() {
@@ -69,25 +77,37 @@ export class EventPanelTextField extends React.Component<
 
   _onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
-      this._reverting = true;
-      // Kept in the panel, so the next Esc reaches the calendar's.
-      this._field.current?.closest<HTMLElement>('.event-panel')?.focus();
+      this._revert();
     } else if (e.key === 'Enter' && !this.props.multiline) {
       this._field.current?.blur();
     }
   };
 
+  // Focus moves to a parent such as the event panel, whose handlers then get the next Esc.
+  _revert() {
+    const field = this._field.current;
+    const parent = field.parentElement.closest<HTMLElement>('[tabindex]');
+    this._reverting = true;
+    if (parent) parent.focus();
+    else field.blur();
+    this._reverting = false;
+  }
+
   _onBlur = () => {
     const { draft } = this.state;
-    const reverting = this._reverting;
-    this._reverting = false;
-    if (reverting || draft === null || draft === this._savedOrValue()) {
+    if (this._reverting || !this._hasUnsavedDraft()) {
       this.setState({ draft: null });
       return;
     }
     this.setState({ draft: null, saved: draft });
-    this.props.onSave(draft);
+    const saved = this.props.onSave(draft);
+    if (typeof saved === 'string') this.setState({ saved });
   };
+
+  _hasUnsavedDraft() {
+    const { draft } = this.state;
+    return draft !== null && draft !== this._savedOrValue();
+  }
 
   _savedOrValue() {
     return this.state.saved ?? this.props.value;
@@ -107,7 +127,8 @@ export class EventPanelTextField extends React.Component<
     return (
       <Field
         ref={this._field}
-        className={className}
+        className={classnames('text-field', className)}
+        aria-label={this.props['aria-label']}
         value={this._shown()}
         placeholder={placeholder}
         rows={multiline ? 1 : undefined}

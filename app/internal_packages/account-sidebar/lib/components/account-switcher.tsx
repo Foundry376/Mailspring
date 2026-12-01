@@ -1,5 +1,5 @@
 import React from 'react';
-import { Account, localized, Actions } from 'mailspring-exports';
+import { Account, localized, PreferencesUIStore } from 'mailspring-exports';
 import { RetinaImg } from 'mailspring-component-kit';
 import { ipcRenderer } from 'electron';
 import * as AccountCommands from '../account-commands';
@@ -29,8 +29,7 @@ export default class AccountSwitcher extends React.Component<{
   };
 
   _onManageAccounts = () => {
-    Actions.switchPreferencesTab('Accounts');
-    Actions.openPreferences();
+    PreferencesUIStore.manageAccounts();
   };
 
   _onShowMenu = () => {
