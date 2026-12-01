@@ -81,10 +81,8 @@ class _PreferencesUIStore extends MailspringStore {
   };
 
   switchPreferencesTab = (tabId: string, options: { accountId?: string } = {}) => {
-    this._selection.tabId = tabId;
-    if (options.accountId) {
-      this._selection.accountId = options.accountId;
-    }
+    // A new object, so a listener can compare it with the last one.
+    this._selection = { tabId, accountId: options.accountId || this._selection.accountId };
     this.trigger();
   };
 

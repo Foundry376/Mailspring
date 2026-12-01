@@ -1,12 +1,12 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { renderIntoDocument, Simulate } from 'react-dom/test-utils';
-import { Account } from 'mailspring-exports';
+import { Account, AccountStore, Actions } from 'mailspring-exports';
 
-import PreferencesAccountDetails from '../lib/tabs/preferences-account-details';
+import PreferencesAccountPage, { PreferencesAccount } from '../lib/tabs/preferences-account';
 
 const makeComponent = (props: any = {}) => {
-  return renderIntoDocument(<PreferencesAccountDetails {...(props as any)} />) as any;
+  return renderIntoDocument(<PreferencesAccount {...(props as any)} />) as any;
 };
 
 const account = new Account({
@@ -17,7 +17,7 @@ const account = new Account({
   defaultAlias: null,
 });
 
-describe('PreferencesAccountDetails', function preferencesAccountDetails() {
+describe('PreferencesAccount', function preferencesAccount() {
   beforeEach(() => {
     this.account = account;
     this.onAccountUpdated = jasmine.createSpy('onAccountUpdated');
@@ -200,7 +200,7 @@ describe('PreferencesAccountDetails', function preferencesAccountDetails() {
       this.container = document.createElement('div');
       this.render = (acct: Account) =>
         ReactDOM.render(
-          <PreferencesAccountDetails
+          <PreferencesAccount
             account={acct}
             isOffline={false}
             onAccountUpdated={this.onAccountUpdated}
@@ -263,15 +263,32 @@ describe('PreferencesAccountDetails', function preferencesAccountDetails() {
       expect(this.details.state.account.label).toEqual('Work');
     });
 
-    it('saves the edited label with the latest store state on blur', () => {
+    it('saves only the edited label on blur, not the rest of its copy of the account', () => {
       this.type('account-label', 'Work');
       this.render(fromStore({ syncState: Account.SYNC_STATE_AUTH_FAILED }));
 
       Simulate.blur(this.container.querySelector('#account-label'));
 
-      const saved = this.onAccountUpdated.mostRecentCall.args[1];
-      expect(saved.label).toEqual('Work');
-      expect(saved.syncState).toEqual(Account.SYNC_STATE_AUTH_FAILED);
+      expect(this.onAccountUpdated.mostRecentCall.args[1]).toEqual({ label: 'Work' });
+    });
+
+    it('saves every kind of edit', () => {
+      const edits = {
+        label: 'Work',
+        name: 'Someone Else',
+        autoaddress: { type: 'cc', value: 'team@example.com' },
+        color: '#00ff00',
+        aliases: ['Ada <ada@example.com>'],
+        defaultAlias: 'Ada <ada@example.com>',
+      };
+      this.type('account-label', edits.label);
+      this.type('account-sender-name', edits.name);
+      this.details._onAccountAutoaddressUpdated(edits.autoaddress);
+      this.details._onSetColor({ color: edits.color });
+      this.details._onAccountAliasCreated(edits.aliases[0]);
+      this.details._onDefaultAliasSelected({ target: { value: edits.defaultAlias } });
+
+      expect(this.onAccountUpdated.mostRecentCall.args[1]).toEqual(edits);
     });
 
     it('discards edits when switching to a different account', () => {
@@ -292,5 +309,83 @@ describe('PreferencesAccountDetails', function preferencesAccountDetails() {
       expect(account.label).toEqual('other@example.com');
       expect(account.name).toEqual('Other');
     });
+  });
+});
+
+describe('PreferencesAccountPage', function preferencesAccountPage() {
+  let host: HTMLElement;
+  let accounts: Account[];
+
+  beforeEach(() => {
+    host = document.createElement('div');
+    accounts = ['a', 'b'].map(
+      (id) =>
+        new Account({
+          id,
+          name: 'Someone',
+          label: `Account ${id}`,
+          emailAddress: `${id}@example.com`,
+          provider: 'imap',
+          syncState: Account.SYNC_STATE_OK,
+        } as any)
+    );
+    spyOn(AccountStore, 'accountForId').andCallFake((id: string) =>
+      accounts.find((a) => a.id === id)
+    );
+    spyOn(Actions, 'updateAccount');
+  });
+
+  afterEach(() => {
+    ReactDOM.unmountComponentAtNode(host);
+  });
+
+  const open = (accountId: string) =>
+    ReactDOM.render(<PreferencesAccountPage accountId={accountId} />, host);
+  const label = () => host.querySelector<HTMLInputElement>('#account-label');
+  const saves = () => (Actions.updateAccount as any).calls.map(({ args }) => args);
+
+  it('saves an unfinished edit only to its own account when another one opens', () => {
+    open('a');
+    Simulate.change(label(), { target: { value: 'Work' } } as any);
+    open('b');
+
+    expect(label().value).toEqual('Account b');
+    expect(saves()).toEqual([['a', { label: 'Work' }]]);
+  });
+
+  it('saves an unfinished edit when the page closes', () => {
+    open('a');
+    Simulate.change(label(), { target: { value: 'Work' } } as any);
+    ReactDOM.unmountComponentAtNode(host);
+
+    expect(saves()).toEqual([['a', { label: 'Work' }]]);
+  });
+
+  it('saves nothing when nothing was edited', () => {
+    open('a');
+    open('b');
+    ReactDOM.unmountComponentAtNode(host);
+
+    expect(saves()).toEqual([]);
+  });
+
+  it("shows a sync error that starts while it's open, and doesn't save over it", () => {
+    open('a');
+    Simulate.change(label(), { target: { value: 'Work' } } as any);
+    // As AccountStore does: on the same instance.
+    accounts[0].syncState = Account.SYNC_STATE_AUTH_FAILED;
+    open('a');
+    expect(host.querySelector('.account-error-detail')).not.toBe(null);
+
+    open('b');
+    expect(saves()).toEqual([['a', { label: 'Work' }]]);
+  });
+
+  it('shows nothing once its account is removed', () => {
+    open('a');
+    accounts = [];
+    open('a');
+
+    expect(host.innerHTML).toEqual('');
   });
 });

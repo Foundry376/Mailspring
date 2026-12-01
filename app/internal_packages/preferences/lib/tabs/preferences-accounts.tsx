@@ -2,7 +2,7 @@ import React from 'react';
 import { ipcRenderer } from 'electron';
 import { AccountStore, Actions, Account, OnlineStatusStore } from 'mailspring-exports';
 import PreferencesAccountList from './preferences-account-list';
-import PreferencesAccountDetails from './preferences-account-details';
+import { PreferencesAccount } from './preferences-account';
 
 interface PreferencesAccountsState {
   accounts: Account[];
@@ -92,7 +92,7 @@ class PreferencesAccounts extends React.Component<
             onRemoveAccount={this._onRemoveAccount}
           />
           {this.state.selected && (
-            <PreferencesAccountDetails
+            <PreferencesAccount
               account={this.state.selected}
               isOffline={this.state.offlineAccountIds.includes(this.state.selected.id)}
               onAccountUpdated={this._onAccountUpdated}

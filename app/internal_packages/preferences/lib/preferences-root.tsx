@@ -48,7 +48,10 @@ class PreferencesRoot extends React.Component<{ tab: any; selection: any }> {
   }
 
   componentDidUpdate(oldProps: { tab: any; selection: any }) {
-    if (oldProps.tab !== this.props.tab) {
+    if (
+      oldProps.tab !== this.props.tab ||
+      oldProps.selection.accountId !== this.props.selection.accountId
+    ) {
       const scrollRegion = document.querySelector('.preferences-content .scroll-region-content');
       scrollRegion.scrollTop = 0;
       this._focusContent();
@@ -59,7 +62,7 @@ class PreferencesRoot extends React.Component<{ tab: any; selection: any }> {
   // inside the content area. This makes it way easier to interact with prefs.
   _focusContent() {
     const contentEl = ReactDOM.findDOMNode(this._contentComponent) as HTMLElement;
-    const node = contentEl.querySelector(
+    const node = contentEl?.querySelector(
       'input, select, textarea, [tabindex="0"], button'
     ) as HTMLElement;
     if (node) {

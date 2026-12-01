@@ -3,13 +3,16 @@ import fs from 'fs';
 import _ from 'underscore';
 import React, { Component } from 'react';
 import { shell, ipcRenderer } from 'electron';
-import { EditableList } from 'mailspring-component-kit';
+import { EditableList, ListensToFluxStore } from 'mailspring-component-kit';
 import {
   localized,
   RegExpUtils,
   KeyManager,
   Account,
   AccountAutoaddress,
+  AccountStore,
+  Actions,
+  OnlineStatusStore,
 } from 'mailspring-exports';
 import { developerToolsAvailable } from '../../../../src/developer-tools';
 
@@ -54,12 +57,13 @@ class AutoaddressControl extends Component<AutoaddressControlProps> {
 
 // Edited in local state and saved on blur, so they can hold text the store hasn't seen yet.
 const FIELDS_SAVED_ON_BLUR = ['label', 'name', 'autoaddress', 'color'] as const;
+const EDITABLE_FIELDS = [...FIELDS_SAVED_ON_BLUR, 'aliases', 'defaultAlias'] as const;
 
-class PreferencesAccountDetails extends Component<
+export class PreferencesAccount extends Component<
   {
     account: Account;
     isOffline: boolean;
-    onAccountUpdated: (account: Account, newAccount: Account) => void;
+    onAccountUpdated: (account: Account, updates: Partial<Account>) => void;
   },
   {
     account: Account;
@@ -72,7 +76,7 @@ class PreferencesAccountDetails extends Component<
 
   componentDidUpdate(prevProps: {
     account: Account;
-    onAccountUpdated: (account: Account, newAccount: Account) => void;
+    onAccountUpdated: (account: Account, updates: Partial<Account>) => void;
   }) {
     const incoming = this.props.account;
     if (prevProps.account === incoming) {
@@ -123,8 +127,15 @@ class PreferencesAccountDetails extends Component<
     return `${name} <${email}>`;
   }
 
+  // Only what was edited: the store changes other fields of this account in place, such as its
+  // sync state, and our copy of those can be out of date.
   _saveChanges = () => {
-    this.props.onAccountUpdated(this.props.account, this.state.account);
+    const { account: edited } = this.state;
+    const { account, onAccountUpdated } = this.props;
+    const changed = EDITABLE_FIELDS.filter((field) => !_.isEqual(edited[field], account[field]));
+    if (changed.length > 0) {
+      onAccountUpdated(account, _.pick(edited, changed));
+    }
   };
 
   _setState = (updates, callback = () => {}) => {
@@ -304,7 +315,7 @@ class PreferencesAccountDetails extends Component<
   }
 
   _renderSyncErrorDetails() {
-    const { account } = this.state;
+    const { account } = this.props;
 
     switch (account.syncState) {
       case Account.SYNC_STATE_AUTH_FAILED:
@@ -445,4 +456,36 @@ class PreferencesAccountDetails extends Component<
   }
 }
 
-export default PreferencesAccountDetails;
+const onAccountUpdated = (account: Account, updates: Partial<Account>) =>
+  Actions.updateAccount(account.id, updates);
+
+// Keyed by account, so switching saves unsaved edits to the account they were made in. There's
+// no account just after it's removed.
+const PreferencesAccountPage = ({
+  account,
+  isOffline,
+}: {
+  account?: Account;
+  isOffline: boolean;
+}) =>
+  account ? (
+    <div className="container-accounts">
+      <div className="accounts-content">
+        <PreferencesAccount
+          key={account.id}
+          account={account}
+          isOffline={isOffline}
+          onAccountUpdated={onAccountUpdated}
+        />
+      </div>
+    </div>
+  ) : null;
+PreferencesAccountPage.displayName = 'PreferencesAccountPage';
+
+export default ListensToFluxStore(PreferencesAccountPage, {
+  stores: [AccountStore, OnlineStatusStore],
+  getStateFromStores: ({ accountId }: { accountId: string }) => ({
+    account: AccountStore.accountForId(accountId),
+    isOffline: !OnlineStatusStore.isAccountOnline(accountId),
+  }),
+});

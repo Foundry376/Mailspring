@@ -35,4 +35,18 @@ describe('PreferencesUIStore', function () {
       'Folders',
     ]);
   });
+
+  it('hands out a new selection for each change, keeping the account until given another', function () {
+    const before = PreferencesUIStore.selection();
+    PreferencesUIStore.switchPreferencesTab('Account', { accountId: 'a' });
+    const first = PreferencesUIStore.selection();
+    PreferencesUIStore.switchPreferencesTab('Account', { accountId: 'b' });
+    const second = PreferencesUIStore.selection();
+    PreferencesUIStore.switchPreferencesTab('General');
+
+    expect(first).toEqual({ tabId: 'Account', accountId: 'a' });
+    expect(second).toEqual({ tabId: 'Account', accountId: 'b' });
+    expect(PreferencesUIStore.selection()).toEqual({ tabId: 'General', accountId: 'b' });
+    PreferencesUIStore._selection = before;
+  });
 });
