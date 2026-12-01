@@ -248,6 +248,7 @@
   "Cannot authenticate with %@": "Nem sikerült hitelesíteni: %@",
   "Cannot scan templates directory": "Nem lehet beolvasni a sablonok könyvtárát",
   "Cannot send message": "Nem lehet üzenetet küldeni",
+  "Cannot verify the server": "Nem sikerült ellenőrizni a kiszolgálót",
   "Cannot verify the server for %@": "Nem sikerült ellenőrizni a kiszolgálót: %@",
   "Category Actions": "Kategóriaműveletek",
   "Cc": "Cc",

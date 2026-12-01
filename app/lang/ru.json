@@ -248,6 +248,7 @@
   "Cannot authenticate with %@": "Не удаётся пройти аутентификацию в %@",
   "Cannot scan templates directory": "Не удается отсканировать каталог шаблонов",
   "Cannot send message": "Не удается отправить сообщение",
+  "Cannot verify the server": "Не удаётся проверить сервер",
   "Cannot verify the server for %@": "Не удаётся проверить сервер для %@",
   "Category Actions": "Действия с категориями",
   "Cc": "Копия",

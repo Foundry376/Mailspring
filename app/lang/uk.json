@@ -248,6 +248,7 @@
   "Cannot authenticate with %@": "Не вдається автентифікуватися в %@",
   "Cannot scan templates directory": "Неможливо сканувати каталог шаблонів",
   "Cannot send message": "Не вдається надіслати лист",
+  "Cannot verify the server": "Не вдається перевірити сервер",
   "Cannot verify the server for %@": "Не вдається перевірити сервер для %@",
   "Category Actions": "Дії з категоріями",
   "Cc": "Копія",

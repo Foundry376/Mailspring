@@ -248,6 +248,7 @@
   "Cannot authenticate with %@": "%@で認証できません",
   "Cannot scan templates directory": "テンプレートディレクトリをスキャンできません",
   "Cannot send message": "メッセージを送信できません",
+  "Cannot verify the server": "サーバを確認できません",
   "Cannot verify the server for %@": "%@のサーバを確認できません",
   "Category Actions": "カテゴリの操作",
   "Cc": "CC",

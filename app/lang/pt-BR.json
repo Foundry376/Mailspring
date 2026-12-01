@@ -248,6 +248,7 @@
   "Cannot authenticate with %@": "Não foi possível autenticar com %@",
   "Cannot scan templates directory": "Não é possível digitalizar o diretório de modelos",
   "Cannot send message": "Impossível enviar mensagem",
+  "Cannot verify the server": "Não foi possível verificar o servidor",
   "Cannot verify the server for %@": "Não foi possível verificar o servidor de %@",
   "Category Actions": "Ações de categoria",
   "Cc": "Cc",

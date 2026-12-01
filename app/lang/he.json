@@ -248,6 +248,7 @@
   "Cannot authenticate with %@": "לא ניתן לבצע אימות מול %@",
   "Cannot scan templates directory": "לא ניתן לסרוק את ספריית התבניות",
   "Cannot send message": "לא ניתן לשלוח את ההודעה",
+  "Cannot verify the server": "לא ניתן לאמת את השרת",
   "Cannot verify the server for %@": "לא ניתן לאמת את השרת של %@",
   "Category Actions": "פעולות קטגוריה",
   "Cc": "עותק",

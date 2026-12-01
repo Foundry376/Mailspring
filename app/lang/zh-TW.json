@@ -248,6 +248,7 @@
   "Cannot authenticate with %@": "無法驗證 %@",
   "Cannot scan templates directory": "無法掃描範本目錄",
   "Cannot send message": "無法寄出訊息",
+  "Cannot verify the server": "無法驗證伺服器",
   "Cannot verify the server for %@": "無法驗證 %@ 的伺服器",
   "Category Actions": "類別動作",
   "Cc": "副本",

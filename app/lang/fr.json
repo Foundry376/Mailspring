@@ -248,6 +248,7 @@
   "Cannot authenticate with %@": "Authentification impossible avec %@",
   "Cannot scan templates directory": "Impossible d'analyser le répertoire des modèles",
   "Cannot send message": "Impossible d’envoyer le message",
+  "Cannot verify the server": "Impossible de vérifier le serveur",
   "Cannot verify the server for %@": "Impossible de vérifier le serveur de %@",
   "Category Actions": "Actions de catégorie",
   "Cc": "Copie à",

@@ -248,6 +248,7 @@
   "Cannot authenticate with %@": "%@ ile kimlik doğrulanamıyor",
   "Cannot scan templates directory": "Şablon dizini taranamıyor",
   "Cannot send message": "İleti gönderilemiyor",
+  "Cannot verify the server": "Sunucu doğrulanamıyor",
   "Cannot verify the server for %@": "%@ için sunucu doğrulanamıyor",
   "Category Actions": "Kategori İşlemleri",
   "Cc": "Cc",

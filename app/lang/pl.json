@@ -248,6 +248,7 @@
   "Cannot authenticate with %@": "Nie można uwierzytelnić konta %@",
   "Cannot scan templates directory": "Nie można skanować katalogu szablonów",
   "Cannot send message": "Nie można wysłać wiadomości",
+  "Cannot verify the server": "Nie można zweryfikować serwera",
   "Cannot verify the server for %@": "Nie można zweryfikować serwera dla %@",
   "Category Actions": "Akcje kategorii",
   "Cc": "DW",

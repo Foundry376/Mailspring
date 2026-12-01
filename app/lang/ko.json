@@ -248,6 +248,7 @@
   "Cannot authenticate with %@": "%@에 인증할 수 없음",
   "Cannot scan templates directory": "템플릿 디렉토리를 검색할 수 없습니다.",
   "Cannot send message": "메세지를 전송할 수 없음",
+  "Cannot verify the server": "서버를 확인할 수 없음",
   "Cannot verify the server for %@": "%@의 서버를 확인할 수 없음",
   "Category Actions": "카테고리 작업",
   "Cc": "참조:",

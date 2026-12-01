@@ -248,6 +248,7 @@
   "Cannot authenticate with %@": "无法验证 %@ 的身份",
   "Cannot scan templates directory": "无法扫描模板目录",
   "Cannot send message": "无法发送邮件",
+  "Cannot verify the server": "无法验证服务器",
   "Cannot verify the server for %@": "无法验证 %@ 的服务器",
   "Category Actions": "分类操作",
   "Cc": "抄送",

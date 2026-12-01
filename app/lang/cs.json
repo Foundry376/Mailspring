@@ -248,6 +248,7 @@
   "Cannot authenticate with %@": "Nelze se ověřit u %@",
   "Cannot scan templates directory": "Nelze skenovat adresář šablon",
   "Cannot send message": "Zprávu nelze odeslat",
+  "Cannot verify the server": "Nelze ověřit server",
   "Cannot verify the server for %@": "Nelze ověřit server pro %@",
   "Category Actions": "Akce se štítky",
   "Cc": "Kopie",
