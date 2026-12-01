@@ -79,7 +79,7 @@ const PreferencesSectionList = ({
         {
           id: 'add-account',
           name: localized('Add Account'),
-          icon: <SVGIcons.Plus size={16} />,
+          icon: <SVGIcons.PlusOutline />,
           children: [],
           onSelect: () => ipcRenderer.send('command', 'application:add-account'),
         },

@@ -141,6 +141,8 @@ export const PersonCircle = lineIcon(
   </>
 );
 
+export const PlusOutline = lineIcon('PlusOutline', <path d="M5 12h14M12 5v14" />);
+
 export const Palette = lineIcon(
   'Palette',
   <>
