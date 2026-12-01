@@ -1,5 +1,5 @@
 import React from 'react';
-import { localized, Actions, AccountStore, OnlineStatusStore } from 'mailspring-exports';
+import { localized, Account, Actions, AccountStore, OnlineStatusStore } from 'mailspring-exports';
 import { ListensToFluxStore } from 'mailspring-component-kit';
 
 // Losing the network (usually a sleeping laptop) is expected and resolves on its own,
@@ -7,15 +7,16 @@ import { ListensToFluxStore } from 'mailspring-component-kit';
 // must act on - auth failures, crash loops - surface through AccountErrorNotification.
 // It carries no data-priority so NotifWrapper never lets it hide those notifications.
 function OfflineNotification({
-  offlineEmails,
+  offlineAccounts,
   allOffline,
 }: {
-  offlineEmails: string[];
+  offlineAccounts: Account[];
   allOffline: boolean;
 }) {
-  if (offlineEmails.length === 0) {
+  if (offlineAccounts.length === 0) {
     return false;
   }
+  const offlineEmails = offlineAccounts.map((a) => a.emailAddress);
 
   let label = localized('Offline');
   if (!allOffline) {
@@ -30,7 +31,7 @@ function OfflineNotification({
       <span
         className="offline-indicator-label"
         onClick={() => {
-          Actions.switchPreferencesTab('Accounts');
+          Actions.switchPreferencesTab('Account', { accountId: offlineAccounts[0].id });
           Actions.openPreferences();
         }}
       >
@@ -55,9 +56,7 @@ export default ListensToFluxStore(OfflineNotification, {
     // Accounts in an error state have a dedicated notification, and their exited
     // process can no longer report connectivity.
     const syncingAccounts = AccountStore.accounts().filter((a) => !a.hasSyncStateError());
-    const offlineEmails = syncingAccounts
-      .filter((a) => !OnlineStatusStore.isAccountOnline(a.id))
-      .map((a) => a.emailAddress);
-    return { offlineEmails, allOffline: offlineEmails.length === syncingAccounts.length };
+    const offlineAccounts = syncingAccounts.filter((a) => !OnlineStatusStore.isAccountOnline(a.id));
+    return { offlineAccounts, allOffline: offlineAccounts.length === syncingAccounts.length };
   },
 });

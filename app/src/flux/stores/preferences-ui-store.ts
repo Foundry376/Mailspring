@@ -1,6 +1,7 @@
 import { ipcRenderer } from 'electron';
 import _ from 'underscore';
 import MailspringStore from 'mailspring-store';
+import { AccountStore } from './account-store';
 import WorkspaceStore from './workspace-store';
 import FocusedPerspectiveStore from './focused-perspective-store';
 import * as Actions from '../actions';
@@ -78,6 +79,14 @@ class _PreferencesUIStore extends MailspringStore {
     if (WorkspaceStore.rootSheet() !== WorkspaceStore.Sheet.Preferences) {
       Actions.selectRootSheet(WorkspaceStore.Sheet.Preferences);
     }
+  };
+
+  /** Opens the account whose mail is showing, or the first one if it's several accounts' mail. */
+  manageAccounts = () => {
+    const { accountIds } = FocusedPerspectiveStore.current();
+    const accountId = accountIds.length === 1 ? accountIds[0] : AccountStore.accounts()[0].id;
+    Actions.switchPreferencesTab('Account', { accountId });
+    Actions.openPreferences();
   };
 
   switchPreferencesTab = (tabId: string, options: { accountId?: string } = {}) => {

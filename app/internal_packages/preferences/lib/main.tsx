@@ -44,10 +44,7 @@ const settingsMenuTemplate = (): Electron.MenuItemConstructorOptions[] => [
   },
   {
     label: `${localized('Manage Accounts')}...`,
-    click: () => {
-      Actions.switchPreferencesTab('Accounts');
-      Actions.openPreferences();
-    },
+    click: () => PreferencesUIStore.manageAccounts(),
   },
 ];
 

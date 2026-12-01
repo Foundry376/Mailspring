@@ -1,4 +1,11 @@
 import {
+  Account,
+  AccountStore,
+  Actions,
+  FocusedPerspectiveStore,
+  MailboxPerspective,
+} from 'mailspring-exports';
+import {
   PreferencesUIStore,
   PreferencesUIStoreTab,
 } from '../../src/flux/stores/preferences-ui-store';
@@ -48,5 +55,23 @@ describe('PreferencesUIStore', function () {
     expect(second).toEqual({ tabId: 'Account', accountId: 'b' });
     expect(PreferencesUIStore.selection()).toEqual({ tabId: 'General', accountId: 'b' });
     PreferencesUIStore._selection = before;
+  });
+
+  [
+    { showing: ['b'], opened: 'b' },
+    { showing: ['b', 'c'], opened: 'a' },
+    { showing: [], opened: 'a' },
+  ].forEach(({ showing, opened }) => {
+    it(`manages account ${opened} while mail shows [${showing}]`, function () {
+      spyOn(AccountStore, 'accounts').andReturn(['a', 'b', 'c'].map((id) => new Account({ id })));
+      spyOn(FocusedPerspectiveStore, 'current').andReturn(new MailboxPerspective(showing));
+      spyOn(Actions, 'switchPreferencesTab');
+      spyOn(Actions, 'openPreferences');
+
+      PreferencesUIStore.manageAccounts();
+
+      expect(Actions.switchPreferencesTab).toHaveBeenCalledWith('Account', { accountId: opened });
+      expect(Actions.openPreferences).toHaveBeenCalled();
+    });
   });
 });
