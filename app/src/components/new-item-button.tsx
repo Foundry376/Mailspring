@@ -1,6 +1,5 @@
 import React from 'react';
-import classnames from 'classnames';
-import { RetinaImg } from './retina-img';
+import * as SVGIcons from './svg-icons';
 
 interface NewItemButtonProps {
   label: string;
@@ -13,7 +12,6 @@ interface NewItemButtonProps {
   /** Labels of sibling buttons in other sheets, so the button keeps one width as the user switches. */
   matchWidthOf?: string[];
   icon?: React.ReactNode;
-  className?: string;
 }
 
 interface NewItemButtonState {
@@ -66,26 +64,20 @@ export default class NewItemButton extends React.Component<NewItemButtonProps, N
   };
 
   render() {
-    const { label, tabIndex, onClick, matchWidthOf = [], icon, className } = this.props;
+    const { label, tabIndex, onClick, matchWidthOf = [], icon } = this.props;
     const { compact } = this.state;
     const title = this.props.title || (compact ? label : undefined);
     return (
       <button
         ref={this._button}
         tabIndex={tabIndex}
-        className={classnames('btn btn-toolbar item-compose', className)}
+        className="btn btn-toolbar item-compose"
         style={{ flexShrink: 0, whiteSpace: 'nowrap' }}
         title={title}
         aria-label={title}
         onClick={onClick}
       >
-        {icon || (
-          <RetinaImg
-            name="toolbar-compose.png"
-            mode={RetinaImg.Mode.ContentIsMask}
-            aria-hidden="true"
-          />
-        )}
+        {icon || <SVGIcons.SquarePen strokeWidth={1.5} />}
         {!compact && (
           // Every label shares one grid cell, so the widest sets the width in any language.
           <span className="text" style={{ display: 'inline-grid', justifyItems: 'center' }}>
