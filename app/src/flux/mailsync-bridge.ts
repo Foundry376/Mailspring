@@ -311,12 +311,7 @@ export default class MailsyncBridge {
     const resetClient = new MailsyncProcess(this._getClientConfiguration());
     // Before the wait for the keychain, during which a second reset could start.
     this._resettingAccountIds.add(account.id);
-    try {
-      resetClient.account = (await KeyManager.insertAccountSecrets(account)).toJSON();
-    } catch (error) {
-      this._resettingAccountIds.delete(account.id);
-      throw error;
-    }
+    resetClient.account = (await KeyManager.insertAccountSecrets(account)).toJSON();
     resetClient.identity = IdentityStore.identity();
 
     // no-op - do not allow us to kill this client - we may be reseting the cache of an

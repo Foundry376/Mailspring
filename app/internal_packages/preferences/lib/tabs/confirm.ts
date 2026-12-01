@@ -1,9 +1,8 @@
 import { localized } from 'mailspring-exports';
 
-/** Asks a question attached to the window, and returns whether `action` was chosen. */
 export function confirm({
   message,
-  detail = '',
+  detail,
   action,
 }: {
   message: string;

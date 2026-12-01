@@ -251,7 +251,7 @@ export class EventPanel extends React.PureComponent<EventPanelProps, EventPanelS
   };
 
   _el = React.createRef<HTMLElement>();
-  _title = React.createRef<InstanceType<typeof TextField>>();
+  _title = React.createRef<TextField>();
   _when = React.createRef<HTMLDivElement>();
   // Read as well as kept in state: the time picker reports its last change during the same blur
   // that saves the times, before a setState would land.

@@ -19,10 +19,7 @@ describe('FolderMappingSection', function folderMappingSection() {
       folder('nested', 'INBOX/Archive'),
       folder('archive', 'archive'),
     ];
-    // A new array each time, as from the store.
-    spyOn(CategoryStore, 'categories').andCallFake((id: string) =>
-      id === 'a' ? [...folders] : []
-    );
+    spyOn(CategoryStore, 'categories').andCallFake((id: string) => (id === 'a' ? folders : []));
     spyOn(Actions, 'queueTask');
   });
 

@@ -115,16 +115,6 @@ describe('MailsyncBridge account clients', function () {
         expect(heard).toEqual([false]);
       });
     });
-
-    it("is false again if the account's secrets can't be read", async function () {
-      (KeyManager.insertAccountSecrets as jasmine.Spy).andCallFake(() =>
-        Promise.reject(new Error('keychain'))
-      );
-      let message: string;
-      await bridge.resetCacheForAccount(accounts[0]).catch((error) => (message = error.message));
-      expect(message).toBe('keychain');
-      expect(bridge.isResettingCache('acct-1')).toBe(false);
-    });
   });
 });
 

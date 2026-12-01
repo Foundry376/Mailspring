@@ -4,7 +4,6 @@ import { localized } from 'mailspring-exports';
 
 const BLUE = '#419bf9';
 
-// As vivid as the blue where they can be, without turning neon, and easy to tell apart.
 const PRESETS = [
   { color: '#dc3e42', name: localized('Red') },
   { color: '#fa8226', name: localized('Orange') },
@@ -18,13 +17,11 @@ const PRESETS = [
 ];
 
 interface AccountColorPickerProps {
-  /** Empty for no color. */
   color: string;
   onSave: (color: string) => void;
 }
 
 interface AccountColorPickerState {
-  /** The custom color being picked, which changes as the pointer moves; null when not picking. */
   picked: string | null;
 }
 

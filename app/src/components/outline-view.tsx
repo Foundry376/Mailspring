@@ -191,7 +191,7 @@ export class OutlineView extends Component<OutlineViewProps, OutlineViewState> {
     const { items, onReorderItem } = this.props;
     const { dropInsertionIndex } = this.state;
     const startIdx = items.findIndex((item) => item.id === this._draggedId);
-    if (startIdx === -1 || dropInsertionIndex === -1) return;
+    if (startIdx === -1) return;
     const endIdx = indexAfterMove(startIdx, dropInsertionIndex);
     if (endIdx !== startIdx) onReorderItem(items[startIdx], startIdx, endIdx);
   };

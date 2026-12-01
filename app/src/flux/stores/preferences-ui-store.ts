@@ -81,7 +81,6 @@ class _PreferencesUIStore extends MailspringStore {
     }
   };
 
-  /** Opens the account whose mail is showing, or the first one if it's several accounts' mail. */
   manageAccounts = () => {
     const { accountIds } = FocusedPerspectiveStore.current();
     const accountId = accountIds.length === 1 ? accountIds[0] : AccountStore.accounts()[0].id;

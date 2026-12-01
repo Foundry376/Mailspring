@@ -2,7 +2,7 @@
 import fs from 'fs';
 import classnames from 'classnames';
 import React, { Component } from 'react';
-import { shell, ipcRenderer } from 'electron';
+import { ipcRenderer } from 'electron';
 import {
   ListensToFluxStore,
   SettingsGroup,
@@ -22,16 +22,15 @@ import {
   OnlineStatusStore,
 } from 'mailspring-exports';
 import { developerToolsAvailable } from '../../../../src/developer-tools';
-import { AccountColorPicker } from '../account-color-picker';
 import { AccountIcon } from '../account-icon';
 import { accountStatus } from '../account-status';
+import { AccountColorPicker } from './account-color-picker';
 import { confirm } from './confirm';
 import { FolderMappingSection } from './folder-mapping-section';
 
 interface PreferencesAccountProps {
   account: Account;
   isOffline: boolean;
-  onAccountUpdated: (account: Account, updates: Partial<Account>) => void;
 }
 
 interface PreferencesAccountState {
@@ -82,7 +81,7 @@ export class PreferencesAccount extends Component<
   }
 
   _saveChanges = (updates: Partial<Account>) => {
-    this.props.onAccountUpdated(this.props.account, updates);
+    Actions.updateAccount(this.props.account.id, updates);
   };
 
   _isResettingCache() {
@@ -112,7 +111,6 @@ export class PreferencesAccount extends Component<
     return '';
   };
 
-  // Only the remove button removes an alias, so clearing one puts it back.
   _onAccountAliasUpdated = (newAlias: string, alias: string, idx: number) => {
     if (!newAlias) {
       return alias;
@@ -230,10 +228,6 @@ export class PreferencesAccount extends Component<
     // - internal/packages/thread-list/lib/thread-lib-participants.tsx
     // - src/components/outline-view.tsx
     this._saveChanges({ color });
-  };
-
-  _onContactSupport = () => {
-    shell.openExternal('https://community.getmailspring.com/c/sync/22');
   };
 
   _onShowErrorDetails = async () => {
@@ -530,23 +524,13 @@ export class PreferencesAccount extends Component<
   }
 }
 
-const onAccountUpdated = (account: Account, updates: Partial<Account>) =>
-  Actions.updateAccount(account.id, updates);
-
 const PreferencesAccountPage = ({
   account,
   isOffline,
 }: {
   account?: Account;
   isOffline: boolean;
-}) =>
-  account ? (
-    <PreferencesAccount
-      account={account}
-      isOffline={isOffline}
-      onAccountUpdated={onAccountUpdated}
-    />
-  ) : null;
+}) => (account ? <PreferencesAccount account={account} isOffline={isOffline} /> : null);
 PreferencesAccountPage.displayName = 'PreferencesAccountPage';
 
 export default ListensToFluxStore(PreferencesAccountPage, {

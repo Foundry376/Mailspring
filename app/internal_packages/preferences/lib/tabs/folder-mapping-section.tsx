@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import _ from 'underscore';
 import {
   Account,
   Actions,
@@ -25,21 +26,13 @@ const folderName = (category: Category) => {
   return path === 'INBOX' ? localized('Inbox') : path;
 };
 
-const compareFolders = (a: Category, b: Category) => {
-  const [pathA, pathB] = [a, b].map((category) => decodedPath(category).toUpperCase());
-  if (pathA === pathB) {
-    return 0;
-  }
-  return pathA < pathB ? -1 : 1;
-};
-
 interface RoleRowProps {
-  account: Account;
+  accountId: string;
   role: string;
   folders: Category[];
 }
 
-const RoleRow = ({ account, role, folders }: RoleRowProps) => {
+const RoleRow = ({ accountId, role, folders }: RoleRowProps) => {
   const label = Category.LocalizedStringForRole[role];
   const current = folders.find((folder) => folder.role === role);
   // Shown until the sync engine next updates the role's folder, even if the choice wasn't applied.
@@ -49,7 +42,7 @@ const RoleRow = ({ account, role, folders }: RoleRowProps) => {
   const onChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const { id, path } = folders.find((folder) => folder.id === e.target.value);
     setChosenId(id);
-    Actions.queueTask(new ChangeRoleMappingTask({ role, path, accountId: account.id }));
+    Actions.queueTask(new ChangeRoleMappingTask({ role, path, accountId }));
     e.target.blur();
   };
 
@@ -86,7 +79,7 @@ const FolderMappingSectionWithFolders = ({ account, folders }: FolderMappingSect
       description={localized('The folder Mailspring uses for each type of mail.')}
     >
       {SELECTABLE_ROLES.map((role) => (
-        <RoleRow key={role} account={account} role={role} folders={folders} />
+        <RoleRow key={role} accountId={account.id} role={role} folders={folders} />
       ))}
     </SettingsGroup>
   );
@@ -96,6 +89,8 @@ FolderMappingSectionWithFolders.displayName = 'FolderMappingSection';
 export const FolderMappingSection = ListensToFluxStore(FolderMappingSectionWithFolders, {
   stores: [CategoryStore],
   getStateFromStores: ({ account }: { account: Account }) => ({
-    folders: CategoryStore.categories(account.id).sort(compareFolders),
+    folders: _.sortBy(CategoryStore.categories(account.id), (category) =>
+      decodedPath(category).toUpperCase()
+    ),
   }),
 });

@@ -16,7 +16,7 @@ describe('PreferencesAccount', function preferencesAccount() {
       defaultAlias: null,
     } as any);
     this.component = renderIntoDocument(
-      <PreferencesAccount account={this.account} isOffline={false} onAccountUpdated={() => {}} />
+      <PreferencesAccount account={this.account} isOffline={false} />
     );
   });
 

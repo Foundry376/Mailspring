@@ -19,7 +19,7 @@ interface TextFieldProps {
 interface TextFieldState {
   /** What the field holds while focused; null when not editing. */
   draft: string | null;
-  /** The value just saved, shown until `value` changes. */
+  /** What to show until `value` changes: the text just saved, or what `onSave` returned. */
   saved: string | null;
 }
 

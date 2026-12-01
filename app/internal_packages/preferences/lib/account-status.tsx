@@ -11,7 +11,6 @@ function errorLabel(account: Account) {
     : localized('Cannot authenticate');
 }
 
-/** An account's sign-in, sync or connection problem, or undefined without one. */
 export function accountStatus(account: Account, isOffline: boolean) {
   if (account.hasSyncStateError()) {
     return {
