@@ -337,12 +337,9 @@ class EditableList extends Component<EditableListProps, EditableListState> {
       const startIdxStr = event.dataTransfer.getData('editablelist-index');
       if (startIdxStr) {
         const startIdx = Number(startIdxStr);
-        if (this.state.dropInsertionIndex !== startIdx) {
-          const item = this.props.items[startIdx];
-
-          const endIdx = indexAfterMove(startIdx, this.state.dropInsertionIndex);
-
-          this.props.onReorderItem(item, startIdx, endIdx);
+        const endIdx = indexAfterMove(startIdx, this.state.dropInsertionIndex);
+        if (endIdx !== startIdx) {
+          this.props.onReorderItem(this.props.items[startIdx], startIdx, endIdx);
         }
       }
       this.setState({ dropInsertionIndex: -1 });

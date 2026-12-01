@@ -48,6 +48,10 @@ describe('EditableList', function editableList() {
       expect(drag(0, 100)).toHaveBeenCalledWith('1', 0, 2);
       expect(drag(2, 5)).toHaveBeenCalledWith('3', 2, 0);
     });
+
+    it("reports nothing when an item doesn't move", () => {
+      [5, 15].forEach((clientY) => expect(drag(0, clientY)).not.toHaveBeenCalled());
+    });
   });
 
   describe('_onItemClick', () => {
