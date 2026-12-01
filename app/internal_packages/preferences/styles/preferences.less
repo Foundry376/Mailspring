@@ -3,6 +3,11 @@
 
 // Preferences Specific
 
+// `:where` gives this no specificity, so a page's own width always wins.
+:where(.preferences-content > .scroll-region-content > .scroll-region-content-inner > *) {
+  max-width: 800px;
+}
+
 // One class, so a theme's own `.preferences-sidebar` rule wins.
 .preferences-sidebar {
   height: 100%;
@@ -92,7 +97,6 @@
   .container-mail {
     width: 100%;
     min-width: 430px;
-    max-width: 800px;
   }
 
   .container-appearance {
