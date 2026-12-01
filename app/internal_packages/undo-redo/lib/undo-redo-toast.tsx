@@ -33,11 +33,14 @@ async function sendMessageNow(block) {
       return true;
     }
 
+    // The task's value replaces the stored one, and the stored one names the send action
+    // (Send and Archive) the draft goes out with when the expiration fires.
     Actions.queueTask(
       SyncbackMetadataTask.forSaving({
         model: message,
         pluginId: PLUGIN_ID,
         value: {
+          ...message.metadataForPluginId(PLUGIN_ID),
           expiration: newExpiry,
         },
       })
