@@ -1,7 +1,8 @@
 import MailspringStore from 'mailspring-store';
 import { localized } from '../../intl';
+import KeyManager from '../../key-manager';
 import * as Actions from '../actions';
-import { AI_CONFIG } from '../../browser/ai-config';
+import { AI_CONFIG, DEFAULT_OPENROUTER_MODEL, OPENROUTER_KEY_NAME } from '../../browser/ai-config';
 import LocalModelStore from './local-model-store';
 import { chatPrompt } from './local-model-prompt';
 import type { LocalAIAnswer } from './local-model-store';
@@ -47,12 +48,14 @@ export interface AIRequest {
 
 export type AIAnswer = LocalAIAnswer;
 
-export type AIBackendId = 'local';
+export type AIBackendId = 'local' | 'openrouter';
 
-/** Where prompts run: the main process's AI service (local-ai-service.ts). */
+/** Where prompts run. Both run in the main process's AI service, which routes by config. */
 export interface AIBackend {
   id: AIBackendId;
   displayName: string;
+  /** True when prompts, and the mail in them, leave this computer. */
+  remote: boolean;
   capabilities: ReadonlySet<AICapability>;
 }
 
@@ -60,7 +63,7 @@ export interface AIBackend {
  * Whether AI can answer now. `checking` means the main process hasn't reported the local
  * model's state yet, so callers wait rather than show a setup card that would vanish.
  */
-export type AIReadiness = 'off' | 'checking' | 'preparing' | 'ready';
+export type AIReadiness = 'off' | 'no-key' | 'checking' | 'preparing' | 'ready';
 
 export interface AIFeature {
   id: string;
@@ -79,12 +82,33 @@ export const LocalBackend: AIBackend = {
   get displayName() {
     return localized('On this computer');
   },
+  remote: false,
   capabilities: new Set<AICapability>(['summarize', 'classify', 'extract']),
 };
 
 /**
- * The one switch for AI in Mailspring, in the mailbox and inside Views. AI is off until the user
- * turns it on in
+ * OpenRouter, with the user's own key and the model they pick. Prompts and the mail in them
+ * leave this computer, for OpenRouter and the provider serving the model. Large hosted models
+ * can write and reason across a thread, which the local models can't do well.
+ */
+export const OpenRouterBackend: AIBackend = {
+  id: 'openrouter',
+  displayName: 'OpenRouter',
+  remote: true,
+  capabilities: new Set<AICapability>([
+    'summarize',
+    'classify',
+    'extract',
+    'rewrite',
+    'draft',
+    'multi-message',
+    'agent',
+  ]),
+};
+
+/**
+ * The one switch for AI in Mailspring, in the mailbox and inside Views, and the backend it
+ * runs on: this computer, or OpenRouter. AI is off until the user turns it on in
  * Preferences > AI or where a feature asks. Turning it on with the local backend downloads the
  * model where the system has none, and turning it off deletes it; the main process does both
  * when this config changes (local-ai-service.ts).
@@ -101,7 +125,11 @@ class AIStore extends MailspringStore {
   }
 
   backend(): AIBackend {
-    return LocalBackend;
+    return AppEnv.config.get(AI_CONFIG.backend) === 'openrouter' ? OpenRouterBackend : LocalBackend;
+  }
+
+  setBackend(id: AIBackendId) {
+    AppEnv.config.set(AI_CONFIG.backend, id);
   }
 
   isEnabled(): boolean {
@@ -112,16 +140,50 @@ class AIStore extends MailspringStore {
     AppEnv.config.set(AI_CONFIG.enabled, enabled);
   }
 
-  /** Turns AI on where a feature asks for it. */
+  /**
+   * Where AI runs once it's on: remotely when OpenRouter is selected, or, while AI is off,
+   * when it's selected with a saved key. Without a key, turning AI on for a feature picks
+   * this computer instead (`turnOn`).
+   */
+  willRunRemotely(): boolean {
+    return this.backend().remote && (this.isEnabled() || this.hasOpenRouterKey());
+  }
+
+  /** Turns AI on where a feature asks for it, keeping OpenRouter only if it's ready to use. */
   turnOn() {
+    if (!this.willRunRemotely()) this.setBackend('local');
     this.setEnabled(true);
   }
 
   readiness(): AIReadiness {
     if (!this.isEnabled()) return 'off';
+    if (this.backend().remote) return this.hasOpenRouterKey() ? 'ready' : 'no-key';
     const status = LocalModelStore.status();
     if (!status) return 'checking';
     return status.state.kind === 'system' || status.state.kind === 'ready' ? 'ready' : 'preparing';
+  }
+
+  openRouterModel(): string {
+    return AppEnv.config.get(AI_CONFIG.openRouterModel) || DEFAULT_OPENROUTER_MODEL;
+  }
+
+  setOpenRouterModel(model: string) {
+    AppEnv.config.set(AI_CONFIG.openRouterModel, model.trim() || null);
+  }
+
+  hasOpenRouterKey(): boolean {
+    return AppEnv.config.get(AI_CONFIG.openRouterHasKey) === true;
+  }
+
+  /** The key goes to the system keychain via KeyManager; config only records that one exists. */
+  async setOpenRouterKey(key: string | null) {
+    if (key) {
+      await KeyManager.replacePassword(OPENROUTER_KEY_NAME, key.trim());
+      AppEnv.config.set(AI_CONFIG.openRouterHasKey, true);
+    } else {
+      await KeyManager.deletePassword(OPENROUTER_KEY_NAME);
+      AppEnv.config.set(AI_CONFIG.openRouterHasKey, false);
+    }
   }
 
   can(...capabilities: AICapability[]) {
@@ -161,7 +223,7 @@ class AIStore extends MailspringStore {
     );
   }
 
-  /** Opens Preferences > AI. */
+  /** Opens Preferences > AI, where the user picks a backend. */
   openSettings() {
     Actions.openPreferences();
     Actions.switchPreferencesTab('AI');
@@ -176,7 +238,7 @@ class AIStore extends MailspringStore {
     return require('../../components/enable-ai-prompt').requestAIEnabled(reason);
   }
 
-  /** Sends prompts to the AI service; one answer per item, in order. */
+  /** Sends prompts to the selected backend; one answer per item, in order. */
   run({ system, items, ...rest }: AIRequest): Promise<(AIAnswer | null)[]> {
     return LocalModelStore.run({
       ...rest,

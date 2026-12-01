@@ -1,4 +1,4 @@
-import AIStore from '../../src/flux/stores/ai-store';
+import AIStore, { LocalBackend, OpenRouterBackend } from '../../src/flux/stores/ai-store';
 import LocalModelStore from '../../src/flux/stores/local-model-store';
 
 const SUMMARIES = {
@@ -51,15 +51,27 @@ describe('AIStore', function () {
       expect(AIStore.isFeatureOn(SUMMARIES.id)).toBe(false);
     });
 
-    it("is off when the backend can't do what the feature needs", function () {
+    it("is off when the selected backend can't do what the feature needs", function () {
       AIStore.setEnabled(true);
       expect(AIStore.isFeatureOn(DRAFTING.id)).toBe(false);
       expect(AIStore.features().map((f) => f.id)).not.toContain(DRAFTING.id);
+
+      AIStore.setBackend('openrouter');
+      expect(AIStore.isFeatureOn(DRAFTING.id)).toBe(true);
+      expect(AIStore.features().map((f) => f.id)).toContain(DRAFTING.id);
     });
 
     it('is off for features nobody registered', function () {
       AIStore.setEnabled(true);
       expect(AIStore.isFeatureOn('not-registered')).toBe(false);
+    });
+  });
+
+  describe('backend', function () {
+    it('is the on-device backend unless OpenRouter is selected', function () {
+      expect(AIStore.backend()).toBe(LocalBackend);
+      config['core.ai.backend'] = 'openrouter';
+      expect(AIStore.backend()).toBe(OpenRouterBackend);
     });
   });
 
@@ -72,6 +84,26 @@ describe('AIStore', function () {
       expect(AIStore.readiness()).toBe('preparing');
       modelKind = null;
       expect(AIStore.readiness()).toBe('checking');
+      AIStore.setBackend('openrouter');
+      expect(AIStore.readiness()).toBe('no-key');
+      config['core.ai.openrouter.hasKey'] = true;
+      expect(AIStore.readiness()).toBe('ready');
+    });
+  });
+
+  describe('turnOn', function () {
+    it('keeps OpenRouter only when it has a key, else runs on this computer', function () {
+      AIStore.setBackend('openrouter');
+      AIStore.turnOn();
+      expect(AIStore.backend()).toBe(LocalBackend);
+      expect(AIStore.isEnabled()).toBe(true);
+
+      AIStore.setEnabled(false);
+      AIStore.setBackend('openrouter');
+      config['core.ai.openrouter.hasKey'] = true;
+      expect(AIStore.willRunRemotely()).toBe(true);
+      AIStore.turnOn();
+      expect(AIStore.backend()).toBe(OpenRouterBackend);
     });
   });
 

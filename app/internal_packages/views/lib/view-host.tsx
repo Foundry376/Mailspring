@@ -74,7 +74,9 @@ interface Consent {
 export function permissionCopy(permission: string, { granted = true } = {}) {
   if (permission === 'ai') {
     if (!granted) return localized('Use AI');
-    return localized('Use AI on this computer on the mail and events it can read');
+    return AIStore.willRunRemotely()
+      ? localized('Send the mail and events it can read to OpenRouter for AI')
+      : localized('Use AI on this computer on the mail and events it can read');
   }
   return {
     'mail.bodies': localized('View the full text of your messages'),
@@ -184,7 +186,7 @@ export class ViewHost extends React.Component<ViewHostProps, ViewHostState> {
       return;
     }
     if (!current) {
-      // AI was turned off under a running View that uses it.
+      // AI was turned off, or switched to OpenRouter, under a running View that uses it.
       this._unmount();
       this._mount();
       return;
@@ -555,7 +557,8 @@ export class ViewHost extends React.Component<ViewHostProps, ViewHostState> {
               <li key={p}>{permissionCopy(p, { granted: false })}</li>
             ))}
             <li>
-              {declared.network.length
+              {declared.network.length ||
+              (declared.permissions.includes('ai') && AIStore.willRunRemotely())
                 ? localized('Connect to any other website')
                 : localized('Connect to the internet or send your mail anywhere')}
             </li>

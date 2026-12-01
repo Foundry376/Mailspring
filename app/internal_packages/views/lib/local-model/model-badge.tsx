@@ -114,6 +114,22 @@ export class ModelBadge extends React.Component<Record<string, never>, ModelBadg
         </div>
       );
     }
+    if (AIStore.backend().remote) {
+      return (
+        <div className="model-badge-popover" role="dialog">
+          <div className="model-badge-title">{localized('AI inside your Views')}</div>
+          <div className="model-badge-model">
+            {localized('OpenRouter (remote) · %@', AIStore.openRouterModel())}
+          </div>
+          <p className="local-model-intro">
+            {localized(
+              'Views you allow send the text of the messages they ask about to OpenRouter. Each View asks first.'
+            )}
+          </p>
+          {this._renderSettingsLink()}
+        </div>
+      );
+    }
     return (
       <div className="model-badge-popover" role="dialog">
         <div className="model-badge-title">{localized('AI inside your Views')}</div>
@@ -135,7 +151,8 @@ export class ModelBadge extends React.Component<Record<string, never>, ModelBadg
 
   render() {
     const { status, open } = this.state;
-    const kind = status ? status.state.kind : 'checking';
+    const remote = AIStore.isEnabled() && AIStore.backend().remote;
+    const kind = remote ? 'remote' : status ? status.state.kind : 'checking';
     return (
       <div className="model-badge" ref={this._root}>
         <button
@@ -146,7 +163,9 @@ export class ModelBadge extends React.Component<Record<string, never>, ModelBadg
           <span className="model-badge-dot" />
           <span className="model-badge-name">{badgePrefix(status)}</span>
           <span className="model-badge-sep">·</span>
-          <span className="model-badge-state">{badgeLabel(status)}</span>
+          <span className="model-badge-state">
+            {remote ? localized('OpenRouter (remote)') : badgeLabel(status)}
+          </span>
         </button>
         {open && status && this._renderPopover(status)}
       </div>
