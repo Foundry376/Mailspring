@@ -298,9 +298,12 @@ class LocalAIService {
     let answer: LocalAIAnswer | null = null;
     try {
       const backend = this.backend();
+      // Read once, before the call: the model can change in Preferences while a remote prompt
+      // is in flight, and its answer belongs to the model that wrote it.
+      const version = this.modelVersion(backend);
       const result =
         backend === 'openrouter'
-          ? await this.runRemote(next)
+          ? await this.runRemote(next, this.remote.model())
           : backend === 'apple-fm'
             ? // A guardrail refusal comes back as `value: null`, the same "no value" callers
               // already handle for an email that doesn't state a field.
@@ -315,7 +318,7 @@ class LocalAIService {
         this.cache()
           .prepare('INSERT OR REPLACE INTO answers (key, value, createdAt) VALUES (?, ?, ?)')
           .run(
-            cacheKey(next.item.id, next.promptKey, this.modelVersion(backend)),
+            cacheKey(next.item.id, next.promptKey, version),
             JSON.stringify(result.value),
             Date.now()
           );
@@ -329,13 +332,13 @@ class LocalAIService {
     next.resolve(answer);
   }
 
-  private async runRemote(next: QueuedItem) {
+  private async runRemote(next: QueuedItem, model: string) {
     const apiKey = await this.remote.apiKey();
     if (!apiKey) throw new Error('No OpenRouter key is saved.');
     try {
       const result = await this.openrouter.run({
         apiKey,
-        model: this.remote.model(),
+        model,
         prompt: next.item.prompt,
         jsonSchema: next.jsonSchema,
         maxTokens: next.maxTokens,

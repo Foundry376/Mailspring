@@ -127,9 +127,14 @@ export function EnableAIPrompt({
         </div>
       ),
       actions: (
-        <button className="btn btn-emphasis" onClick={() => AIStore.openSettings()}>
-          {localized('Open AI Settings')}
-        </button>
+        <>
+          <button className="btn" onClick={onNotNow}>
+            {localized('Not Now')}
+          </button>
+          <button className="btn btn-emphasis" onClick={() => AIStore.openSettings()}>
+            {localized('Open AI Settings')}
+          </button>
+        </>
       ),
       footer: null,
     });
