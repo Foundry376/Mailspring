@@ -1,7 +1,7 @@
 import React from 'react';
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { PreferencesUIStore } from 'mailspring-exports';
-import { TextField } from 'mailspring-component-kit';
+import { ListensToFluxStore, TextField } from 'mailspring-component-kit';
 
 import PreferencesRoot from '../lib/preferences-root';
 
@@ -28,5 +28,40 @@ describe('PreferencesRoot', function preferencesRoot() {
       </>
     );
     expect(document.activeElement).toBe(container.querySelector('.preferences-wrap'));
+  });
+
+  describe('when another account opens', () => {
+    const openThenSwitch = (Account: React.ComponentType<{ id: string }>) => {
+      const Page = ListensToFluxStore(
+        ({ id }) => (
+          <div>
+            <Account id={id} />
+          </div>
+        ),
+        { stores: [], getStateFromStores: ({ accountId }) => ({ id: accountId }) }
+      );
+      const tab = { tabId: 'Account', componentClassFn: () => Page };
+      let selection = { tabId: 'Account', accountId: 'a' };
+      spyOn(PreferencesUIStore, 'tabs').andReturn([tab]);
+      spyOn(PreferencesUIStore, 'selection').andCallFake(() => selection);
+      const { container } = render(<PreferencesRoot />);
+      selection = { ...selection, accountId: 'b' };
+      act(() => {
+        PreferencesUIStore.trigger();
+      });
+      return container;
+    };
+
+    it("focuses the new account's first control", () => {
+      const container = openThenSwitch(({ id }) =>
+        id === 'a' ? <button>Reconnect</button> : <select />
+      );
+      expect(document.activeElement).toBe(container.querySelector('select'));
+    });
+
+    it("carries nothing over from the last account's page", () => {
+      const container = openThenSwitch(({ id }) => <input defaultValue={id} />);
+      expect(container.querySelector('input').value).toBe('b');
+    });
   });
 });

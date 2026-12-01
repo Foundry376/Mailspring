@@ -41,21 +41,22 @@ interface RoleRowProps {
 
 const RoleRow = ({ account, role, folders }: RoleRowProps) => {
   const label = Category.LocalizedStringForRole[role];
-  const currentId = folders.find((folder) => folder.role === role)?.id;
-  // Shown until the sync engine changes the role's folder.
+  const current = folders.find((folder) => folder.role === role);
+  // Shown until the sync engine next updates the role's folder, even if the choice wasn't applied.
   const [chosenId, setChosenId] = useState<string | null>(null);
-  useEffect(() => setChosenId(null), [currentId]);
+  useEffect(() => setChosenId(null), [current]);
 
   const onChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const { id, path } = folders.find((folder) => folder.id === e.target.value);
     setChosenId(id);
     Actions.queueTask(new ChangeRoleMappingTask({ role, path, accountId: account.id }));
+    e.target.blur();
   };
 
   return (
     <SettingsRow label={label}>
-      <TextSelect aria-label={label} value={chosenId ?? currentId ?? ''} onChange={onChange}>
-        {!currentId && (
+      <TextSelect aria-label={label} value={chosenId ?? current?.id ?? ''} onChange={onChange}>
+        {!current && (
           <option value="" disabled>
             {`(${localized('None')})`}
           </option>

@@ -141,6 +141,12 @@ export class PreferencesAccount extends Component<
   _onDefaultAliasSelected = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const defaultAlias = event.target.value === 'None' ? null : event.target.value;
     this._saveChanges({ defaultAlias });
+    event.target.blur();
+  };
+
+  _onAutoaddressTypeSelected = (event: React.ChangeEvent<HTMLSelectElement>) => {
+    this._onAccountAutoaddressUpdated({ type: event.target.value as 'cc' | 'bcc' });
+    event.target.blur();
   };
 
   _onReconnect = async () => {
@@ -378,8 +384,14 @@ export class PreferencesAccount extends Component<
         <div className="account-header">
           <AccountIcon provider={provider} size={32} />
           <div>
-            <div className="account-header-label">{label}</div>
-            {label !== emailAddress && <div className="account-header-email">{emailAddress}</div>}
+            <div className="account-header-label" dir="auto">
+              {label}
+            </div>
+            {label !== emailAddress && (
+              <div className="account-header-email" dir="auto">
+                {emailAddress}
+              </div>
+            )}
           </div>
         </div>
         {this._renderProblem()}
@@ -444,9 +456,7 @@ export class PreferencesAccount extends Component<
             <TextSelect
               aria-label={localized('Automatically CC or BCC recipients')}
               value={autoaddress.type}
-              onChange={(e) =>
-                this._onAccountAutoaddressUpdated({ type: e.target.value as 'cc' | 'bcc' })
-              }
+              onChange={this._onAutoaddressTypeSelected}
             >
               <option value="cc">{localized('Cc')}</option>
               <option value="bcc">{localized('Bcc')}</option>
@@ -523,8 +533,6 @@ export class PreferencesAccount extends Component<
 const onAccountUpdated = (account: Account, updates: Partial<Account>) =>
   Actions.updateAccount(account.id, updates);
 
-// Keyed by account, so switching saves unsaved edits to the account they were made in. There's
-// no account just after it's removed.
 const PreferencesAccountPage = ({
   account,
   isOffline,
@@ -534,7 +542,6 @@ const PreferencesAccountPage = ({
 }) =>
   account ? (
     <PreferencesAccount
-      key={account.id}
       account={account}
       isOffline={isOffline}
       onAccountUpdated={onAccountUpdated}

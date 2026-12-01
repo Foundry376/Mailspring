@@ -63,7 +63,7 @@ class PreferencesRoot extends React.Component<{ tab: any; selection: any }> {
   // A `TextField` would open for editing, so the whole page is focused instead.
   _focusContent() {
     const contentEl = ReactDOM.findDOMNode(this._contentComponent) as HTMLElement;
-    const node = contentEl?.querySelector<HTMLElement>(
+    const node = contentEl.querySelector<HTMLElement>(
       'input, select, textarea, [tabindex="0"], button'
     );
     if (node?.matches('.text-field')) {
@@ -90,7 +90,9 @@ class PreferencesRoot extends React.Component<{ tab: any; selection: any }> {
                 this._contentComponent = el;
               }}
             >
-              {tab ? <TabComponent accountId={selection.accountId} /> : null}
+              {tab ? (
+                <TabComponent key={selection.accountId} accountId={selection.accountId} />
+              ) : null}
             </ConfigPropContainer>
           </ScrollRegion>
         </Flexbox>

@@ -101,7 +101,7 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
   afterEach(cleanup);
 
   const open = (accountId: string) => {
-    const page = <PreferencesAccountPage accountId={accountId} />;
+    const page = <PreferencesAccountPage key={accountId} accountId={accountId} />;
     if (view) view.rerender(page);
     else view = render(page);
   };
@@ -142,6 +142,19 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
       ['a', { autoaddress: { type: 'cc', value: 'team@example.com' } }],
       ['a', { autoaddress: { type: 'cc', value: 'boss@example.com' } }],
     ]);
+  });
+
+  it("leaves a menu after a choice, so typing can't change it again", () => {
+    openWith({ aliases: [ADA] });
+    [
+      { label: 'Default for new messages', value: ADA },
+      { label: 'Automatically CC or BCC recipients', value: 'cc' },
+    ].forEach(({ label, value }) => {
+      field(label).focus();
+      fireEvent.change(field(label), { target: { value } });
+      expect(document.activeElement).toBe(document.body);
+    });
+    expect(saves().length).toBe(2);
   });
 
   it('uses the email as the label when the label is cleared', () => {

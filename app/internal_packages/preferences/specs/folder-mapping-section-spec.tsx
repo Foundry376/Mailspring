@@ -87,6 +87,24 @@ describe('FolderMappingSection', function folderMappingSection() {
     expect(shown('Sent Mail')).toEqual('Other');
   });
 
+  it("goes back to the role's folder when that's updated without the choice being applied", () => {
+    open();
+    fireEvent.change(select('Sent Mail'), { target: { value: 'archive' } });
+
+    folders = [folder('sent', 'Sent', 'sent'), ...folders.slice(1)];
+    act(() => {
+      CategoryStore.trigger();
+    });
+    expect(shown('Sent Mail')).toEqual('Sent');
+  });
+
+  it("leaves the menu after a choice, so typing can't choose another folder", () => {
+    open();
+    select('Sent Mail').focus();
+    fireEvent.change(select('Sent Mail'), { target: { value: 'archive' } });
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('is hidden when the server fixes the roles, and until folders have synced', () => {
     open({ provider: 'gmail' });
     expect(view.container.innerHTML).toEqual('');
