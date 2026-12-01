@@ -8,7 +8,7 @@ import PreferencesMail from '../lib/tabs/preferences-mail';
 describe('PreferencesMail', function () {
   afterEach(cleanup);
 
-  describe('Mailspring Folder', function () {
+  describe('Default Container Folder', function () {
     const typeFolder = () => {
       // AccountStore writes its own copy over the config whenever it saves accounts, so a value
       // that skips this action would be lost.
@@ -19,7 +19,7 @@ describe('PreferencesMail', function () {
           <Page />
         </ConfigPropContainer>
       );
-      const input = getByLabelText('Mailspring Folder');
+      const input = getByLabelText('Default Container Folder');
       fireEvent.focus(input);
       fireEvent.change(input, { target: { value: 'Mail/Lists' } });
       return { input, unmount };

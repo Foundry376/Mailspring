@@ -30,13 +30,13 @@ const PreferencesMail = ({
         config={config}
       />
       <SettingsRow
-        label={localized('Mailspring Folder')}
+        label={localized('Default Container Folder')}
         hint={localized(
-          "Holds Mailspring's own folders, such as Snoozed. Only applies to accounts you add later."
+          'Only used for some new accounts, such as ones on your own mail server. Not used for Gmail, Outlook or iCloud.'
         )}
       >
         <TextField
-          aria-label={localized('Mailspring Folder')}
+          aria-label={localized('Default Container Folder')}
           placeholder="Mailspring"
           value={AccountStore.containerFolderDefaultGetter()}
           onSave={(value) => Actions.updateContainerFolderDefault(value)}
