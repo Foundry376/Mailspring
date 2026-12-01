@@ -1,6 +1,6 @@
 import React from 'react';
 import moment from 'moment-timezone';
-import { RetinaImg, ScrollRegion, withSmallMeridiem } from 'mailspring-component-kit';
+import { ScrollRegion, SVGIcons, withSmallMeridiem } from 'mailspring-component-kit';
 import { localized, CalendarDate, CalendarDateUtils, DateUtils } from 'mailspring-exports';
 import { MailspringCalendarViewProps } from './mailspring-calendar';
 import {
@@ -205,7 +205,7 @@ export class AgendaPanel extends React.Component<AgendaPanelProps, AgendaPanelSt
                 this.props.onNewEvent(e.currentTarget);
               }}
             >
-              <RetinaImg name="toolbar-compose.png" mode={RetinaImg.Mode.ContentIsMask} />
+              <SVGIcons.CalendarPlus strokeWidth={1.5} />
             </button>
           </div>
         )}

@@ -123,6 +123,17 @@ export const SquarePen = lineIcon(
     <path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" />
   </>
 );
+export const CalendarPlus = lineIcon(
+  'CalendarPlus',
+  <>
+    <path d="M8 2v4" />
+    <path d="M16 2v4" />
+    <path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8" />
+    <path d="M3 10h18" />
+    <path d="M16 19h6" />
+    <path d="M19 16v6" />
+  </>
+);
 export const PersonPlus = lineIcon(
   'PersonPlus',
   <>
