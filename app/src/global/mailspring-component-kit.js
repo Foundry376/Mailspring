@@ -75,7 +75,7 @@ lazyLoad('Flexbox', 'flexbox');
 lazyLoad('RetinaImg', 'retina-img');
 lazyLoad('NavRailItem', 'nav-rail');
 lazyLoadFrom('LocalModelSettings', 'local-model-settings');
-lazyLoadFrom('AIEnabledSwitch', 'ai-enabled-switch');
+lazyLoadFrom('setAIEnabled', 'ai-enabled-switch');
 lazyLoadFrom('EnableAIPrompt', 'enable-ai-prompt');
 lazyLoad('NavRailSection', 'nav-rail');
 lazyLoad('SwipeContainer', 'swipe-container');

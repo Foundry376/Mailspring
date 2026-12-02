@@ -181,7 +181,7 @@ class TrayIconStylePicker extends React.Component<{ config: ConfigLike }> {
 
     return (
       <SettingsRow>
-        <div className="appearance-tray-style">
+        <div className="settings-radio-set appearance-tray-style">
           <div className="settings-row-label" id="tray-icon-style-label">
             {localized('Tray icon for new messages')}
           </div>

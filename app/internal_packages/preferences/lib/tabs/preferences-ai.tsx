@@ -1,16 +1,15 @@
 import React from 'react';
 import { shell } from 'electron';
-import classnames from 'classnames';
 import { AIStore, LocalModelStore, localized } from 'mailspring-exports';
 import type { AIBackendId } from 'mailspring-exports';
 import {
-  AIEnabledSwitch,
   LocalModelSettings,
   SettingsGroup,
   SettingsRow,
   Switch,
   TextField,
   TextSelect,
+  setAIEnabled,
 } from 'mailspring-component-kit';
 
 function useStoreVersion(...stores: { listen: (cb: () => void) => () => void }[]) {
@@ -60,45 +59,66 @@ const SUGGESTED_MODELS = [
   { id: 'google/gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite' },
 ];
 
+const OFF = 'off';
+
 /**
- * Where AI runs. Choosable while AI is off, so turning it on uses this choice: picking only
- * saves it, and nothing downloads until AI is on with this computer chosen.
+ * AI's one choice: off, or on with where it runs. Picking a place turns AI on there, so this
+ * computer starts its download; turning it off asks first, since that deletes the model.
  */
-function BackendChoice() {
-  const selected = AIStore.backend().id;
-  const option = (id: AIBackendId, title: string, detail: string, remote: boolean) => (
-    <button
-      className={classnames('ai-backend', { selected: selected === id })}
-      role="radio"
-      aria-checked={selected === id}
-      onClick={() => AIStore.setBackend(id)}
-    >
-      <div className="ai-backend-title">
-        <span className="ai-backend-radio" />
+function AIChoice() {
+  const value = AIStore.isEnabled() ? AIStore.backend().id : OFF;
+  const onChange = (choice: AIBackendId | typeof OFF) => {
+    if (choice === OFF) {
+      setAIEnabled(false);
+      return;
+    }
+    AIStore.setBackend(choice);
+    AIStore.setEnabled(true);
+  };
+  const option = (id: AIBackendId | typeof OFF, title: string, detail?: string, remote = false) => (
+    <div>
+      <label>
+        <input
+          type="radio"
+          name="aiChoice"
+          value={id}
+          checked={value === id}
+          onChange={() => onChange(id)}
+        />
         {title}
         {remote && <span className="ai-backend-remote">{localized('Remote')}</span>}
-      </div>
-      <div className="ai-backend-detail">{detail}</div>
-    </button>
+      </label>
+      {detail && <div className="settings-row-hint">{detail}</div>}
+    </div>
   );
   return (
-    <div className="ai-backends" role="radiogroup">
-      {option(
-        'local',
-        localized('On this computer'),
-        localized(
-          'Private: your mail never leaves this computer. Summarizes mail and pulls out details.'
-        ),
-        false
-      )}
-      {option(
-        'openrouter',
-        'OpenRouter',
-        localized(
-          'Sends the text of your mail to OpenRouter, using your own key. Larger models can also write and rewrite.'
-        ),
-        true
-      )}
+    <div className="settings-radio-set">
+      <div className="settings-row-label" id="ai-choice-label">
+        {localized('Use AI features')}
+      </div>
+      <div className="settings-row-hint">
+        {localized(
+          'Mailspring can use AI to summarize mail and pull out details, in your mailbox and in Views.'
+        )}
+      </div>
+      <div role="radiogroup" aria-labelledby="ai-choice-label">
+        {option(OFF, localized('Off'))}
+        {option(
+          'local',
+          localized('On this computer'),
+          localized(
+            'Private: your mail never leaves this computer. Summarizes mail and pulls out details.'
+          )
+        )}
+        {option(
+          'openrouter',
+          'OpenRouter',
+          localized(
+            'Sends the text of your mail to OpenRouter, using your own key. Larger models can also write and rewrite.'
+          ),
+          true
+        )}
+      </div>
     </div>
   );
 }
@@ -290,11 +310,10 @@ function FeatureList() {
 }
 
 /**
- * Preferences > AI: the one switch for AI in Mailspring and in Views, where it runs (this
- * computer or OpenRouter), and, once it's on, the mailbox features. OpenRouter's key and model
- * show while AI is off, so the key can be saved before turning it on; this computer's model
- * shows once AI is on. Opening this tab checks which model is available but never starts a
- * download; turning AI on does.
+ * Preferences > AI: the one choice for AI in Mailspring and in Views (off, this computer or
+ * OpenRouter), then, once it's on, that backend's settings and the mailbox features. Opening
+ * this tab checks which model is available but never starts a download; choosing this computer
+ * does.
  */
 export default function PreferencesAI() {
   useStoreVersion(AIStore, LocalModelStore);
@@ -304,19 +323,11 @@ export default function PreferencesAI() {
   return (
     <div className="container-ai">
       <SettingsGroup>
-        <SettingsRow
-          label={localized('Use AI features')}
-          hint={localized(
-            'Mailspring can use AI to summarize mail and pull out details, in your mailbox and in Views.'
-          )}
-        >
-          <AIEnabledSwitch />
-        </SettingsRow>
         <SettingsRow>
-          <BackendChoice />
+          <AIChoice />
         </SettingsRow>
       </SettingsGroup>
-      {remote ? <OpenRouterSection /> : enabled && <LocalModelSection />}
+      {enabled && (remote ? <OpenRouterSection /> : <LocalModelSection />)}
       {enabled && <FeatureList />}
     </div>
   );
