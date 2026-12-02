@@ -18,7 +18,7 @@ export function activate() {
     tabId: 'MCP',
     displayName: localized('MCP Server'),
     componentClassFn: () => require('./preferences-mcp').default,
-    order: 10,
+    order: 11,
   });
   PreferencesUIStore.registerPreferencesTab(preferencesTab);
 }

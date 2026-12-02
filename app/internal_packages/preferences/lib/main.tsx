@@ -127,7 +127,7 @@ export function activate() {
       tabId: 'AI',
       displayName: localized('AI'),
       componentClassFn: () => require('./tabs/preferences-ai').default,
-      order: 7,
+      order: 10,
     })
   );
 
