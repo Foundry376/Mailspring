@@ -104,6 +104,7 @@
   "A network error occurred. Please check your internet connection and try again.": "A network error occurred. Please check your internet connection and try again.",
   "A new version is available!": "A new version is available!",
   "A red tray icon is displayed for new messages and a blue icon for older unread messages.": "A red tray icon is displayed for new messages and a blue icon for older unread messages.",
+  "A template named %@ already exists.": "A template named %@ already exists.",
   "AI": "AI",
   "AI features in Mailspring and in Views stop working until you turn AI back on.": "AI features in Mailspring and in Views stop working until you turn AI back on.",
   "AI features in Mailspring and in Views stop working, and the downloaded model is deleted, freeing %@.": "AI features in Mailspring and in Views stop working, and the downloaded model is deleted, freeing %@.",
