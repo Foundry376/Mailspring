@@ -16,6 +16,7 @@ import {
   publishView,
   sampleDataProgress,
   sampleDataStopped,
+  workingOnSampleData,
   shareErrorMessage,
   shareTextProblem,
   shareableRevision,
@@ -57,9 +58,6 @@ interface ShareSheetState {
   /** Set while preparing when the agent can't finish the sample data on its own. */
   sampleData: SampleDataProgress | null;
 }
-
-/** Views a share sheet asked for sample data, so a reopened sheet waits on the same request. */
-const sampleDataRequested = new Set<string>();
 
 function viewOf(viewId: string) {
   return allViews().find((v) => v.id === viewId) || null;
@@ -142,17 +140,14 @@ export class ShareSheet extends React.Component<ShareSheetProps, ShareSheetState
     // request already sent is usually still running, so the sheet waits for it rather than
     // asking twice. The agent being busy with something else doesn't stop the first request.
     const session = AgentSessionStore.session(viewId);
-    const stillRunning = sampleDataRequested.has(viewId) && session && session.working;
-    if (stillRunning || (session && session.pendingRequest)) {
+    if (session && (session.pendingRequest || workingOnSampleData(session))) {
       this._onAgentChange();
       return;
     }
     AgentActions.sendInBackground(viewId, view ? view.name : viewId, mockDataRequest())
       .then((sent) => {
-        if (sent) {
-          sampleDataRequested.add(viewId);
-          this._onAgentChange();
-        } else {
+        if (sent) this._onAgentChange();
+        else {
           this._finishWaiting(
             sampleDataStopped(AgentSessionStore.session(viewId), localized('Something went wrong.'))
           );

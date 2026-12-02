@@ -155,6 +155,13 @@ export function sampleDataStopped(
   return { state: 'needs-chat', message: fallback };
 }
 
+/** Whether the agent's current turn is the sample-data request, sent by any share sheet. */
+export function workingOnSampleData(session: Pick<AgentSessionState, 'working' | 'transcript'>) {
+  if (!session.working) return false;
+  const users = session.transcript.filter((entry) => entry.role === 'user');
+  return users.length > 0 && users[users.length - 1].text === mockDataRequest();
+}
+
 export function mockDataRequest() {
   return localized(
     'I’d like to share this View. Please add a mock-data.json with invented sample data, so it can be previewed without my mail.'

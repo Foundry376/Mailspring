@@ -24,7 +24,9 @@ import {
 import {
   publishView,
   sampleDataProgress,
+  mockDataRequest,
   sampleDataStopped,
+  workingOnSampleData,
   sha256Hex,
   shareErrorMessage,
   shareTextProblem,
@@ -488,6 +490,15 @@ describe('Views sharing: sample data', function () {
     expect(sampleDataProgress({ ...errored, working: false }, { hasMock: true }).state).toBe(
       'ready'
     );
+  });
+
+  it('waits on a running sample-data request instead of asking again', function () {
+    const turn = (text: string) => ({ id: text, role: 'user', text, ts: 0 }) as any;
+    const asked = { working: true, transcript: [turn('Make it blue'), turn(mockDataRequest())] };
+    expect(workingOnSampleData(asked)).toBe(true);
+    expect(workingOnSampleData({ ...asked, working: false })).toBe(false);
+    const later = { ...asked, transcript: [...asked.transcript, turn('Add a legend')] };
+    expect(workingOnSampleData(later)).toBe(false);
   });
 
   it('explains why it stopped waiting, preferring what the user can act on', function () {
