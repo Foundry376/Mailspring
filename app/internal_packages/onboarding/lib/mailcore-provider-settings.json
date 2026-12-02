@@ -951,32 +951,6 @@
       "trash": "Deleted Messages"
     }
   },
-  "openmailbox": {
-    "servers": {
-      "imap": [
-        {
-          "port": 993,
-          "hostname": "imap.openmailbox.org",
-          "ssl": true
-        }
-      ],
-      "smtp": [
-        {
-          "port": 587,
-          "hostname": "smtp.openmailbox.org",
-          "starttls": true
-        }
-      ]
-    },
-    "domain-match": ["openmailbox\\.org"],
-    "mailboxes": {
-      "drafts": "Drafts",
-      "allmail": "Archive",
-      "spam": "Spam",
-      "sentmail": "Sent",
-      "trash": "Trash"
-    }
-  },
   "mailru": {
     "servers": {
       "imap": [
