@@ -61,17 +61,16 @@ const SUGGESTED_MODELS = [
 ];
 
 /**
- * Where AI runs. Shown disabled while AI is off, so the user can see before turning it on that
- * it can run on this computer.
+ * Where AI runs. Choosable while AI is off, so turning it on uses this choice: picking only
+ * saves it, and nothing downloads until AI is on with this computer chosen.
  */
-function BackendChoice({ disabled }: { disabled: boolean }) {
+function BackendChoice() {
   const selected = AIStore.backend().id;
   const option = (id: AIBackendId, title: string, detail: string, remote: boolean) => (
     <button
       className={classnames('ai-backend', { selected: selected === id })}
       role="radio"
       aria-checked={selected === id}
-      disabled={disabled}
       onClick={() => AIStore.setBackend(id)}
     >
       <div className="ai-backend-title">
@@ -291,10 +290,11 @@ function FeatureList() {
 }
 
 /**
- * Preferences > AI: the one switch for AI in Mailspring and in Views, then, once it's on, where
- * it runs (this computer or OpenRouter), that backend's settings, and the mailbox features.
- * Opening this tab checks which model is available but never starts a download; turning AI on
- * does.
+ * Preferences > AI: the one switch for AI in Mailspring and in Views, where it runs (this
+ * computer or OpenRouter), and, once it's on, the mailbox features. OpenRouter's key and model
+ * show while AI is off, so the key can be saved before turning it on; this computer's model
+ * shows once AI is on. Opening this tab checks which model is available but never starts a
+ * download; turning AI on does.
  */
 export default function PreferencesAI() {
   useStoreVersion(AIStore, LocalModelStore);
@@ -313,10 +313,10 @@ export default function PreferencesAI() {
           <AIEnabledSwitch />
         </SettingsRow>
         <SettingsRow>
-          <BackendChoice disabled={!enabled} />
+          <BackendChoice />
         </SettingsRow>
       </SettingsGroup>
-      {enabled && (remote ? <OpenRouterSection /> : <LocalModelSection />)}
+      {remote ? <OpenRouterSection /> : enabled && <LocalModelSection />}
       {enabled && <FeatureList />}
     </div>
   );
