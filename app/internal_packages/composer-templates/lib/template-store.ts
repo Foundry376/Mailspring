@@ -296,6 +296,14 @@ class TemplateStore extends MailspringStore {
       this._displayError(localized('You must provide a template name.'));
       return;
     }
+    // Renaming onto another template's file replaces it. Case doesn't count, as on macOS.
+    const taken = this._items.find(
+      (t) => t !== template && t.name.toLowerCase() === newName.toLowerCase()
+    );
+    if (taken) {
+      this._displayError(localized('A template named %@ already exists.', taken.name));
+      return;
+    }
 
     const newFilename = `${newName}.html`;
     const oldPath = path.join(this._templatesDir, `${name}.html`);

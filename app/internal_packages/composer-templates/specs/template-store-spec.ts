@@ -131,4 +131,35 @@ describe('TemplateStore', function templateStore() {
       expect(saved.subject).toBe('');
     });
   });
+
+  describe('renaming a template', () => {
+    const template = (name: string) => ({
+      id: `${name}.html`,
+      name,
+      path: `/tmp/templates/${name}.html`,
+      subject: '',
+    });
+
+    beforeEach(() => {
+      (TemplateStore as any)._items = [template('Follow Up'), template('Weekly Update')];
+      spyOn(fs, 'rename').andCallFake((from, to, callback) => callback(null));
+      spyOn(TemplateStore as any, '_displayError');
+    });
+
+    it("won't replace another template's file", () => {
+      (TemplateStore as any)._onRenameTemplate('Follow Up', 'Weekly Update');
+      expect(fs.rename).not.toHaveBeenCalled();
+      expect((TemplateStore as any)._displayError).toHaveBeenCalled();
+    });
+
+    it("won't replace it when only the case differs", () => {
+      (TemplateStore as any)._onRenameTemplate('Follow Up', 'weekly update');
+      expect(fs.rename).not.toHaveBeenCalled();
+    });
+
+    it('changes the case of its own name', () => {
+      (TemplateStore as any)._onRenameTemplate('Follow Up', 'Follow up');
+      expect((fs.rename as any).mostRecentCall.args[1]).toMatch(/Follow up\.html$/);
+    });
+  });
 });
