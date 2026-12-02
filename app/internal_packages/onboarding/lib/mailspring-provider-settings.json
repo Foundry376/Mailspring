@@ -77,16 +77,6 @@
   "2senior.dk": {
     "alias": "mail.telenor.dk"
   },
-  "3rdeyedev.com": {
-    "imap_host": "mail.3rdeyedev.com",
-    "imap_port": "993",
-    "imap_security": "SSL / TLS",
-    "imap_user_format": "email",
-    "smtp_host": "mail.3rdeyedev.com",
-    "smtp_port": "587",
-    "smtp_security": "STARTTLS",
-    "smtp_user_format": "email"
-  },
   "a1.net": {
     "display_name": "a1.net",
     "display_short_name": "a1.net",
@@ -425,16 +415,6 @@
   },
   "australiamail.com": {
     "alias": "mail.com"
-  },
-  "autistici.org": {
-    "imap_host": "mail.autistici.org",
-    "imap_port": "993",
-    "imap_security": "SSL / TLS",
-    "imap_user_format": "email",
-    "smtp_host": "smtp.autistici.org",
-    "smtp_port": "465",
-    "smtp_security": "SSL / TLS",
-    "smtp_user_format": "email"
   },
   "autograf.pl": {
     "alias": "onet.pl"
@@ -866,16 +846,6 @@
     ],
     "enable_steps": []
   },
-  "ceaaces.gob.ec": {
-    "imap_host": "mail.ceaaces.gob.ec",
-    "imap_port": "993",
-    "imap_security": "SSL / TLS",
-    "imap_user_format": "email",
-    "smtp_host": "mail.ceaaces.gob.ec",
-    "smtp_port": "587",
-    "smtp_security": "STARTTLS",
-    "smtp_user_format": "email"
-  },
   "cek.ne.jp": {
     "display_name": "エコーシティー・駒ケ岳",
     "display_short_name": "CEK-Net",
@@ -1067,9 +1037,6 @@
       "plain"
     ],
     "enable_steps": []
-  },
-  "cneweb.de": {
-    "alias": "versatel.de"
   },
   "co1.wind.jp": {
     "alias": "co1.wind.ne.jp"
@@ -1288,23 +1255,7 @@
     "enable_steps": []
   },
   "cox.net": {
-    "display_name": "Cox",
-    "display_short_name": "Cox",
-    "imap_host": "imap.cox.net",
-    "imap_port": "993",
-    "imap_security": "SSL / TLS",
-    "imap_user_format": "email-without-domain",
-    "imap_authentication": [
-      "password-cleartext"
-    ],
-    "smtp_host": "smtp.cox.net",
-    "smtp_port": "465",
-    "smtp_security": "SSL / TLS",
-    "smtp_user_format": "email-without-domain",
-    "smtp_authentication": [
-      "password-cleartext"
-    ],
-    "enable_steps": []
+    "alias": "yahoo.com"
   },
   "cpost.plala.or.jp": {
     "display_name": "ぷらら",
@@ -1679,7 +1630,7 @@
   "email.it": {
     "display_name": "email.it",
     "display_short_name": "email.it",
-    "imap_host": "imapmail.email.it",
+    "imap_host": "in.email.it",
     "imap_port": "993",
     "imap_security": "SSL / TLS",
     "imap_user_format": "email",
@@ -1893,9 +1844,6 @@
     ],
     "enable_steps": []
   },
-  "foni.net": {
-    "alias": "versatel.de"
-  },
   "footballer.com": {
     "alias": "mail.com"
   },
@@ -2022,9 +1970,6 @@
     "smtp_port": "465",
     "smtp_security": "SSL / TLS",
     "smtp_user_format": "email"
-  },
-  "gelsennet.de": {
-    "alias": "versatel.de"
   },
   "geologist.com": {
     "alias": "mail.com"
@@ -4328,16 +4273,6 @@
     ],
     "enable_steps": []
   },
-  "openmailbox.org": {
-    "imap_host": "imap.openmailbox.org",
-    "imap_port": "993",
-    "imap_security": "SSL / TLS",
-    "imap_user_format": "email",
-    "smtp_host": "smtp.openmailbox.org",
-    "smtp_port": "587",
-    "smtp_security": "STARTTLS",
-    "smtp_user_format": "email"
-  },
   "opoczta.pl": {
     "alias": "onet.pl"
   },
@@ -4350,16 +4285,6 @@
     "imap_security": "SSL / TLS",
     "imap_user_format": "email",
     "smtp_host": "mail.optonline.net",
-    "smtp_port": "465",
-    "smtp_security": "SSL / TLS",
-    "smtp_user_format": "email"
-  },
-  "oracle.com": {
-    "imap_host": "stbeehive.oracle.com",
-    "imap_port": "993",
-    "imap_security": "SSL / TLS",
-    "imap_user_format": "email",
-    "smtp_host": "stbeehive.oracle.com",
     "smtp_port": "465",
     "smtp_security": "SSL / TLS",
     "smtp_user_format": "email"
@@ -4584,25 +4509,6 @@
     ],
     "enable_steps": []
   },
-  "pdx.edu": {
-    "display_name": "Portland State University Mail",
-    "display_short_name": "PSU Mail",
-    "imap_host": "psumail.pdx.edu",
-    "imap_port": "993",
-    "imap_security": "SSL / TLS",
-    "imap_user_format": "email",
-    "imap_authentication": [
-      "password-encrypted"
-    ],
-    "smtp_host": "mailhost.pdx.edu",
-    "smtp_port": "465",
-    "smtp_security": "SSL / TLS",
-    "smtp_user_format": "email",
-    "smtp_authentication": [
-      "password-encrypted"
-    ],
-    "enable_steps": []
-  },
   "peach.plala.or.jp": {
     "display_name": "ぷらら",
     "display_short_name": "ぷらら",
@@ -4655,16 +4561,6 @@
   },
   "planet.nl": {
     "alias": "kpnmail.nl"
-  },
-  "plank.life": {
-    "imap_host": "mail.plank.life",
-    "imap_port": "993",
-    "imap_security": "SSL / TLS",
-    "imap_user_format": "email",
-    "smtp_host": "mail.plank.life",
-    "smtp_port": "587",
-    "smtp_security": "STARTTLS",
-    "smtp_user_format": "email"
   },
   "playful.com": {
     "alias": "mail.com"
@@ -5092,25 +4988,6 @@
     ],
     "enable_steps": []
   },
-  "q.com": {
-    "display_name": "Q.com",
-    "display_short_name": "Q.com",
-    "imap_host": "mail.q.com",
-    "imap_port": "993",
-    "imap_security": "SSL / TLS",
-    "imap_user_format": "email",
-    "imap_authentication": [
-      "password-cleartext"
-    ],
-    "smtp_host": "smtp.q.com",
-    "smtp_port": "587",
-    "smtp_security": "STARTTLS",
-    "smtp_user_format": "email",
-    "smtp_authentication": [
-      "password-cleartext"
-    ],
-    "enable_steps": []
-  },
   "qq.com": {
     "display_name": "qq.com",
     "display_short_name": "qq.com",
@@ -5360,9 +5237,6 @@
       "plain"
     ],
     "enable_steps": []
-  },
-  "ruhrnet-online.de": {
-    "alias": "versatel.de"
   },
   "runbox.com": {
     "imap_host": "mail.runbox.com",
@@ -5889,25 +5763,6 @@
     "smtp_security": "STARTTLS",
     "smtp_user_format": "email-without-domain"
   },
-  "studenti.univr.it": {
-    "display_name": "Università degli Studi di Verona",
-    "display_short_name": "UniVR",
-    "imap_host": "univr.mail.cineca.it",
-    "imap_port": "993",
-    "imap_security": "SSL / TLS",
-    "imap_user_format": "email",
-    "imap_authentication": [
-      "password-cleartext"
-    ],
-    "smtp_host": "univr.smtpauth.cineca.it",
-    "smtp_port": "465",
-    "smtp_security": "SSL / TLS",
-    "smtp_user_format": "email",
-    "smtp_authentication": [
-      "password-cleartext"
-    ],
-    "enable_steps": []
-  },
   "suite.plala.or.jp": {
     "display_name": "ぷらら",
     "display_short_name": "ぷらら",
@@ -6045,9 +5900,6 @@
   "teknik.dk": {
     "alias": "mail.telenor.dk"
   },
-  "telebel.de": {
-    "alias": "versatel.de"
-  },
   "telefonica.net": {
     "imap_host": "imap.telefonica.net",
     "imap_security": "none",
@@ -6057,9 +5909,6 @@
     "smtp_port": "25",
     "smtp_security": "none",
     "smtp_user_format": "email"
-  },
-  "telelev.de": {
-    "alias": "versatel.de"
   },
   "telenet.be": {
     "imap_host": "imap.telenet.be",
@@ -6418,28 +6267,6 @@
     "smtp_port": "465",
     "smtp_security": "SSL / TLS",
     "smtp_user_format": "email-without-domain",
-    "smtp_authentication": [
-      "password-cleartext"
-    ],
-    "enable_steps": []
-  },
-  "versanet.de": {
-    "alias": "versatel.de"
-  },
-  "versatel.de": {
-    "display_name": "Versatel",
-    "display_short_name": "Versatel",
-    "imap_host": "mx.versatel.de",
-    "imap_port": "143",
-    "imap_security": "none",
-    "imap_user_format": "email",
-    "imap_authentication": [
-      "password-cleartext"
-    ],
-    "smtp_host": "smtp.versatel.de",
-    "smtp_port": "25",
-    "smtp_security": "none",
-    "smtp_user_format": "email",
     "smtp_authentication": [
       "password-cleartext"
     ],
