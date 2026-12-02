@@ -561,7 +561,13 @@
   }
 
   .container-ai {
-    max-width: 560px;
+    // As tall above and below as a row's label.
+    .ai-backends,
+    .ai-local-model,
+    .ai-remote-warning {
+      flex: 1;
+      margin: 7px 0;
+    }
 
     .ai-model-name {
       font-weight: @font-weight-semi-bold;
@@ -571,7 +577,6 @@
     .ai-backends {
       display: flex;
       gap: 12px;
-      margin: 18px 0 16px;
     }
 
     .ai-backend {
@@ -633,12 +638,14 @@
 
     .ai-remote-warning {
       padding: 10px 12px;
-      margin-bottom: 14px;
       border-left: 3px solid #d29922;
       border-radius: 4px;
       background: fade(#d29922, 10%);
       line-height: 1.45;
+    }
 
+    .ai-remote-warning,
+    .settings-row-hint {
       .local-model-link {
         display: inline;
         margin: 0;
@@ -646,45 +653,9 @@
       }
     }
 
-    .ai-field-label {
-      display: block;
-      font-weight: @font-weight-semi-bold;
-      margin: 12px 0 6px;
-    }
-
-    .ai-openrouter-key,
-    .ai-openrouter-model {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-
-      input {
-        flex: 1;
-        min-width: 220px;
-      }
-
-      .local-model-link {
-        margin: 0;
-      }
-
-      p {
-        flex-basis: 100%;
-        margin: 2px 0 0;
-        color: @text-color-subtle;
-        font-size: 12px;
-      }
-    }
-
-    .ai-openrouter-message {
-      margin-top: 10px;
-      color: @text-color;
-    }
-
-    .ai-features {
-      p {
-        margin: 2px 0 0 20px;
-      }
+    .ai-openrouter-key input,
+    .ai-openrouter-model input {
+      min-width: 220px;
     }
   }
 }

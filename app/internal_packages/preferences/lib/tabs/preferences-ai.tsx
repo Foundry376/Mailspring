@@ -3,7 +3,15 @@ import { shell } from 'electron';
 import classnames from 'classnames';
 import { AIStore, LocalModelStore, localized } from 'mailspring-exports';
 import type { AIBackendId } from 'mailspring-exports';
-import { AIEnabledSwitch, LocalModelSettings } from 'mailspring-component-kit';
+import {
+  AIEnabledSwitch,
+  LocalModelSettings,
+  SettingsGroup,
+  SettingsRow,
+  Switch,
+  TextField,
+  TextSelect,
+} from 'mailspring-component-kit';
 
 function useStoreVersion(...stores: { listen: (cb: () => void) => () => void }[]) {
   const [, setVersion] = React.useState(0);
@@ -16,26 +24,28 @@ function useStoreVersion(...stores: { listen: (cb: () => void) => () => void }[]
 function LocalModelSection() {
   const status = LocalModelStore.status();
   return (
-    <section>
+    <SettingsGroup>
       {status ? (
-        <>
-          <div className="ai-model-name">{status.state.label}</div>
-          <LocalModelSettings
-            status={status}
-            showModelChoice
-            intro={
-              <p className="local-model-intro">
-                {localized(
-                  "Mailspring runs AI on this computer: Apple Intelligence on Macs that have it, or a small model it downloads. Your mail isn't sent anywhere."
-                )}
-              </p>
-            }
-          />
-        </>
+        <SettingsRow>
+          <div className="ai-local-model">
+            <div className="ai-model-name">{status.state.label}</div>
+            <LocalModelSettings
+              status={status}
+              showModelChoice
+              intro={
+                <p className="local-model-intro">
+                  {localized(
+                    "Mailspring runs AI on this computer: Apple Intelligence on Macs that have it, or a small model it downloads. Your mail isn't sent anywhere."
+                  )}
+                </p>
+              }
+            />
+          </div>
+        </SettingsRow>
       ) : (
-        <p>{localized('Checking…')}</p>
+        <SettingsRow label={localized('Checking…')} />
       )}
-    </section>
+    </SettingsGroup>
   );
 }
 
@@ -73,7 +83,7 @@ function BackendChoice({ disabled }: { disabled: boolean }) {
     </button>
   );
   return (
-    <section className="ai-backends" role="radiogroup">
+    <div className="ai-backends" role="radiogroup">
       {option(
         'local',
         localized('On this computer'),
@@ -90,7 +100,7 @@ function BackendChoice({ disabled }: { disabled: boolean }) {
         ),
         true
       )}
-    </section>
+    </div>
   );
 }
 
@@ -122,12 +132,20 @@ function OpenRouterKey() {
     setMessage(describe(result.info || {}));
   };
 
+  const label = localized('API key');
   if (AIStore.hasOpenRouterKey()) {
     return (
-      <div className="ai-openrouter-key">
-        <span>{localized('API key saved in your system keychain.')}</span>
+      <SettingsRow
+        label={label}
+        hint={
+          <>
+            {localized('API key saved in your system keychain.')}
+            {message && <div>{message}</div>}
+          </>
+        }
+      >
         <button
-          className="btn btn-small"
+          className="btn"
           onClick={() => {
             setMessage(null);
             AIStore.setOpenRouterKey(null);
@@ -135,28 +153,39 @@ function OpenRouterKey() {
         >
           {localized('Remove Key')}
         </button>
-        {message && <p className="ai-openrouter-message">{message}</p>}
-      </div>
+      </SettingsRow>
     );
   }
   return (
-    <div className="ai-openrouter-key">
-      <input
-        type="password"
-        placeholder="sk-or-…"
-        value={draft}
-        spellCheck={false}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && draft.trim() && onSave()}
-      />
-      <button className="btn btn-small" disabled={!draft.trim() || checking} onClick={onSave}>
-        {checking ? localized('Checking…') : localized('Save Key')}
-      </button>
-      <button className="local-model-link" onClick={() => shell.openExternal(OPENROUTER_KEYS_URL)}>
-        {localized('Create a key on openrouter.ai')}
-      </button>
-      {message && <p className="ai-openrouter-message">{message}</p>}
-    </div>
+    <SettingsRow
+      label={label}
+      hint={
+        <>
+          <button
+            className="local-model-link"
+            onClick={() => shell.openExternal(OPENROUTER_KEYS_URL)}
+          >
+            {localized('Create a key on openrouter.ai')}
+          </button>
+          {message && <div>{message}</div>}
+        </>
+      }
+    >
+      <span className="settings-row-controls ai-openrouter-key">
+        <input
+          type="password"
+          placeholder="sk-or-…"
+          aria-label={label}
+          value={draft}
+          spellCheck={false}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && draft.trim() && onSave()}
+        />
+        <button className="btn" disabled={!draft.trim() || checking} onClick={onSave}>
+          {checking ? localized('Checking…') : localized('Save Key')}
+        </button>
+      </span>
+    </SettingsRow>
   );
 }
 
@@ -169,79 +198,77 @@ const OTHER_MODEL = 'other';
 function OpenRouterModel() {
   const current = AIStore.openRouterModel();
   const [custom, setCustom] = React.useState(!SUGGESTED_MODELS.some((m) => m.id === current));
-  const [draft, setDraft] = React.useState(current);
-  const commit = () => AIStore.setOpenRouterModel(draft);
 
-  const onSelect = (value: string) => {
+  const onSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const value = e.target.value;
+    e.target.blur();
     if (value === OTHER_MODEL) {
       setCustom(true);
       return;
     }
     setCustom(false);
-    setDraft(value);
     AIStore.setOpenRouterModel(value);
   };
 
+  const label = localized('Model');
   return (
-    <div className="ai-openrouter-model">
-      <select value={custom ? OTHER_MODEL : current} onChange={(e) => onSelect(e.target.value)}>
-        {SUGGESTED_MODELS.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.label}
-          </option>
-        ))}
-        <option value={OTHER_MODEL}>{localized('Other model…')}</option>
-      </select>
-      {custom && (
-        <input
-          type="text"
-          placeholder="vendor/model"
-          value={draft}
-          spellCheck={false}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => e.key === 'Enter' && commit()}
-        />
-      )}
-      <p>
-        {custom
+    <SettingsRow
+      label={label}
+      hint={
+        custom
           ? localized(
               'Any OpenRouter model id that supports structured outputs. Answers are saved per model, so after you switch, the new model reads your mail again.'
             )
           : localized(
               'Answers are saved per model, so after you switch, the new model reads your mail again.'
-            )}
-      </p>
-    </div>
+            )
+      }
+    >
+      <span className="settings-row-controls ai-openrouter-model">
+        {custom && (
+          <TextField
+            value={current}
+            placeholder="vendor/model"
+            aria-label={label}
+            onSave={(value) => AIStore.setOpenRouterModel(value)}
+          />
+        )}
+        <TextSelect aria-label={label} value={custom ? OTHER_MODEL : current} onChange={onSelect}>
+          {SUGGESTED_MODELS.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
+          ))}
+          <option value={OTHER_MODEL}>{localized('Other model…')}</option>
+        </TextSelect>
+      </span>
+    </SettingsRow>
   );
 }
 
 function OpenRouterSection() {
   const remoteError = LocalModelStore.remoteError();
   return (
-    <section>
-      <div className="ai-remote-warning">
-        <strong>{localized('Your mail leaves this computer.')}</strong>{' '}
-        {localized(
-          'OpenRouter and the provider serving the model you choose receive the text of every message AI reads, so Mailspring can’t keep it private. Choose a model whose provider you trust, and consider OpenRouter’s privacy settings, which can exclude providers that keep or train on prompts.'
-        )}{' '}
-        <button
-          className="local-model-link"
-          onClick={() => shell.openExternal(OPENROUTER_PRIVACY_URL)}
-        >
-          {localized('OpenRouter privacy settings')}
-        </button>
-      </div>
-      <label className="ai-field-label">{localized('API key')}</label>
+    <SettingsGroup
+      footnote={remoteError && localized('The last request to OpenRouter failed: %@', remoteError)}
+    >
+      <SettingsRow>
+        <div className="ai-remote-warning">
+          <strong>{localized('Your mail leaves this computer.')}</strong>{' '}
+          {localized(
+            'OpenRouter and the provider serving the model you choose receive the text of every message AI reads, so Mailspring can’t keep it private. Choose a model whose provider you trust, and consider OpenRouter’s privacy settings, which can exclude providers that keep or train on prompts.'
+          )}{' '}
+          <button
+            className="local-model-link"
+            onClick={() => shell.openExternal(OPENROUTER_PRIVACY_URL)}
+          >
+            {localized('OpenRouter privacy settings')}
+          </button>
+        </div>
+      </SettingsRow>
       <OpenRouterKey />
-      <label className="ai-field-label">{localized('Model')}</label>
       <OpenRouterModel />
-      {remoteError && (
-        <p className="ai-openrouter-message">
-          {localized('The last request to OpenRouter failed: %@', remoteError)}
-        </p>
-      )}
-    </section>
+    </SettingsGroup>
   );
 }
 
@@ -249,23 +276,17 @@ function FeatureList() {
   const features = AIStore.features();
   if (features.length === 0) return null;
   return (
-    <section>
-      <h6>{localized('AI in Mail')}</h6>
-      <div className="ai-features">
-        {features.map((f) => (
-          <div className="item" key={f.id}>
-            <input
-              type="checkbox"
-              id={`ai-feature-${f.id}`}
-              checked={AIStore.isFeatureEnabled(f.id)}
-              onChange={(e) => AIStore.setFeatureEnabled(f.id, e.target.checked)}
-            />
-            <label htmlFor={`ai-feature-${f.id}`}>{f.displayName}</label>
-            <p>{f.description}</p>
-          </div>
-        ))}
-      </div>
-    </section>
+    <SettingsGroup heading={localized('AI in Mail')}>
+      {features.map((f) => (
+        <SettingsRow key={f.id} label={f.displayName} hint={f.description}>
+          <Switch
+            checked={AIStore.isFeatureEnabled(f.id)}
+            onChange={() => AIStore.setFeatureEnabled(f.id, !AIStore.isFeatureEnabled(f.id))}
+            label={f.displayName}
+          />
+        </SettingsRow>
+      ))}
+    </SettingsGroup>
   );
 }
 
@@ -282,15 +303,19 @@ export default function PreferencesAI() {
 
   return (
     <div className="container-ai">
-      <section>
-        <p className="ai-description">
-          {localized(
+      <SettingsGroup>
+        <SettingsRow
+          label={localized('Use AI features')}
+          hint={localized(
             'Mailspring can use AI to summarize mail and pull out details, in your mailbox and in Views.'
           )}
-        </p>
-        <AIEnabledSwitch />
-      </section>
-      <BackendChoice disabled={!enabled} />
+        >
+          <AIEnabledSwitch />
+        </SettingsRow>
+        <SettingsRow>
+          <BackendChoice disabled={!enabled} />
+        </SettingsRow>
+      </SettingsGroup>
       {enabled && (remote ? <OpenRouterSection /> : <LocalModelSection />)}
       {enabled && <FeatureList />}
     </div>

@@ -30,7 +30,7 @@ export function setAIEnabled(enabled: boolean) {
 }
 
 /** The one switch for AI in Mailspring and in Views, in Preferences > AI. */
-export function AIEnabledSwitch({ id = 'ai-enabled' }: { id?: string }) {
+export function AIEnabledSwitch() {
   const [enabled, setEnabled] = React.useState(AIStore.isEnabled());
   React.useEffect(() => {
     const unlisten = AIStore.listen(() => setEnabled(AIStore.isEnabled()));
@@ -38,13 +38,11 @@ export function AIEnabledSwitch({ id = 'ai-enabled' }: { id?: string }) {
       unlisten();
     };
   }, []);
-  const toggle = () => setAIEnabled(!enabled);
   return (
-    <div className="ai-enabled-switch">
-      <Switch checked={enabled} onChange={toggle} labelledBy={id} />
-      <span id={id} className="ai-enabled-switch-label" onClick={toggle}>
-        {localized('Use AI features')}
-      </span>
-    </div>
+    <Switch
+      checked={enabled}
+      onChange={() => setAIEnabled(!enabled)}
+      label={localized('Use AI features')}
+    />
   );
 }
