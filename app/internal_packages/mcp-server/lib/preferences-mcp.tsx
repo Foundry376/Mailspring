@@ -311,7 +311,16 @@ export default class PreferencesMcp extends React.Component<Record<string, never
       <div className="container-mcp">
         <SettingsGroup>
           <SettingsRow
-            label={localized('Enable MCP Server')}
+            label={
+              <>
+                {localized('Enable MCP Server')}
+                {enabled && (
+                  <span className={`settings-tag mcp-status ${running ? 'running' : 'stopped'}`}>
+                    {running ? localized('Running') : localized('Stopped')}
+                  </span>
+                )}
+              </>
+            }
             hint={
               <>
                 {localized(
@@ -321,18 +330,11 @@ export default class PreferencesMcp extends React.Component<Record<string, never
               </>
             }
           >
-            <span className="settings-row-controls">
-              {enabled && (
-                <span className={`mcp-status ${running ? 'running' : 'stopped'}`}>
-                  {running ? localized('Running') : localized('Stopped')}
-                </span>
-              )}
-              <Switch
-                checked={enabled}
-                onChange={this._onToggleEnabled}
-                label={localized('Enable MCP Server')}
-              />
-            </span>
+            <Switch
+              checked={enabled}
+              onChange={this._onToggleEnabled}
+              label={localized('Enable MCP Server')}
+            />
           </SettingsRow>
         </SettingsGroup>
 

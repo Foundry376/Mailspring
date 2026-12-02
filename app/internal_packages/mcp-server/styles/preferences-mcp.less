@@ -13,13 +13,10 @@
   }
 
   .mcp-status {
-    font-size: 0.85em;
-    padding: 2px 8px;
-    border-radius: 3px;
-
+    // As much darker as AI's Remote tag, so the text reads on its tint.
     &.running {
       background: fadeout(@color-success, 80%);
-      color: @color-success;
+      color: darken(@color-success, 10%);
     }
     &.stopped {
       background: fadeout(@text-color-subtle, 80%);

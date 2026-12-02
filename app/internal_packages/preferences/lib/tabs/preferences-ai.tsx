@@ -86,8 +86,10 @@ function AIChoice() {
           checked={value === id}
           onChange={() => onChange(id)}
         />
-        {title}
-        {remote && <span className="ai-backend-remote">{localized('Remote')}</span>}
+        <span>
+          {title}
+          {remote && <span className="settings-tag ai-backend-remote">{localized('Remote')}</span>}
+        </span>
       </label>
       {detail && <div className="settings-row-hint">{detail}</div>}
     </div>
