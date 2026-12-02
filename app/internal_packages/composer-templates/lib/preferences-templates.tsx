@@ -1,10 +1,20 @@
 import fs from 'fs';
 import React from 'react';
 import ReactDOM from 'react-dom';
-import { Flexbox, EditableList, ComposerEditor, ComposerSupport } from 'mailspring-component-kit';
+import {
+  ComposerEditor,
+  ComposerSupport,
+  SettingsAddRow,
+  SettingsBackLink,
+  SettingsGroup,
+  SettingsLinkRow,
+  SettingsRow,
+  TextField,
+} from 'mailspring-component-kit';
 import { Actions, localized, localizedReactFragment } from 'mailspring-exports';
 import { Value } from 'slate';
 
+import { confirm } from '../../preferences/lib/tabs/confirm';
 import TemplateStore, { TemplateItem } from './template-store';
 import { parseTemplate, stringifyTemplate } from './template-file';
 
@@ -12,47 +22,36 @@ const {
   Conversion: { convertFromHTML, convertToHTML },
 } = ComposerSupport;
 
-interface TemplateEditorProps {
-  template: TemplateItem;
-  onEditTitle: (title: string) => void;
-}
 class TemplateEditor extends React.Component<
-  TemplateEditorProps,
-  { readOnly: boolean; editorState: Value; subject: string }
+  { template: TemplateItem },
+  { editorState: Value; subject: string }
 > {
   _composer: ComposerEditor;
 
   constructor(props) {
     super(props);
-
-    if (this.props.template) {
-      const { subject, body } = parseTemplate(fs.readFileSync(props.template.path).toString());
-      this.state = {
-        editorState: convertFromHTML(body),
-        subject,
-        readOnly: false,
-      };
-    } else {
-      this.state = {
-        editorState: convertFromHTML(''),
-        subject: '',
-        readOnly: true,
-      };
-    }
+    const { subject, body } = parseTemplate(fs.readFileSync(props.template.path).toString());
+    this.state = { editorState: convertFromHTML(body), subject };
   }
 
-  _onSave = () => {
-    if (!this.state.readOnly) {
-      const outHTML = stringifyTemplate({
-        subject: this.state.subject,
-        body: convertToHTML(this.state.editorState),
-      });
-      fs.writeFileSync(this.props.template.path, outHTML);
-    }
+  _save({ subject = this.state.subject, editorState = this.state.editorState } = {}) {
+    fs.writeFileSync(
+      this.props.template.path,
+      stringifyTemplate({ subject, body: convertToHTML(editorState) })
+    );
+  }
+
+  // Keeps the saved name, which changes once the store has renamed the file, so a name the store
+  // refuses doesn't stay in the field.
+  _onRename = (newName: string) => {
+    const { name } = this.props.template;
+    Actions.renameTemplate(name, newName);
+    return name;
   };
 
-  _onSubjectChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    this.setState({ subject: e.target.value });
+  _onSubjectSaved = (subject: string) => {
+    this._save({ subject });
+    this.setState({ subject });
   };
 
   _onFocusEditor = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -62,169 +61,163 @@ class TemplateEditor extends React.Component<
   };
 
   render() {
-    const { onEditTitle, template } = this.props;
-    const { readOnly, editorState, subject } = this.state;
+    const { template } = this.props;
+    const { editorState, subject } = this.state;
 
     return (
-      <div className={`template-wrap ${readOnly && 'empty'}`}>
-        <div className="section fields">
-          <div className="field name">
-            <label htmlFor="template-title" className="sr-only">
-              {localized('Template Name')}
-            </label>
-            <input
-              type="text"
-              id="template-title"
+      <>
+        <SettingsGroup>
+          <SettingsRow label={localized('Name')}>
+            <TextField
+              aria-label={localized('Name')}
+              value={template.name}
               placeholder={localized('Name')}
-              disabled={readOnly}
-              defaultValue={template ? template.name : ''}
-              onBlur={(e) => onEditTitle(e.target.value)}
+              onSave={this._onRename}
+              saveOnUnmount
             />
-          </div>
-          <div className="field subject">
-            <label htmlFor="template-subject" className="sr-only">
-              {localized('Subject')}
-            </label>
-            <input
-              type="text"
-              id="template-subject"
-              placeholder={localized('Subject (optional)')}
-              disabled={readOnly}
+          </SettingsRow>
+          <SettingsRow label={localized('Subject')}>
+            <TextField
+              aria-label={localized('Subject')}
               value={subject}
-              onChange={this._onSubjectChange}
-              onBlur={this._onSave}
+              placeholder={localized('Optional')}
+              onSave={this._onSubjectSaved}
+              saveOnUnmount
+            />
+          </SettingsRow>
+        </SettingsGroup>
+        <SettingsGroup
+          footnote={
+            <>
+              {localized(
+                'The subject is filled into your draft when you use the template. Leave it blank to keep the subject you already have.'
+              )}{' '}
+              {localizedReactFragment(
+                'Changes are saved automatically. View the %@ for tips and tricks.',
+                <a href="https://getmailspring.com/docs/reply-faster-with-email-templates">
+                  {localized('Templates Guide')}
+                </a>
+              )}
+            </>
+          }
+        >
+          <div className="template-body" onClick={this._onFocusEditor}>
+            <ComposerEditor
+              ref={(c) => (this._composer = c)}
+              value={editorState}
+              propsForPlugins={{ inTemplateEditor: true }}
+              onChange={(change) => this.setState({ editorState: change.value })}
+              onBlur={() => this._save()}
             />
           </div>
-        </div>
-        <div className="section editor" onClick={this._onFocusEditor}>
-          <ComposerEditor
-            ref={(c) => (this._composer = c)}
-            value={editorState}
-            readOnly={readOnly}
-            propsForPlugins={{ inTemplateEditor: true }}
-            onChange={(change) => this.setState({ editorState: change.value })}
-            onBlur={this._onSave}
-          />
-        </div>
-        <div className="section note">
-          {localized(
-            'The subject is filled into your draft when you use the template. Leave it blank to keep the subject you already have.'
-          )}{' '}
-          {localizedReactFragment(
-            'Changes are saved automatically. View the %@ for tips and tricks.',
-            <a href="https://getmailspring.com/docs/reply-faster-with-email-templates">
-              {localized('Templates Guide')}
-            </a>
-          )}
-        </div>
-      </div>
+        </SettingsGroup>
+      </>
     );
   }
 }
 
+interface PreferencesTemplatesState {
+  templates: TemplateItem[];
+  /** The template whose page is open; the list shows when there's none. */
+  selected: TemplateItem | null;
+}
+
 export default class PreferencesTemplates extends React.Component<
   Record<string, unknown>,
-  { selected: TemplateItem; templates: TemplateItem[] }
+  PreferencesTemplatesState
 > {
   static displayName = 'PreferencesTemplates';
 
-  unsubscribers: Array<() => void>;
+  state: PreferencesTemplatesState = { templates: TemplateStore.items(), selected: null };
 
-  constructor(props) {
-    super(props);
-    this.state = this._getStateFromStores();
-  }
+  unsubscribers: Array<() => void>;
 
   componentDidMount() {
     this.unsubscribers = [
-      TemplateStore.listen(() => {
-        this.setState(this._getStateFromStores());
+      TemplateStore.listen(this._onTemplatesChanged),
+      // Choosing Templates in the sidebar again goes back to the list.
+      Actions.switchPreferencesTab.listen((tabId: string) => {
+        if (tabId === 'Templates') this.setState({ selected: null });
       }),
     ];
+  }
+
+  componentDidUpdate(prevProps, prevState: PreferencesTemplatesState) {
+    if (!prevState.selected !== !this.state.selected) {
+      const page = ReactDOM.findDOMNode(this) as HTMLElement;
+      page.closest('.scroll-region-content').scrollTop = 0;
+      page.querySelector('button')?.focus();
+    }
   }
 
   componentWillUnmount() {
     this.unsubscribers.forEach((unsubscribe) => unsubscribe());
   }
 
-  _getStateFromStores() {
-    let lastSelName = null;
-    let lastSelIndex = null;
-    if (this.state) {
-      lastSelName = this.state.selected && this.state.selected.name;
-      lastSelIndex = this.state.templates.findIndex((t) => t.name === lastSelName);
-    }
-
+  // The store renames a template in place, so the open one is found by its new name.
+  _onTemplatesChanged = () => {
     const templates = TemplateStore.items();
-    const selected =
-      templates.find((t) => t.name === lastSelName) || templates[lastSelIndex] || null;
-
-    return {
+    this.setState(({ selected }) => ({
       templates,
-      selected,
-    };
-  }
+      selected: selected && (templates.find((t) => t.name === selected.name) || null),
+    }));
+  };
 
   _onAdd = () => {
-    Actions.createTemplate({
-      name: localized('Untitled'),
-      contents: localized('Insert content here!'),
-    });
+    TemplateStore.saveNewTemplate(
+      localized('Untitled'),
+      { subject: '', body: localized('Insert content here!') },
+      (template) => this.setState({ selected: template })
+    );
   };
 
   _onDelete = () => {
-    Actions.deleteTemplate(this.state.selected.name);
+    const confirmed = confirm({
+      message: localized('Delete Template?'),
+      detail: localized('The template and its file will be permanently deleted.'),
+      action: localized('Delete'),
+    });
+    if (confirmed) {
+      Actions.deleteTemplate(this.state.selected.name);
+      this.setState({ selected: null });
+    }
   };
 
-  _onEditTitle = (newName: string) => {
-    Actions.renameTemplate(this.state.selected.name, newName);
-  };
-
-  _onSelect = (item: TemplateItem) => {
-    this.setState({ selected: item });
+  _onShowFolder = () => {
+    require('@electron/remote').shell.showItemInFolder(TemplateStore.directory());
   };
 
   render() {
-    const { selected } = this.state;
+    const { templates, selected } = this.state;
 
     return (
       <div className="preferences-templates-container">
-        <section>
-          <Flexbox>
-            <div>
-              <EditableList
-                showEditIcon
-                className="template-list"
-                items={this.state.templates}
-                itemContent={(template) => template.name}
-                onCreateItem={this._onAdd}
-                onDeleteItem={this._onDelete}
-                onItemEdited={this._onEditTitle}
-                onSelectItem={this._onSelect}
-                selected={this.state.selected}
-              />
-              <a
-                style={{
-                  display: 'block',
-                  fontSize: '0.9em',
-                  padding: 6,
-                  margin: -6,
-                  marginTop: 4,
-                }}
-                onClick={() =>
-                  require('@electron/remote').shell.showItemInFolder(TemplateStore.directory())
-                }
-              >
-                {localized('Show Templates Folder...')}
-              </a>
-            </div>
-            <TemplateEditor
-              onEditTitle={this._onEditTitle}
-              key={selected ? selected.name : 'empty'}
-              template={selected}
+        {selected ? (
+          <>
+            <SettingsBackLink
+              label={localized('Templates')}
+              onClick={() => this.setState({ selected: null })}
             />
-          </Flexbox>
-        </section>
+            <TemplateEditor template={selected} />
+            <button className="btn template-delete" onClick={this._onDelete}>
+              {localized('Delete Template...')}
+            </button>
+          </>
+        ) : (
+          <SettingsGroup
+            heading={localized('My Templates')}
+            footnote={<a onClick={this._onShowFolder}>{localized('Show Templates Folder...')}</a>}
+          >
+            {templates.map((template) => (
+              <SettingsLinkRow
+                key={template.id}
+                label={template.name}
+                onClick={() => this.setState({ selected: template })}
+              />
+            ))}
+            <SettingsAddRow label={localized('Add Template')} onClick={this._onAdd} />
+          </SettingsGroup>
+        )}
       </div>
     );
   }

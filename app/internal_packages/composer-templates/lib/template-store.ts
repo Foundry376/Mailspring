@@ -249,6 +249,7 @@ class TemplateStore extends MailspringStore {
       this.watch();
       if (err) {
         this._displayError(err.message);
+        return;
       }
       if (!template) {
         template = {
@@ -272,18 +273,9 @@ class TemplateStore extends MailspringStore {
     if (!template) {
       return;
     }
-
-    if (
-      this._displayDialog(
-        localized('Delete Template?'),
-        localized('The template and its file will be permanently deleted.'),
-        [localized('Delete'), localized('Cancel')]
-      )
-    ) {
-      fs.unlink(template.path, () => {
-        this._populate();
-      });
-    }
+    fs.unlink(template.path, () => {
+      this._populate();
+    });
   }
 
   _onRenameTemplate(name: string, newName: string) {
@@ -308,7 +300,10 @@ class TemplateStore extends MailspringStore {
     const newFilename = `${newName}.html`;
     const oldPath = path.join(this._templatesDir, `${name}.html`);
     const newPath = path.join(this._templatesDir, newFilename);
+    // A re-read before this lands would replace the item, and the open page with it, by name.
+    this.unwatch();
     fs.rename(oldPath, newPath, () => {
+      this.watch();
       template.name = newName;
       template.id = newFilename;
       template.path = newPath;
