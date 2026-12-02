@@ -99,6 +99,7 @@ export class ShareSheet extends React.Component<ShareSheetProps, ShareSheetState
   }
 
   unlistenAgent: (() => void) | null = null;
+  sampleDataRequested = false;
   sampleDataTimer: NodeJS.Timeout | null = null;
 
   componentDidMount() {
@@ -135,17 +136,21 @@ export class ShareSheet extends React.Component<ShareSheetProps, ShareSheetState
       );
     }, SAMPLE_DATA_TIMEOUT_MS);
 
-    // After a timeout or a question, the earlier request is usually still in progress, so
-    // Try Again goes back to waiting for it rather than asking twice.
+    // An open question has to be answered in the chat first. After a timeout, the request
+    // this sheet sent is usually still running, so Try Again waits for it rather than asking
+    // twice. The agent being busy with something else doesn't stop the first request.
     const session = AgentSessionStore.session(viewId);
-    if (session && (session.working || session.pendingRequest)) {
+    const stillRunning = this.sampleDataRequested && session && session.working;
+    if (stillRunning || (session && session.pendingRequest)) {
       this._onAgentChange();
       return;
     }
     AgentActions.sendInBackground(viewId, view ? view.name : viewId, mockDataRequest())
       .then((sent) => {
-        if (sent) this._onAgentChange();
-        else {
+        if (sent) {
+          this.sampleDataRequested = true;
+          this._onAgentChange();
+        } else {
           this._finishWaiting(
             sampleDataStopped(AgentSessionStore.session(viewId), localized('Something went wrong.'))
           );
