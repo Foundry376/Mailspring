@@ -3,31 +3,19 @@
 .container-mcp {
   width: 100%;
 
-  section {
-    margin-bottom: 20px;
-  }
-
-  .mcp-description {
-    color: @text-color-subtle;
-    font-size: 0.95em;
-    margin-bottom: 10px;
-  }
-
-  .mcp-toggle-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .mcp-toggle-label {
-    cursor: default;
+  // As tall above and below as a row's label.
+  .mcp-quick-setup,
+  .mcp-try-it-prompt,
+  .mcp-accounts-list,
+  .mcp-audit-table {
+    flex: 1;
+    margin: 7px 0;
   }
 
   .mcp-status {
     font-size: 0.85em;
     padding: 2px 8px;
     border-radius: 3px;
-    margin-left: 12px;
 
     &.running {
       background: fadeout(@color-success, 80%);
@@ -46,52 +34,6 @@
     border-radius: 4px;
     margin-top: 10px;
     font-size: 0.9em;
-  }
-
-  .mcp-field-row {
-    display: flex;
-    align-items: baseline;
-    margin-bottom: 8px;
-    gap: 10px;
-
-    > label {
-      min-width: 100px;
-      color: @text-color-subtle;
-      font-size: 0.9em;
-    }
-
-    select,
-    input[type='number'] {
-      padding: 4px 8px;
-      border-radius: 4px;
-      border: 1px solid @border-color-divider;
-      background: @input-bg;
-      color: @text-color;
-    }
-  }
-
-  .mcp-access-level {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 16px;
-
-    select {
-      padding: 4px 8px;
-      border-radius: 4px;
-      border: 1px solid @border-color-divider;
-      background: @input-bg;
-      color: @text-color;
-    }
-
-    .mcp-description {
-      flex: 1;
-      margin: 0;
-    }
-  }
-
-  .mcp-port-input {
-    width: 80px;
   }
 
   .mcp-endpoint {
@@ -138,10 +80,6 @@
   .mcp-quick-setup-btn {
     width: 190px;
     text-align: center;
-  }
-
-  .mcp-try-it {
-    margin-top: 16px;
   }
 
   .mcp-try-it-prompt {
@@ -239,23 +177,8 @@
   }
 
   // Audit Log
-  .mcp-audit {
-    .mcp-audit-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 8px;
-
-      h6 {
-        margin: 0;
-      }
-    }
-  }
-
-  .mcp-audit-empty {
-    color: @text-color-subtle;
-    font-size: 0.9em;
-    padding: 12px 0;
+  .mcp-audit-clear {
+    margin-top: 20px;
   }
 
   .mcp-audit-table {
