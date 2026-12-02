@@ -531,6 +531,7 @@
   "Reply All": "Kaikille",
   "Reply Rate": "Vastausnopeus",
   "Reply to": "Vastausosoite ",
+  "Requires supported window manager. Press `Alt` to show menu.": "Vaatii tuetun ikkunanhallinnan. Näytä valikko painamalla `Alt`.",
   "Reset": "Nollaa",
   "Reset Accounts and Settings": "Nollaa tilit ja asetukset",
   "Reset Cache": "Nollaa välimuisti",
