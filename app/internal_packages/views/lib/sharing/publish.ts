@@ -4,7 +4,7 @@ import { ViewManifest } from '../view-registry';
 import { compatibility } from '../api-version';
 import { readViewBundle, writeView } from '../authoring/revisions';
 import { MOCK_DATA_FILE } from '../mock/mock-data';
-import { AgentAPIError } from '../agent/types';
+import { AgentAPIError, AgentSessionState } from '../agent/types';
 import { PublishedShare, ShareTransport } from './client';
 
 export const MAX_NAME_CHARS = 60;
@@ -115,6 +115,35 @@ export function shareErrorMessage(err: any): string {
   }
   if (code === 'no_mock_data') return noMockDataMessage();
   return (err && err.message) || localized('Something went wrong.');
+}
+
+export type SampleDataProgress =
+  | { state: 'waiting' }
+  | { state: 'ready' }
+  | { state: 'needs-chat' | 'failed'; message: string };
+
+/**
+ * Where the agent is with the sample data sharing asked for, from its session state. It's
+ * ready once the data is on disk and the agent has stopped. An agent that stops without it
+ * isn't treated as finished: a stale idle event and replayed history both arrive after the
+ * request is sent and look the same, so the share sheet gives up only on a timeout.
+ */
+export function sampleDataProgress(
+  session: Pick<
+    AgentSessionState,
+    'working' | 'pendingRequest' | 'error' | 'limit' | 'notice'
+  > | null,
+  { hasMock }: { hasMock: boolean }
+): SampleDataProgress {
+  if (!session) return { state: 'waiting' };
+  if (session.pendingRequest) {
+    return { state: 'needs-chat', message: localized('The agent has a question about this View.') };
+  }
+  if (session.limit) return { state: 'needs-chat', message: session.limit.message };
+  if (session.notice) return { state: 'needs-chat', message: session.notice.message };
+  if (session.error) return { state: 'failed', message: session.error.message };
+  if (hasMock && !session.working) return { state: 'ready' };
+  return { state: 'waiting' };
 }
 
 export function mockDataRequest() {

@@ -23,6 +23,7 @@ import {
 } from '../lib/sharing/client';
 import {
   publishView,
+  sampleDataProgress,
   sha256Hex,
   shareErrorMessage,
   shareTextProblem,
@@ -461,6 +462,27 @@ describe('Views sharing: publish and install', function () {
       }
       expect(error.code).toBe('invalid_share');
       expect(transport.install).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('Views sharing: sample data', function () {
+  const idle = { working: false, pendingRequest: null, error: null, limit: null, notice: null };
+
+  it('is ready only once the View has sample data and the agent has stopped', function () {
+    expect(sampleDataProgress(null, { hasMock: false }).state).toBe('waiting');
+    expect(sampleDataProgress(idle, { hasMock: false }).state).toBe('waiting');
+    expect(sampleDataProgress({ ...idle, working: true }, { hasMock: true }).state).toBe('waiting');
+    expect(sampleDataProgress(idle, { hasMock: true }).state).toBe('ready');
+  });
+
+  it('sends the user to the chat when the agent needs them, and reports errors', function () {
+    const asking = { ...idle, working: true, pendingRequest: { kind: 'question' } as any };
+    expect(sampleDataProgress(asking, { hasMock: false }).state).toBe('needs-chat');
+    const failed = { ...idle, error: { code: 'x', message: 'Broke' } };
+    expect(sampleDataProgress(failed, { hasMock: false })).toEqual({
+      state: 'failed',
+      message: 'Broke',
     });
   });
 });
