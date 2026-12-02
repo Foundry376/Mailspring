@@ -8,6 +8,10 @@
   line-height: 1.3;
   color: @text-color;
   margin: 28px @padding-small-horizontal 8px;
+
+  &:first-child {
+    margin-top: 0;
+  }
 }
 
 .settings-group-description {
@@ -87,6 +91,64 @@
 
 .settings-group-footnote {
   margin: 6px @padding-small-horizontal 0;
+}
+
+.settings-link-row,
+.settings-add-row,
+.settings-back-link {
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: default;
+
+  svg {
+    flex-shrink: 0;
+    transform: scaleX(1) /*rtl: scaleX(-1) */;
+  }
+}
+
+// Buttons don't stretch to the box like the other rows.
+.settings-link-row,
+.settings-add-row {
+  flex-direction: row;
+  justify-content: flex-start;
+  width: calc(100% - @padding-small-horizontal * 2);
+}
+
+.settings-link-row {
+  gap: 12px;
+  color: inherit;
+
+  svg {
+    color: fadeout(@text-color, 60%);
+  }
+}
+
+.settings-link-row-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-add-row,
+.settings-back-link {
+  color: @component-active-color;
+}
+
+// The sidebar's gap between an icon and its name.
+.settings-add-row {
+  gap: @padding-small-horizontal * 0.85;
+}
+
+.settings-back-link {
+  display: inline-flex;
+  gap: 6px;
+  margin-bottom: 14px;
 }
 
 // A short status after a row's label or a choice's name, on its baseline; its page gives the

@@ -249,6 +249,7 @@ class TemplateStore extends MailspringStore {
       this.watch();
       if (err) {
         this._displayError(err.message);
+        return;
       }
       if (!template) {
         template = {
@@ -272,18 +273,9 @@ class TemplateStore extends MailspringStore {
     if (!template) {
       return;
     }
-
-    if (
-      this._displayDialog(
-        localized('Delete Template?'),
-        localized('The template and its file will be permanently deleted.'),
-        [localized('Delete'), localized('Cancel')]
-      )
-    ) {
-      fs.unlink(template.path, () => {
-        this._populate();
-      });
-    }
+    fs.unlink(template.path, () => {
+      this._populate();
+    });
   }
 
   _onRenameTemplate(name: string, newName: string) {
@@ -304,11 +296,22 @@ class TemplateStore extends MailspringStore {
       this._displayError(localized('You must provide a template name.'));
       return;
     }
+    // Renaming onto another template's file replaces it. Case doesn't count, as on macOS.
+    const taken = this._items.find(
+      (t) => t !== template && t.name.toLowerCase() === newName.toLowerCase()
+    );
+    if (taken) {
+      this._displayError(localized('A template named %@ already exists.', taken.name));
+      return;
+    }
 
     const newFilename = `${newName}.html`;
     const oldPath = path.join(this._templatesDir, `${name}.html`);
     const newPath = path.join(this._templatesDir, newFilename);
+    // A re-read before this lands would replace the item, and the open page with it, by name.
+    this.unwatch();
     fs.rename(oldPath, newPath, () => {
+      this.watch();
       template.name = newName;
       template.id = newFilename;
       template.path = newPath;

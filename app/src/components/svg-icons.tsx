@@ -221,7 +221,8 @@ export const Refresh = lineIcon(
   <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5" />
 );
 
-// Lucide's, for the Preferences sections; PersonCircle is its circle-user.
+// Lucide's, for the Preferences sections; PersonCircle is its circle-user and Template its
+// notepad-text, named for the feature so nothing else takes it.
 export const Settings = lineIcon(
   'Settings',
   <>
@@ -280,9 +281,9 @@ export const Signature = lineIcon(
   <path d="M21 17l-2.156-1.868A.5.5 0 0 0 18 15.5v.5a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1c0-2.545-3.991-3.97-8.5-4a1 1 0 0 0 0 5c4.153 0 4.745-11.295 5.708-13.5a2.5 2.5 0 1 1 3.31 3.284M3 21h18" />
 );
 
-export const FileText = lineIcon(
-  'FileText',
-  <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2zM14 2v5a1 1 0 0 0 1 1h5M10 9H8M16 13H8M16 17H8" />
+export const Template = lineIcon(
+  'Template',
+  <path d="M8 2v4M12 2v4M16 2v4M6 4h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 10h6M8 14h8M8 18h5" />
 );
 
 export const EnvelopeOutline = lineIcon(

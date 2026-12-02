@@ -1,4 +1,5 @@
 import React from 'react';
+import * as SVGIcons from './svg-icons';
 
 interface SettingsGroupProps {
   heading?: React.ReactNode;
@@ -31,4 +32,35 @@ export const SettingsRow = ({ label, hint, children }: SettingsRowProps) => (
     </div>
     {hint && <div className="settings-row-hint">{hint}</div>}
   </div>
+);
+
+interface SettingsButtonProps {
+  label: React.ReactNode;
+  onClick: () => void;
+}
+
+/** A row that opens a page of its own, such as one template. */
+export const SettingsLinkRow = ({ label, onClick }: SettingsButtonProps) => (
+  <button className="settings-row settings-link-row" onClick={onClick}>
+    <span className="settings-link-row-label" dir="auto">
+      {label}
+    </span>
+    <SVGIcons.ChevronRight />
+  </button>
+);
+
+/** The last row of a list, adding an item to it. */
+export const SettingsAddRow = ({ label, onClick }: SettingsButtonProps) => (
+  <button className="settings-row settings-add-row" onClick={onClick}>
+    <SVGIcons.PlusOutline />
+    {label}
+  </button>
+);
+
+/** Returns from an item's page to its list, above the page's first box. */
+export const SettingsBackLink = ({ label, onClick }: SettingsButtonProps) => (
+  <button className="settings-back-link" onClick={onClick}>
+    <SVGIcons.ChevronLeft />
+    {label}
+  </button>
 );

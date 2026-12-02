@@ -25,7 +25,7 @@ const ICONS_BY_TAB_ID = {
   AI: SVGIcons.Sparkle,
   MCP: SVGIcons.Plug,
   Signatures: SVGIcons.Signature,
-  Templates: SVGIcons.FileText,
+  Templates: SVGIcons.Template,
 };
 
 interface PreferencesSidebarProps {
