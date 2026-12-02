@@ -15,6 +15,7 @@ import {
   mockDataRequest,
   publishView,
   sampleDataProgress,
+  sampleDataStopped,
   shareErrorMessage,
   shareTextProblem,
   shareableRevision,
@@ -120,22 +121,36 @@ export class ShareSheet extends React.Component<ShareSheetProps, ShareSheetState
    * first, the agent finishes anyway and the next Share goes straight to publishing.
    */
   _prepareSampleData = () => {
-    const view = viewOf(this.props.viewId);
+    const { viewId } = this.props;
+    const view = viewOf(viewId);
     this._stopWatchingAgent();
     this.setState({ phase: 'preparing', sampleData: { state: 'waiting' } });
     this.unlistenAgent = AgentSessionStore.listen(this._onAgentChange);
     this.sampleDataTimer = setTimeout(() => {
-      this._finishWaiting({
-        state: 'needs-chat',
-        message: localized('This is taking longer than usual.'),
-      });
+      this._finishWaiting(
+        sampleDataStopped(
+          AgentSessionStore.session(viewId),
+          localized('This is taking longer than usual.')
+        )
+      );
     }, SAMPLE_DATA_TIMEOUT_MS);
-    AgentActions.sendInBackground(
-      this.props.viewId,
-      view ? view.name : this.props.viewId,
-      mockDataRequest()
-    )
-      .then(() => this._onAgentChange())
+
+    // After a timeout or a question, the earlier request is usually still in progress, so
+    // Try Again goes back to waiting for it rather than asking twice.
+    const session = AgentSessionStore.session(viewId);
+    if (session && (session.working || session.pendingRequest)) {
+      this._onAgentChange();
+      return;
+    }
+    AgentActions.sendInBackground(viewId, view ? view.name : viewId, mockDataRequest())
+      .then((sent) => {
+        if (sent) this._onAgentChange();
+        else {
+          this._finishWaiting(
+            sampleDataStopped(AgentSessionStore.session(viewId), localized('Something went wrong.'))
+          );
+        }
+      })
       .catch((err) => this._finishWaiting({ state: 'failed', message: err.message }));
   };
 

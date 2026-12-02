@@ -24,6 +24,7 @@ import {
 import {
   publishView,
   sampleDataProgress,
+  sampleDataStopped,
   sha256Hex,
   shareErrorMessage,
   shareTextProblem,
@@ -476,13 +477,33 @@ describe('Views sharing: sample data', function () {
     expect(sampleDataProgress(idle, { hasMock: true }).state).toBe('ready');
   });
 
-  it('sends the user to the chat when the agent needs them, and reports errors', function () {
+  it('sends the user to the chat when the agent needs them', function () {
     const asking = { ...idle, working: true, pendingRequest: { kind: 'question' } as any };
     expect(sampleDataProgress(asking, { hasMock: false }).state).toBe('needs-chat');
-    const failed = { ...idle, error: { code: 'x', message: 'Broke' } };
-    expect(sampleDataProgress(failed, { hasMock: false })).toEqual({
+  });
+
+  it('keeps waiting through an error, which may be replayed history or one the agent recovers from', function () {
+    const errored = { ...idle, working: true, error: { code: 'x', message: 'Broke' } };
+    expect(sampleDataProgress(errored, { hasMock: false }).state).toBe('waiting');
+    expect(sampleDataProgress({ ...errored, working: false }, { hasMock: true }).state).toBe(
+      'ready'
+    );
+  });
+
+  it('explains why it stopped waiting, preferring what the user can act on', function () {
+    const notice = { code: 'rate_limited', action: 'retry', message: 'Slow down' } as any;
+    const error = { code: 'x', message: 'Broke' };
+    expect(sampleDataStopped({ ...idle, notice, error }, 'Fallback')).toEqual({
+      state: 'needs-chat',
+      message: 'Slow down',
+    });
+    expect(sampleDataStopped({ ...idle, error }, 'Fallback')).toEqual({
       state: 'failed',
       message: 'Broke',
+    });
+    expect(sampleDataStopped(idle, 'Fallback')).toEqual({
+      state: 'needs-chat',
+      message: 'Fallback',
     });
   });
 });

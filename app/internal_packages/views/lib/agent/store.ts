@@ -391,7 +391,7 @@ class AgentSessionStoreImpl extends MailspringStore {
   private refused(
     viewId: string,
     err: any,
-    sent: { entryId: string | null; text: string; examples: Example[] }
+    sent: { entryId: string | null; text: string; examples: Example[]; background?: boolean }
   ) {
     const code = err instanceof AgentAPIError ? err.code : null;
     if (
@@ -421,14 +421,14 @@ class AgentSessionStoreImpl extends MailspringStore {
         attachedExamples: [...rt.staged.values()].map(chipFor),
       };
       if (code === 'rate_limited') {
-        rt.unsent = sent.text;
+        if (!sent.background) rt.unsent = sent.text;
         next.notice = {
           code,
           action: 'retry',
           message: err.message || localized('Too many requests. Please try again later.'),
         };
       } else if (code === 'session_busy') {
-        rt.unsent = sent.text;
+        if (!sent.background) rt.unsent = sent.text;
         next.notice = {
           code,
           action: 'retry',
@@ -437,7 +437,9 @@ class AgentSessionStoreImpl extends MailspringStore {
           ),
         };
       } else {
-        next.returnedDraft = { text: sent.text, seq: (s.returnedDraft?.seq || 0) + 1 };
+        if (!sent.background) {
+          next.returnedDraft = { text: sent.text, seq: (s.returnedDraft?.seq || 0) + 1 };
+        }
         if (code === 'message_too_long') {
           const limit = messageLimitFrom(err.details);
           if (limit) next.messageLimit = limit;
@@ -929,7 +931,7 @@ class AgentSessionStoreImpl extends MailspringStore {
     request,
     examples = [],
     echo = true,
-    show = true,
+    background = false,
   }: {
     viewId: string;
     name: string;
@@ -937,11 +939,11 @@ class AgentSessionStoreImpl extends MailspringStore {
     examples?: string[];
     /** False when the caller already added the user's turn to the transcript. */
     echo?: boolean;
-    /** False to work without bringing up the panel. */
-    show?: boolean;
-  }) {
+    /** Sent for the app, not the user: the panel stays closed and the composer untouched. */
+    background?: boolean;
+  }): Promise<boolean> {
     this.ensure(viewId, name);
-    if (show) this.setActive(viewId);
+    if (!background) this.setActive(viewId);
     const rt = this.runtime(viewId);
     rt.checkpointDue = true;
     const entryId = echo ? localId('user') : null;
@@ -959,14 +961,14 @@ class AgentSessionStoreImpl extends MailspringStore {
     let all: Example[] = [];
     try {
       const built = examples.length ? await this.d.buildExamples(examples) : [];
-      all = [...rt.staged.values(), ...built];
-      rt.staged.clear();
+      all = background ? built : [...rt.staged.values(), ...built];
+      if (!background) rt.staged.clear();
       this.update(viewId, (s) => {
         const transcript = [...s.transcript];
         const last = transcript[transcript.length - 1];
         if (last && all.length)
           transcript[transcript.length - 1] = { ...last, attachments: all.map(chipFor) };
-        return { transcript, attachedExamples: [] };
+        return background ? { transcript } : { transcript, attachedExamples: [] };
       });
       const current = this.d.currentBundle(viewId);
       const created = await this.d.transport.createSession({
@@ -978,17 +980,19 @@ class AgentSessionStoreImpl extends MailspringStore {
         ...(rt.needsSession === 'fresh' ? { fresh: true } : {}),
       });
       rt.needsSession = null;
-      rt.unsent = null;
+      if (!background) rt.unsent = null;
       if (!created.resumed) this.d.setAgentCode(viewId, this.d.currentRevision(viewId));
       // A new session numbers its revisions from 1 again. Replay protection still holds
       // within the session; across sessions the signature already binds identity and View.
       if (!created.resumed) this.d.setAcceptedRevision(viewId, 0);
-      if (this.removed.has(viewId)) return;
+      if (this.removed.has(viewId)) return true;
       await this.openStream(viewId);
+      return true;
     } catch (err) {
-      if (!this.refused(viewId, err, { entryId, text: request, examples: all })) {
+      if (!this.refused(viewId, err, { entryId, text: request, examples: all, background })) {
         this.fail(viewId, err);
       }
+      return false;
     }
   }
 
@@ -1084,9 +1088,11 @@ class AgentSessionStoreImpl extends MailspringStore {
   /**
    * Sends `text` to the View's agent without showing the panel, attaching to the View's server
    * session first when this window hasn't talked to it. Sharing uses this to ask for sample
-   * data while its own sheet shows the progress.
+   * data while its own sheet shows the progress. Anything the user has staged in the
+   * composer stays there. Resolves false if the message wasn't sent; the session's `notice`,
+   * `limit` or `error` says why.
    */
-  async sendInBackground(viewId: string, name: string, text: string) {
+  async sendInBackground(viewId: string, name: string, text: string): Promise<boolean> {
     const existing = this.session(viewId);
     this.ensure(viewId, name);
     const rt = this.runtime(viewId);
@@ -1098,34 +1104,37 @@ class AgentSessionStoreImpl extends MailspringStore {
     } catch {
       // fail() already recorded no_session / session_outdated, so the message starts one.
     }
-    await this.sendMessage(viewId, text, { show: false });
+    return this.sendMessage(viewId, text, { background: true });
   }
 
-  async sendMessage(viewId: string, text: string, { show = true } = {}) {
+  /** Resolves false if the message wasn't sent; the session's state says why. */
+  async sendMessage(viewId: string, text: string, { background = false } = {}): Promise<boolean> {
     const rt = this.runtime(viewId);
-    const examples = [...rt.staged.values()];
+    const examples = background ? [] : [...rt.staged.values()];
     const trimmed = (text || '').trim();
-    if (!trimmed && !examples.length) return;
+    if (!trimmed && !examples.length) return false;
     rt.checkpointDue = true;
     if (!rt.needsSession && this.codeChangedSinceAgent(viewId)) rt.needsSession = 'fresh';
     if (rt.needsSession) {
       const s = this.session(viewId);
-      await this.start({
+      return this.start({
         viewId,
         name: s ? s.name : viewId,
         request: trimmed || localized('Continue improving this View'),
-        show,
+        background,
       });
-      return;
     }
-    rt.staged.clear();
-    rt.unsent = null;
+    if (!background) {
+      rt.staged.clear();
+      rt.unsent = null;
+    }
     const entryId = localId('user');
     this.update(viewId, (s) => ({
       working: true,
+      error: null,
       limit: null,
       notice: null,
-      attachedExamples: [],
+      ...(background ? {} : { attachedExamples: [] }),
       transcript: [
         ...s.transcript,
         {
@@ -1143,22 +1152,25 @@ class AgentSessionStoreImpl extends MailspringStore {
         ...(examples.length ? { examples } : {}),
       });
       await this.openStream(viewId);
+      return true;
     } catch (err) {
       if (err instanceof AgentAPIError && err.code === 'session_outdated') {
         // The user's turn is already in the transcript; start over with it.
         rt.needsSession = 'outdated';
         for (const example of examples) rt.staged.set(example.messageId, example);
         const s = this.session(viewId);
-        await this.start({
+        return this.start({
           viewId,
           name: s ? s.name : viewId,
           request: trimmed,
           echo: false,
-          show,
+          background,
         });
-        return;
       }
-      if (!this.refused(viewId, err, { entryId, text: trimmed, examples })) this.fail(viewId, err);
+      if (!this.refused(viewId, err, { entryId, text: trimmed, examples, background })) {
+        this.fail(viewId, err);
+      }
+      return false;
     }
   }
 

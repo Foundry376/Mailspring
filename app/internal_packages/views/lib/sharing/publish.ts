@@ -124,15 +124,13 @@ export type SampleDataProgress =
 
 /**
  * Where the agent is with the sample data sharing asked for, from its session state. It's
- * ready once the data is on disk and the agent has stopped. An agent that stops without it
- * isn't treated as finished: a stale idle event and replayed history both arrive after the
- * request is sent and look the same, so the share sheet gives up only on a timeout.
+ * ready once the data is on disk and the agent has stopped. An agent that stops without it,
+ * or reports an error, isn't treated as finished: a stale idle event and replayed history
+ * (errors included) arrive after the request is sent, and the agent often recovers from an
+ * error on its own, so the share sheet gives up only on a timeout or a refused send.
  */
 export function sampleDataProgress(
-  session: Pick<
-    AgentSessionState,
-    'working' | 'pendingRequest' | 'error' | 'limit' | 'notice'
-  > | null,
+  session: Pick<AgentSessionState, 'working' | 'pendingRequest' | 'limit' | 'notice'> | null,
   { hasMock }: { hasMock: boolean }
 ): SampleDataProgress {
   if (!session) return { state: 'waiting' };
@@ -141,9 +139,20 @@ export function sampleDataProgress(
   }
   if (session.limit) return { state: 'needs-chat', message: session.limit.message };
   if (session.notice) return { state: 'needs-chat', message: session.notice.message };
-  if (session.error) return { state: 'failed', message: session.error.message };
   if (hasMock && !session.working) return { state: 'ready' };
   return { state: 'waiting' };
+}
+
+/** Why the sample data isn't coming, once the share sheet has stopped waiting for it. */
+export function sampleDataStopped(
+  session: Pick<AgentSessionState, 'error' | 'limit' | 'notice'> | null,
+  fallback: string
+): SampleDataProgress {
+  if (session && (session.limit || session.notice)) {
+    return { state: 'needs-chat', message: (session.limit || session.notice).message };
+  }
+  if (session && session.error) return { state: 'failed', message: session.error.message };
+  return { state: 'needs-chat', message: fallback };
 }
 
 export function mockDataRequest() {

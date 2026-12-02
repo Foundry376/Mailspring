@@ -578,6 +578,40 @@ describe('Views agent: session store', function () {
     expect(AgentSessionStore.session(VIEW).working).toBe(true);
   });
 
+  it("leaves the user's staged threads and refused message alone when sending in the background", async () => {
+    await start();
+    transport.sendMessage.andReturn(
+      refuse('rate_limited', 'Too many requests. Please try again later.', 429)
+    );
+    await AgentSessionStore.sendMessage(VIEW, 'Add a weekly view');
+    await AgentSessionStore.attachThreads(VIEW, ['t1']);
+
+    transport.sendMessage.andReturn(Promise.resolve());
+    const sent = await AgentSessionStore.sendInBackground(VIEW, 'Receipts', 'Add sample data');
+    expect(sent).toBe(true);
+    expect(transport.sendMessage.mostRecentCall.args[1]).toEqual({ text: 'Add sample data' });
+    expect(AgentSessionStore.session(VIEW).attachedExamples.length).toBe(1);
+
+    await AgentSessionStore.retry(VIEW);
+    const body = transport.sendMessage.mostRecentCall.args[1];
+    expect(body.text).toBe('Add a weekly view');
+    expect(body.examples.length).toBe(1);
+  });
+
+  it('reports a refused background request without returning it to the composer', async () => {
+    await start();
+    AgentSessionStore.onEvent(VIEW, { id: 'old', type: 'error', code: 'x', message: 'Earlier' });
+    transport.sendMessage.andReturn(
+      refuse('rate_limited', 'Too many requests. Please try again later.', 429)
+    );
+    const sent = await AgentSessionStore.sendInBackground(VIEW, 'Receipts', 'Add sample data');
+    expect(sent).toBe(false);
+    const s = AgentSessionStore.session(VIEW);
+    expect(s.error).toBe(null);
+    expect(s.notice.code).toBe('rate_limited');
+    expect((AgentSessionStore as any).runtime(VIEW).unsent).toBe(null);
+  });
+
   it('replaces an outdated session on the next message without reporting an error', async () => {
     accepted[VIEW] = 4;
     transport.streamEvents.andReturn(
