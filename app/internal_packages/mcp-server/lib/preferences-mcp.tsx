@@ -5,7 +5,15 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import React from 'react';
 import { localized, AccountStore } from 'mailspring-exports';
-import { Switch, RetinaImg, CopyButton } from 'mailspring-component-kit';
+import {
+  Switch,
+  SVGIcons,
+  CopyButton,
+  SettingsGroup,
+  SettingsRow,
+  TextField,
+  TextSelect,
+} from 'mailspring-component-kit';
 import McpServerManager from './mcp-server-manager';
 import PreferencesMcpAccounts from './preferences-mcp-accounts';
 import PreferencesMcpAudit from './preferences-mcp-audit';
@@ -62,9 +70,6 @@ interface State {
 
 export default class PreferencesMcp extends React.Component<Record<string, never>, State> {
   _unsub: (() => void) | null = null;
-  // Debounce timer for committing the port input to config — see
-  // _onPortChange for why this is timer-based rather than blur-based.
-  _portChangeTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(props: Record<string, never>) {
     super(props);
@@ -87,10 +92,6 @@ export default class PreferencesMcp extends React.Component<Record<string, never
 
   componentWillUnmount() {
     this._unsub?.();
-    if (this._portChangeTimer) {
-      clearTimeout(this._portChangeTimer);
-      this._portChangeTimer = null;
-    }
   }
 
   _getState(): Omit<State, 'tryItVisible' | 'accountListVisible'> {
@@ -131,28 +132,18 @@ export default class PreferencesMcp extends React.Component<Record<string, never
     this.setState(this._getState());
   };
 
-  _onPortChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const port = parseInt(e.target.value, 10);
-    if (port > 0 && port < 65536) {
-      // Update local state immediately so the input stays responsive, but
-      // debounce the actual config write (~500ms after the user stops
-      // typing/spinning the input). This field is a number input, which is
-      // often adjusted via the spinner arrows rather than typed, so a
-      // timer-based debounce is more reliable here than commit-on-blur.
-      // Writing to config on every keystroke would otherwise trigger a
-      // full MCP server restart per keystroke.
-      this.setState({ port });
-      if (this._portChangeTimer) clearTimeout(this._portChangeTimer);
-      this._portChangeTimer = setTimeout(() => {
-        this._portChangeTimer = null;
-        AppEnv.config.set('core.mcp.port', port);
-      }, 500);
-    }
+  // Saved on blur or Enter, so typing a port doesn't restart the server on every keystroke.
+  _onSavePort = (value: string) => {
+    const port = parseInt(value, 10);
+    if (!(port > 0 && port < 65536)) return String(this.state.port);
+    this.setState({ port });
+    AppEnv.config.set('core.mcp.port', port);
   };
 
   _onAccessLevelChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     AppEnv.config.set('core.mcp.accessLevel', e.target.value);
     this.setState({ accessLevel: e.target.value });
+    e.target.blur();
   };
 
   _onRegenerateToken = () => {
@@ -318,77 +309,83 @@ export default class PreferencesMcp extends React.Component<Record<string, never
 
     return (
       <div className="container-mcp">
-        <section>
-          <h6>{localized('MCP Server')}</h6>
-          <p className="mcp-description">
-            {localized(
-              'The MCP server lets AI assistants (like Claude Desktop) read and interact with your email.'
-            )}
-          </p>
-          <div className="mcp-toggle-row">
+        <SettingsGroup>
+          <SettingsRow
+            label={
+              <>
+                {localized('Enable MCP Server')}
+                {enabled && (
+                  <span className={`settings-tag mcp-status ${running ? 'running' : 'stopped'}`}>
+                    {running ? localized('Running') : localized('Stopped')}
+                  </span>
+                )}
+              </>
+            }
+            hint={
+              <>
+                {localized(
+                  'The MCP server lets AI assistants (like Claude Desktop) read and interact with your email.'
+                )}
+                {error && <div className="mcp-error">{error}</div>}
+              </>
+            }
+          >
             <Switch
               checked={enabled}
               onChange={this._onToggleEnabled}
               label={localized('Enable MCP Server')}
             />
-            <span className="mcp-toggle-label">{localized('Enable MCP Server')}</span>
-            {enabled && (
-              <span className={`mcp-status ${running ? 'running' : 'stopped'}`}>
-                {running ? localized('Running') : localized('Stopped')}
-              </span>
-            )}
-          </div>
-          {error && <div className="mcp-error">{error}</div>}
-        </section>
+          </SettingsRow>
+        </SettingsGroup>
 
         {enabled && (
           <>
-            <section>
-              <h6>{localized('Quick Setup')}</h6>
-              <p className="mcp-description">
-                {localized(
-                  "Add Mailspring to your AI tools with one click. This writes the connection details to each tool's config file."
-                )}
-              </p>
-              <div className="mcp-quick-setup">
-                {this._renderQuickSetupButton(
-                  localized('Add to Claude Desktop'),
-                  claudeStatus,
-                  this._onAddToClaudeDesktop
-                )}
-                {this._renderQuickSetupButton(
-                  localized('Add to ChatGPT Desktop'),
-                  codexStatus,
-                  this._onAddToChatGPT
-                )}
-                {this._renderQuickSetupButton(
-                  localized('Add to Claude Code'),
-                  claudeCodeStatus,
-                  this._onAddToClaudeCode
-                )}
-              </div>
-              {setupError && <div className="mcp-error">{setupError}</div>}
+            <SettingsGroup
+              heading={localized('Quick Setup')}
+              description={localized(
+                "Add Mailspring to your AI tools with one click. This writes the connection details to each tool's config file."
+              )}
+            >
+              <SettingsRow hint={setupError && <div className="mcp-error">{setupError}</div>}>
+                <div className="mcp-quick-setup">
+                  {this._renderQuickSetupButton(
+                    localized('Add to Claude Desktop'),
+                    claudeStatus,
+                    this._onAddToClaudeDesktop
+                  )}
+                  {this._renderQuickSetupButton(
+                    localized('Add to ChatGPT Desktop'),
+                    codexStatus,
+                    this._onAddToChatGPT
+                  )}
+                  {this._renderQuickSetupButton(
+                    localized('Add to Claude Code'),
+                    claudeCodeStatus,
+                    this._onAddToClaudeCode
+                  )}
+                </div>
+              </SettingsRow>
               {tryItVisible && (
-                <div className="mcp-try-it">
-                  <h6>{localized('Try It!')}</h6>
-                  <p className="mcp-description">
-                    {localized(
-                      'Note: Restart Claude / ChatGPT and start a new chat, existing chats may not see the new connector.'
-                    )}
-                  </p>
-
+                <SettingsRow
+                  label={localized('Try It!')}
+                  hint={localized(
+                    'Note: Restart Claude / ChatGPT and start a new chat, existing chats may not see the new connector.'
+                  )}
+                >
                   <div className="mcp-try-it-prompt">
                     <code>{this._tryItPrompt()}</code>
                     <CopyButton text={() => this._tryItPrompt()} />
                   </div>
-                </div>
+                </SettingsRow>
               )}
-            </section>
+            </SettingsGroup>
 
-            <section>
-              <h6>{localized('Access')}</h6>
-              <div className="mcp-access-level">
-                <select
+            <SettingsGroup heading={localized('Access')}>
+              <SettingsRow
+                label={localized('Access Level')}
+                hint={accessLevelDescription(accessLevel)}
+              >
+                <TextSelect
                   value={accessLevel}
                   onChange={this._onAccessLevelChange}
                   aria-label={localized('Access Level')}
@@ -396,49 +393,45 @@ export default class PreferencesMcp extends React.Component<Record<string, never
                   <option value="read-only">{localized('Read Only')}</option>
                   <option value="read-write">{localized('Organize & Draft')}</option>
                   <option value="read-write-send">{localized('Full Access')}</option>
-                </select>
-                <span className="mcp-description">{accessLevelDescription(accessLevel)}</span>
-              </div>
+                </TextSelect>
+              </SettingsRow>
               {accountListVisible ? (
                 <>
-                  <p className="mcp-description">
-                    {localized('Choose which accounts and folders the MCP server can access.')}
-                  </p>
-                  <PreferencesMcpAccounts
-                    enabledAccounts={enabledAccounts}
-                    onChange={this._onAccountsChange}
+                  <SettingsRow
+                    label={localized(
+                      'Choose which accounts and folders the MCP server can access.'
+                    )}
                   />
+                  <SettingsRow>
+                    <PreferencesMcpAccounts
+                      enabledAccounts={enabledAccounts}
+                      onChange={this._onAccountsChange}
+                    />
+                  </SettingsRow>
                 </>
               ) : (
-                <p className="mcp-description">
-                  {localized('AI tools can see every account and folder.')}{' '}
+                <SettingsRow label={localized('AI tools can see every account and folder.')}>
                   <a onClick={() => this.setState({ accountListVisible: true })}>
                     {localized('Limit to specific accounts or folders…')}
                   </a>
-                </p>
+                </SettingsRow>
               )}
-            </section>
+            </SettingsGroup>
 
-            <section>
-              <h6>{localized('Connection')}</h6>
-              <div className="mcp-field-row">
-                <label>{localized('Port')}</label>
-                <input
-                  type="number"
-                  value={port}
-                  onChange={this._onPortChange}
-                  min={1}
-                  max={65535}
-                  className="mcp-port-input"
+            <SettingsGroup heading={localized('Connection')}>
+              <SettingsRow label={localized('Port')}>
+                <TextField
+                  value={String(port)}
+                  placeholder="2587"
+                  aria-label={localized('Port')}
+                  onSave={this._onSavePort}
                 />
-              </div>
-              <div className="mcp-field-row">
-                <label>{localized('Endpoint')}</label>
+              </SettingsRow>
+              <SettingsRow label={localized('Endpoint')}>
                 <code className="mcp-endpoint">http://127.0.0.1:{port}/mcp</code>
-              </div>
-              <div className="mcp-field-row">
-                <label>{localized('Bearer Token')}</label>
-                <div className="mcp-token-row">
+              </SettingsRow>
+              <SettingsRow label={localized('Bearer Token')}>
+                <span className="mcp-token-row">
                   <code className="mcp-token">{token}</code>
                   <CopyButton text={token} />
                   <button
@@ -446,15 +439,13 @@ export default class PreferencesMcp extends React.Component<Record<string, never
                     onClick={this._onRegenerateToken}
                     title={localized('Regenerate token')}
                   >
-                    <RetinaImg name="ic-refresh.png" mode={RetinaImg.Mode.ContentIsMask} />
+                    <SVGIcons.Refresh size={14} />
                   </button>
-                </div>
-              </div>
-            </section>
+                </span>
+              </SettingsRow>
+            </SettingsGroup>
 
-            <section>
-              <PreferencesMcpAudit />
-            </section>
+            <PreferencesMcpAudit />
           </>
         )}
       </div>

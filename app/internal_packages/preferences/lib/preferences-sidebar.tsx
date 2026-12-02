@@ -22,6 +22,7 @@ const ICONS_BY_TAB_ID = {
   Mail: SVGIcons.EnvelopeOutline,
   Shortcuts: SVGIcons.Keyboard,
   'Mail Rules': SVGIcons.Split,
+  AI: SVGIcons.Sparkle,
   MCP: SVGIcons.Plug,
   Signatures: SVGIcons.Signature,
   Templates: SVGIcons.FileText,

@@ -1,9 +1,7 @@
-import React from 'react';
 import { localized } from '../intl';
 import AIStore from '../flux/stores/ai-store';
 import LocalModelStore from '../flux/stores/local-model-store';
 import { confirm, formatModelBytes } from './local-model-settings';
-import Switch from './switch';
 
 /**
  * Turns AI off after the user confirms, since that deletes the downloaded model. Turning it
@@ -27,24 +25,4 @@ export function setAIEnabled(enabled: boolean) {
     localized('Turn Off')
   );
   if (ok) AIStore.setEnabled(false);
-}
-
-/** The one switch for AI in Mailspring and in Views, in Preferences > AI. */
-export function AIEnabledSwitch({ id = 'ai-enabled' }: { id?: string }) {
-  const [enabled, setEnabled] = React.useState(AIStore.isEnabled());
-  React.useEffect(() => {
-    const unlisten = AIStore.listen(() => setEnabled(AIStore.isEnabled()));
-    return () => {
-      unlisten();
-    };
-  }, []);
-  const toggle = () => setAIEnabled(!enabled);
-  return (
-    <div className="ai-enabled-switch">
-      <Switch checked={enabled} onChange={toggle} labelledBy={id} />
-      <span id={id} className="ai-enabled-switch-label" onClick={toggle}>
-        {localized('Use AI features')}
-      </span>
-    </div>
-  );
 }

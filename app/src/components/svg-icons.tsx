@@ -207,6 +207,20 @@ export const Note = lineIcon(
   </>
 );
 
+// Lucide's copy and refresh-cw, for CopyButton and buttons that make something anew.
+export const Copy = lineIcon(
+  'Copy',
+  <>
+    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+  </>
+);
+
+export const Refresh = lineIcon(
+  'Refresh',
+  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5" />
+);
+
 // Lucide's, for the Preferences sections; PersonCircle is its circle-user.
 export const Settings = lineIcon(
   'Settings',
@@ -254,6 +268,11 @@ export const Split = lineIcon(
 export const Plug = lineIcon(
   'Plug',
   <path d="M12 22v-5M15 8V2M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1zM9 8V2" />
+);
+
+export const Sparkle = lineIcon(
+  'Sparkle',
+  <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" />
 );
 
 export const Signature = lineIcon(

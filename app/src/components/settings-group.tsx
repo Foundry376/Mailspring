@@ -20,7 +20,7 @@ export const SettingsGroup = ({ heading, description, footnote, children }: Sett
 interface SettingsRowProps {
   label?: React.ReactNode;
   hint?: React.ReactNode;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }
 
 export const SettingsRow = ({ label, hint, children }: SettingsRowProps) => (

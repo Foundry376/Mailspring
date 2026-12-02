@@ -531,6 +531,7 @@
   "Reply All": "ตอบกลับทั้งหมด",
   "Reply Rate": "ตอบอัตรา",
   "Reply to": "ตอบกลับ",
+  "Requires supported window manager. Press `Alt` to show menu.": "ต้องการผู้จัดการหน้าต่างที่สนับสนุนกด `Alt` เพื่อแสดงเมนู",
   "Reset": "รีเซ็ต",
   "Reset Accounts and Settings": "รีเซ็ตบัญชีและการตั้งค่า",
   "Reset Cache": "รีเซ็ตแคช",

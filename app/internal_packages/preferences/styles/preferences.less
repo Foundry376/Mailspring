@@ -219,6 +219,34 @@
     }
   }
 
+  // A label over radio choices, each with its own note.
+  .settings-radio-set {
+    flex: 1;
+    padding-bottom: 7px;
+
+    [role='radiogroup'] {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    input[type='radio'] {
+      margin: 0;
+    }
+
+    // Lines up with the choice's text.
+    [role='radiogroup'] .settings-row-hint {
+      margin: 2px 0 0 21px;
+      padding: 0;
+    }
+  }
+
   .container-account,
   .container-general,
   .container-notifications,
@@ -230,14 +258,65 @@
   .container-appearance {
     width: 600px;
 
-    input[type='radio'] {
-      vertical-align: middle;
+    // The label stays at the top, beside the pictures.
+    .settings-row-main:has(.appearance-mode-switch) {
+      align-items: flex-start;
+    }
+
+    .appearance-mode-switch {
+      display: flex;
+      gap: 14px;
+      padding: 9px 0;
+    }
+
+    .appearance-mode-option {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: @font-size-smaller;
+      line-height: 16px;
+      color: fadeout(@text-color, 35%);
+      cursor: default;
+
+      &.active {
+        color: @text-color;
+        font-weight: @font-weight-semi-bold;
+      }
+    }
+
+    // A ring 2px out from the drawn window.
+    .appearance-mode-frame {
+      padding: 2px;
+      border: 2px solid transparent;
+      border-radius: 9px;
+    }
+
+    .appearance-mode-option.active .appearance-mode-frame {
+      border-color: @component-active-color;
+    }
+
+    .appearance-mode-picture {
+      display: block;
+      width: 85px;
+      height: 58px;
+      overflow: hidden;
+
+      img {
+        display: block;
+        background-color: fadeout(@text-color, 60%);
+      }
     }
 
     .appearance-scale-slider {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 14px;
+
       .ruler {
         display: flex;
-        align-items: bottom;
+        align-items: flex-end;
         .midpoint {
           border-right: 1px solid @border-color-divider;
           width: 1px;
@@ -246,39 +325,15 @@
       }
     }
 
-    .appearance-mode-switch {
-      max-width: 600px;
-      text-align: right;
-
-      .appearance-mode {
-        background-color: @background-off-primary;
-        border-radius: 10px;
-        border: 1px solid @background-tertiary;
-        text-align: center;
-        flex: 1;
-        padding: 25px;
-        padding-bottom: 9px;
-        margin-right: 10px;
-        margin-bottom: 7px;
-        margin-top: 0;
-        img {
-          background-color: @background-tertiary;
-        }
-        div {
-          margin-top: 15px;
-          text-transform: capitalize;
-          cursor: default;
-        }
-        &:last-child {
-          margin-right: 0;
-        }
+    .appearance-tray-style {
+      img {
+        width: 16px;
+        height: 16px;
       }
-      .appearance-mode.active {
-        border: 1px solid @component-active-color;
-        color: @component-active-color;
-        img {
-          background-color: @component-active-color;
-        }
+
+      // Past the tray icon too.
+      [role='radiogroup'] .settings-row-hint {
+        margin-left: 45px;
       }
     }
   }
@@ -514,84 +569,35 @@
   }
 
   .container-ai {
-    max-width: 560px;
+    // As tall above and below as a row's label.
+    .ai-local-model {
+      flex: 1;
+      margin: 7px 0;
+    }
 
     .ai-model-name {
       font-weight: @font-weight-semi-bold;
       margin-bottom: 6px;
     }
 
-    .ai-backends {
-      display: flex;
-      gap: 12px;
-      margin: 18px 0 16px;
-    }
-
-    .ai-backend {
-      flex: 1;
-      text-align: left;
-      padding: 12px 14px;
-      border: 1px solid @border-color-primary;
-      border-radius: 8px;
-      background: @background-primary;
-      color: @text-color;
-      cursor: default;
-
-      &.selected {
-        border-color: @accent-primary;
-        box-shadow: 0 0 0 1px @accent-primary;
-      }
-
-      &:disabled {
-        opacity: 0.5;
-      }
-    }
-
-    .ai-backend-title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-weight: @font-weight-semi-bold;
-      margin-bottom: 4px;
-    }
-
-    .ai-backend-radio {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      border: 1px solid fade(@text-color, 40%);
-    }
-
-    .ai-backend.selected .ai-backend-radio {
-      border: 4px solid @accent-primary;
-    }
-
     .ai-backend-remote {
-      margin-left: auto;
-      padding: 1px 6px;
-      border-radius: 4px;
       background: fade(#d29922, 18%);
       color: darken(#d29922, 10%);
-      font-size: 11px;
-      font-weight: @font-weight-semi-bold;
-      text-transform: uppercase;
     }
 
-    .ai-backend-detail {
-      color: @text-color-subtle;
-      font-size: 12px;
-      line-height: 1.4;
-      margin-left: 20px;
-    }
-
+    // Read as a warning, not in the description's smaller grey.
     .ai-remote-warning {
+      color: @text-color;
+      font-size: @font-size-base;
       padding: 10px 12px;
-      margin-bottom: 14px;
       border-left: 3px solid #d29922;
       border-radius: 4px;
       background: fade(#d29922, 10%);
       line-height: 1.45;
+    }
 
+    .ai-remote-warning,
+    .settings-row-hint {
       .local-model-link {
         display: inline;
         margin: 0;
@@ -599,58 +605,15 @@
       }
     }
 
-    .ai-field-label {
-      display: block;
-      font-weight: @font-weight-semi-bold;
-      margin: 12px 0 6px;
+    .ai-openrouter-key input,
+    .ai-openrouter-model input {
+      min-width: 220px;
     }
 
-    .ai-openrouter-key,
-    .ai-openrouter-model {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-
-      input {
-        flex: 1;
-        min-width: 220px;
-      }
-
-      .local-model-link {
-        margin: 0;
-      }
-
-      p {
-        flex-basis: 100%;
-        margin: 2px 0 0;
-        color: @text-color-subtle;
-        font-size: 12px;
-      }
-    }
-
-    .ai-openrouter-message {
-      margin-top: 10px;
-      color: @text-color;
-    }
-
-    .ai-features {
-      p {
-        margin: 2px 0 0 20px;
-      }
-    }
-  }
-
-  .platform-note {
-    padding: @padding-base-vertical @padding-base-horizontal;
-    background: fade(@black, 4%);
-    border-left: 3px solid @color-info;
-    margin: @padding-base-vertical 0;
-    font-size: 0.95em;
-    &:before {
-      color: @color-info;
-      font-weight: @font-weight-semi-bold;
-      content: 'NOTE: ';
+    // Text fields fill their row, which would squeeze these until their text wraps.
+    .ai-openrouter-key .btn,
+    .ai-openrouter-model .text-select {
+      flex-shrink: 0;
     }
   }
 }
@@ -659,11 +622,6 @@ body.platform-win32 {
   .preferences-wrap {
     .well {
       border-radius: 0;
-    }
-    .container-appearance {
-      .appearance-mode {
-        border-radius: 0;
-      }
     }
   }
 }
