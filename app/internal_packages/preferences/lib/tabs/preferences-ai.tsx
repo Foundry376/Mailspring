@@ -76,6 +76,17 @@ function AIChoice() {
     AIStore.setBackend(choice);
     AIStore.setEnabled(true);
   };
+  // A radio group picks each choice the arrow keys pass over, and each pick here acts at once
+  // (this computer starts its download; Off asks first), so the arrows only move focus and
+  // Space or a click picks.
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const radios = Array.from(e.currentTarget.querySelectorAll('input'));
+    const from = radios.indexOf(document.activeElement as HTMLInputElement);
+    radios[(from + step + radios.length) % radios.length].focus();
+  };
   const option = (id: AIBackendId | typeof OFF, title: string, detail?: string, remote = false) => (
     <div>
       <label>
@@ -104,7 +115,7 @@ function AIChoice() {
           'Mailspring can use AI to summarize mail and pull out details, in your mailbox and in Views.'
         )}
       </div>
-      <div role="radiogroup" aria-labelledby="ai-choice-label">
+      <div role="radiogroup" aria-labelledby="ai-choice-label" onKeyDown={onKeyDown}>
         {option(OFF, localized('Off'))}
         {option(
           'local',
