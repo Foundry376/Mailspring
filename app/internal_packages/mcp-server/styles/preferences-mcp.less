@@ -37,21 +37,20 @@
   }
 
   .mcp-endpoint {
-    background: @background-secondary;
-    padding: 4px 8px;
-    border-radius: 3px;
     font-size: 0.85em;
     user-select: all;
   }
 
+  // The token and its two icons sit an even 12px apart.
   .mcp-token-row {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 12px;
     flex-wrap: wrap;
 
     .btn-icon {
-      padding: 5px 7px;
+      padding: 0;
+      margin: 0;
       min-width: 0;
       display: inline-flex;
       align-items: center;
@@ -60,9 +59,6 @@
   }
 
   .mcp-token {
-    background: @background-secondary;
-    padding: 4px 8px;
-    border-radius: 3px;
     font-size: 0.85em;
     word-break: break-all;
     user-select: all;
