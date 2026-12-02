@@ -58,6 +58,9 @@ interface ShareSheetState {
   sampleData: SampleDataProgress | null;
 }
 
+/** Views a share sheet asked for sample data, so a reopened sheet waits on the same request. */
+const sampleDataRequested = new Set<string>();
+
 function viewOf(viewId: string) {
   return allViews().find((v) => v.id === viewId) || null;
 }
@@ -99,7 +102,6 @@ export class ShareSheet extends React.Component<ShareSheetProps, ShareSheetState
   }
 
   unlistenAgent: (() => void) | null = null;
-  sampleDataRequested = false;
   sampleDataTimer: NodeJS.Timeout | null = null;
 
   componentDidMount() {
@@ -136,11 +138,11 @@ export class ShareSheet extends React.Component<ShareSheetProps, ShareSheetState
       );
     }, SAMPLE_DATA_TIMEOUT_MS);
 
-    // An open question has to be answered in the chat first. After a timeout, the request
-    // this sheet sent is usually still running, so Try Again waits for it rather than asking
-    // twice. The agent being busy with something else doesn't stop the first request.
+    // An open question has to be answered in the chat first. After a timeout or a reopen, the
+    // request already sent is usually still running, so the sheet waits for it rather than
+    // asking twice. The agent being busy with something else doesn't stop the first request.
     const session = AgentSessionStore.session(viewId);
-    const stillRunning = this.sampleDataRequested && session && session.working;
+    const stillRunning = sampleDataRequested.has(viewId) && session && session.working;
     if (stillRunning || (session && session.pendingRequest)) {
       this._onAgentChange();
       return;
@@ -148,7 +150,7 @@ export class ShareSheet extends React.Component<ShareSheetProps, ShareSheetState
     AgentActions.sendInBackground(viewId, view ? view.name : viewId, mockDataRequest())
       .then((sent) => {
         if (sent) {
-          this.sampleDataRequested = true;
+          sampleDataRequested.add(viewId);
           this._onAgentChange();
         } else {
           this._finishWaiting(
