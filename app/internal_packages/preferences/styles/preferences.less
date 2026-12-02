@@ -570,8 +570,7 @@
 
   .container-ai {
     // As tall above and below as a row's label.
-    .ai-local-model,
-    .ai-remote-warning {
+    .ai-local-model {
       flex: 1;
       margin: 7px 0;
     }
@@ -591,7 +590,10 @@
       text-transform: uppercase;
     }
 
+    // Read as a warning, not in the description's smaller grey.
     .ai-remote-warning {
+      color: @text-color;
+      font-size: @font-size-base;
       padding: 10px 12px;
       border-left: 3px solid #d29922;
       border-radius: 4px;
@@ -611,6 +613,12 @@
     .ai-openrouter-key input,
     .ai-openrouter-model input {
       min-width: 220px;
+    }
+
+    // Text fields fill their row, which would squeeze these until their text wraps.
+    .ai-openrouter-key .btn,
+    .ai-openrouter-model .text-select {
+      flex-shrink: 0;
     }
   }
 }

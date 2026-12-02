@@ -269,9 +269,8 @@ function OpenRouterSection() {
   const remoteError = LocalModelStore.remoteError();
   return (
     <SettingsGroup
-      footnote={remoteError && localized('The last request to OpenRouter failed: %@', remoteError)}
-    >
-      <SettingsRow>
+      heading="OpenRouter"
+      description={
         <div className="ai-remote-warning">
           <strong>{localized('Your mail leaves this computer.')}</strong>{' '}
           {localized(
@@ -284,7 +283,9 @@ function OpenRouterSection() {
             {localized('OpenRouter privacy settings')}
           </button>
         </div>
-      </SettingsRow>
+      }
+      footnote={remoteError && localized('The last request to OpenRouter failed: %@', remoteError)}
+    >
       <OpenRouterKey />
       <OpenRouterModel />
     </SettingsGroup>
