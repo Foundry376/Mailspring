@@ -214,6 +214,8 @@ describe('Views agent: diagnostics relay', function () {
 describe('Views agent: session store', function () {
   let transport: { [K in keyof AgentTransport]: jasmine.Spy };
   let applyAndWait: jasmine.Spy;
+  let writeRevision: jasmine.Spy;
+  let installed: { manifest: object; files: { [name: string]: string } } | null;
   let showView: jasmine.Spy;
   let onScreen: boolean;
   let screenListeners: (() => void)[];
@@ -242,6 +244,8 @@ describe('Views agent: session store', function () {
     onScreen = false;
     screenListeners = [];
     disk = { code: 'existing', checkpoints: [], agentCode: null };
+    installed = null;
+    writeRevision = jasmine.createSpy('writeRevision');
     applyAndWait = jasmine.createSpy('applyAndWait').andCallFake(async (viewId, revision) => {
       disk.code = revision.files['View.jsx'];
       return { status: 'ok', diagnostics: [] };
@@ -268,8 +272,9 @@ describe('Views agent: session store', function () {
       lastAcceptedRevision: (viewId) => accepted[viewId] || 0,
       setAcceptedRevision: (viewId, revision) => (accepted[viewId] = revision),
       buildExamples: async () => examples,
-      currentBundle: () => null,
+      currentBundle: () => installed,
       applyAndWait,
+      writeRevision,
       capturePreview: async () => ({ png: Buffer.from('png'), width: 10, height: 20 }),
       showView,
       onScreen: () => onScreen,
@@ -553,6 +558,58 @@ describe('Views agent: session store', function () {
     await AgentSessionStore.sendMessage(VIEW, 'Make it blue');
     expect(transport.sendMessage).not.toHaveBeenCalled();
     expect(transport.createSession.mostRecentCall.args[0].request).toBe('Make it blue');
+  });
+
+  it('sends a background request without opening the panel, starting a session if needed', async () => {
+    let attached = false;
+    transport.streamEvents.andCallFake((viewId, onEvent, signal, onOpen) => {
+      if (!attached) {
+        attached = true;
+        return Promise.reject(
+          new AgentAPIError('No session', { statusCode: 404, code: 'no_session' })
+        );
+      }
+      if (onOpen) onOpen();
+      return new Promise(() => {});
+    });
+    await AgentSessionStore.sendInBackground(VIEW, 'Receipts', 'Add sample data');
+    expect(AgentSessionStore.activeViewId()).toBe(null);
+    expect(transport.createSession.mostRecentCall.args[0].request).toBe('Add sample data');
+    expect(AgentSessionStore.session(VIEW).working).toBe(true);
+  });
+
+  it("leaves the user's staged threads and refused message alone when sending in the background", async () => {
+    await start();
+    transport.sendMessage.andReturn(
+      refuse('rate_limited', 'Too many requests. Please try again later.', 429)
+    );
+    await AgentSessionStore.sendMessage(VIEW, 'Add a weekly view');
+    await AgentSessionStore.attachThreads(VIEW, ['t1']);
+
+    transport.sendMessage.andReturn(Promise.resolve());
+    const sent = await AgentSessionStore.sendInBackground(VIEW, 'Receipts', 'Add sample data');
+    expect(sent).toBe(true);
+    expect(transport.sendMessage.mostRecentCall.args[1]).toEqual({ text: 'Add sample data' });
+    expect(AgentSessionStore.session(VIEW).attachedExamples.length).toBe(1);
+
+    await AgentSessionStore.retry(VIEW);
+    const body = transport.sendMessage.mostRecentCall.args[1];
+    expect(body.text).toBe('Add a weekly view');
+    expect(body.examples.length).toBe(1);
+  });
+
+  it('reports a refused background request without returning it to the composer', async () => {
+    await start();
+    AgentSessionStore.onEvent(VIEW, { id: 'old', type: 'error', code: 'x', message: 'Earlier' });
+    transport.sendMessage.andReturn(
+      refuse('rate_limited', 'Too many requests. Please try again later.', 429)
+    );
+    const sent = await AgentSessionStore.sendInBackground(VIEW, 'Receipts', 'Add sample data');
+    expect(sent).toBe(false);
+    const s = AgentSessionStore.session(VIEW);
+    expect(s.error).toBe(null);
+    expect(s.notice.code).toBe('rate_limited');
+    expect((AgentSessionStore as any).runtime(VIEW).unsent).toBe(null);
   });
 
   it('replaces an outdated session on the next message without reporting an error', async () => {
@@ -1087,6 +1144,31 @@ describe('Views agent: session store', function () {
       await flush();
       expect(disk.code).toBe('one');
       expect(showView).not.toHaveBeenCalled();
+    });
+
+    it('writes a revision that only adds sample data without waiting for the View', async () => {
+      installed = { manifest: REVISION.manifest, files: { 'View.jsx': 'one' } };
+      await start();
+      AgentSessionStore.setActive(null);
+      const input = {
+        ...REVISION,
+        revision: 1,
+        files: { 'View.jsx': 'one', 'mock-data.json': '{}' },
+      };
+      AgentSessionStore.onEvent(VIEW, {
+        id: 'rev-sample',
+        type: 'tool_request' as const,
+        toolUseId: 'tu-sample',
+        name: 'preview_revision',
+        input,
+        signature: keys.sign(input),
+      });
+      await flush();
+      await flush();
+      expect(writeRevision).toHaveBeenCalled();
+      expect(applyAndWait).not.toHaveBeenCalled();
+      expect(showView).not.toHaveBeenCalled();
+      expect(AgentSessionStore.session(VIEW).revisions[0].status).toBe('ok');
     });
 
     it('drops a held revision when the View is removed', async () => {

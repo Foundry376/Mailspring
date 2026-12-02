@@ -3,23 +3,30 @@ import { shell } from 'electron';
 import { Actions, localized } from 'mailspring-exports';
 import { CopyButton, SVGIcons } from 'mailspring-component-kit';
 import { allViews } from '../view-registry';
-import { acceptedAgentRevision } from '../agent/store';
-import { openPanelWithMessage } from '../authoring-panel';
+import { AgentActions, AgentSessionStore, acceptedAgentRevision } from '../agent/store';
+import { openPanelForView } from '../authoring-panel';
 import { ShareClient, ShareRecord, ShareTransport } from './client';
 import { renderSharePosters } from './posters';
 import {
   MAX_DESCRIPTION_CHARS,
   MAX_NAME_CHARS,
+  SampleDataProgress,
   hasMockData,
   mockDataRequest,
-  noMockDataMessage,
   publishView,
+  sampleDataProgress,
+  sampleDataStopped,
+  workingOnSampleData,
   shareErrorMessage,
   shareTextProblem,
   shareableRevision,
 } from './publish';
 
-type Phase = 'loading' | 'edit' | 'publishing' | 'shared' | 'no-mock-data';
+type Phase = 'loading' | 'preparing' | 'edit' | 'publishing' | 'shared';
+
+// The agent usually writes sample data in under half a minute; past this, the sheet stops
+// waiting and offers the chat, where the request keeps going.
+const SAMPLE_DATA_TIMEOUT_MS = 2 * 60 * 1000;
 
 interface Share {
   shareId: string;
@@ -48,6 +55,8 @@ interface ShareSheetState {
   error: string | null;
   notice: string | null;
   busy: boolean;
+  /** Set while preparing when the agent can't finish the sample data on its own. */
+  sampleData: SampleDataProgress | null;
 }
 
 function viewOf(viewId: string) {
@@ -86,15 +95,101 @@ export class ShareSheet extends React.Component<ShareSheetProps, ShareSheetState
       error: null,
       notice: null,
       busy: false,
+      sampleData: null,
     };
   }
 
-  async componentDidMount() {
+  unlistenAgent: (() => void) | null = null;
+  sampleDataTimer: NodeJS.Timeout | null = null;
+
+  componentDidMount() {
     this.mounted = true;
-    if (!hasMockData(this.props.viewId)) {
-      this.setState({ phase: 'no-mock-data' });
+    if (hasMockData(this.props.viewId)) {
+      this._load();
+    } else {
+      this._prepareSampleData();
+    }
+  }
+
+  componentWillUnmount() {
+    this.mounted = false;
+    this._stopWatchingAgent();
+  }
+
+  /**
+   * Shared Views are previewed from invented sample data, which the agent writes only when a
+   * View is first shared. Asks for it in the background and waits here; if the sheet closes
+   * first, the agent finishes anyway and the next Share goes straight to publishing.
+   */
+  _prepareSampleData = () => {
+    const { viewId } = this.props;
+    const view = viewOf(viewId);
+    this._stopWatchingAgent();
+    this.setState({ phase: 'preparing', sampleData: { state: 'waiting' } });
+    this.unlistenAgent = AgentSessionStore.listen(this._onAgentChange);
+    this.sampleDataTimer = setTimeout(() => {
+      this._finishWaiting(
+        sampleDataStopped(
+          AgentSessionStore.session(viewId),
+          localized('This is taking longer than usual.')
+        )
+      );
+    }, SAMPLE_DATA_TIMEOUT_MS);
+
+    // An open question has to be answered in the chat first. After a timeout or a reopen, the
+    // request already sent is usually still running, so the sheet waits for it rather than
+    // asking twice. The agent being busy with something else doesn't stop the first request.
+    const session = AgentSessionStore.session(viewId);
+    if (session && (session.pendingRequest || workingOnSampleData(session))) {
+      this._onAgentChange();
       return;
     }
+    AgentActions.sendInBackground(viewId, view ? view.name : viewId, mockDataRequest())
+      .then((sent) => {
+        if (sent) this._onAgentChange();
+        else {
+          this._finishWaiting(
+            sampleDataStopped(AgentSessionStore.session(viewId), localized('Something went wrong.'))
+          );
+        }
+      })
+      .catch((err) => this._finishWaiting({ state: 'failed', message: err.message }));
+  };
+
+  _onAgentChange = () => {
+    if (!this.mounted || this.state.phase !== 'preparing') return;
+    const progress = sampleDataProgress(AgentSessionStore.session(this.props.viewId), {
+      hasMock: hasMockData(this.props.viewId),
+    });
+    if (progress.state === 'waiting') return;
+    this._finishWaiting(progress);
+  };
+
+  _finishWaiting(progress: SampleDataProgress) {
+    this._stopWatchingAgent();
+    if (!this.mounted) return;
+    if (progress.state !== 'ready') {
+      this.setState({ sampleData: progress });
+      return;
+    }
+    // Sample data arrives as a new agent revision, and that's the revision to share.
+    this.revision = shareableRevision(
+      viewOf(this.props.viewId),
+      acceptedAgentRevision(this.props.viewId)
+    );
+    this.setState({ sampleData: null });
+    this._load();
+  }
+
+  _stopWatchingAgent() {
+    if (this.unlistenAgent) this.unlistenAgent();
+    this.unlistenAgent = null;
+    if (this.sampleDataTimer) clearTimeout(this.sampleDataTimer);
+    this.sampleDataTimer = null;
+  }
+
+  async _load() {
+    this.setState({ phase: 'loading' });
     let error: string | null = null;
     try {
       const shares = await this.transport.listShares(this.props.viewId);
@@ -107,10 +202,6 @@ export class ShareSheet extends React.Component<ShareSheetProps, ShareSheetState
       error = shareErrorMessage(err);
     }
     if (this.mounted) this._edit({ error });
-  }
-
-  componentWillUnmount() {
-    this.mounted = false;
   }
 
   _edit(extra: Partial<ShareSheetState> = {}) {
@@ -157,9 +248,9 @@ export class ShareSheet extends React.Component<ShareSheetProps, ShareSheetState
     }
   };
 
-  _onAskAgent = (message: string) => {
+  _onOpenChat = () => {
     Actions.closeModal();
-    openPanelWithMessage(this.props.viewId, message).catch((err) =>
+    openPanelForView(this.props.viewId).catch((err) =>
       AppEnv.showErrorDialog({ title: localized('Views'), message: err.message })
     );
   };
@@ -341,23 +432,38 @@ export class ShareSheet extends React.Component<ShareSheetProps, ShareSheetState
     );
   }
 
-  _renderNoMockData() {
+  _renderPreparing() {
+    const view = viewOf(this.props.viewId);
+    const { sampleData } = this.state;
+    const stuck = sampleData && sampleData.state !== 'waiting' && sampleData.state !== 'ready';
     return (
       <div className="view-share-sheet">
-        <h2>{localized('This View needs sample data first')}</h2>
-        <p className="view-share-intro">{noMockDataMessage()}</p>
+        <h2>{localized('Share “%@”', view ? view.name : this.props.viewId)}</h2>
+        <p className="view-share-intro">
+          {localized(
+            'Shared Views are previewed with invented sample data instead of your mail. The agent is writing some for this View, which usually takes under a minute.'
+          )}
+        </p>
+        {stuck ? (
+          <div className="view-share-error">{sampleData.message}</div>
+        ) : (
+          <div className="view-share-poster empty">{localized('Writing sample data…')}</div>
+        )}
         {this._renderActions(
           <>
             <button type="button" className="btn" onClick={() => Actions.closeModal()}>
               {localized('Cancel')}
             </button>
-            <button
-              type="button"
-              className="btn btn-emphasis"
-              onClick={() => this._onAskAgent(mockDataRequest())}
-            >
-              {localized('Ask the Agent')}
-            </button>
+            {stuck && (
+              <button type="button" className="btn" onClick={this._prepareSampleData}>
+                {localized('Try Again')}
+              </button>
+            )}
+            {stuck && (
+              <button type="button" className="btn btn-emphasis" onClick={this._onOpenChat}>
+                {localized('Open Chat')}
+              </button>
+            )}
           </>
         )}
       </div>
@@ -368,8 +474,8 @@ export class ShareSheet extends React.Component<ShareSheetProps, ShareSheetState
     switch (this.state.phase) {
       case 'loading':
         return <div className="view-share-sheet loading">{localized('Loading…')}</div>;
-      case 'no-mock-data':
-        return this._renderNoMockData();
+      case 'preparing':
+        return this._renderPreparing();
       case 'shared':
         return this._renderShared();
       default:

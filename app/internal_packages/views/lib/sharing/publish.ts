@@ -4,7 +4,7 @@ import { ViewManifest } from '../view-registry';
 import { compatibility } from '../api-version';
 import { readViewBundle, writeView } from '../authoring/revisions';
 import { MOCK_DATA_FILE } from '../mock/mock-data';
-import { AgentAPIError } from '../agent/types';
+import { AgentAPIError, AgentSessionState } from '../agent/types';
 import { PublishedShare, ShareTransport } from './client';
 
 export const MAX_NAME_CHARS = 60;
@@ -115,6 +115,51 @@ export function shareErrorMessage(err: any): string {
   }
   if (code === 'no_mock_data') return noMockDataMessage();
   return (err && err.message) || localized('Something went wrong.');
+}
+
+export type SampleDataProgress =
+  | { state: 'waiting' }
+  | { state: 'ready' }
+  | { state: 'needs-chat' | 'failed'; message: string };
+
+/**
+ * Where the agent is with the sample data sharing asked for, from its session state. It's
+ * ready once the data is on disk and the agent has stopped. An agent that stops without it,
+ * or reports an error, isn't treated as finished: a stale idle event and replayed history
+ * (errors included) arrive after the request is sent, and the agent often recovers from an
+ * error on its own, so the share sheet gives up only on a timeout or a refused send.
+ */
+export function sampleDataProgress(
+  session: Pick<AgentSessionState, 'working' | 'pendingRequest' | 'limit' | 'notice'> | null,
+  { hasMock }: { hasMock: boolean }
+): SampleDataProgress {
+  if (!session) return { state: 'waiting' };
+  if (session.pendingRequest) {
+    return { state: 'needs-chat', message: localized('The agent has a question about this View.') };
+  }
+  if (session.limit) return { state: 'needs-chat', message: session.limit.message };
+  if (session.notice) return { state: 'needs-chat', message: session.notice.message };
+  if (hasMock && !session.working) return { state: 'ready' };
+  return { state: 'waiting' };
+}
+
+/** Why the sample data isn't coming, once the share sheet has stopped waiting for it. */
+export function sampleDataStopped(
+  session: Pick<AgentSessionState, 'error' | 'limit' | 'notice'> | null,
+  fallback: string
+): SampleDataProgress {
+  if (session && (session.limit || session.notice)) {
+    return { state: 'needs-chat', message: (session.limit || session.notice).message };
+  }
+  if (session && session.error) return { state: 'failed', message: session.error.message };
+  return { state: 'needs-chat', message: fallback };
+}
+
+/** Whether the agent's current turn is the sample-data request, sent by any share sheet. */
+export function workingOnSampleData(session: Pick<AgentSessionState, 'working' | 'transcript'>) {
+  if (!session.working) return false;
+  const users = session.transcript.filter((entry) => entry.role === 'user');
+  return users.length > 0 && users[users.length - 1].text === mockDataRequest();
 }
 
 export function mockDataRequest() {

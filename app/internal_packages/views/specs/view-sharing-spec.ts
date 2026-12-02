@@ -23,6 +23,10 @@ import {
 } from '../lib/sharing/client';
 import {
   publishView,
+  sampleDataProgress,
+  mockDataRequest,
+  sampleDataStopped,
+  workingOnSampleData,
   sha256Hex,
   shareErrorMessage,
   shareTextProblem,
@@ -461,6 +465,56 @@ describe('Views sharing: publish and install', function () {
       }
       expect(error.code).toBe('invalid_share');
       expect(transport.install).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('Views sharing: sample data', function () {
+  const idle = { working: false, pendingRequest: null, error: null, limit: null, notice: null };
+
+  it('is ready only once the View has sample data and the agent has stopped', function () {
+    expect(sampleDataProgress(null, { hasMock: false }).state).toBe('waiting');
+    expect(sampleDataProgress(idle, { hasMock: false }).state).toBe('waiting');
+    expect(sampleDataProgress({ ...idle, working: true }, { hasMock: true }).state).toBe('waiting');
+    expect(sampleDataProgress(idle, { hasMock: true }).state).toBe('ready');
+  });
+
+  it('sends the user to the chat when the agent needs them', function () {
+    const asking = { ...idle, working: true, pendingRequest: { kind: 'question' } as any };
+    expect(sampleDataProgress(asking, { hasMock: false }).state).toBe('needs-chat');
+  });
+
+  it('keeps waiting through an error, which may be replayed history or one the agent recovers from', function () {
+    const errored = { ...idle, working: true, error: { code: 'x', message: 'Broke' } };
+    expect(sampleDataProgress(errored, { hasMock: false }).state).toBe('waiting');
+    expect(sampleDataProgress({ ...errored, working: false }, { hasMock: true }).state).toBe(
+      'ready'
+    );
+  });
+
+  it('waits on a running sample-data request instead of asking again', function () {
+    const turn = (text: string) => ({ id: text, role: 'user', text, ts: 0 }) as any;
+    const asked = { working: true, transcript: [turn('Make it blue'), turn(mockDataRequest())] };
+    expect(workingOnSampleData(asked)).toBe(true);
+    expect(workingOnSampleData({ ...asked, working: false })).toBe(false);
+    const later = { ...asked, transcript: [...asked.transcript, turn('Add a legend')] };
+    expect(workingOnSampleData(later)).toBe(false);
+  });
+
+  it('explains why it stopped waiting, preferring what the user can act on', function () {
+    const notice = { code: 'rate_limited', action: 'retry', message: 'Slow down' } as any;
+    const error = { code: 'x', message: 'Broke' };
+    expect(sampleDataStopped({ ...idle, notice, error }, 'Fallback')).toEqual({
+      state: 'needs-chat',
+      message: 'Slow down',
+    });
+    expect(sampleDataStopped({ ...idle, error }, 'Fallback')).toEqual({
+      state: 'failed',
+      message: 'Broke',
+    });
+    expect(sampleDataStopped(idle, 'Fallback')).toEqual({
+      state: 'needs-chat',
+      message: 'Fallback',
     });
   });
 });
