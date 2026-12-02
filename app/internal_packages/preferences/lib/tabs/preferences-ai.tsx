@@ -1,5 +1,6 @@
 import React from 'react';
 import { shell } from 'electron';
+import classnames from 'classnames';
 import { AIStore, LocalModelStore, localized } from 'mailspring-exports';
 import type { AIBackendId } from 'mailspring-exports';
 import {
@@ -200,7 +201,11 @@ function OpenRouterKey() {
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && draft.trim() && onSave()}
         />
-        <button className="btn" disabled={!draft.trim() || checking} onClick={onSave}>
+        <button
+          className={classnames('btn', { 'btn-disabled': !draft.trim() || checking })}
+          disabled={!draft.trim() || checking}
+          onClick={onSave}
+        >
           {checking ? localized('Checking…') : localized('Save Key')}
         </button>
       </span>
