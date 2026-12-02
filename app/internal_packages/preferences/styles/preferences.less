@@ -585,8 +585,9 @@
       color: darken(#d29922, 10%);
     }
 
-    // Read as a warning, not in the description's smaller grey.
+    // Read as a warning, not in the description's smaller grey. As wide as the box under it.
     .ai-remote-warning {
+      margin: 0 -@padding-small-horizontal;
       color: @text-color;
       font-size: @font-size-base;
       padding: 10px 12px;
