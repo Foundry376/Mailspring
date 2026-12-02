@@ -7,7 +7,7 @@ import React from 'react';
 import { localized, AccountStore } from 'mailspring-exports';
 import {
   Switch,
-  RetinaImg,
+  SVGIcons,
   CopyButton,
   SettingsGroup,
   SettingsRow,
@@ -437,7 +437,7 @@ export default class PreferencesMcp extends React.Component<Record<string, never
                     onClick={this._onRegenerateToken}
                     title={localized('Regenerate token')}
                   >
-                    <RetinaImg name="ic-refresh.png" mode={RetinaImg.Mode.ContentIsMask} />
+                    <SVGIcons.Refresh size={14} />
                   </button>
                 </span>
               </SettingsRow>
