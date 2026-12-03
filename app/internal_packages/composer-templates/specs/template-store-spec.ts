@@ -132,6 +132,15 @@ describe('TemplateStore', function templateStore() {
     });
   });
 
+  describe('adding a template', () => {
+    it("won't write over one whose name differs only in case", () => {
+      (TemplateStore as any)._items = [TEMPLATE];
+      spyOn(TemplateStore, 'saveTemplate');
+      TemplateStore.saveNewTemplate('follow up', { subject: '', body: 'Hi' }, null);
+      expect((TemplateStore.saveTemplate as any).mostRecentCall.args[0]).toBe('follow up 1');
+    });
+  });
+
   describe('renaming a template', () => {
     const template = (name: string) => ({
       id: `${name}.html`,

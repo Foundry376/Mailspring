@@ -27,6 +27,14 @@ describe('PreferencesTemplates', function () {
     Simulate.click(row);
   };
 
+  const type = (label: string, value: string) => {
+    const field = host.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
+    Simulate.focus(field);
+    field.value = value;
+    Simulate.change(field);
+    Simulate.blur(field);
+  };
+
   beforeEach(function () {
     // The page scrolls its Preferences scroll region when a template opens or closes.
     const scrollRegion = document.createElement('div');
@@ -37,6 +45,9 @@ describe('PreferencesTemplates', function () {
     templates = [template('Follow Up'), template('Weekly Update')];
     written = [];
     spyOn(TemplateStore, 'items').andCallFake(() => templates);
+    spyOn(TemplateStore, 'saveNewTemplate').andCallFake((name, parsed, callback) =>
+      callback(template(name))
+    );
     spyOn(Actions, 'deleteTemplate');
     // Other files still go through, such as the compile cache's when a component first loads.
     const isTemplate = (file) => String(file).startsWith('/tmp/templates/');
@@ -79,12 +90,35 @@ describe('PreferencesTemplates', function () {
     Object.assign(templates[0], template('Check In'));
     TemplateStore.trigger(TemplateStore);
 
-    const subject = host.querySelector<HTMLInputElement>('input[aria-label="Subject"]');
-    Simulate.focus(subject);
-    subject.value = 'Checking in';
-    Simulate.change(subject);
-    Simulate.blur(subject);
+    type('Subject', 'Checking in');
 
     expect(written).toEqual(['/tmp/templates/Check In.html']);
+  });
+
+  describe('adding a template', function () {
+    beforeEach(function () {
+      Simulate.click(host.querySelector('.settings-add-row'));
+    });
+
+    it('adds nothing when you go back without a change', function () {
+      Simulate.blur(host.querySelector('[contenteditable]'));
+      Simulate.click(host.querySelector('.settings-back-link'));
+      expect(TemplateStore.saveNewTemplate).not.toHaveBeenCalled();
+      expect(written).toEqual([]);
+    });
+
+    it('creates it at the first change and saves later changes to it', function () {
+      type('Subject', 'Hello');
+      type('Subject', 'Hello again');
+
+      expect((TemplateStore.saveNewTemplate as any).callCount).toBe(1);
+      expect((TemplateStore.saveNewTemplate as any).mostRecentCall.args[0]).toBe('Untitled');
+      expect(written).toEqual(['/tmp/templates/Untitled.html']);
+    });
+
+    it('creates it under the name you give it first', function () {
+      type('Name', 'Thanks');
+      expect((TemplateStore.saveNewTemplate as any).mostRecentCall.args[0]).toBe('Thanks');
+    });
   });
 });

@@ -16,42 +16,68 @@ import { Value } from 'slate';
 
 import { confirm } from '../../preferences/lib/tabs/confirm';
 import TemplateStore, { TemplateItem } from './template-store';
-import { parseTemplate, stringifyTemplate } from './template-file';
+import { parseTemplate, stringifyTemplate, ParsedTemplate } from './template-file';
 
 const {
   Conversion: { convertFromHTML, convertToHTML },
 } = ComposerSupport;
 
 class TemplateEditor extends React.Component<
-  { template: TemplateItem },
+  {
+    /** Null for a new template, which its first change creates. */
+    template: TemplateItem | null;
+    onCreate: (name: string, template: ParsedTemplate) => void;
+  },
   { editorState: Value; subject: string }
 > {
   _composer: ComposerEditor;
+  _initialBody: string;
 
   constructor(props) {
     super(props);
-    const { subject, body } = parseTemplate(fs.readFileSync(props.template.path).toString());
-    this.state = { editorState: convertFromHTML(body), subject };
+    const { subject, body } = props.template
+      ? parseTemplate(fs.readFileSync(props.template.path).toString())
+      : { subject: '', body: localized('Insert content here!') };
+    const editorState = convertFromHTML(body);
+    this._initialBody = convertToHTML(editorState);
+    this.state = { editorState, subject };
   }
 
-  _save({ subject = this.state.subject, editorState = this.state.editorState } = {}) {
-    fs.writeFileSync(
-      this.props.template.path,
-      stringifyTemplate({ subject, body: convertToHTML(editorState) })
-    );
+  _name() {
+    return this.props.template?.name ?? localized('Untitled');
   }
 
-  // Keeps the saved name, which changes once the store has renamed the file, so a name the store
-  // refuses doesn't stay in the field.
+  _save(subject: string) {
+    const parsed = { subject, body: convertToHTML(this.state.editorState) };
+    if (this.props.template) {
+      fs.writeFileSync(this.props.template.path, stringifyTemplate(parsed));
+    } else {
+      this.props.onCreate(this._name(), parsed);
+    }
+  }
+
+  // Keeps the saved name, which changes once the store has renamed or created the file, so a name
+  // the store refuses doesn't stay in the field.
   _onRename = (newName: string) => {
-    const { name } = this.props.template;
-    Actions.renameTemplate(name, newName);
-    return name;
+    const { template } = this.props;
+    if (template) {
+      Actions.renameTemplate(template.name, newName);
+    } else {
+      const { subject, editorState } = this.state;
+      this.props.onCreate(newName, { subject, body: convertToHTML(editorState) });
+    }
+    return this._name();
   };
 
   _onSubjectSaved = (subject: string) => {
-    this._save({ subject });
+    this._save(subject);
     this.setState({ subject });
+  };
+
+  // The editor blurs without a change, too.
+  _onBodyBlur = () => {
+    const unchanged = convertToHTML(this.state.editorState) === this._initialBody;
+    if (this.props.template || !unchanged) this._save(this.state.subject);
   };
 
   _onFocusEditor = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -61,7 +87,6 @@ class TemplateEditor extends React.Component<
   };
 
   render() {
-    const { template } = this.props;
     const { editorState, subject } = this.state;
 
     return (
@@ -70,7 +95,7 @@ class TemplateEditor extends React.Component<
           <SettingsRow label={localized('Name')}>
             <TextField
               aria-label={localized('Name')}
-              value={template.name}
+              value={this._name()}
               placeholder={localized('Name')}
               onSave={this._onRename}
               saveOnUnmount
@@ -107,7 +132,7 @@ class TemplateEditor extends React.Component<
               value={editorState}
               propsForPlugins={{ inTemplateEditor: true }}
               onChange={(change) => this.setState({ editorState: change.value })}
-              onBlur={() => this._save()}
+              onBlur={this._onBodyBlur}
             />
           </div>
         </SettingsGroup>
@@ -120,7 +145,11 @@ interface PreferencesTemplatesState {
   templates: TemplateItem[];
   /** The template whose page is open; the list shows when there's none. */
   selected: TemplateItem | null;
+  /** A new template's page is open, with nothing changed on it yet. */
+  adding: boolean;
 }
+
+const isPageOpen = ({ selected, adding }: PreferencesTemplatesState) => adding || !!selected;
 
 export default class PreferencesTemplates extends React.Component<
   Record<string, unknown>,
@@ -128,7 +157,11 @@ export default class PreferencesTemplates extends React.Component<
 > {
   static displayName = 'PreferencesTemplates';
 
-  state: PreferencesTemplatesState = { templates: TemplateStore.items(), selected: null };
+  state: PreferencesTemplatesState = {
+    templates: TemplateStore.items(),
+    selected: null,
+    adding: false,
+  };
 
   unsubscribers: Array<() => void>;
 
@@ -137,13 +170,13 @@ export default class PreferencesTemplates extends React.Component<
       TemplateStore.listen(this._onTemplatesChanged),
       // Choosing Templates in the sidebar again goes back to the list.
       Actions.switchPreferencesTab.listen((tabId: string) => {
-        if (tabId === 'Templates') this.setState({ selected: null });
+        if (tabId === 'Templates') this._onBack();
       }),
     ];
   }
 
   componentDidUpdate(prevProps, prevState: PreferencesTemplatesState) {
-    if (!prevState.selected !== !this.state.selected) {
+    if (isPageOpen(prevState) !== isPageOpen(this.state)) {
       const page = ReactDOM.findDOMNode(this) as HTMLElement;
       page.closest('.scroll-region-content').scrollTop = 0;
       page.querySelector('button')?.focus();
@@ -163,11 +196,14 @@ export default class PreferencesTemplates extends React.Component<
     }));
   };
 
-  _onAdd = () => {
-    TemplateStore.saveNewTemplate(
-      localized('Untitled'),
-      { subject: '', body: localized('Insert content here!') },
-      (template) => this.setState({ selected: template })
+  _onBack = () => {
+    this.setState({ selected: null, adding: false });
+  };
+
+  _onCreate = (name: string, template: ParsedTemplate) => {
+    TemplateStore.saveNewTemplate(name, template, (created) =>
+      // Not if you've gone back to the list since.
+      this.setState(({ adding }) => (adding ? { selected: created, adding: false } : null))
     );
   };
 
@@ -192,16 +228,15 @@ export default class PreferencesTemplates extends React.Component<
 
     return (
       <div className="preferences-templates-container">
-        {selected ? (
+        {isPageOpen(this.state) ? (
           <>
-            <SettingsBackLink
-              label={localized('Templates')}
-              onClick={() => this.setState({ selected: null })}
-            />
-            <TemplateEditor template={selected} />
-            <button className="btn template-delete" onClick={this._onDelete}>
-              {localized('Delete Template...')}
-            </button>
+            <SettingsBackLink label={localized('Templates')} onClick={this._onBack} />
+            <TemplateEditor template={selected} onCreate={this._onCreate} />
+            {selected && (
+              <button className="btn template-delete" onClick={this._onDelete}>
+                {localized('Delete Template...')}
+              </button>
+            )}
           </>
         ) : (
           <SettingsGroup
@@ -215,7 +250,10 @@ export default class PreferencesTemplates extends React.Component<
                 onClick={() => this.setState({ selected: template })}
               />
             ))}
-            <SettingsAddRow label={localized('Add Template')} onClick={this._onAdd} />
+            <SettingsAddRow
+              label={localized('Add Template')}
+              onClick={() => this.setState({ adding: true })}
+            />
           </SettingsGroup>
         )}
       </div>

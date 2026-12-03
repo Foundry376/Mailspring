@@ -226,7 +226,8 @@ class TemplateStore extends MailspringStore {
 
     let number = 1;
     let resolvedName = name;
-    const sameName = (t: TemplateItem) => t.name === resolvedName;
+    // Case doesn't count, as on macOS, where "weekly" would be written over "Weekly".
+    const sameName = (t: TemplateItem) => t.name.toLowerCase() === resolvedName.toLowerCase();
     while (this._items.find(sameName)) {
       resolvedName = `${name} ${number}`;
       number += 1;
