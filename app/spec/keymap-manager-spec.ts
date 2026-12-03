@@ -84,6 +84,38 @@ describe('KeymapManager', function () {
     expect(manager.getBindingsForCommand('composer:focus-to')).toEqual(['mod+shift+t']);
   });
 
+  // Mousetrap names a key by its keyCode, so these press the physical keys: the = key (+ when
+  // shifted, and the + key itself on many non-US layouts) and the numpad's + and -.
+  describe('zoom keys', function () {
+    const press = (keyCode: number, shiftKey = false) => {
+      const mod = process.platform === 'darwin' ? { metaKey: true } : { ctrlKey: true };
+      const event = new KeyboardEvent('keydown', { ...mod, shiftKey, bubbles: true });
+      Object.defineProperty(event, 'which', { value: keyCode });
+      Object.defineProperty(event, 'keyCode', { value: keyCode });
+      document.body.dispatchEvent(event);
+    };
+
+    beforeEach(function () {
+      spyOn(AppEnv.commands, 'dispatch');
+      manager.loadKeymap(path.join(keymapsDir, 'base.json'), { layer: 'base' });
+    });
+
+    it('zooms in with mod and the = key, shifted or not, or the numpad +', function () {
+      press(187);
+      press(187, true);
+      press(107);
+      const calls = (AppEnv.commands.dispatch as jasmine.Spy).argsForCall;
+      expect(calls.filter(([command]) => command === 'window:zoom-in').length).toBe(3);
+    });
+
+    it('zooms out with mod and the - key or the numpad -', function () {
+      press(189);
+      press(109);
+      const calls = (AppEnv.commands.dispatch as jasmine.Spy).argsForCall;
+      expect(calls.filter(([command]) => command === 'window:zoom-out').length).toBe(2);
+    });
+  });
+
   describe('with a user keymap', function () {
     let configDirPath: string;
 

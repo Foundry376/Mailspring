@@ -19,7 +19,7 @@
   "application:quit": "mod+q",
 
   "window:close": "mod+w",
-  "window:zoom-in": "mod+=",
+  "window:zoom-in": ["mod+=", "mod+shift+=", "mod++"],
   "window:zoom-out": "mod+-",
 
   "core:snooze-item": "z",
