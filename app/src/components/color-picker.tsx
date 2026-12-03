@@ -18,6 +18,14 @@ const PRESETS = [
 
 let pickerCount = 0;
 
+// A color input only shows `#rrggbb`, and a signature's Theme Color was once typed text, so it
+// can be a name like "purple" or a short hex.
+const asHex = (color: string) => {
+  const context = document.createElement('canvas').getContext('2d');
+  context.fillStyle = color;
+  return context.fillStyle as string;
+};
+
 interface ColorPickerProps {
   /** Names the set of choices for screen readers. */
   label: string;
@@ -94,7 +102,7 @@ export class ColorPicker extends React.Component<ColorPickerProps, ColorPickerSt
           aria-label={localized('Custom')}
           // Picking the color it already shows does nothing, so choosing a custom color saves the
           // one it starts on at once. It shows black if left empty.
-          value={color || BLUE}
+          value={color ? asHex(color) : BLUE}
           onClick={() => !color && this._onSelect(BLUE)}
           onChange={(e) => this.setState({ picked: e.target.value })}
           onBlur={this._onPickerBlur}
