@@ -251,11 +251,28 @@
       .ruler {
         display: flex;
         align-items: flex-end;
-        .midpoint {
-          border-right: 1px solid @border-color-divider;
-          width: 1px;
-          flex-grow: 0;
+      }
+
+      // Painted after the line, so the bar and its knob cover it.
+      .appearance-scale-track {
+        position: relative;
+
+        input[type='range'] {
+          position: relative;
+          display: block;
+          margin: 0;
         }
+      }
+
+      // Where the knob's middle sits at 100%; the knob is 16px wide.
+      .appearance-scale-default {
+        position: absolute;
+        top: 50%;
+        left: calc(8px + (100% - 16px) * var(--at));
+        width: 1px;
+        height: 14px;
+        transform: translateY(-50%);
+        background: fadeout(@text-color, 85%);
       }
     }
 

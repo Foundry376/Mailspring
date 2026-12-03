@@ -13,6 +13,10 @@ import SystemTrayIconStore from '../../../system-tray/lib/system-tray-icon-store
 import { ConfigLike } from '../types';
 import ConfigSchemaItem from './config-schema-item';
 
+const MIN_ZOOM = 0.8;
+const MAX_ZOOM = 1.4;
+const STANDARD_ZOOM = 1;
+
 class AppearanceScaleSlider extends React.Component<
   { id: string; config: ConfigLike },
   { value: string }
@@ -47,20 +51,25 @@ class AppearanceScaleSlider extends React.Component<
           <div style={{ flex: 1.02 }}>
             <RetinaImg name="appearance-scale-small.png" mode={RetinaImg.Mode.ContentDark} />
           </div>
-          <div className="midpoint" />
           <div style={{ flex: 2, textAlign: 'right' }}>
             <RetinaImg name="appearance-scale-big.png" mode={RetinaImg.Mode.ContentDark} />
           </div>
         </div>
-        <input
-          id="interface-zoom-slider"
-          type="range"
-          min={0.8}
-          max={1.4}
-          step={0.05}
-          value={this.state.value}
-          onChange={(e) => this.props.config.set(this.kp, e.target.value)}
-        />
+        <div className="appearance-scale-track">
+          <span
+            className="appearance-scale-default"
+            style={{ ['--at' as string]: (STANDARD_ZOOM - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM) }}
+          />
+          <input
+            id="interface-zoom-slider"
+            type="range"
+            min={MIN_ZOOM}
+            max={MAX_ZOOM}
+            step={0.05}
+            value={this.state.value}
+            onChange={(e) => this.props.config.set(this.kp, e.target.value)}
+          />
+        </div>
       </div>
     );
   }
