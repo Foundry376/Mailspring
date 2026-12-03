@@ -4,20 +4,38 @@ import * as SVGIcons from './svg-icons';
 
 interface SettingsGroupProps {
   heading?: React.ReactNode;
+  /** A control on the heading's line that acts on the whole box, such as Show Templates Folder. */
+  headingAction?: React.ReactNode;
   description?: React.ReactNode;
   footnote?: React.ReactNode;
   children: React.ReactNode;
 }
 
 /** Settings boxed the way macOS System Settings groups them. */
-export const SettingsGroup = ({ heading, description, footnote, children }: SettingsGroupProps) => (
-  <>
-    {heading && <h2 className="settings-group-heading">{heading}</h2>}
-    {description && <div className="settings-group-description">{description}</div>}
-    <div className="settings-group">{children}</div>
-    {footnote && <div className="settings-group-footnote">{footnote}</div>}
-  </>
-);
+export const SettingsGroup = ({
+  heading,
+  headingAction,
+  description,
+  footnote,
+  children,
+}: SettingsGroupProps) => {
+  const title = heading && <h2 className="settings-group-heading">{heading}</h2>;
+  return (
+    <>
+      {headingAction ? (
+        <div className="settings-group-heading-row">
+          {title}
+          {headingAction}
+        </div>
+      ) : (
+        title
+      )}
+      {description && <div className="settings-group-description">{description}</div>}
+      <div className="settings-group">{children}</div>
+      {footnote && <div className="settings-group-footnote">{footnote}</div>}
+    </>
+  );
+};
 
 interface SettingsRowProps {
   label?: React.ReactNode;

@@ -225,7 +225,11 @@ export default class PreferencesTemplates extends React.Component<
       >
         <SettingsGroup
           heading={localized('My Templates')}
-          footnote={<a onClick={this._onShowFolder}>{localized('Show Templates Folder...')}</a>}
+          headingAction={
+            <button className="btn" onClick={this._onShowFolder}>
+              {localized('Show Templates Folder')}
+            </button>
+          }
         >
           {templates.map((template) => (
             <SettingsLinkRow

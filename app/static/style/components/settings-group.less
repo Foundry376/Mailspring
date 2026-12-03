@@ -14,6 +14,22 @@
   }
 }
 
+.settings-group-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 28px @padding-small-horizontal 8px;
+
+  &:first-child {
+    margin-top: 0;
+  }
+
+  .settings-group-heading {
+    margin: 0;
+  }
+}
+
 .settings-group-description {
   // 2px below the heading, whose own margin leaves 8px.
   margin: -6px @padding-small-horizontal 8px;
