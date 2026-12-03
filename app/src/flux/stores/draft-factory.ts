@@ -55,10 +55,8 @@ class DraftFactory {
   }
 
   async createDraft(fields: { accountId?: string; [key: string]: any } = {}) {
-    // A caller that names an account means that account is the sender: both the draft's
-    // `accountId` and its `from` identity come from it. Resolving only `accountId` left `from`
-    // pinned to the default account's identity, and SendDraftTask then refused to send the draft
-    // with "The from address has changed since you started sending this draft." (#3080)
+    // A named account is the sender: its identity and auto-CC/BCC apply, not the default's.
+    // SendDraftTask refuses a draft whose `from` belongs to a different account (#3080).
     const requested = fields.accountId ? AccountStore.accountForId(fields.accountId) : null;
     const account = requested || this._accountForNewDraft();
     const rich = this.useHTML();

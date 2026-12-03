@@ -1250,5 +1250,23 @@ describe('DraftFactory', function draftFactory() {
         expect(draft.from[0].email).not.toEqual(account.emailAddress);
       });
     });
+
+    it("applies the requested account's auto-CC/BCC, not the default account's", () => {
+      // accountForId caches its result across specs, so set the field on the instance it returns.
+      const otherAccount = AccountStore.accountForId(AccountStore.accounts()[1].id);
+      const originals = [account.autoaddress, otherAccount.autoaddress];
+      spyOn(DraftFactory, '_accountForNewDraft').andReturn(account);
+      account.autoaddress = { type: 'bcc', value: 'default-archive@example.com' };
+      otherAccount.autoaddress = { type: 'cc', value: 'other-team@example.com' };
+
+      waitsForPromise(async () => {
+        const draft = await DraftFactory.createDraft({ accountId: otherAccount.id });
+        expect(draft.cc.map((c) => c.email)).toEqual(['other-team@example.com']);
+        expect(draft.bcc).toEqual([]);
+      });
+      runs(() => {
+        [account.autoaddress, otherAccount.autoaddress] = originals;
+      });
+    });
   });
 });

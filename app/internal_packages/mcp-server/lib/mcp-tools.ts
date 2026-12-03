@@ -1066,6 +1066,12 @@ export function registerTools(server: McpServer) {
     },
     'write',
     async ({ to, cc, bcc, subject, body, accountId }) => {
+      // createDraft falls back to the default account for an unknown id, which would send
+      // from an account the agent didn't ask for.
+      if (accountId && !AccountStore.accountForId(accountId)) {
+        return errorResult(`Account '${accountId}' not found`);
+      }
+
       // Decided once and pinned on the draft, so the await below can't race createDraft's
       // own check of the Alt key.
       const html = DraftFactory.useHTML();

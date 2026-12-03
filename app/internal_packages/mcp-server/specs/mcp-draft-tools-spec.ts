@@ -115,6 +115,24 @@ describe('MCP draft tools', function () {
         expect((InlineStyleTransformer.run as jasmine.Spy).calls.length).toBe(0);
       });
     });
+
+    it('refuses an accountId that matches no account, instead of using the default', function () {
+      waitsForPromise(async () => {
+        const result: any = await this.client.callTool({
+          name: 'create_draft',
+          arguments: {
+            to: [{ email: 'a@example.com' }],
+            subject: 'Hi',
+            body: '<p>Hi</p>',
+            accountId: 'no-such-account',
+          },
+        });
+        expect(result.isError).toBe(true);
+        expect(result.content[0].text).toContain("Account 'no-such-account' not found");
+        expect(DraftFactory.createDraft).not.toHaveBeenCalled();
+        expect(this.queued.length).toBe(0);
+      });
+    });
   });
 
   describe('reply_to_thread', function () {
