@@ -1,6 +1,8 @@
 import React from 'react';
+import ReactDOM from 'react-dom';
 import {
   localized,
+  getCurrentLocale,
   AccountStore,
   SignatureStore,
   Actions,
@@ -9,30 +11,37 @@ import {
   ISignatureSet,
   ISignature,
   IDefaultSignatures,
-  IAliasSet,
   InlineStyleTransformer,
   SanitizeTransformer,
 } from 'mailspring-exports';
-import { Flexbox, EditableList } from 'mailspring-component-kit';
+import {
+  SettingsAddRow,
+  SettingsBackLink,
+  SettingsGroup,
+  SettingsLinkRow,
+  SettingsRow,
+  TextField,
+} from 'mailspring-component-kit';
 
+import { confirm } from '../../preferences/lib/tabs/confirm';
 import { ResolveSignatureData, RenderSignatureData, DataShape } from './constants';
-import SignatureAccountDefaultPicker from './signature-account-default-picker';
 import SignatureTemplatePicker from './signature-template-picker';
 import SignaturePhotoPicker from './signature-photo-picker';
 import Templates from './templates';
 
+/** The addresses whose new messages start with the signature, chosen on their account pages. */
+const addressesUsing = (signatureId: string, defaults: IDefaultSignatures) =>
+  AccountStore.emailAddresses().filter((email) => defaults[email] === signatureId);
+
 interface SignatureEditorProps {
   signature: ISignature;
-  defaults: IDefaultSignatures;
-  accountsAndAliases: IAliasSet;
+  addresses: string[];
 }
 
-interface SignatureEditorState {}
-
-class SignatureEditor extends React.Component<SignatureEditorProps, SignatureEditorState> {
-  _onTitleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+class SignatureEditor extends React.Component<SignatureEditorProps> {
+  _onTitleSaved = (title: string) => {
     const sig = this.props.signature;
-    Actions.upsertSignature({ ...sig, title: event.target.value }, sig.id);
+    Actions.upsertSignature({ ...sig, title }, sig.id);
   };
 
   _onRawBodyChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -112,126 +121,104 @@ class SignatureEditor extends React.Component<SignatureEditorProps, SignatureEdi
       }
     }
 
-    // apply change
-    sig.data = { ...sig.data, [id]: value };
-
-    // re-render
-    if (sig.data.templateName) {
-      const template = Templates.find((t) => t.name === sig.data.templateName);
-      if (template) {
-        sig.body = RenderSignatureData(sig.data);
-      }
-    }
-
-    Actions.upsertSignature(sig, sig.id);
+    const data = { ...sig.data, [id]: value };
+    const usesTemplate = data.templateName && Templates.find((t) => t.name === data.templateName);
+    const body = usesTemplate ? RenderSignatureData(data) : sig.body;
+    Actions.upsertSignature({ ...sig, data, body }, sig.id);
   };
 
   render() {
-    const { accountsAndAliases, defaults } = this.props;
-
-    let signature = this.props.signature;
-    let empty = false;
-    if (!signature) {
-      signature = {
-        id: '',
-        body: '',
-        title: '',
-        data: { title: '', templateName: Templates[0].name },
-      };
-      empty = true;
-    }
+    const { signature, addresses } = this.props;
     const data = signature.data || {};
     const resolvedData = ResolveSignatureData(data);
 
     return (
-      <div className={`signature-wrap ${empty && 'empty'}`}>
-        <div className="section basic-info">
-          <label htmlFor="signature-title" className="sr-only">
-            {localized('Signature Name')}
-          </label>
-          <input
-            type="text"
-            id="signature-title"
-            placeholder={localized('Name')}
-            value={signature.title || ''}
-            onChange={this._onTitleChange}
-          />
-          <div style={{ flex: 1 }} />
-          <SignatureAccountDefaultPicker
-            signature={signature}
-            accountsAndAliases={accountsAndAliases}
-            defaults={defaults}
-          />
-        </div>
+      <>
+        <SettingsGroup>
+          <SettingsRow label={localized('Name')}>
+            <TextField
+              // The Information box has a Name too.
+              aria-label={localized('Signature Name')}
+              value={signature.title}
+              placeholder={localized('Name')}
+              onSave={this._onTitleSaved}
+              saveOnUnmount
+            />
+          </SettingsRow>
+          <SettingsRow label={localized('Default for')}>
+            <span className="settings-row-value">
+              {addresses.length ? addresses.join(', ') : localized('None')}
+            </span>
+          </SettingsRow>
+        </SettingsGroup>
 
-        <div className="section preview">
-          <div className="label">{localized('Preview')}</div>
-          <div className="preview" dangerouslySetInnerHTML={{ __html: signature.body }} />
-        </div>
-
-        <div className="section">
+        <SettingsGroup>
           <SignatureTemplatePicker resolvedData={resolvedData} onChange={this._onDataFieldChange} />
-        </div>
+          <div className="signature-preview">
+            <span className="settings-tag signature-preview-tag" aria-hidden="true">
+              {localized('Preview')}
+            </span>
+            <div dangerouslySetInnerHTML={{ __html: signature.body }} />
+          </div>
+        </SettingsGroup>
 
-        {!resolvedData.templateName
-          ? [
-              <div key="header" className="section-header">
-                {localized('Raw Source')}
-              </div>,
-              <label key="body-label" htmlFor="signature-body" className="sr-only">
-                {localized('Signature HTML')}
-              </label>,
-              <textarea
-                id="signature-body"
-                key={`textarea ${signature.id}`}
-                className="section raw-html"
-                spellCheck={false}
-                onChange={this._onRawBodyChange}
-                onPaste={this._onRawBodyPaste}
-                defaultValue={signature.body || ''}
-              />,
-              <div key="body-note" className="section-note">
-                {localized(
-                  'Moving from another mail app? Select your existing signature in an email and copy-paste it into the box above.'
-                )}
-              </div>,
-            ]
-          : [
-              <div key="header" className="section-header">
-                {localized('Information')}
-              </div>,
-              <div key="section" className="section information">
-                {DataShape.map((item) => (
-                  <div className="field" key={item.key}>
-                    <label htmlFor={item.key}>{item.label}</label>
-                    <input
-                      type="text"
-                      onChange={this._onDataFieldChange}
-                      placeholder={item.placeholder}
-                      id={item.key}
-                      value={data[item.key] || ''}
-                    />
-                  </div>
-                ))}
-                <SignaturePhotoPicker
-                  id={signature.id}
-                  data={data}
-                  resolvedURL={resolvedData.photoURL}
+        {resolvedData.templateName ? (
+          <SettingsGroup heading={localized('Information')}>
+            {DataShape.map((item) => (
+              <SettingsRow key={item.key} label={item.label}>
+                {/* Saves as you type, so the preview keeps up. */}
+                <input
+                  type="text"
+                  className="text-field"
+                  id={item.key}
+                  aria-label={item.label}
+                  placeholder={item.placeholder}
+                  value={data[item.key] || ''}
                   onChange={this._onDataFieldChange}
                 />
-              </div>,
-            ]}
-      </div>
+              </SettingsRow>
+            ))}
+            <SignaturePhotoPicker
+              id={signature.id}
+              data={data}
+              resolvedURL={resolvedData.photoURL}
+              onChange={this._onDataFieldChange}
+            />
+          </SettingsGroup>
+        ) : (
+          <SettingsGroup
+            heading={localized('Raw Source')}
+            footnote={localized(
+              'Moving from another mail app? Select your existing signature in an email and copy-paste it into the box above.'
+            )}
+          >
+            <textarea
+              key={signature.id}
+              className="signature-raw-html"
+              aria-label={localized('Signature HTML')}
+              spellCheck={false}
+              onChange={this._onRawBodyChange}
+              onPaste={this._onRawBodyPaste}
+              defaultValue={signature.body || ''}
+            />
+          </SettingsGroup>
+        )}
+      </>
     );
   }
 }
 
 interface PreferencesSignaturesState {
   signatures: ISignatureSet;
-  selectedSignature: ISignature;
   defaults: IDefaultSignatures;
-  accountsAndAliases: IAliasSet;
+  /** The signature whose page is open; the list shows when there's none. */
+  openId: string | null;
+  /** A new signature, saved by the first change on its page. */
+  newSignature: ISignature | null;
 }
+
+const openSignature = ({ signatures, openId, newSignature }: PreferencesSignaturesState) =>
+  signatures[openId] || (newSignature?.id === openId ? newSignature : null);
 
 export default class PreferencesSignatures extends React.Component<
   Record<string, unknown>,
@@ -239,99 +226,112 @@ export default class PreferencesSignatures extends React.Component<
 > {
   static displayName = 'PreferencesSignatures';
 
-  unsubscribers = [];
+  state: PreferencesSignaturesState = {
+    signatures: SignatureStore.getSignatures(),
+    defaults: SignatureStore.getDefaults(),
+    openId: null,
+    newSignature: null,
+  };
 
-  constructor(props) {
-    super(props);
-    this.state = this._getStateFromStores();
-  }
+  unsubscribers: Array<() => void>;
 
   componentDidMount() {
-    this.unsubscribers = [SignatureStore.listen(this._onChange)];
+    this.unsubscribers = [
+      SignatureStore.listen(() =>
+        this.setState({
+          signatures: SignatureStore.getSignatures(),
+          defaults: SignatureStore.getDefaults(),
+        })
+      ),
+      // Choosing Signatures in the sidebar again goes back to the list.
+      Actions.switchPreferencesTab.listen((tabId: string) => {
+        if (tabId === 'Signatures') this._onBack();
+      }),
+    ];
+  }
+
+  componentDidUpdate(prevProps, prevState: PreferencesSignaturesState) {
+    if (!openSignature(prevState) !== !openSignature(this.state)) {
+      const page = ReactDOM.findDOMNode(this) as HTMLElement;
+      page.closest('.scroll-region-content').scrollTop = 0;
+      page.querySelector('button')?.focus();
+    }
   }
 
   componentWillUnmount() {
     this.unsubscribers.forEach((unsubscribe) => unsubscribe());
   }
 
-  _onChange = () => {
-    this.setState(this._getStateFromStores());
+  _onBack = () => {
+    this.setState({ openId: null, newSignature: null });
   };
 
-  _getStateFromStores() {
-    return {
-      signatures: SignatureStore.getSignatures(),
-      selectedSignature: SignatureStore.selectedSignature(),
-      defaults: SignatureStore.getDefaults(),
-      accountsAndAliases: AccountStore.aliases(),
-    };
-  }
-
-  _onAddSignature = () => {
+  _onAdd = () => {
     const activeIds = FocusedPerspectiveStore.current().accountIds || AccountStore.accountIds();
     const activeAccount = AccountStore.accountForId(activeIds[0]);
+    const data = {
+      title: '',
+      templateName: Templates[0].name,
+      name: activeAccount.name,
+      email: activeAccount.emailAddress,
+    };
     const id = Utils.generateTempId();
+    const body = RenderSignatureData(data);
+    this.setState({
+      openId: id,
+      newSignature: { id, title: localized('Untitled'), body, data },
+    });
+  };
 
-    let data = {};
-    let body = null;
-    if (this.state.selectedSignature) {
-      data = { ...this.state.selectedSignature.data };
-      body = this.state.selectedSignature.body;
-    } else {
-      data = {
-        templateName: Templates[0].name,
-        name: activeAccount.name,
-        email: activeAccount.emailAddress,
-      };
-      body = RenderSignatureData(data);
+  _onDelete = () => {
+    const signature = this.state.signatures[this.state.openId];
+    const addresses = addressesUsing(signature.id, this.state.defaults);
+    if (addresses.length) {
+      const confirmed = confirm({
+        message: localized('Delete Signature?'),
+        detail: localized(
+          "It's the signature for %@. New messages from them will start without a signature.",
+          new Intl.ListFormat(getCurrentLocale(), { type: 'conjunction' }).format(addresses)
+        ),
+        action: localized('Delete'),
+      });
+      if (!confirmed) return;
     }
-
-    Actions.upsertSignature({ id, title: localized('Untitled'), body, data }, id);
-    Actions.selectSignature(id);
-  };
-
-  _onDeleteSignature = (signature: ISignature) => {
     Actions.removeSignature(signature);
+    this._onBack();
   };
-
-  _onEditSignatureTitle = (nextTitle: string) => {
-    const { title, ...rest } = this.state.selectedSignature;
-    Actions.upsertSignature({ title: nextTitle, ...rest }, rest.id);
-  };
-
-  _onSelectSignature = (sig: ISignature) => {
-    Actions.selectSignature(sig.id);
-  };
-
-  _renderSignatures() {
-    const sigArr = Object.values(this.state.signatures);
-
-    return (
-      <Flexbox>
-        <EditableList
-          showEditIcon
-          className="signature-list"
-          items={sigArr}
-          itemContent={(sig) => sig.title}
-          onCreateItem={this._onAddSignature}
-          onDeleteItem={this._onDeleteSignature}
-          onItemEdited={this._onEditSignatureTitle}
-          onSelectItem={this._onSelectSignature}
-          selected={this.state.selectedSignature}
-        />
-        <SignatureEditor
-          signature={this.state.selectedSignature}
-          defaults={this.state.defaults}
-          accountsAndAliases={this.state.accountsAndAliases}
-        />
-      </Flexbox>
-    );
-  }
 
   render() {
+    const { signatures, defaults } = this.state;
+    const signature = openSignature(this.state);
+
     return (
       <div className="preferences-signatures-container">
-        <section>{this._renderSignatures()}</section>
+        {signature ? (
+          <>
+            <SettingsBackLink label={localized('Signatures')} onClick={this._onBack} />
+            <SignatureEditor
+              signature={signature}
+              addresses={addressesUsing(signature.id, defaults)}
+            />
+            {signatures[signature.id] && (
+              <button className="btn signature-delete" onClick={this._onDelete}>
+                {localized('Delete Signature')}
+              </button>
+            )}
+          </>
+        ) : (
+          <SettingsGroup heading={localized('My Signatures')}>
+            {Object.values(signatures).map((s) => (
+              <SettingsLinkRow
+                key={s.id}
+                label={s.title}
+                onClick={() => this.setState({ openId: s.id })}
+              />
+            ))}
+            <SettingsAddRow label={localized('Add Signature')} onClick={this._onAdd} />
+          </SettingsGroup>
+        )}
       </div>
     );
   }

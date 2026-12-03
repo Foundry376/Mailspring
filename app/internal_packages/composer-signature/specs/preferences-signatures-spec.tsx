@@ -1,70 +1,139 @@
-/* eslint quote-props: 0 */
-import ReactTestUtils from 'react-dom/test-utils';
 import React from 'react';
-import { SignatureStore, Actions } from 'mailspring-exports';
+import ReactDOM from 'react-dom';
+import { Simulate } from 'react-dom/test-utils';
+import {
+  AccountStore,
+  Actions,
+  FocusedPerspectiveStore,
+  ISignatureSet,
+  SignatureStore,
+} from 'mailspring-exports';
+
 import PreferencesSignatures from '../lib/preferences-signatures';
+import Templates from '../lib/templates';
 
-const SIGNATURES = {
-  '1': {
-    id: '1',
-    title: 'one',
-    body: 'first test signature!',
-  },
-  '2': {
-    id: '2',
-    title: 'two',
-    body: 'Here is my second sig!',
-  },
-};
+const signature = (id: string, title: string) => ({
+  id,
+  title,
+  body: `<div>${title}</div>`,
+  data: { title: '', templateName: Templates[0].name, name: 'Ada' },
+});
 
-const DEFAULTS = {
-  'one@mailspring.com': '1',
-  'two@mailspring.com': '2',
-};
+describe('PreferencesSignatures', function () {
+  let host: HTMLDivElement;
+  let signatures: ISignatureSet;
+  let asked: boolean;
+  let answer: string;
 
-const makeComponent = (props = {}) => {
-  return ReactTestUtils.renderIntoDocument(<PreferencesSignatures {...props} />);
-};
+  const open = (title: string) =>
+    Simulate.click(
+      [...host.querySelectorAll('.settings-link-row')].find((el) => el.textContent === title)
+    );
+  const input = (label: string) => host.querySelector<HTMLInputElement>(`[aria-label="${label}"]`);
+  const change = (label: string, value: string) => {
+    const field = input(label);
+    Simulate.focus(field);
+    field.value = value;
+    Simulate.change(field);
+    Simulate.blur(field);
+  };
+  const deleteButton = () => host.querySelector('.signature-delete');
+  const saved = () => (Actions.upsertSignature as any).calls.map(({ args }) => args[0]);
 
-describe('PreferencesSignatures', function preferencesSignatures() {
-  this.component = null;
+  beforeEach(function () {
+    // The page scrolls its Preferences scroll region when a signature opens or closes.
+    const scrollRegion = document.createElement('div');
+    scrollRegion.className = 'scroll-region-content';
+    host = document.createElement('div');
+    scrollRegion.appendChild(host);
 
-  describe('when there are signatures', () => {
-    beforeEach(() => {
-      spyOn(SignatureStore, 'getSignatures').andReturn(SIGNATURES);
-      spyOn(SignatureStore, 'selectedSignature').andReturn(SIGNATURES['1']);
-      spyOn(SignatureStore, 'getDefaults').andReturn(DEFAULTS);
-      this.component = makeComponent();
+    signatures = { work: signature('work', 'Work'), home: signature('home', 'Home') };
+    spyOn(SignatureStore, 'getSignatures').andCallFake(() => signatures);
+    spyOn(SignatureStore, 'getDefaults').andReturn({ 'ada@example.com': 'work' });
+    spyOn(AccountStore, 'emailAddresses').andReturn(['ada@example.com', 'hello@example.com']);
+    spyOn(AccountStore, 'accountForId').andReturn({ name: 'Ada', emailAddress: 'ada@example.com' });
+    spyOn(FocusedPerspectiveStore, 'current').andReturn({ accountIds: ['a'] });
+    spyOn(Actions, 'upsertSignature').andCallFake((sig, id) => {
+      signatures = { ...signatures, [id]: sig };
+      SignatureStore.trigger();
     });
-    it('should add a signature when you click the plus button', () => {
-      spyOn(Actions, 'upsertSignature');
-      this.plus = ReactTestUtils.scryRenderedDOMComponentsWithClass(
-        this.component,
-        'btn-editable-list'
-      )[0];
-      ReactTestUtils.Simulate.click(this.plus);
-      expect(Actions.upsertSignature).toHaveBeenCalled();
+    spyOn(Actions, 'removeSignature');
+    asked = false;
+    spyOn(require('@electron/remote').dialog, 'showMessageBoxSync').andCallFake((...args) => {
+      asked = true;
+      return args[args.length - 1].buttons.indexOf(answer);
     });
-    it('should delete a signature when you click the minus button', () => {
-      spyOn(Actions, 'removeSignature');
-      this.minus = ReactTestUtils.scryRenderedDOMComponentsWithClass(
-        this.component,
-        'btn-editable-list'
-      )[1];
-      ReactTestUtils.Simulate.click(this.minus);
-      expect(Actions.removeSignature).toHaveBeenCalledWith(SIGNATURES['1']);
+    ReactDOM.render(<PreferencesSignatures />, host);
+  });
+
+  afterEach(function () {
+    ReactDOM.unmountComponentAtNode(host);
+  });
+
+  describe('adding a signature', function () {
+    beforeEach(function () {
+      Simulate.click(host.querySelector('.settings-add-row'));
     });
-    it('should set the selected signature when you click on one that is not currently selected', () => {
-      spyOn(Actions, 'selectSignature');
-      this.item = ReactTestUtils.scryRenderedDOMComponentsWithClass(this.component, 'list-item')[1];
-      ReactTestUtils.Simulate.click(this.item);
-      expect(Actions.selectSignature).toHaveBeenCalledWith('2');
+
+    it('adds nothing when you go back without a change', function () {
+      Simulate.click(host.querySelector('.settings-back-link'));
+      expect(Actions.upsertSignature).not.toHaveBeenCalled();
+      expect(host.querySelectorAll('.settings-link-row').length).toBe(2);
     });
-    it('should modify the signature title when edited', () => {
-      spyOn(Actions, 'upsertSignature');
-      const newTitle = 'Changed';
-      this.component._onEditSignatureTitle(newTitle);
-      expect(Actions.upsertSignature).toHaveBeenCalled();
+
+    it('saves it at the first change, with its HTML drawn from the details', function () {
+      change('Phone', '555 0100');
+      change('Fax', '555 0199');
+
+      const [first, second] = saved();
+      expect(first.title).toBe('Untitled');
+      expect(first.data.email).toBe('ada@example.com');
+      expect(first.body).toContain('555 0100');
+      expect(second.id).toBe(first.id);
+      expect(second.data.phone).toBe('555 0100');
+      expect(second.body).toContain('555 0199');
+    });
+
+    it('saves it under the name you give it first', function () {
+      change('Signature Name', 'Personal');
+      expect(saved().map((s) => s.title)).toEqual(['Personal']);
+    });
+  });
+
+  it('saves the style you choose with its HTML, and Raw HTML as no template', function () {
+    open('Home');
+    Simulate.click(input('Style 2'));
+    expect(saved()[0].data.templateName).toBe(Templates[1].name);
+    expect(saved()[0].body).toContain('Ada');
+
+    Simulate.click(input('Raw HTML'));
+    expect(saved()[1].data.templateName).toBe('');
+    expect(saved()[1].body).toBe(saved()[0].body);
+  });
+
+  describe('deleting a signature', function () {
+    it('asks first when an address uses it, and keeps it if you cancel', function () {
+      open('Work');
+      answer = 'Cancel';
+      Simulate.click(deleteButton());
+      expect(asked).toBe(true);
+      expect(Actions.removeSignature).not.toHaveBeenCalled();
+      expect(deleteButton()).not.toBe(null);
+    });
+
+    it('deletes it once you confirm, and goes back to the list', function () {
+      open('Work');
+      answer = 'Delete';
+      Simulate.click(deleteButton());
+      expect(Actions.removeSignature).toHaveBeenCalledWith(signatures.work);
+      expect(deleteButton()).toBe(null);
+    });
+
+    it('deletes one no address uses without asking', function () {
+      open('Home');
+      Simulate.click(deleteButton());
+      expect(asked).toBe(false);
+      expect(Actions.removeSignature).toHaveBeenCalledWith(signatures.home);
     });
   });
 });
