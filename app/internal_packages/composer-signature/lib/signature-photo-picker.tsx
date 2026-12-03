@@ -113,7 +113,6 @@ export default class SignaturePhotoPicker extends React.Component<
     } else if (value === 'remove') {
       this._setPhotoURL('');
     }
-    event.target.blur();
   };
 
   _onChooseImage = () => {

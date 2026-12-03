@@ -124,7 +124,6 @@ class MenubarStylePicker extends React.Component<{ config: ConfigLike }> {
 
   onChangeMenubarStyle = (e: React.ChangeEvent<HTMLSelectElement>) => {
     this.props.config.set(this.kp, e.target.value);
-    e.target.blur();
   };
 
   render() {
@@ -268,7 +267,6 @@ class TrayIconThemePicker extends React.Component<{ config: ConfigLike }> {
 
   onChangeTrayIconTheme = (e: React.ChangeEvent<HTMLSelectElement>) => {
     this.props.config.set(this.kp, e.target.value);
-    e.target.blur();
   };
 
   render() {

@@ -140,12 +140,10 @@ export class PreferencesAccount extends Component<
   _onDefaultAliasSelected = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const defaultAlias = event.target.value === 'None' ? null : event.target.value;
     this._saveChanges({ defaultAlias });
-    event.target.blur();
   };
 
   _onAutoaddressTypeSelected = (event: React.ChangeEvent<HTMLSelectElement>) => {
     this._onAccountAutoaddressUpdated({ type: event.target.value as 'cc' | 'bcc' });
-    event.target.blur();
   };
 
   _onReconnect = async () => {

@@ -43,7 +43,6 @@ const RoleRow = ({ accountId, role, folders }: RoleRowProps) => {
     const { id, path } = folders.find((folder) => folder.id === e.target.value);
     setChosenId(id);
     Actions.queueTask(new ChangeRoleMappingTask({ role, path, accountId }));
-    e.target.blur();
   };
 
   return (

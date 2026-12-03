@@ -31,7 +31,6 @@ class ConfigSchemaItem extends React.Component<ConfigSchemaItemProps> {
 
   _onChangeValue = (event: React.ChangeEvent<HTMLSelectElement>) => {
     this.props.config.set(this.props.keyPath, event.target.value);
-    event.target.blur();
   };
 
   render() {
