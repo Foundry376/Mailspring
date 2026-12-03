@@ -23,6 +23,8 @@ interface ColorPickerProps {
   label: string;
   color: string;
   onSave: (color: string) => void;
+  /** Off leaves only None and the system's picker. */
+  presets?: boolean;
 }
 
 interface ColorPickerState {
@@ -32,6 +34,8 @@ interface ColorPickerState {
 /** None, the preset colors, and any other color from the system's picker. */
 export class ColorPicker extends React.Component<ColorPickerProps, ColorPickerState> {
   static displayName = 'ColorPicker';
+
+  static defaultProps = { presets: true };
 
   state: ColorPickerState = { picked: null };
 
@@ -75,13 +79,14 @@ export class ColorPicker extends React.Component<ColorPickerProps, ColorPickerSt
   }
 
   render() {
+    const { presets } = this.props;
     const color = this.state.picked ?? this.props.color;
-    const isCustom = !!color && !PRESETS.some((preset) => preset.color === color);
+    const isCustom = !!color && !(presets && PRESETS.some((preset) => preset.color === color));
 
     return (
       <div className="color-picker" role="radiogroup" aria-label={this.props.label}>
         {this._renderOption('', localized('None'))}
-        {PRESETS.map((preset) => this._renderOption(preset.color, preset.name))}
+        {presets && PRESETS.map((preset) => this._renderOption(preset.color, preset.name))}
         <input
           type="color"
           className={classnames({ chosen: isCustom })}

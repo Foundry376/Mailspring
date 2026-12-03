@@ -179,6 +179,7 @@ class SignatureEditor extends React.Component<SignatureEditorProps> {
               <SettingsRow key={item.key} label={item.label}>
                 {item.key === 'tintColor' ? (
                   <ColorPicker
+                    presets={false}
                     label={item.label}
                     color={data[item.key] || ''}
                     onSave={(value) => this._onDataFieldChange({ target: { id: item.key, value } })}

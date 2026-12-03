@@ -105,7 +105,10 @@ describe('PreferencesSignatures', function () {
     });
 
     it('saves the Theme Color you choose into its HTML', function () {
-      Simulate.change(input('Purple'));
+      const custom = input('Custom');
+      custom.value = '#7f4fd4';
+      Simulate.change(custom);
+      Simulate.blur(custom);
       expect(saved()[0].data.tintColor).toBe('#7f4fd4');
       expect(saved()[0].body).toContain('#7f4fd4');
     });
