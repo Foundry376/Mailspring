@@ -12,6 +12,7 @@ import MessageList from './message-list';
 import { SidebarPluginContainer } from './sidebar-plugin-container';
 import { SidebarParticipantPicker } from './sidebar-participant-picker';
 import { SidebarPanels } from './sidebar-panels';
+import { ThreadPopoutToolbar } from './thread-popout-actions';
 
 export function activate() {
   if (AppEnv.isMainWindow()) {
@@ -36,6 +37,9 @@ export function activate() {
     // This is for the thread-popout window.
     const { threadId, perspectiveJSON } = AppEnv.getWindowProps();
     ComponentRegistry.register(MessageList, { location: WorkspaceStore.Location.Center });
+    ComponentRegistry.register(ThreadPopoutToolbar, {
+      location: WorkspaceStore.Location.Center.Toolbar,
+    });
 
     // We need to locate the thread and focus it so that the MessageList displays it
     DatabaseStore.find<Thread>(Thread, threadId).then((thread) =>
@@ -53,6 +57,7 @@ export function activate() {
 
 export function deactivate() {
   ComponentRegistry.unregister(MessageList);
+  ComponentRegistry.unregister(ThreadPopoutToolbar);
   ComponentRegistry.unregister(SidebarPluginContainer);
   ComponentRegistry.unregister(SidebarParticipantPicker);
   ComponentRegistry.unregister(SidebarPanels);
