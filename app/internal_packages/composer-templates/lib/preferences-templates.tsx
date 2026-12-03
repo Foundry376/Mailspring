@@ -11,7 +11,7 @@ import {
   SettingsRow,
   TextField,
 } from 'mailspring-component-kit';
-import { Actions, localized, localizedReactFragment } from 'mailspring-exports';
+import { Actions, localized, localizedReactFragment, WorkspaceStore } from 'mailspring-exports';
 import { Value } from 'slate';
 
 import { confirm } from '../../preferences/lib/tabs/confirm';
@@ -24,13 +24,14 @@ const {
 
 class TemplateEditor extends React.Component<
   {
-    /** Null for a new template, which its first change creates. */
+    /** Null for a new template, which naming it creates. */
     template: TemplateItem | null;
     onCreate: (name: string, template: ParsedTemplate) => void;
   },
   { editorState: Value; subject: string }
 > {
   _composer: ComposerEditor;
+  _nameField = React.createRef<TextField>();
   _initialBody: string;
 
   constructor(props) {
@@ -44,16 +45,23 @@ class TemplateEditor extends React.Component<
   }
 
   _name() {
-    return this.props.template?.name ?? localized('Untitled');
+    return this.props.template?.name ?? '';
   }
 
+  focusName() {
+    this._nameField.current?.focus();
+  }
+
+  /** Whether a new template has a subject or body that going back would lose. */
+  hasChanges() {
+    return !!this.state.subject || convertToHTML(this.state.editorState) !== this._initialBody;
+  }
+
+  // A new template is saved once it's named.
   _save(subject: string) {
-    const parsed = { subject, body: convertToHTML(this.state.editorState) };
-    if (this.props.template) {
-      fs.writeFileSync(this.props.template.path, stringifyTemplate(parsed));
-    } else {
-      this.props.onCreate(this._name(), parsed);
-    }
+    if (!this.props.template) return;
+    const body = convertToHTML(this.state.editorState);
+    fs.writeFileSync(this.props.template.path, stringifyTemplate({ subject, body }));
   }
 
   // Keeps the saved name, which changes once the store has renamed or created the file, so a name
@@ -74,11 +82,6 @@ class TemplateEditor extends React.Component<
     this.setState({ subject });
   };
 
-  // The editor blurs without a change, too.
-  _onBodyBlur = () => {
-    const unchanged = convertToHTML(this.state.editorState) === this._initialBody;
-    if (this.props.template || !unchanged) this._save(this.state.subject);
-  };
 
   _onFocusEditor = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === ReactDOM.findDOMNode(this._composer)) {
@@ -94,6 +97,7 @@ class TemplateEditor extends React.Component<
         <SettingsGroup>
           <SettingsRow label={localized('Name')}>
             <TextField
+              ref={this._nameField}
               aria-label={localized('Name')}
               value={this._name()}
               placeholder={localized('Name')}
@@ -132,7 +136,7 @@ class TemplateEditor extends React.Component<
               value={editorState}
               propsForPlugins={{ inTemplateEditor: true }}
               onChange={(change) => this.setState({ editorState: change.value })}
-              onBlur={this._onBodyBlur}
+              onBlur={() => this._save(this.state.subject)}
             />
           </div>
         </SettingsGroup>
@@ -145,7 +149,7 @@ interface PreferencesTemplatesState {
   templates: TemplateItem[];
   /** The template whose page is open; the list shows when there's none. */
   selected: TemplateItem | null;
-  /** A new template's page is open, with nothing changed on it yet. */
+  /** A new template's page is open, and it hasn't been named yet. */
   adding: boolean;
 }
 
@@ -164,6 +168,7 @@ export default class PreferencesTemplates extends React.Component<
   };
 
   unsubscribers: Array<() => void>;
+  _editor = React.createRef<TemplateEditor>();
 
   componentDidMount() {
     this.unsubscribers = [
@@ -172,6 +177,8 @@ export default class PreferencesTemplates extends React.Component<
       Actions.switchPreferencesTab.listen((tabId: string) => {
         if (tabId === 'Templates') this._onBack();
       }),
+      // Asked before another Preferences page or section replaces this one.
+      WorkspaceStore.setSectionLeaveGuard(this._mayDiscard),
     ];
   }
 
@@ -179,7 +186,8 @@ export default class PreferencesTemplates extends React.Component<
     if (isPageOpen(prevState) !== isPageOpen(this.state)) {
       const page = ReactDOM.findDOMNode(this) as HTMLElement;
       page.closest('.scroll-region-content').scrollTop = 0;
-      page.querySelector('button')?.focus();
+      if (this.state.adding) this._editor.current.focusName();
+      else page.querySelector('button')?.focus();
     }
   }
 
@@ -196,8 +204,20 @@ export default class PreferencesTemplates extends React.Component<
     }));
   };
 
+  // A new template you've changed is lost if you leave it before naming it.
+  _mayDiscard = () => {
+    if (!this.state.adding || !this._editor.current.hasChanges()) return true;
+    const discard = confirm({
+      message: localized('Discard this template?'),
+      detail: localized('It needs a name to be saved.'),
+      action: localized('Discard'),
+    });
+    if (!discard) this._editor.current.focusName();
+    return discard;
+  };
+
   _onBack = () => {
-    this.setState({ selected: null, adding: false });
+    if (this._mayDiscard()) this.setState({ selected: null, adding: false });
   };
 
   _onCreate = (name: string, template: ParsedTemplate) => {
@@ -231,7 +251,7 @@ export default class PreferencesTemplates extends React.Component<
         {isPageOpen(this.state) ? (
           <>
             <SettingsBackLink label={localized('Templates')} onClick={this._onBack} />
-            <TemplateEditor template={selected} onCreate={this._onCreate} />
+            <TemplateEditor ref={this._editor} template={selected} onCreate={this._onCreate} />
             {selected && (
               <button className="btn template-delete" onClick={this._onDelete}>
                 {localized('Delete Template...')}

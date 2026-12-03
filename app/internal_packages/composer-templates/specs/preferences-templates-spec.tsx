@@ -2,7 +2,7 @@ import fs from 'fs';
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { Simulate } from 'react-dom/test-utils';
-import { Actions } from 'mailspring-exports';
+import { Actions, WorkspaceStore } from 'mailspring-exports';
 
 import PreferencesTemplates from '../lib/preferences-templates';
 import TemplateStore, { TemplateItem } from '../lib/template-store';
@@ -105,20 +105,42 @@ describe('PreferencesTemplates', function () {
       Simulate.click(host.querySelector('.settings-back-link'));
       expect(TemplateStore.saveNewTemplate).not.toHaveBeenCalled();
       expect(written).toEqual([]);
+      expect(host.querySelector('.settings-add-row')).not.toBe(null);
     });
 
-    it('creates it at the first change and saves later changes to it', function () {
+    it('creates it once named, with what you changed before, and saves later changes to it', function () {
       type('Subject', 'Hello');
+      expect(TemplateStore.saveNewTemplate).not.toHaveBeenCalled();
+
+      type('Name', 'Thanks');
       type('Subject', 'Hello again');
 
-      expect((TemplateStore.saveNewTemplate as any).callCount).toBe(1);
-      expect((TemplateStore.saveNewTemplate as any).mostRecentCall.args[0]).toBe('Untitled');
-      expect(written).toEqual(['/tmp/templates/Untitled.html']);
+      const { calls } = TemplateStore.saveNewTemplate as any;
+      expect(calls.length).toBe(1);
+      expect(calls[0].args[0]).toBe('Thanks');
+      expect(calls[0].args[1].subject).toBe('Hello');
+      expect(written).toEqual(['/tmp/templates/Thanks.html']);
     });
 
-    it('creates it under the name you give it first', function () {
-      type('Name', 'Thanks');
-      expect((TemplateStore.saveNewTemplate as any).mostRecentCall.args[0]).toBe('Thanks');
+    it('asks before going back from an unnamed template you changed', function () {
+      type('Subject', 'Hello');
+      answer = 'Cancel';
+      Simulate.click(host.querySelector('.settings-back-link'));
+      expect(host.querySelector('.settings-back-link')).not.toBe(null);
+
+      answer = 'Discard';
+      Simulate.click(host.querySelector('.settings-back-link'));
+      expect(host.querySelector('.settings-add-row')).not.toBe(null);
+      expect(TemplateStore.saveNewTemplate).not.toHaveBeenCalled();
+    });
+
+    it('asks before another page or section replaces it', function () {
+      expect(WorkspaceStore.mayLeaveSection()).toBe(true);
+      type('Subject', 'Hello');
+      answer = 'Cancel';
+      expect(WorkspaceStore.mayLeaveSection()).toBe(false);
+      answer = 'Discard';
+      expect(WorkspaceStore.mayLeaveSection()).toBe(true);
     });
   });
 });

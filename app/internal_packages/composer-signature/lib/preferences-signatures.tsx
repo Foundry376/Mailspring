@@ -5,6 +5,7 @@ import {
   getCurrentLocale,
   AccountStore,
   SignatureStore,
+  WorkspaceStore,
   Actions,
   FocusedPerspectiveStore,
   Utils,
@@ -36,12 +37,21 @@ const addressesUsing = (signatureId: string, defaults: IDefaultSignatures) =>
 interface SignatureEditorProps {
   signature: ISignature;
   addresses: string[];
+  onChange: (signature: ISignature) => void;
 }
 
 class SignatureEditor extends React.Component<SignatureEditorProps> {
+  _nameField = React.createRef<TextField>();
+
+  focusName() {
+    this._nameField.current?.focus();
+  }
+
+  // A signature always has a name, so clearing it puts the old one back.
   _onTitleSaved = (title: string) => {
     const sig = this.props.signature;
-    Actions.upsertSignature({ ...sig, title }, sig.id);
+    if (!title.trim()) return sig.title;
+    this.props.onChange({ ...sig, title });
   };
 
   _onRawBodyChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -93,7 +103,7 @@ class SignatureEditor extends React.Component<SignatureEditorProps> {
     } catch (err) {
       //no-op
     }
-    Actions.upsertSignature({ ...sig, body }, sig.id);
+    this.props.onChange({ ...sig, body });
   };
 
   _onDataFieldChange = (event: { target: { id: string; value: string } }) => {
@@ -124,7 +134,7 @@ class SignatureEditor extends React.Component<SignatureEditorProps> {
     const data = { ...sig.data, [id]: value };
     const usesTemplate = data.templateName && Templates.find((t) => t.name === data.templateName);
     const body = usesTemplate ? RenderSignatureData(data) : sig.body;
-    Actions.upsertSignature({ ...sig, data, body }, sig.id);
+    this.props.onChange({ ...sig, data, body });
   };
 
   render() {
@@ -137,6 +147,7 @@ class SignatureEditor extends React.Component<SignatureEditorProps> {
         <SettingsGroup>
           <SettingsRow label={localized('Name')}>
             <TextField
+              ref={this._nameField}
               // The Information box has a Name too.
               aria-label={localized('Signature Name')}
               value={signature.title}
@@ -212,7 +223,7 @@ interface PreferencesSignaturesState {
   defaults: IDefaultSignatures;
   /** The signature whose page is open; the list shows when there's none. */
   openId: string | null;
-  /** A new signature, saved by the first change on its page. */
+  /** A new signature, held here with any changes until it's named. */
   newSignature: ISignature | null;
 }
 
@@ -233,6 +244,9 @@ export default class PreferencesSignatures extends React.Component<
   };
 
   unsubscribers: Array<() => void>;
+  _editor = React.createRef<SignatureEditor>();
+  // The new signature as Add made it, to tell whether it's been changed since.
+  _added: ISignature | null = null;
 
   componentDidMount() {
     this.unsubscribers = [
@@ -246,6 +260,8 @@ export default class PreferencesSignatures extends React.Component<
       Actions.switchPreferencesTab.listen((tabId: string) => {
         if (tabId === 'Signatures') this._onBack();
       }),
+      // Asked before another Preferences page or section replaces this one.
+      WorkspaceStore.setSectionLeaveGuard(this._mayDiscard),
     ];
   }
 
@@ -253,7 +269,8 @@ export default class PreferencesSignatures extends React.Component<
     if (!openSignature(prevState) !== !openSignature(this.state)) {
       const page = ReactDOM.findDOMNode(this) as HTMLElement;
       page.closest('.scroll-region-content').scrollTop = 0;
-      page.querySelector('button')?.focus();
+      if (this._isUnnamed()) this._editor.current.focusName();
+      else page.querySelector('button')?.focus();
     }
   }
 
@@ -261,8 +278,38 @@ export default class PreferencesSignatures extends React.Component<
     this.unsubscribers.forEach((unsubscribe) => unsubscribe());
   }
 
-  _onBack = () => {
+  _isUnnamed() {
+    const { newSignature, signatures } = this.state;
+    return !!newSignature && !signatures[newSignature.id];
+  }
+
+  _close = () => {
     this.setState({ openId: null, newSignature: null });
+  };
+
+  // A new signature you've changed is lost if you leave it before naming it.
+  _mayDiscard = () => {
+    if (!this._isUnnamed() || this.state.newSignature === this._added) return true;
+    const discard = confirm({
+      message: localized('Discard this signature?'),
+      detail: localized('It needs a name to be saved.'),
+      action: localized('Discard'),
+    });
+    if (!discard) this._editor.current.focusName();
+    return discard;
+  };
+
+  _onBack = () => {
+    if (this._mayDiscard()) this._close();
+  };
+
+  // Saving waits for a new signature's name.
+  _onChange = (signature: ISignature) => {
+    if (signature.title || this.state.signatures[signature.id]) {
+      Actions.upsertSignature(signature, signature.id);
+    } else {
+      this.setState({ newSignature: signature });
+    }
   };
 
   _onAdd = () => {
@@ -275,11 +322,8 @@ export default class PreferencesSignatures extends React.Component<
       email: activeAccount.emailAddress,
     };
     const id = Utils.generateTempId();
-    const body = RenderSignatureData(data);
-    this.setState({
-      openId: id,
-      newSignature: { id, title: localized('Untitled'), body, data },
-    });
+    this._added = { id, title: '', body: RenderSignatureData(data), data };
+    this.setState({ openId: id, newSignature: this._added });
   };
 
   _onDelete = () => {
@@ -297,7 +341,7 @@ export default class PreferencesSignatures extends React.Component<
       if (!confirmed) return;
     }
     Actions.removeSignature(signature);
-    this._onBack();
+    this._close();
   };
 
   render() {
@@ -310,8 +354,10 @@ export default class PreferencesSignatures extends React.Component<
           <>
             <SettingsBackLink label={localized('Signatures')} onClick={this._onBack} />
             <SignatureEditor
+              ref={this._editor}
               signature={signature}
               addresses={addressesUsing(signature.id, defaults)}
+              onChange={this._onChange}
             />
             {signatures[signature.id] && (
               <button className="btn signature-delete" onClick={this._onDelete}>
