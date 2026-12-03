@@ -89,8 +89,18 @@ class _PreferencesUIStore extends MailspringStore {
   };
 
   switchPreferencesTab = (tabId: string, options: { accountId?: string } = {}) => {
+    const accountId = options.accountId || this._selection.accountId;
+    // Another page replaces the open one, which can ask to stay, as a section can.
+    const leaving = tabId !== this._selection.tabId || accountId !== this._selection.accountId;
+    if (
+      leaving &&
+      WorkspaceStore.rootSheet() === WorkspaceStore.Sheet.Preferences &&
+      !WorkspaceStore.mayLeaveSection()
+    ) {
+      return;
+    }
     // A new object, so a listener can compare it with the last one.
-    this._selection = { tabId, accountId: options.accountId || this._selection.accountId };
+    this._selection = { tabId, accountId };
     this.trigger();
   };
 

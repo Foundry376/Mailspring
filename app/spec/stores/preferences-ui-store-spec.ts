@@ -4,6 +4,7 @@ import {
   Actions,
   FocusedPerspectiveStore,
   MailboxPerspective,
+  WorkspaceStore,
 } from 'mailspring-exports';
 import {
   PreferencesUIStore,
@@ -55,6 +56,41 @@ describe('PreferencesUIStore', function () {
     expect(second).toEqual({ tabId: 'Account', accountId: 'b' });
     expect(PreferencesUIStore.selection()).toEqual({ tabId: 'General', accountId: 'b' });
     PreferencesUIStore._selection = before;
+  });
+
+  describe('when the open page asks to stay', function () {
+    let before;
+    let removeGuard: () => void;
+    // Defined by the preferences package, which only loads in the main window.
+    let addedSheet = false;
+
+    beforeEach(function () {
+      if (!WorkspaceStore.Sheet.Preferences) {
+        (WorkspaceStore.Sheet as any).Preferences = { id: 'Preferences' };
+        addedSheet = true;
+      }
+      before = PreferencesUIStore.selection();
+      PreferencesUIStore._selection = { tabId: 'Signatures', accountId: null };
+      removeGuard = WorkspaceStore.setSectionLeaveGuard(() => false);
+    });
+
+    afterEach(function () {
+      removeGuard();
+      PreferencesUIStore._selection = before;
+      if (addedSheet) delete WorkspaceStore.Sheet.Preferences;
+    });
+
+    it('keeps it open while Preferences is showing', function () {
+      spyOn(WorkspaceStore, 'rootSheet').andReturn(WorkspaceStore.Sheet.Preferences);
+      PreferencesUIStore.switchPreferencesTab('General');
+      expect(PreferencesUIStore.selection().tabId).toBe('Signatures');
+    });
+
+    it('still switches when Preferences is opened from elsewhere', function () {
+      spyOn(WorkspaceStore, 'rootSheet').andReturn({ id: 'Contacts' });
+      PreferencesUIStore.switchPreferencesTab('General');
+      expect(PreferencesUIStore.selection().tabId).toBe('General');
+    });
   });
 
   [
