@@ -168,7 +168,6 @@ class SignatureEditor extends React.Component<SignatureEditorProps> {
               <SettingsRow key={item.key} label={item.label}>
                 {/* Saves as you type, so the preview keeps up. */}
                 <input
-                  type="text"
                   className="text-field"
                   id={item.key}
                   aria-label={item.label}

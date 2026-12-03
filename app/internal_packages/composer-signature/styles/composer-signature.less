@@ -83,7 +83,7 @@
   color: @text-color-very-subtle;
 }
 
-.signature-raw-html {
+textarea.signature-raw-html {
   display: block;
   width: 100%;
   min-height: 120px;
@@ -96,6 +96,12 @@
   color: @text-color;
   resize: none;
   outline: none;
+
+  // The box is its frame, so no focus border of its own.
+  &:focus {
+    border: 0;
+    box-shadow: none;
+  }
 }
 
 .signature-delete {
