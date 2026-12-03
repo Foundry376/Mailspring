@@ -7,6 +7,7 @@ import {
   Actions,
   TaskFactory,
   AccountStore,
+  CategoryStore,
   MailboxPerspective,
   FocusedPerspectiveStore,
 } from 'mailspring-exports';
@@ -18,6 +19,7 @@ const folder = (id: string, role: string) =>
 const inbox = folder('inbox-id', 'inbox');
 const archive = folder('archive-id', 'archive');
 const trash = folder('trash-id', 'trash');
+const spam = folder('spam-id', 'spam');
 
 const thread = new Thread({}).fromJSON({
   id: 'thread_popout',
@@ -39,7 +41,13 @@ describe('ThreadPopoutActions', function () {
     spyOn(AccountStore, 'accountForId').andReturn(account);
     spyOn(TaskFactory, 'tasksForArchiving').andReturn(['archive-task'] as any);
     spyOn(TaskFactory, 'tasksForMovingToTrash').andReturn(['trash-task'] as any);
+    spyOn(CategoryStore, 'getSpamCategory').andReturn(spam);
+    spyOn(TaskFactory, 'tasksForMarkingAsSpam').andReturn(['spam-task'] as any);
+    spyOn(TaskFactory, 'tasksForMarkingNotSpam').andReturn(['not-spam-task'] as any);
+    spyOn(TaskFactory, 'taskForSettingUnread').andReturn('unread-task' as any);
+    spyOn(TaskFactory, 'taskForInvertingStarred').andReturn('star-task' as any);
     spyOn(Actions, 'queueTasks');
+    spyOn(Actions, 'queueTask');
     spyOn(AppEnv, 'close');
   });
 
@@ -103,6 +111,59 @@ describe('ThreadPopoutActions', function () {
 
   it('renders nothing without a thread', function () {
     expect(render({}).innerHTML).toBe('');
+  });
+
+  describe('spam, unread and star', function () {
+    it('marks the thread as spam and closes the window', function () {
+      ReactTestUtils.Simulate.click(button(render(), 'Mark as Spam'));
+      expect(Actions.queueTasks).toHaveBeenCalledWith(['spam-task']);
+      expect(AppEnv.close).toHaveBeenCalled();
+    });
+
+    it('offers Not Spam instead for a thread in Spam', function () {
+      const inSpam = new Thread({}).fromJSON({
+        id: 'thread_spam',
+        account_id: TEST_ACCOUNT_ID,
+        folders: [spam.toJSON()],
+      });
+      const container = render({ thread: inSpam });
+      expect(button(container, 'Mark as Spam')).toBe(null);
+      ReactTestUtils.Simulate.click(button(container, 'Not Spam'));
+      expect(Actions.queueTasks).toHaveBeenCalledWith(['not-spam-task']);
+      expect(AppEnv.close).toHaveBeenCalled();
+    });
+
+    it('marks the thread unread and closes the window, so reading it does not undo that', function () {
+      ReactTestUtils.Simulate.click(button(render(), 'Mark as Unread'));
+      const args = (TaskFactory.taskForSettingUnread as any).mostRecentCall.args[0];
+      expect(args.threads).toEqual([thread]);
+      expect(args.unread).toBe(true);
+      expect(Actions.queueTask).toHaveBeenCalledWith('unread-task');
+      expect(AppEnv.close).toHaveBeenCalled();
+    });
+
+    it('stars and unstars the thread without closing the window', function () {
+      ReactTestUtils.Simulate.click(button(render(), 'Star'));
+      expect(Actions.queueTask).toHaveBeenCalledWith('star-task');
+      expect(AppEnv.close).not.toHaveBeenCalled();
+
+      const starred = new Thread({}).fromJSON({
+        id: 'thread_starred',
+        account_id: TEST_ACCOUNT_ID,
+        starred: true,
+      });
+      expect(button(render({ thread: starred }), 'Unstar')).not.toBe(null);
+    });
+
+    it('binds their shortcuts', function () {
+      render();
+      AppEnv.commands.dispatch('core:star-item');
+      expect(Actions.queueTask).toHaveBeenCalledWith('star-task');
+      AppEnv.commands.dispatch('core:mark-as-unread');
+      expect(Actions.queueTask).toHaveBeenCalledWith('unread-task');
+      AppEnv.commands.dispatch('core:report-as-spam');
+      expect(Actions.queueTasks).toHaveBeenCalledWith(['spam-task']);
+    });
   });
 
   describe('shortcuts', function () {
