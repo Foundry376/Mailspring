@@ -5,7 +5,6 @@ import {
   getCurrentLocale,
   AccountStore,
   SignatureStore,
-  WorkspaceStore,
   Actions,
   FocusedPerspectiveStore,
   Utils,
@@ -223,7 +222,7 @@ interface PreferencesSignaturesState {
   defaults: IDefaultSignatures;
   /** The signature whose page is open; the list shows when there's none. */
   openId: string | null;
-  /** A new signature, held here with any changes until it's named. */
+  /** A new signature, saved by the first change on its page. */
   newSignature: ISignature | null;
 }
 
@@ -245,8 +244,6 @@ export default class PreferencesSignatures extends React.Component<
 
   unsubscribers: Array<() => void>;
   _editor = React.createRef<SignatureEditor>();
-  // The new signature as Add made it, to tell whether it's been changed since.
-  _added: ISignature | null = null;
 
   componentDidMount() {
     this.unsubscribers = [
@@ -260,8 +257,6 @@ export default class PreferencesSignatures extends React.Component<
       Actions.switchPreferencesTab.listen((tabId: string) => {
         if (tabId === 'Signatures') this._onBack();
       }),
-      // Asked before another Preferences page or section replaces this one.
-      WorkspaceStore.setSectionLeaveGuard(this._mayDiscard),
     ];
   }
 
@@ -269,7 +264,7 @@ export default class PreferencesSignatures extends React.Component<
     if (!openSignature(prevState) !== !openSignature(this.state)) {
       const page = ReactDOM.findDOMNode(this) as HTMLElement;
       page.closest('.scroll-region-content').scrollTop = 0;
-      if (this._isUnnamed()) this._editor.current.focusName();
+      if (this._isNew()) this._editor.current.focusName();
       else page.querySelector('button')?.focus();
     }
   }
@@ -278,38 +273,20 @@ export default class PreferencesSignatures extends React.Component<
     this.unsubscribers.forEach((unsubscribe) => unsubscribe());
   }
 
-  _isUnnamed() {
+  _isNew() {
     const { newSignature, signatures } = this.state;
     return !!newSignature && !signatures[newSignature.id];
   }
 
-  _close = () => {
+  _onBack = () => {
     this.setState({ openId: null, newSignature: null });
   };
 
-  // A new signature you've changed is lost if you leave it before naming it.
-  _mayDiscard = () => {
-    if (!this._isUnnamed() || this.state.newSignature === this._added) return true;
-    const discard = confirm({
-      message: localized('Discard this signature?'),
-      detail: localized('It needs a name to be saved.'),
-      action: localized('Discard'),
-    });
-    if (!discard) this._editor.current.focusName();
-    return discard;
-  };
-
-  _onBack = () => {
-    if (this._mayDiscard()) this._close();
-  };
-
-  // Saving waits for a new signature's name.
+  // A new signature is Untitled until it's named, so a change made first isn't lost.
   _onChange = (signature: ISignature) => {
-    if (signature.title || this.state.signatures[signature.id]) {
-      Actions.upsertSignature(signature, signature.id);
-    } else {
-      this.setState({ newSignature: signature });
-    }
+    const titles = Object.values(this.state.signatures).map((s) => s.title);
+    const title = signature.title || Utils.uniqueName(localized('Untitled'), titles);
+    Actions.upsertSignature({ ...signature, title }, signature.id);
   };
 
   _onAdd = () => {
@@ -322,8 +299,10 @@ export default class PreferencesSignatures extends React.Component<
       email: activeAccount.emailAddress,
     };
     const id = Utils.generateTempId();
-    this._added = { id, title: '', body: RenderSignatureData(data), data };
-    this.setState({ openId: id, newSignature: this._added });
+    this.setState({
+      openId: id,
+      newSignature: { id, title: '', body: RenderSignatureData(data), data },
+    });
   };
 
   _onDelete = () => {
@@ -341,7 +320,7 @@ export default class PreferencesSignatures extends React.Component<
       if (!confirmed) return;
     }
     Actions.removeSignature(signature);
-    this._close();
+    this._onBack();
   };
 
   render() {

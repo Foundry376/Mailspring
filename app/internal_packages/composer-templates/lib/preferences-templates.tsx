@@ -11,7 +11,7 @@ import {
   SettingsRow,
   TextField,
 } from 'mailspring-component-kit';
-import { Actions, localized, localizedReactFragment, WorkspaceStore } from 'mailspring-exports';
+import { Actions, localized, localizedReactFragment } from 'mailspring-exports';
 import { Value } from 'slate';
 
 import { confirm } from '../../preferences/lib/tabs/confirm';
@@ -24,7 +24,7 @@ const {
 
 class TemplateEditor extends React.Component<
   {
-    /** Null for a new template, which naming it creates. */
+    /** Null for a new template, which its first change creates. */
     template: TemplateItem | null;
     onCreate: (name: string, template: ParsedTemplate) => void;
   },
@@ -52,16 +52,14 @@ class TemplateEditor extends React.Component<
     this._nameField.current?.focus();
   }
 
-  /** Whether a new template has a subject or body that going back would lose. */
-  hasChanges() {
-    return !!this.state.subject || convertToHTML(this.state.editorState) !== this._initialBody;
-  }
-
-  // A new template is saved once it's named.
+  // A new template is Untitled until it's named, so a change made first isn't lost.
   _save(subject: string) {
-    if (!this.props.template) return;
-    const body = convertToHTML(this.state.editorState);
-    fs.writeFileSync(this.props.template.path, stringifyTemplate({ subject, body }));
+    const parsed = { subject, body: convertToHTML(this.state.editorState) };
+    if (this.props.template) {
+      fs.writeFileSync(this.props.template.path, stringifyTemplate(parsed));
+    } else {
+      this.props.onCreate(localized('Untitled'), parsed);
+    }
   }
 
   // Keeps the saved name, which changes once the store has renamed or created the file, so a name
@@ -82,6 +80,11 @@ class TemplateEditor extends React.Component<
     this.setState({ subject });
   };
 
+  // The editor blurs without a change, too.
+  _onBodyBlur = () => {
+    const unchanged = convertToHTML(this.state.editorState) === this._initialBody;
+    if (this.props.template || !unchanged) this._save(this.state.subject);
+  };
 
   _onFocusEditor = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === ReactDOM.findDOMNode(this._composer)) {
@@ -136,7 +139,7 @@ class TemplateEditor extends React.Component<
               value={editorState}
               propsForPlugins={{ inTemplateEditor: true }}
               onChange={(change) => this.setState({ editorState: change.value })}
-              onBlur={() => this._save(this.state.subject)}
+              onBlur={this._onBodyBlur}
             />
           </div>
         </SettingsGroup>
@@ -149,7 +152,7 @@ interface PreferencesTemplatesState {
   templates: TemplateItem[];
   /** The template whose page is open; the list shows when there's none. */
   selected: TemplateItem | null;
-  /** A new template's page is open, and it hasn't been named yet. */
+  /** A new template's page is open, with nothing on it saved yet. */
   adding: boolean;
 }
 
@@ -177,8 +180,6 @@ export default class PreferencesTemplates extends React.Component<
       Actions.switchPreferencesTab.listen((tabId: string) => {
         if (tabId === 'Templates') this._onBack();
       }),
-      // Asked before another Preferences page or section replaces this one.
-      WorkspaceStore.setSectionLeaveGuard(this._mayDiscard),
     ];
   }
 
@@ -204,20 +205,8 @@ export default class PreferencesTemplates extends React.Component<
     }));
   };
 
-  // A new template you've changed is lost if you leave it before naming it.
-  _mayDiscard = () => {
-    if (!this.state.adding || !this._editor.current.hasChanges()) return true;
-    const discard = confirm({
-      message: localized('Discard this template?'),
-      detail: localized('It needs a name to be saved.'),
-      action: localized('Discard'),
-    });
-    if (!discard) this._editor.current.focusName();
-    return discard;
-  };
-
   _onBack = () => {
-    if (this._mayDiscard()) this.setState({ selected: null, adding: false });
+    this.setState({ selected: null, adding: false });
   };
 
   _onCreate = (name: string, template: ParsedTemplate) => {

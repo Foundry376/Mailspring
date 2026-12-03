@@ -7,7 +7,6 @@ import {
   FocusedPerspectiveStore,
   ISignatureSet,
   SignatureStore,
-  WorkspaceStore,
 } from 'mailspring-exports';
 
 import PreferencesSignatures from '../lib/preferences-signatures';
@@ -84,15 +83,12 @@ describe('PreferencesSignatures', function () {
       expect(host.querySelectorAll('.settings-link-row').length).toBe(2);
     });
 
-    it('saves it once named, with what you changed before, and later changes to it', function () {
+    it('saves it as Untitled at the first change, and later changes to it', function () {
       change('Phone', '555 0100');
-      expect(Actions.upsertSignature).not.toHaveBeenCalled();
-
-      change('Signature Name', 'Personal');
       change('Fax', '555 0199');
 
       const [first, second] = saved();
-      expect(first.title).toBe('Personal');
+      expect(first.title).toBe('Untitled');
       expect(first.data.email).toBe('ada@example.com');
       expect(first.body).toContain('555 0100');
       expect(second.id).toBe(first.id);
@@ -100,25 +96,17 @@ describe('PreferencesSignatures', function () {
       expect(second.body).toContain('555 0199');
     });
 
-    it('asks before going back from an unnamed signature you changed', function () {
+    it('numbers Untitled when another signature has it', function () {
       change('Phone', '555 0100');
-      answer = 'Cancel';
       Simulate.click(host.querySelector('.settings-back-link'));
-      expect(host.querySelector('.settings-back-link')).not.toBe(null);
-
-      answer = 'Discard';
-      Simulate.click(host.querySelector('.settings-back-link'));
-      expect(host.querySelector('.settings-add-row')).not.toBe(null);
-      expect(Actions.upsertSignature).not.toHaveBeenCalled();
+      Simulate.click(host.querySelector('.settings-add-row'));
+      change('Phone', '555 0199');
+      expect(saved().map((s) => s.title)).toEqual(['Untitled', 'Untitled 1']);
     });
 
-    it('asks before another page or section replaces it', function () {
-      expect(WorkspaceStore.mayLeaveSection()).toBe(true);
-      change('Phone', '555 0100');
-      answer = 'Cancel';
-      expect(WorkspaceStore.mayLeaveSection()).toBe(false);
-      answer = 'Discard';
-      expect(WorkspaceStore.mayLeaveSection()).toBe(true);
+    it('saves it under the name you give it first', function () {
+      change('Signature Name', 'Personal');
+      expect(saved().map((s) => s.title)).toEqual(['Personal']);
     });
   });
 
