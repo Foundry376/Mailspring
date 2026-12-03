@@ -543,6 +543,34 @@ class AttachmentStore extends MailspringStore {
     return failedAfter === failedBefore ? 'attached' : 'failed';
   }
 
+  // Public: Copies a local file into the files directory as a new attachment, refusing a
+  // directory or a file over 25MB. Adding the returned File to a draft is up to the caller.
+  async createFileForDraft(filePath: string, { inline = false }: { inline?: boolean } = {}) {
+    const filename = path.basename(filePath);
+    const stats = await this._getFileStats(filePath);
+    if (stats.isDirectory()) {
+      throw new Error(
+        localized(`%@ is a directory. Try compressing it and attaching it again.`, filename)
+      );
+    } else if (stats.size > 25 * 1000000) {
+      throw new Error(localized(`%@ cannot be attached because it is larger than 25MB.`, filename));
+    }
+
+    const file = new File({
+      id: Utils.generateTempId(),
+      filename: filename,
+      size: stats.size,
+      contentType: null,
+      messageId: null,
+      contentId: inline ? Utils.generateContentId() : null,
+    });
+    file.localFilename = file.safeDisplayName();
+
+    await _fs.promises.mkdir(path.dirname(this.pathForFile(file)), { recursive: true });
+    await this._copyToInternalPath(filePath, this.pathForFile(file));
+    return file;
+  }
+
   // Errors are surfaced in a dialog rather than rejected so one failed file
   // never blocks the rest of the chain for the same draft.
   async _addAttachmentNow({
@@ -557,31 +585,7 @@ class AttachmentStore extends MailspringStore {
     onCreated: (file: File) => void;
   }): Promise<boolean> {
     try {
-      const filePath = await filePathOrPromise;
-      const filename = path.basename(filePath);
-      const stats = await this._getFileStats(filePath);
-      if (stats.isDirectory()) {
-        throw new Error(
-          localized(`%@ is a directory. Try compressing it and attaching it again.`, filename)
-        );
-      } else if (stats.size > 25 * 1000000) {
-        throw new Error(
-          localized(`%@ cannot be attached because it is larger than 25MB.`, filename)
-        );
-      }
-
-      const file = new File({
-        id: Utils.generateTempId(),
-        filename: filename,
-        size: stats.size,
-        contentType: null,
-        messageId: null,
-        contentId: inline ? Utils.generateContentId() : null,
-      });
-      file.localFilename = file.safeDisplayName();
-
-      await _fs.promises.mkdir(path.dirname(this.pathForFile(file)), { recursive: true });
-      await this._copyToInternalPath(filePath, this.pathForFile(file));
+      const file = await this.createFileForDraft(await filePathOrPromise, { inline });
 
       await this._applySessionChanges(headerMessageId, (files) => {
         if (files.reduce((c, f) => c + f.size, 0) >= 25 * 1000000) {
