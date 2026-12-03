@@ -92,8 +92,10 @@ export class ColorPicker extends React.Component<ColorPickerProps, ColorPickerSt
           className={classnames({ chosen: isCustom })}
           title={localized('Custom')}
           aria-label={localized('Custom')}
-          // Picking the color it already shows does nothing, and it shows black if left empty.
+          // Picking the color it already shows does nothing, so choosing a custom color saves the
+          // one it starts on at once. It shows black if left empty.
           value={color || BLUE}
+          onClick={() => !color && this._onSelect(BLUE)}
           onChange={(e) => this.setState({ picked: e.target.value })}
           onBlur={this._onPickerBlur}
         />

@@ -136,6 +136,11 @@ describe('PreferencesSignatures', function () {
       expect(saved()[0].body).toContain('#7f4fd4');
     });
 
+    it('saves the blue the custom color starts on as soon as it is chosen', function () {
+      Simulate.click(input('Custom'));
+      expect(saved()[0].data.tintColor).toBe('#419bf9');
+    });
+
     it('saves it under the name you give it first', function () {
       change('Signature Name', 'Personal');
       expect(saved().map((s) => s.title)).toEqual(['Personal']);
