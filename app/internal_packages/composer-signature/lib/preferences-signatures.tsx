@@ -28,16 +28,22 @@ import { confirm } from '../../preferences/lib/tabs/confirm';
 import { ResolveSignatureData, RenderSignatureData, DataShape } from './constants';
 import SignatureTemplatePicker from './signature-template-picker';
 import SignaturePhotoPicker from './signature-photo-picker';
+import { AvailableAddress, SignatureAddresses } from './signature-addresses';
 import Templates from './templates';
 
-/** The addresses whose new messages start with the signature, chosen on their account pages. */
+/** Each account's own address, then its aliases'. Signatures go by address. */
+const allAddresses = () => [...new Set(AccountStore.aliases().map((contact) => contact.email))];
+
+/** The addresses whose new messages start with the signature. */
 const addressesUsing = (signatureId: string, defaults: IDefaultSignatures) =>
-  AccountStore.emailAddresses().filter((email) => defaults[email] === signatureId);
+  allAddresses().filter((email) => defaults[email] === signatureId);
 
 interface SignatureEditorProps {
   signature: ISignature;
   addresses: string[];
+  available: AvailableAddress[];
   onChange: (signature: ISignature) => void;
+  onAddAddress: (email: string) => void;
 }
 
 class SignatureEditor extends React.Component<SignatureEditorProps> {
@@ -138,7 +144,7 @@ class SignatureEditor extends React.Component<SignatureEditorProps> {
   };
 
   render() {
-    const { signature, addresses } = this.props;
+    const { signature, addresses, available, onAddAddress } = this.props;
     const data = signature.data || {};
     const resolvedData = ResolveSignatureData(data);
 
@@ -156,12 +162,9 @@ class SignatureEditor extends React.Component<SignatureEditorProps> {
               saveOnUnmount
             />
           </SettingsRow>
-          <SettingsRow label={localized('Default for')}>
-            <span className="settings-row-value">
-              {addresses.length ? addresses.join(', ') : localized('None')}
-            </span>
-          </SettingsRow>
         </SettingsGroup>
+
+        <SignatureAddresses addresses={addresses} available={available} onAdd={onAddAddress} />
 
         <SettingsGroup>
           <SignatureTemplatePicker resolvedData={resolvedData} onChange={this._onDataFieldChange} />
@@ -314,6 +317,13 @@ export default class PreferencesSignatures extends React.Component<
     });
   };
 
+  // An address picked for a new signature saves it first.
+  _onAddAddress = (email: string) => {
+    const signature = openSignature(this.state);
+    if (!this.state.signatures[signature.id]) this._onChange(signature);
+    Actions.setDefaultSignature(email, signature.id);
+  };
+
   _onDelete = () => {
     const signature = this.state.signatures[this.state.openId];
     const addresses = addressesUsing(signature.id, this.state.defaults);
@@ -345,6 +355,10 @@ export default class PreferencesSignatures extends React.Component<
               ref={this._editor}
               signature={signature}
               addresses={addressesUsing(signature.id, defaults)}
+              available={allAddresses()
+                .filter((email) => defaults[email] !== signature.id)
+                .map((email) => ({ email, usedBy: signatures[defaults[email]] || null }))}
+              onAddAddress={this._onAddAddress}
               onChange={this._onChange}
             />
             {signatures[signature.id] && (

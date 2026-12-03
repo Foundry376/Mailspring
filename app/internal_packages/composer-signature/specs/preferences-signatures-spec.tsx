@@ -39,6 +39,15 @@ describe('PreferencesSignatures', function () {
   };
   const deleteButton = () => host.querySelector('.signature-delete');
   const saved = () => (Actions.upsertSignature as any).calls.map(({ args }) => args[0]);
+  let menu: Array<{ label: string; click: () => void }>;
+  const pickAddress = (email: string) => {
+    Simulate.click(
+      [...host.querySelectorAll('.settings-add-row')].find((el) => el.textContent === 'Add Address')
+    );
+    menu.find((item) => item.label === email).click();
+  };
+  const button = (text: string) =>
+    [...host.querySelectorAll('button')].find((el) => el.textContent.startsWith(text));
 
   beforeEach(function () {
     // The page scrolls its Preferences scroll region when a signature opens or closes.
@@ -49,8 +58,17 @@ describe('PreferencesSignatures', function () {
 
     signatures = { work: signature('work', 'Work'), home: signature('home', 'Home') };
     spyOn(SignatureStore, 'getSignatures').andCallFake(() => signatures);
-    spyOn(SignatureStore, 'getDefaults').andReturn({ 'ada@example.com': 'work' });
-    spyOn(AccountStore, 'emailAddresses').andReturn(['ada@example.com', 'hello@example.com']);
+    // team@ still points at a signature that's been deleted.
+    spyOn(SignatureStore, 'getDefaults').andReturn({
+      'ada@example.com': 'work',
+      'hello@example.com': 'work',
+      'team@example.com': 'gone',
+    });
+    spyOn(AccountStore, 'aliases').andReturn([
+      { email: 'ada@example.com' },
+      { email: 'hello@example.com' },
+      { email: 'team@example.com' },
+    ]);
     spyOn(AccountStore, 'accountForId').andReturn({ name: 'Ada', emailAddress: 'ada@example.com' });
     spyOn(FocusedPerspectiveStore, 'current').andReturn({ accountIds: ['a'] });
     spyOn(Actions, 'upsertSignature').andCallFake((sig, id) => {
@@ -58,6 +76,11 @@ describe('PreferencesSignatures', function () {
       SignatureStore.trigger();
     });
     spyOn(Actions, 'removeSignature');
+    spyOn(Actions, 'setDefaultSignature');
+    spyOn(require('@electron/remote').Menu, 'buildFromTemplate').andCallFake((template) => {
+      menu = template;
+      return { popup: () => {} };
+    });
     // The Picture row looks up Gravatar and the company logo; never let it reach them.
     spyOn(window, 'Image').andReturn({});
     asked = false;
@@ -135,6 +158,43 @@ describe('PreferencesSignatures', function () {
     Simulate.click(input('Raw HTML'));
     expect(saved()[1].data.templateName).toBe('');
     expect(saved()[1].body).toBe(saved()[0].body);
+  });
+
+  describe('choosing its addresses', function () {
+    it('takes an address off the signature, leaving it with none', function () {
+      open('Work');
+      Simulate.click(host.querySelector('[aria-label="Remove hello@example.com"]'));
+      expect(Actions.setDefaultSignature).toHaveBeenCalledWith('hello@example.com', null);
+    });
+
+    it('adds an address no signature uses straight away', function () {
+      open('Home');
+      pickAddress('team@example.com');
+      expect(Actions.setDefaultSignature).toHaveBeenCalledWith('team@example.com', 'home');
+    });
+
+    it('asks before taking an address from another signature', function () {
+      open('Home');
+      pickAddress('ada@example.com');
+      expect(Actions.setDefaultSignature).not.toHaveBeenCalled();
+      expect(host.querySelector('.signature-callout').textContent).toContain('Work');
+
+      Simulate.click(button('Cancel'));
+      expect(host.querySelector('.signature-callout')).toBe(null);
+      expect(Actions.setDefaultSignature).not.toHaveBeenCalled();
+
+      pickAddress('ada@example.com');
+      Simulate.click(button('Use Instead'));
+      expect(Actions.setDefaultSignature).toHaveBeenCalledWith('ada@example.com', 'home');
+    });
+
+    it('saves a new signature before giving it an address', function () {
+      Simulate.click(host.querySelector('.settings-add-row'));
+      pickAddress('team@example.com');
+      const [created] = saved();
+      expect(created.title).toBe('Untitled');
+      expect(Actions.setDefaultSignature).toHaveBeenCalledWith('team@example.com', created.id);
+    });
   });
 
   describe('deleting a signature', function () {

@@ -359,7 +359,7 @@ export class PreferencesAccount extends Component<
         saveOnUnmount
       />
       <button
-        className="btn-ghost account-alias-remove"
+        className="btn-ghost settings-row-remove"
         title={localized('Remove %@', alias)}
         aria-label={localized('Remove %@', alias)}
         onClick={() => this._onAccountAliasRemoved(alias, idx)}

@@ -81,6 +81,19 @@
   color: fadeout(@text-color, 35%);
 }
 
+// Removes the row's item. Shows while the row is hovered or focused.
+.settings-row-remove {
+  width: 18px;
+  height: 18px;
+  color: @text-color-very-subtle;
+  visibility: hidden;
+
+  .settings-row:hover &,
+  .settings-row:focus-within & {
+    visibility: visible;
+  }
+}
+
 // Right under the label, with the label's space below it instead.
 .settings-row-hint {
   margin-top: -7px;
