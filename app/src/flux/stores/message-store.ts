@@ -25,11 +25,9 @@ class _MessageStore extends MailspringStore {
   _itemsLoading: boolean;
   _lastMarkedAsReadThreadId?: string;
   _threadFocusedAutomatically = false;
-  // Threads marked unread from this window, each with whether the database has shown it
-  // unread since. One of them stays unread when it opens only because the thread before it
-  // left the list (archived, trashed, marked as spam). Opening it yourself marks it read as
-  // usual.
-  _keptUnreadThreadIds = new Map<string, boolean>();
+  // Threads the user marked unread. One stays unread when auto-advance opens it, and opening it
+  // yourself marks it read as usual.
+  _keptUnreadThreadIds = new Set<string>();
   _onFocusChangedTimer?: NodeJS.Timeout;
 
   constructor() {
@@ -130,10 +128,6 @@ class _MessageStore extends MailspringStore {
   }
 
   _onDataChanged(change: DatabaseChangeRecord<any>) {
-    if (change.objectClass === Thread.name) {
-      this._forgetKeptThreadsNowRead(change);
-    }
-
     if (!this._thread) return;
 
     if (change.objectClass === Message.name) {
@@ -235,35 +229,16 @@ class _MessageStore extends MailspringStore {
   }
 
   _onQueueTasks(taskOrTasks: Task | Task[]) {
-    const tasks = taskOrTasks instanceof Array ? taskOrTasks : [taskOrTasks];
+    const tasks = Array.isArray(taskOrTasks) ? taskOrTasks : [taskOrTasks];
     for (const task of tasks) {
       if (!(task instanceof ChangeUnreadTask)) continue;
-      // Changes the app makes by itself, like unsnoozing, can't be undone. Only keep what the
-      // user marked unread.
-      if (!task.canBeUndone) continue;
       for (const threadId of task.threadIds || []) {
-        if (task.unread) {
-          this._keptUnreadThreadIds.set(threadId, false);
-        } else {
+        if (!task.unread) {
           this._keptUnreadThreadIds.delete(threadId);
+        } else if (task.canBeUndone) {
+          // Changes the app makes by itself, like unsnoozing, can't be undone.
+          this._keptUnreadThreadIds.add(threadId);
         }
-      }
-    }
-  }
-
-  // A kept thread that turns up read was read somewhere else (another device, say), so the
-  // user is no longer keeping it: a later reply that makes it unread again is new mail. It has
-  // to have been seen unread first, or a change from before the task ran would undo the mark.
-  _forgetKeptThreadsNowRead(change: DatabaseChangeRecord<Thread>) {
-    for (const thread of change.objects) {
-      if (!this._keptUnreadThreadIds.has(thread.id)) continue;
-
-      if (change.type === 'unpersist') {
-        this._keptUnreadThreadIds.delete(thread.id);
-      } else if (thread.unread) {
-        this._keptUnreadThreadIds.set(thread.id, true);
-      } else if (this._keptUnreadThreadIds.get(thread.id)) {
-        this._keptUnreadThreadIds.delete(thread.id);
       }
     }
   }
