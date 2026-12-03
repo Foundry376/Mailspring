@@ -35,11 +35,17 @@ const MUTATING_TOOLS: { name: string; args: Record<string, unknown> }[] = [
   { name: 'rename_folder', args: { accountId: 'account-1', folderId: 'folder-1', name: 'R' } },
   { name: 'create_label', args: { accountId: 'account-1', name: 'Receipts' } },
   { name: 'rename_label', args: { accountId: 'account-1', labelId: 'label-1', name: 'R' } },
+  {
+    name: 'create_event',
+    args: { calendarId: 'cal-1', title: 'Dentist', start: '2099-01-01', end: '2099-01-02' },
+  },
+  { name: 'update_event', args: { id: 'event-1', scope: 'occurrence', title: 'Dentist' } },
 ];
 
 const SEND_TOOLS: { name: string; args: Record<string, unknown> }[] = [
   { name: 'send_draft', args: { headerMessageId: 'draft-1' } },
   { name: 'schedule_send', args: { headerMessageId: 'draft-1', sendAt: '2099-01-01T09:00:00Z' } },
+  { name: 'delete_event', args: { id: 'event-1', scope: 'series' } },
 ];
 
 describe('MCP access levels', function () {
