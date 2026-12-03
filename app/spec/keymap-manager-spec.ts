@@ -87,9 +87,13 @@ describe('KeymapManager', function () {
   // Mousetrap names a key by its keyCode, so these press the physical keys: the = key (+ when
   // shifted, and the + key itself on many non-US layouts) and the numpad's + and -.
   describe('zoom keys', function () {
-    const press = (keyCode: number, shiftKey = false) => {
+    const press = (keyCode: number, { shiftKey = false, withMod = true } = {}) => {
       const mod = process.platform === 'darwin' ? { metaKey: true } : { ctrlKey: true };
-      const event = new KeyboardEvent('keydown', { ...mod, shiftKey, bubbles: true });
+      const event = new KeyboardEvent('keydown', {
+        ...(withMod ? mod : {}),
+        shiftKey,
+        bubbles: true,
+      });
       Object.defineProperty(event, 'which', { value: keyCode });
       Object.defineProperty(event, 'keyCode', { value: keyCode });
       document.body.dispatchEvent(event);
@@ -102,7 +106,7 @@ describe('KeymapManager', function () {
 
     it('zooms in with mod and the = key, shifted or not, or the numpad +', function () {
       press(187);
-      press(187, true);
+      press(187, { shiftKey: true });
       press(107);
       const calls = (AppEnv.commands.dispatch as jasmine.Spy).argsForCall;
       expect(calls.filter(([command]) => command === 'window:zoom-in').length).toBe(3);
@@ -113,6 +117,14 @@ describe('KeymapManager', function () {
       press(109);
       const calls = (AppEnv.commands.dispatch as jasmine.Spy).argsForCall;
       expect(calls.filter(([command]) => command === 'window:zoom-out').length).toBe(2);
+    });
+
+    it('does not zoom on + or - without mod', function () {
+      press(187, { shiftKey: true, withMod: false });
+      press(107, { withMod: false });
+      press(109, { withMod: false });
+      const calls = (AppEnv.commands.dispatch as jasmine.Spy).argsForCall;
+      expect(calls.filter(([command]) => command.startsWith('window:zoom'))).toEqual([]);
     });
   });
 
