@@ -5,13 +5,24 @@ import {
   SettingsRow,
   TextSelect,
 } from 'mailspring-component-kit';
-import { localized } from 'mailspring-exports';
+import { AccountStore, localized, WorkspaceStore } from 'mailspring-exports';
 import React from 'react';
 import classnames from 'classnames';
 import { isWaylandSession } from '../../../../src/browser/is-wayland';
 import SystemTrayIconStore from '../../../system-tray/lib/system-tray-icon-store';
 import { ConfigLike } from '../types';
 import ConfigSchemaItem from './config-schema-item';
+import { confirm } from './confirm';
+
+// Restore Defaults leaves the accent color and Linux's window controls alone.
+const RESTORED_KEY_PATHS = [
+  'core.theme',
+  'core.appearance.lightThemeName',
+  'core.appearance.darkThemeName',
+  'core.workspace.interfaceZoom',
+  'core.workspace.trayIconStyle',
+  'core.workspace.traySystemTheme',
+];
 
 const MIN_ZOOM = 0.8;
 const MAX_ZOOM = 1.4;
@@ -308,6 +319,22 @@ class PreferencesAppearance extends React.Component<{ config: ConfigLike; config
     AppEnv.commands.dispatch('window:launch-theme-picker');
   };
 
+  _onRestoreDefaults = () => {
+    const restore = confirm({
+      message: localized('Restore Appearance defaults?'),
+      detail: localized(
+        'Layout, theme, interface scale and the tray icon go back to how they start out.'
+      ),
+      action: localized('Restore'),
+    });
+    if (!restore) return;
+    // Layout is app-wide, so the first account stands in for the one setup started with. Through
+    // its command, as the Layout pictures do, so mail's layout changes now too.
+    const layout = WorkspaceStore.defaultLayoutModeFor(AccountStore.accounts()[0]?.provider);
+    AppEnv.commands.dispatch(`navigation:${layout}-mode-off`);
+    RESTORED_KEY_PATHS.forEach((keyPath) => AppEnv.config.unset(keyPath));
+  };
+
   render() {
     return (
       <div className="container-appearance">
@@ -339,6 +366,9 @@ class PreferencesAppearance extends React.Component<{ config: ConfigLike; config
           <TrayIconStylePicker config={this.props.config} />
           <TrayIconThemePicker config={this.props.config} />
         </SettingsGroup>
+        <button className="btn appearance-restore" onClick={this._onRestoreDefaults}>
+          {localized('Restore Defaults...')}
+        </button>
       </div>
     );
   }
