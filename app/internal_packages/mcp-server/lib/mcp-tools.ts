@@ -51,6 +51,7 @@ import {
   mcpGrant,
 } from './mcp-access-control';
 import {
+  serializeFile,
   serializeThreadSummary,
   serializeThreadDetail,
   serializeMessageDetail,
@@ -272,6 +273,43 @@ async function attachmentPathOnDisk(file: File): Promise<string | null> {
 
 function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// ── Attaching local files to drafts (create_draft, reply_to_thread) ──────
+
+// The composer's limit for everything attached to one draft.
+const MAX_DRAFT_ATTACHMENTS_BYTES = 25 * 1000000;
+
+const DRAFT_ATTACHMENTS_PARAM = z
+  .array(z.string())
+  .optional()
+  .describe(
+    'Absolute paths of local files to attach (this server only accepts connections from the same machine, so it reads them directly). Each file is copied into the draft; up to 25MB in total.'
+  );
+
+// Copies the files in and adds them to the draft before it is first saved. One path that can't
+// be attached fails the whole call, and removes the copies already made, so no draft is half-built.
+async function attachLocalFiles(draft: Message, filePaths: string[]): Promise<string | null> {
+  const relativePath = filePaths.find((p) => !path.isAbsolute(p));
+  if (relativePath) return `Attachment path '${relativePath}' is not absolute`;
+
+  const files: File[] = [];
+  try {
+    for (const filePath of filePaths) {
+      files.push(await AttachmentStore.createFileForDraft(filePath));
+    }
+  } catch (err) {
+    AttachmentStore.deleteFilesOwnedByDraft(files);
+    return err.message;
+  }
+
+  const allFiles = draft.files.concat(files);
+  if (allFiles.reduce((total, f) => total + f.size, 0) > MAX_DRAFT_ATTACHMENTS_BYTES) {
+    AttachmentStore.deleteFilesOwnedByDraft(files);
+    return 'The attachments add up to more than 25MB';
+  }
+  draft.files = allFiles;
+  return null;
 }
 
 type CategoryKind = 'folder' | 'label';
@@ -1163,9 +1201,10 @@ export function registerTools(server: McpServer) {
         .string()
         .optional()
         .describe('Account ID to send from (uses default if omitted)'),
+      attachments: DRAFT_ATTACHMENTS_PARAM,
     },
     'write',
-    async ({ to, cc, bcc, subject, body, accountId }) => {
+    async ({ to, cc, bcc, subject, body, accountId, attachments }) => {
       // Decided once and pinned on the draft, so the await below can't race createDraft's
       // own check of the Alt key.
       const html = DraftFactory.useHTML();
@@ -1189,6 +1228,11 @@ export function registerTools(server: McpServer) {
       const accountErr = checkAccountAccess(draft.accountId);
       if (accountErr) return errorResult(accountErr);
 
+      if (attachments) {
+        const attachErr = await attachLocalFiles(draft, attachments);
+        if (attachErr) return errorResult(attachErr);
+      }
+
       draft.pristine = false;
       const task = new SyncbackDraftTask({ draft });
       Actions.queueTask(task);
@@ -1198,6 +1242,7 @@ export function registerTools(server: McpServer) {
         headerMessageId: draft.headerMessageId,
         accountId: draft.accountId,
         subject: draft.subject,
+        files: draft.files.map(serializeFile),
       });
     }
   );
@@ -1214,9 +1259,10 @@ export function registerTools(server: McpServer) {
         .optional()
         .default('reply')
         .describe('Reply type (default: reply)'),
+      attachments: DRAFT_ATTACHMENTS_PARAM,
     },
     'write',
-    async ({ threadId, body, type }) => {
+    async ({ threadId, body, type, attachments }) => {
       const thread = await DatabaseStore.find<Thread>(Thread, threadId);
       if (!thread || !isThreadAllowed(thread)) return errorResult(`Thread '${threadId}' not found`);
 
@@ -1235,6 +1281,11 @@ export function registerTools(server: McpServer) {
       draft.body = `${reply}\n\n${draft.body}`;
       draft.pristine = false;
 
+      if (attachments) {
+        const attachErr = await attachLocalFiles(draft, attachments);
+        if (attachErr) return errorResult(attachErr);
+      }
+
       const task = new SyncbackDraftTask({ draft });
       Actions.queueTask(task);
       await TaskQueue.waitForPerformLocal(task);
@@ -1243,6 +1294,7 @@ export function registerTools(server: McpServer) {
         headerMessageId: draft.headerMessageId,
         accountId: draft.accountId,
         threadId: draft.threadId,
+        files: draft.files.map(serializeFile),
       });
     }
   );

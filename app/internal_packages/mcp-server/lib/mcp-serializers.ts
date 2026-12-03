@@ -19,7 +19,7 @@ function serializeContact(c: Pick<Contact, 'name' | 'email'>) {
   return { name: c.name, email: c.email };
 }
 
-function serializeFile(f: File) {
+export function serializeFile(f: File) {
   return {
     id: f.id,
     filename: f.displayName(),
