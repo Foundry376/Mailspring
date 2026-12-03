@@ -101,11 +101,9 @@ export default class MessageItem extends React.Component<MessageItemProps, Messa
     this._onToggleCollapsed();
   };
 
-  // Copies the part of the subject the user selected, or all of it.
-  _onSubjectContextMenu = (e: React.MouseEvent<HTMLElement>) => {
-    const selection = window.getSelection();
-    if (selection.type !== 'Range' || !selection.containsNode(e.currentTarget, true)) {
-      selection.selectAllChildren(e.currentTarget);
+  _onSubjectContextMenu = () => {
+    if (window.getSelection()?.type !== 'Range') {
+      return;
     }
     const { Menu, MenuItem } = require('@electron/remote');
     const menu = new Menu();

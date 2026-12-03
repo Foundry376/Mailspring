@@ -108,28 +108,18 @@ describe('MessageItem subject in the detailed header', function () {
   });
 
   describe('right-click', function () {
-    it('offers Copy', function () {
+    it('offers Copy for the selected text', function () {
+      selectText(subject, 6, 10);
       Simulate.contextMenu(subject);
       expect(menuItems.map((item) => item.role)).toEqual(['copy']);
       expect(popup).toHaveBeenCalled();
+      expect(window.getSelection().toString()).toBe('4821');
     });
 
-    it('selects the whole subject when the click only left a caret in it', function () {
+    it('shows no menu without a selection', function () {
       selectText(subject, 3, 3);
       Simulate.contextMenu(subject);
-      expect(window.getSelection().toString()).toBe('Order 4821 has shipped');
-    });
-
-    it('selects the whole subject when the selection is somewhere else', function () {
-      selectText(container.querySelector('.participant-primary'), 0, 4);
-      Simulate.contextMenu(subject);
-      expect(window.getSelection().toString()).toBe('Order 4821 has shipped');
-    });
-
-    it('keeps a part of the subject the user selected', function () {
-      selectText(subject, 6, 10);
-      Simulate.contextMenu(subject);
-      expect(window.getSelection().toString()).toBe('4821');
+      expect(popup).not.toHaveBeenCalled();
     });
   });
 });
