@@ -139,6 +139,16 @@ describe('TemplateStore', function templateStore() {
       TemplateStore.saveNewTemplate('follow up', { subject: '', body: 'Hi' }, null);
       expect((TemplateStore.saveTemplate as any).mostRecentCall.args[0]).toBe('follow up 1');
     });
+
+    it('numbers past the names already taken', () => {
+      (TemplateStore as any)._items = [
+        { ...TEMPLATE, name: 'Untitled' },
+        { ...TEMPLATE, name: 'untitled 1' },
+      ];
+      spyOn(TemplateStore, 'saveTemplate');
+      TemplateStore.saveNewTemplate('Untitled', { subject: '', body: 'Hi' }, null);
+      expect((TemplateStore.saveTemplate as any).mostRecentCall.args[0]).toBe('Untitled 2');
+    });
   });
 
   describe('renaming a template', () => {
