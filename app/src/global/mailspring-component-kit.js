@@ -99,6 +99,7 @@ lazyLoadFrom('AnswerSection', 'answer-section');
 lazyLoadFrom('rsvpActions', 'answer-section');
 lazyLoadFrom('TextField', 'text-field');
 lazyLoadFrom('TextSelect', 'text-select');
+lazyLoadFrom('ColorPicker', 'color-picker');
 lazyLoadFrom('SettingsGroup', 'settings-group');
 lazyLoadFrom('SettingsRow', 'settings-group');
 lazyLoadFrom('SettingsLinkRow', 'settings-group');

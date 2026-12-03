@@ -16,22 +16,27 @@ const PRESETS = [
   { color: '#9c5912', name: localized('Brown') },
 ];
 
-interface AccountColorPickerProps {
+let pickerCount = 0;
+
+interface ColorPickerProps {
+  /** Names the set of choices for screen readers. */
+  label: string;
   color: string;
   onSave: (color: string) => void;
 }
 
-interface AccountColorPickerState {
+interface ColorPickerState {
   picked: string | null;
 }
 
-export class AccountColorPicker extends React.Component<
-  AccountColorPickerProps,
-  AccountColorPickerState
-> {
-  static displayName = 'AccountColorPicker';
+/** None, the preset colors, and any other color from the system's picker. */
+export class ColorPicker extends React.Component<ColorPickerProps, ColorPickerState> {
+  static displayName = 'ColorPicker';
 
-  state: AccountColorPickerState = { picked: null };
+  state: ColorPickerState = { picked: null };
+
+  // Each picker's choices are their own radio group.
+  _name = `color-picker-${++pickerCount}`;
 
   componentWillUnmount() {
     this._savePicked();
@@ -58,7 +63,7 @@ export class AccountColorPicker extends React.Component<
       <input
         key={color}
         type="radio"
-        name="account-color"
+        name={this._name}
         className={classnames({ 'no-color': !color })}
         style={color ? { backgroundColor: color } : undefined}
         title={name}
@@ -74,11 +79,7 @@ export class AccountColorPicker extends React.Component<
     const isCustom = !!color && !PRESETS.some((preset) => preset.color === color);
 
     return (
-      <div
-        className="account-color-picker"
-        role="radiogroup"
-        aria-label={localized('Account Color')}
-      >
+      <div className="color-picker" role="radiogroup" aria-label={this.props.label}>
         {this._renderOption('', localized('None'))}
         {PRESETS.map((preset) => this._renderOption(preset.color, preset.name))}
         <input

@@ -57,6 +57,7 @@ export const AnswerSection: typeof import('../components/answer-section').Answer
 export const rsvpActions: typeof import('../components/answer-section').rsvpActions;
 export * from '../components/text-field';
 export const TextSelect: typeof import('../components/text-select').TextSelect;
+export const ColorPicker: typeof import('../components/color-picker').ColorPicker;
 export const SettingsGroup: typeof import('../components/settings-group').SettingsGroup;
 export const SettingsRow: typeof import('../components/settings-group').SettingsRow;
 export const SettingsLinkRow: typeof import('../components/settings-group').SettingsLinkRow;

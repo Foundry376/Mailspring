@@ -64,7 +64,6 @@ export const DataShape = [
   {
     key: 'tintColor',
     label: localized('Theme Color'),
-    placeholder: 'ex: #419bf9, purple',
   },
 ];
 

@@ -4,6 +4,7 @@ import classnames from 'classnames';
 import React, { Component } from 'react';
 import { ipcRenderer } from 'electron';
 import {
+  ColorPicker,
   ListensToFluxStore,
   SettingsGroup,
   SettingsRow,
@@ -24,7 +25,6 @@ import {
 import { developerToolsAvailable } from '../../../../src/developer-tools';
 import { AccountIcon } from '../account-icon';
 import { accountStatus } from '../account-status';
-import { AccountColorPicker } from './account-color-picker';
 import { confirm } from './confirm';
 import { FolderMappingSection } from './folder-mapping-section';
 import { SignaturesSection } from './signatures-section';
@@ -428,7 +428,11 @@ export class PreferencesAccount extends Component<
             )}
           </SettingsRow>
           <SettingsRow label={localized('Account Color')}>
-            <AccountColorPicker color={account.color} onSave={this._onSetColor} />
+            <ColorPicker
+              label={localized('Account Color')}
+              color={account.color}
+              onSave={this._onSetColor}
+            />
           </SettingsRow>
         </SettingsGroup>
         <SettingsGroup

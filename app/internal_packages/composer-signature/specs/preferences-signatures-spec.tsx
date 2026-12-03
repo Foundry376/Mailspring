@@ -104,6 +104,12 @@ describe('PreferencesSignatures', function () {
       expect(saved().map((s) => s.title)).toEqual(['Untitled', 'Untitled 1']);
     });
 
+    it('saves the Theme Color you choose into its HTML', function () {
+      Simulate.change(input('Purple'));
+      expect(saved()[0].data.tintColor).toBe('#7f4fd4');
+      expect(saved()[0].body).toContain('#7f4fd4');
+    });
+
     it('saves it under the name you give it first', function () {
       change('Signature Name', 'Personal');
       expect(saved().map((s) => s.title)).toEqual(['Personal']);

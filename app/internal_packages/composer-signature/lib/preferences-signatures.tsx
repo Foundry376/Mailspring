@@ -15,6 +15,7 @@ import {
   SanitizeTransformer,
 } from 'mailspring-exports';
 import {
+  ColorPicker,
   SettingsAddRow,
   SettingsBackLink,
   SettingsGroup,
@@ -176,15 +177,22 @@ class SignatureEditor extends React.Component<SignatureEditorProps> {
           <SettingsGroup heading={localized('Information')}>
             {DataShape.map((item) => (
               <SettingsRow key={item.key} label={item.label}>
-                {/* Saves as you type, so the preview keeps up. */}
-                <input
-                  className="text-field"
-                  id={item.key}
-                  aria-label={item.label}
-                  placeholder={item.placeholder}
-                  value={data[item.key] || ''}
-                  onChange={this._onDataFieldChange}
-                />
+                {item.key === 'tintColor' ? (
+                  <ColorPicker
+                    label={item.label}
+                    color={data[item.key] || ''}
+                    onSave={(value) => this._onDataFieldChange({ target: { id: item.key, value } })}
+                  />
+                ) : (
+                  // Saves as you type, so the preview keeps up.
+                  <input
+                    className="text-field"
+                    id={item.key}
+                    aria-label={item.label}
+                    value={data[item.key] || ''}
+                    onChange={this._onDataFieldChange}
+                  />
+                )}
               </SettingsRow>
             ))}
             <SignaturePhotoPicker
