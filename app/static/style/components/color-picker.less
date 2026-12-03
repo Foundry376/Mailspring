@@ -1,0 +1,59 @@
+@import 'ui-variables';
+
+.settings-color-picker {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+
+  input {
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+  }
+
+  .no-color {
+    border: 1px solid @text-color-very-subtle;
+    background: linear-gradient(
+      to top right,
+      transparent calc(50% - 0.5px),
+      @text-color-very-subtle calc(50% - 0.5px),
+      @text-color-very-subtle calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    );
+  }
+
+  input[type='color'] {
+    padding: 3px;
+    background: conic-gradient(#dc3e42, #f7c82d, #2fbd4a, #419bf9, #7f4fd4, #f361af, #dc3e42);
+
+    &::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    &::-webkit-color-swatch {
+      border: 0;
+      border-radius: 50%;
+    }
+
+    // Without a custom color, the rainbow fills the circle.
+    &:not(.chosen)::-webkit-color-swatch {
+      visibility: hidden;
+    }
+  }
+
+  // With the element in each selector, the ring beats the app's rule hiding a clicked control's
+  // outline.
+  input:checked,
+  input.chosen {
+    outline: 1.5px solid @text-color-subtle;
+    outline-offset: 2px;
+  }
+
+  input:focus-visible {
+    outline-color: @accent-primary;
+  }
+}

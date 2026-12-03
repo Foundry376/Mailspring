@@ -5,15 +5,30 @@ import {
   SettingsRow,
   TextSelect,
 } from 'mailspring-component-kit';
-import { localized } from 'mailspring-exports';
+import { AccountStore, localized, WorkspaceStore } from 'mailspring-exports';
 import React from 'react';
 import classnames from 'classnames';
 import { isWaylandSession } from '../../../../src/browser/is-wayland';
 import SystemTrayIconStore from '../../../system-tray/lib/system-tray-icon-store';
 import { ConfigLike } from '../types';
 import ConfigSchemaItem from './config-schema-item';
+import { confirm } from './confirm';
 
-class AppearanceScaleSlider extends React.Component<
+// Restore Defaults leaves the accent color and Linux's window controls alone.
+const RESTORED_KEY_PATHS = [
+  'core.theme',
+  'core.appearance.lightThemeName',
+  'core.appearance.darkThemeName',
+  'core.workspace.interfaceZoom',
+  'core.workspace.trayIconStyle',
+  'core.workspace.traySystemTheme',
+];
+
+const MIN_ZOOM = 0.8;
+const MAX_ZOOM = 1.4;
+const STANDARD_ZOOM = 1;
+
+export class AppearanceScaleSlider extends React.Component<
   { id: string; config: ConfigLike },
   { value: string }
 > {
@@ -26,11 +41,41 @@ class AppearanceScaleSlider extends React.Component<
     this.state = { value: props.config.get(this.kp) };
   }
 
+  _input = React.createRef<HTMLInputElement>();
+  // Moved but not yet applied.
+  _dragging = false;
+
+  // Rescaling moves the slider under the pointer, so a scale applies when it's let go: the
+  // native change event, which React's onChange doesn't wait for. Chromium skips that event when
+  // the knob ends where it started, so releasing the pointer or a key applies too.
+  componentDidMount() {
+    this._input.current.addEventListener('change', this._apply);
+  }
+
   componentDidUpdate(prevProps: { id: string; config: ConfigLike }) {
-    if (prevProps.config !== this.props.config) {
+    if (prevProps.config !== this.props.config && !this._dragging) {
       this.setState({ value: this.props.config.get(this.kp) });
     }
   }
+
+  componentWillUnmount() {
+    this._input.current.removeEventListener('change', this._apply);
+    if (this._dragging) this._apply();
+  }
+
+  _apply = () => {
+    this._dragging = false;
+    this.props.config.set(this.kp, this._input.current.value);
+  };
+
+  _onRelease = () => {
+    if (this._dragging) this._apply();
+  };
+
+  _onInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    this._dragging = true;
+    this.setState({ value: e.target.value });
+  };
 
   render() {
     return (
@@ -47,20 +92,28 @@ class AppearanceScaleSlider extends React.Component<
           <div style={{ flex: 1.02 }}>
             <RetinaImg name="appearance-scale-small.png" mode={RetinaImg.Mode.ContentDark} />
           </div>
-          <div className="midpoint" />
           <div style={{ flex: 2, textAlign: 'right' }}>
             <RetinaImg name="appearance-scale-big.png" mode={RetinaImg.Mode.ContentDark} />
           </div>
         </div>
-        <input
-          id="interface-zoom-slider"
-          type="range"
-          min={0.8}
-          max={1.4}
-          step={0.05}
-          value={this.state.value}
-          onChange={(e) => this.props.config.set(this.kp, e.target.value)}
-        />
+        <div className="appearance-scale-track">
+          <span
+            className="appearance-scale-default"
+            style={{ ['--at' as string]: (STANDARD_ZOOM - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM) }}
+          />
+          <input
+            id="interface-zoom-slider"
+            type="range"
+            min={MIN_ZOOM}
+            max={MAX_ZOOM}
+            step={0.05}
+            value={this.state.value}
+            ref={this._input}
+            onChange={this._onInput}
+            onPointerUp={this._onRelease}
+            onKeyUp={this._onRelease}
+          />
+        </div>
       </div>
     );
   }
@@ -71,7 +124,6 @@ class MenubarStylePicker extends React.Component<{ config: ConfigLike }> {
 
   onChangeMenubarStyle = (e: React.ChangeEvent<HTMLSelectElement>) => {
     this.props.config.set(this.kp, e.target.value);
-    e.target.blur();
   };
 
   render() {
@@ -215,7 +267,6 @@ class TrayIconThemePicker extends React.Component<{ config: ConfigLike }> {
 
   onChangeTrayIconTheme = (e: React.ChangeEvent<HTMLSelectElement>) => {
     this.props.config.set(this.kp, e.target.value);
-    e.target.blur();
   };
 
   render() {
@@ -299,6 +350,22 @@ class PreferencesAppearance extends React.Component<{ config: ConfigLike; config
     AppEnv.commands.dispatch('window:launch-theme-picker');
   };
 
+  _onRestoreDefaults = () => {
+    const restore = confirm({
+      message: localized('Restore Appearance defaults?'),
+      detail: localized(
+        'Layout, theme, interface scale and the tray icon go back to how they start out.'
+      ),
+      action: localized('Restore'),
+    });
+    if (!restore) return;
+    // Layout is app-wide, so the first account stands in for the one setup started with. Through
+    // its command, as the Layout pictures do, so mail's layout changes now too.
+    const layout = WorkspaceStore.defaultLayoutModeFor(AccountStore.accounts()[0]?.provider);
+    AppEnv.commands.dispatch(`navigation:${layout}-mode-off`);
+    RESTORED_KEY_PATHS.forEach((keyPath) => AppEnv.config.unset(keyPath));
+  };
+
   render() {
     return (
       <div className="container-appearance">
@@ -307,6 +374,9 @@ class PreferencesAppearance extends React.Component<{ config: ConfigLike; config
             <AppearanceModeSwitch config={this.props.config} />
           </SettingsRow>
           <SettingsRow label={localized('Theme')}>
+            <span className="settings-row-value">
+              {AppEnv.themes.getActiveThemeSetting().displayName}
+            </span>
             <button
               className="btn"
               aria-label={localized('Change Theme...')}
@@ -327,6 +397,9 @@ class PreferencesAppearance extends React.Component<{ config: ConfigLike; config
           <TrayIconStylePicker config={this.props.config} />
           <TrayIconThemePicker config={this.props.config} />
         </SettingsGroup>
+        <button className="btn appearance-restore" onClick={this._onRestoreDefaults}>
+          {localized('Restore Defaults...')}
+        </button>
       </div>
     );
   }

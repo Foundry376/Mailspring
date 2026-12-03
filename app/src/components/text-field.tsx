@@ -1,6 +1,16 @@
 import classnames from 'classnames';
 import React from 'react';
 
+/**
+ * Moves focus to the field's nearest parent that takes it, such as the event panel or
+ * Preferences, whose handlers then get the next key, or leaves it on the page.
+ */
+export function leaveField(field: HTMLElement) {
+  const parent = field.parentElement.closest<HTMLElement>('[tabindex]');
+  if (parent) parent.focus();
+  else field.blur();
+}
+
 interface TextFieldProps {
   value: string;
   placeholder: string;
@@ -83,13 +93,9 @@ export class TextField extends React.Component<TextFieldProps, TextFieldState> {
     }
   };
 
-  // Focus moves to a parent such as the event panel, whose handlers then get the next Esc.
   _revert() {
-    const field = this._field.current;
-    const parent = field.parentElement.closest<HTMLElement>('[tabindex]');
     this._reverting = true;
-    if (parent) parent.focus();
-    else field.blur();
+    leaveField(this._field.current);
     this._reverting = false;
   }
 

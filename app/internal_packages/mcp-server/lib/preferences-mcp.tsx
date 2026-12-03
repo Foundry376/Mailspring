@@ -143,7 +143,6 @@ export default class PreferencesMcp extends React.Component<Record<string, never
   _onAccessLevelChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     AppEnv.config.set('core.mcp.accessLevel', e.target.value);
     this.setState({ accessLevel: e.target.value });
-    e.target.blur();
   };
 
   _onRegenerateToken = () => {

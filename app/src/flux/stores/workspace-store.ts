@@ -276,6 +276,11 @@ class WorkspaceStore extends MailspringStore {
   Accessing Data
   */
 
+  /** The layout setup starts the first account on: Gmail as a single list, like Gmail's own. */
+  defaultLayoutModeFor(provider: string) {
+    return provider === 'gmail' ? 'list' : 'split';
+  }
+
   // Returns a {String}: The current layout mode. Either `split` or `list`
   //
   layoutMode() {

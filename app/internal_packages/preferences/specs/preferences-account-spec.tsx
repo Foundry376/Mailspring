@@ -152,19 +152,6 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
     ]);
   });
 
-  it("leaves a menu after a choice, so typing can't change it again", () => {
-    openWith({ aliases: [ADA] });
-    [
-      { label: 'Default for new messages', value: ADA },
-      { label: 'Automatically CC or BCC recipients', value: 'cc' },
-    ].forEach(({ label, value }) => {
-      field(label).focus();
-      fireEvent.change(field(label), { target: { value } });
-      expect(document.activeElement).toBe(document.body);
-    });
-    expect(saves().length).toBe(2);
-  });
-
   it('uses the email as the label when the label is cleared', () => {
     open('a');
     edit(field('Account Label'), '');
@@ -298,8 +285,8 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
 
     it('saves the default alias, or none', () => {
       openWith({ aliases: [ADA] });
-      fireEvent.change(field('Default for new messages'), { target: { value: ADA } });
-      fireEvent.change(field('Default for new messages'), { target: { value: 'None' } });
+      fireEvent.change(field('Default Address'), { target: { value: ADA } });
+      fireEvent.change(field('Default Address'), { target: { value: 'None' } });
 
       expect(saves()).toEqual([
         ['a', { defaultAlias: ADA }],

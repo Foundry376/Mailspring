@@ -23,7 +23,6 @@ export interface ISignatureSet {
 class _SignatureStore extends MailspringStore {
   signatures: ISignatureSet;
   defaultSignatures: IDefaultSignatures;
-  selectedSignatureId: string;
 
   unsubscribers: Array<() => void>;
 
@@ -64,14 +63,11 @@ class _SignatureStore extends MailspringStore {
       (sig) => (sig.data = sig.data || { title: '', templateName: '' })
     );
 
-    this._autoselectSignatureId();
-
     if (!this.unsubscribers) {
       this.unsubscribers = [
         Actions.removeSignature.listen(this._onRemoveSignature),
         Actions.upsertSignature.listen(this._onUpsertSignature),
-        Actions.selectSignature.listen(this._onSelectSignature),
-        Actions.toggleAccount.listen(this._onToggleAccount),
+        Actions.setDefaultSignature.listen(this._onSetDefaultSignature),
       ];
 
       AppEnv.config.onDidChange(`signatures`, () => {
@@ -93,10 +89,6 @@ class _SignatureStore extends MailspringStore {
     return this.signatures;
   }
 
-  selectedSignature() {
-    return this.signatures[this.selectedSignatureId];
-  }
-
   getDefaults() {
     return this.defaultSignatures;
   }
@@ -113,20 +105,9 @@ class _SignatureStore extends MailspringStore {
     AppEnv.config.set(`defaultSignatures`, this.defaultSignatures);
   }
 
-  _onSelectSignature = (id: string) => {
-    this.selectedSignatureId = id;
-    this.trigger();
-  };
-
-  _autoselectSignatureId() {
-    const sigIds = Object.keys(this.signatures);
-    this.selectedSignatureId = sigIds.length ? sigIds[0] : null;
-  }
-
   _onRemoveSignature = (signatureToDelete: ISignature) => {
     this.signatures = Object.assign({}, this.signatures);
     delete this.signatures[signatureToDelete.id];
-    this._autoselectSignatureId();
     this.trigger();
     this._saveSignatures();
   };
@@ -137,13 +118,8 @@ class _SignatureStore extends MailspringStore {
     this._saveSignatures();
   };
 
-  _onToggleAccount = (email: string) => {
-    if (this.defaultSignatures[email] === this.selectedSignatureId) {
-      this.defaultSignatures[email] = null;
-    } else {
-      this.defaultSignatures[email] = this.selectedSignatureId;
-    }
-
+  _onSetDefaultSignature = (email: string, signatureId: string | null) => {
+    this.defaultSignatures = { ...this.defaultSignatures, [email]: signatureId };
     this.trigger();
     this._saveDefaultSignatures();
   };

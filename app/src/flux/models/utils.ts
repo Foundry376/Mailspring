@@ -324,6 +324,16 @@ export function imageNamed(fullname: string) {
   return null;
 }
 
+/** `name`, or "name 1", "name 2" and so on until it's one `taken` doesn't have, ignoring case. */
+export function uniqueName(name: string, taken: string[]) {
+  const used = new Set(taken.map((t) => t.toLowerCase()));
+  let resolved = name;
+  for (let n = 1; used.has(resolved.toLowerCase()); n++) {
+    resolved = `${name} ${n}`;
+  }
+  return resolved;
+}
+
 export function subjectWithPrefix(subject: string, prefix: string) {
   if (subject.search(/fwd:/i) === 0) {
     return subject.replace(/fwd:/i, prefix);

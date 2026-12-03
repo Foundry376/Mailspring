@@ -238,7 +238,6 @@ function OpenRouterModel() {
 
   const onSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const value = e.target.value;
-    e.target.blur();
     if (value === OTHER_MODEL) {
       setCustom(true);
       return;
