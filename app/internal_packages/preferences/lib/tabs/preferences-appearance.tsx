@@ -41,11 +41,36 @@ class AppearanceScaleSlider extends React.Component<
     this.state = { value: props.config.get(this.kp) };
   }
 
+  _input = React.createRef<HTMLInputElement>();
+  // Moved but not yet applied.
+  _dragging = false;
+
+  // Rescaling moves the slider under the pointer, so a scale applies when it's let go: the
+  // native change event, which React's onChange doesn't wait for. Arrow keys fire it each step.
+  componentDidMount() {
+    this._input.current.addEventListener('change', this._apply);
+  }
+
   componentDidUpdate(prevProps: { id: string; config: ConfigLike }) {
-    if (prevProps.config !== this.props.config) {
+    if (prevProps.config !== this.props.config && !this._dragging) {
       this.setState({ value: this.props.config.get(this.kp) });
     }
   }
+
+  componentWillUnmount() {
+    this._input.current.removeEventListener('change', this._apply);
+    if (this._dragging) this._apply();
+  }
+
+  _apply = () => {
+    this._dragging = false;
+    this.props.config.set(this.kp, this._input.current.value);
+  };
+
+  _onInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    this._dragging = true;
+    this.setState({ value: e.target.value });
+  };
 
   render() {
     return (
@@ -78,7 +103,8 @@ class AppearanceScaleSlider extends React.Component<
             max={MAX_ZOOM}
             step={0.05}
             value={this.state.value}
-            onChange={(e) => this.props.config.set(this.kp, e.target.value)}
+            ref={this._input}
+            onChange={this._onInput}
           />
         </div>
       </div>
