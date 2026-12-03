@@ -155,7 +155,7 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
   it("leaves a menu after a choice, so typing can't change it again", () => {
     openWith({ aliases: [ADA] });
     [
-      { label: 'Default for new messages', value: ADA },
+      { label: 'Default Address', value: ADA },
       { label: 'Automatically CC or BCC recipients', value: 'cc' },
     ].forEach(({ label, value }) => {
       field(label).focus();
@@ -298,8 +298,8 @@ describe('PreferencesAccountPage', function preferencesAccountPage() {
 
     it('saves the default alias, or none', () => {
       openWith({ aliases: [ADA] });
-      fireEvent.change(field('Default for new messages'), { target: { value: ADA } });
-      fireEvent.change(field('Default for new messages'), { target: { value: 'None' } });
+      fireEvent.change(field('Default Address'), { target: { value: ADA } });
+      fireEvent.change(field('Default Address'), { target: { value: 'None' } });
 
       expect(saves()).toEqual([
         ['a', { defaultAlias: ADA }],
