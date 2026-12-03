@@ -28,7 +28,7 @@ const MIN_ZOOM = 0.8;
 const MAX_ZOOM = 1.4;
 const STANDARD_ZOOM = 1;
 
-class AppearanceScaleSlider extends React.Component<
+export class AppearanceScaleSlider extends React.Component<
   { id: string; config: ConfigLike },
   { value: string }
 > {
@@ -46,7 +46,8 @@ class AppearanceScaleSlider extends React.Component<
   _dragging = false;
 
   // Rescaling moves the slider under the pointer, so a scale applies when it's let go: the
-  // native change event, which React's onChange doesn't wait for. Arrow keys fire it each step.
+  // native change event, which React's onChange doesn't wait for. Chromium skips that event when
+  // the knob ends where it started, so releasing the pointer or a key applies too.
   componentDidMount() {
     this._input.current.addEventListener('change', this._apply);
   }
@@ -65,6 +66,10 @@ class AppearanceScaleSlider extends React.Component<
   _apply = () => {
     this._dragging = false;
     this.props.config.set(this.kp, this._input.current.value);
+  };
+
+  _onRelease = () => {
+    if (this._dragging) this._apply();
   };
 
   _onInput = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -105,6 +110,8 @@ class AppearanceScaleSlider extends React.Component<
             value={this.state.value}
             ref={this._input}
             onChange={this._onInput}
+            onPointerUp={this._onRelease}
+            onKeyUp={this._onRelease}
           />
         </div>
       </div>

@@ -14,26 +14,29 @@ const StyleTile = ({
   active: boolean;
   onClick: () => void;
   children: React.ReactNode;
-}) => (
-  <div
-    className={classnames('signature-style', { active })}
-    role="button"
-    tabIndex={-1}
-    aria-pressed={active}
-    aria-label={label}
-    onClick={onClick}
-    onKeyDown={(e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        onClick();
-      }
-    }}
-  >
-    <span className="signature-style-frame">
-      <span className="signature-style-picture">{children}</span>
-    </span>
-  </div>
-);
+}) => {
+  const choose = () => !active && onClick();
+  return (
+    <div
+      className={classnames('signature-style', { active })}
+      role="button"
+      tabIndex={-1}
+      aria-pressed={active}
+      aria-label={label}
+      onClick={choose}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          choose();
+        }
+      }}
+    >
+      <span className="signature-style-frame">
+        <span className="signature-style-picture">{children}</span>
+      </span>
+    </div>
+  );
+};
 
 /** A tile for each template, drawn with the signature's details, then Raw HTML. */
 export default class SignatureTemplatePicker extends React.Component<{

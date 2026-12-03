@@ -1,6 +1,8 @@
+import React from 'react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { AccountStore } from 'mailspring-exports';
 
-import PreferencesAppearance from '../lib/tabs/preferences-appearance';
+import PreferencesAppearance, { AppearanceScaleSlider } from '../lib/tabs/preferences-appearance';
 
 describe('PreferencesAppearance', function () {
   let answer: string;
@@ -47,5 +49,35 @@ describe('PreferencesAppearance', function () {
       expect(AppEnv.config.unset).not.toHaveBeenCalled();
       expect(AppEnv.commands.dispatch).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('AppearanceScaleSlider', function () {
+  let zoom: string;
+  let saved: string[];
+  const config = () =>
+    ({ get: () => zoom, set: (_keyPath: string, value: string) => saved.push(value) }) as any;
+
+  beforeEach(function () {
+    zoom = '1.2';
+    saved = [];
+  });
+
+  afterEach(cleanup);
+
+  // Chromium sends no change event when the knob is let go where it started.
+  it('applies when let go where it started, then follows the scale again', function () {
+    const view = render(<AppearanceScaleSlider id="scale" config={config()} />);
+    const slider = view.container.querySelector('input');
+    fireEvent.input(slider, { target: { value: '1.25' } });
+    fireEvent.input(slider, { target: { value: '1.2' } });
+    fireEvent.pointerUp(slider);
+    expect(saved).toEqual(['1.2']);
+
+    zoom = '1';
+    view.rerender(<AppearanceScaleSlider id="scale" config={config()} />);
+    expect(slider.value).toBe('1');
+    view.unmount();
+    expect(saved).toEqual(['1.2']);
   });
 });

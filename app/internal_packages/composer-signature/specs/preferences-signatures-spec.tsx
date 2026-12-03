@@ -141,6 +141,11 @@ describe('PreferencesSignatures', function () {
       expect(saved()[0].data.tintColor).toBe('#419bf9');
     });
 
+    it('saves nothing when the style it already has is chosen', function () {
+      Simulate.click(input('Style 1'));
+      expect(Actions.upsertSignature).not.toHaveBeenCalled();
+    });
+
     it('saves it under the name you give it first', function () {
       change('Signature Name', 'Personal');
       expect(saved().map((s) => s.title)).toEqual(['Personal']);
