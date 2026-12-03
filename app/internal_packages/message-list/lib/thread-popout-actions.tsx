@@ -1,70 +1,31 @@
 import React from 'react';
 import { RetinaImg, BindGlobalCommands } from 'mailspring-component-kit';
-import {
-  localized,
-  Actions,
-  Thread,
-  Label,
-  TaskFactory,
-  AccountStore,
-  CategoryStore,
-  MailboxPerspective,
-  FocusedPerspectiveStore,
-} from 'mailspring-exports';
+import { localized, Actions, Thread, TaskFactory, AccountStore } from 'mailspring-exports';
 
 const SOURCE = 'Thread Popout';
-
-const inRole = (thread: Thread, roles: string[]) =>
-  thread.categories.some((c) => roles.includes(c.role));
-
-/*
-A popped-out window's perspective is whatever mailbox the main window last showed. Threads
-opened from the activity feed, a permalink or the calendar may not be in it, and then its
-source folder would make Archive move nothing and could hide buttons the thread should have.
-Use the perspective only when the thread is in one of its categories; otherwise archive without
-a source folder and decide from the thread's own folders and labels.
-*/
-export function popoutThreadActions(thread: Thread) {
-  const current: MailboxPerspective = FocusedPerspectiveStore.current();
-  const threadCategoryIds = new Set(thread.categories.map((c) => c.id));
-  if (current.categories().some((c) => threadCategoryIds.has(c.id))) {
-    return {
-      perspective: current,
-      canArchive: current.canArchiveThreads([thread]),
-      canTrash: current.canMoveThreadsTo([thread], 'trash'),
-    };
-  }
-
-  const account = AccountStore.accountForId(thread.accountId);
-  const inboxIsLabel = CategoryStore.getInboxCategory(thread.accountId) instanceof Label;
-  const archivable = inboxIsLabel
-    ? inRole(thread, ['inbox'])
-    : !inRole(thread, ['archive', 'all', 'trash', 'spam']);
-  return {
-    perspective: null,
-    canArchive: !!account && !!account.canArchiveThreads() && archivable,
-    canTrash:
-      !!CategoryStore.getCategoryByRole(thread.accountId, 'trash') && !inRole(thread, ['trash']),
-  };
-}
 
 /*
 A thread popped out into its own window has no thread list, so none of the toolbar's Archive or
 Trash buttons and nothing that handles their keyboard shortcuts. These put both actions next to
-the other subject line icons and bind core:archive-item and core:delete-item. Once the thread
-has been archived or trashed it has left the mailbox the window was opened from, so the window
-closes, as it does in the main window when the reading pane is off.
+the other subject line icons and bind core:archive-item, core:delete-item and the remove from
+view shortcuts.
+
+A popout shows one thread, not a mailbox: its focused perspective is just whatever the main
+window showed, and a thread opened from the activity feed, a permalink or a calendar invitation
+may not be in it. So the actions treat the thread on its own, as notifications and send-and-
+archive do: archive moves every copy outside Sent and Drafts, and what's offered depends on the
+thread's account. Once the thread is archived or trashed the window closes.
 */
-export class ThreadPopoutActions extends React.Component<{ thread: Thread }> {
+export class ThreadPopoutActions extends React.Component<{ thread?: Thread }> {
   static displayName = 'ThreadPopoutActions';
+
+  _account() {
+    return AccountStore.accountForId(this.props.thread.accountId);
+  }
 
   _onArchive = () => {
     Actions.queueTasks(
-      TaskFactory.tasksForArchiving({
-        threads: [this.props.thread],
-        source: SOURCE,
-        perspective: popoutThreadActions(this.props.thread).perspective || undefined,
-      })
+      TaskFactory.tasksForArchiving({ threads: [this.props.thread], source: SOURCE })
     );
     AppEnv.close();
   };
@@ -74,6 +35,18 @@ export class ThreadPopoutActions extends React.Component<{ thread: Thread }> {
       TaskFactory.tasksForMovingToTrash({ threads: [this.props.thread], source: SOURCE })
     );
     AppEnv.close();
+  };
+
+  // Without a list to remove the thread from, "remove from view" goes where the main window
+  // would send it: the account's preferred removal destination.
+  _onRemoveFromView = () => {
+    const destination = this._account().preferredRemovalDestination();
+    if (!destination) return;
+    if (destination.role === 'trash') {
+      this._onTrash();
+    } else {
+      this._onArchive();
+    }
   };
 
   _renderButton(label: string, image: string, onActivate: () => void) {
@@ -97,15 +70,20 @@ export class ThreadPopoutActions extends React.Component<{ thread: Thread }> {
   }
 
   render() {
-    const { thread } = this.props;
-    if (!thread) {
+    const account = this.props.thread && this._account();
+    if (!account) {
       return null;
     }
-    const { canArchive, canTrash } = popoutThreadActions(thread);
+    const canArchive = !!account.canArchiveThreads();
+    const canTrash = !!account.canTrashThreads();
 
     const commands: { [command: string]: () => void } = {};
     if (canArchive) commands['core:archive-item'] = this._onArchive;
     if (canTrash) commands['core:delete-item'] = this._onTrash;
+    if (canArchive || canTrash) {
+      commands['core:remove-from-view'] = this._onRemoveFromView;
+      commands['core:gmail-remove-from-view'] = this._onRemoveFromView;
+    }
 
     return (
       <BindGlobalCommands commands={commands}>
