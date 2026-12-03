@@ -54,8 +54,11 @@ class DraftFactory {
     return transformed;
   }
 
-  async createDraft(fields = {}) {
-    const account = this._accountForNewDraft();
+  async createDraft(fields: { accountId?: string; [key: string]: any } = {}) {
+    // A named account is the sender: its identity and auto-CC/BCC apply, not the default's.
+    // SendDraftTask refuses a draft whose `from` belongs to a different account (#3080).
+    const requested = fields.accountId ? AccountStore.accountForId(fields.accountId) : null;
+    const account = requested || this._accountForNewDraft();
     const rich = this.useHTML();
     const defaults = {
       body: rich ? '<br/>' : '',
