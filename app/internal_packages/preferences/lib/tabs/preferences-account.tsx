@@ -27,6 +27,7 @@ import { accountStatus } from '../account-status';
 import { AccountColorPicker } from './account-color-picker';
 import { confirm } from './confirm';
 import { FolderMappingSection } from './folder-mapping-section';
+import { SignaturesSection } from './signatures-section';
 
 interface PreferencesAccountProps {
   account: Account;
@@ -445,6 +446,7 @@ export class PreferencesAccount extends Component<
             </SettingsRow>
           )}
         </SettingsGroup>
+        <SignaturesSection account={account} />
         <SettingsGroup heading={localized('Automatic CC / BCC')}>
           <SettingsRow label={localized('When composing, automatically')}>
             <TextSelect

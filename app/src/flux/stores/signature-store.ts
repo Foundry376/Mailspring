@@ -72,6 +72,7 @@ class _SignatureStore extends MailspringStore {
         Actions.upsertSignature.listen(this._onUpsertSignature),
         Actions.selectSignature.listen(this._onSelectSignature),
         Actions.toggleAccount.listen(this._onToggleAccount),
+        Actions.setDefaultSignature.listen(this._onSetDefaultSignature),
       ];
 
       AppEnv.config.onDidChange(`signatures`, () => {
@@ -144,6 +145,12 @@ class _SignatureStore extends MailspringStore {
       this.defaultSignatures[email] = this.selectedSignatureId;
     }
 
+    this.trigger();
+    this._saveDefaultSignatures();
+  };
+
+  _onSetDefaultSignature = (email: string, signatureId: string | null) => {
+    this.defaultSignatures = { ...this.defaultSignatures, [email]: signatureId };
     this.trigger();
     this._saveDefaultSignatures();
   };

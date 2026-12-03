@@ -572,6 +572,7 @@ export const upsertSignature = create('upsertSignature', ActionScopeWindow);
 export const removeSignature = create('removeSignature', ActionScopeWindow);
 export const selectSignature = create('selectSignature', ActionScopeWindow);
 export const toggleAccount = create('toggleAccount', ActionScopeWindow);
+export const setDefaultSignature = create('setDefaultSignature', ActionScopeWindow);
 
 export const expandSyncState = create('expandSyncState', ActionScopeWindow);
 

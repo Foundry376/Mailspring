@@ -60,4 +60,16 @@ describe('SignatureStore', function signatureStore() {
       expect(SignatureStore.selectedSignatureId).not.toEqual('1');
     });
   });
+
+  describe('setDefaultSignature', () => {
+    it("saves the address's signature and keeps the others'", () => {
+      spyOn(AppEnv.config, 'set');
+      SignatureStore.defaultSignatures = { 'one@nylas.com': '1' };
+      SignatureStore._onSetDefaultSignature('two@nylas.com', '2');
+      expect(AppEnv.config.set).toHaveBeenCalledWith('defaultSignatures', {
+        'one@nylas.com': '1',
+        'two@nylas.com': '2',
+      });
+    });
+  });
 });
