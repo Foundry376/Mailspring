@@ -30,12 +30,12 @@ function hasAccountRestrictions(enabledAccounts: EnabledAccounts) {
 function accessLevelDescription(accessLevel: string) {
   if (accessLevel === 'read-write') {
     return localized(
-      'Also move, archive, trash, label and flag mail, create and rename folders and labels, and write drafts. AI tools cannot send mail.'
+      'Also move, archive, trash, label and flag mail, create and rename folders and labels, write drafts, and add and edit calendar events. AI tools cannot send mail or delete events.'
     );
   }
   if (accessLevel === 'read-write-send') {
     return localized(
-      'Everything in Organize & Draft, plus sending and scheduling mail on your behalf.'
+      'Everything in Organize & Draft, plus sending and scheduling mail on your behalf and deleting calendar events.'
     );
   }
   return localized('Search and read mail. AI tools cannot change anything.');

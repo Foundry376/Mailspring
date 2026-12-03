@@ -413,6 +413,7 @@ describe('MCP calendar tools', function () {
       waitsForPromise(async () => {
         const result = await call(this.client, 'update_event', {
           id: 'ev-dentist',
+          scope: 'occurrence',
           title: 'Dentist (moved)',
           start: '2026-12-04T11:00:00Z',
           location: '',
@@ -432,10 +433,13 @@ describe('MCP calendar tools', function () {
       });
     });
 
-    it('asks which occurrences when the event repeats', function () {
+    it('requires a scope', function () {
       waitsForPromise(async () => {
-        const result = await call(this.client, 'update_event', { id: swimOn9th, title: 'X' });
-        expect(result.error).toBe('This event repeats: pass scope');
+        const result: any = await this.client.callTool({
+          name: 'update_event',
+          arguments: { id: swimOn9th, title: 'X' },
+        });
+        expect(result.isError).toBe(true);
         expect(this.queued.length).toBe(0);
       });
     });
@@ -459,7 +463,7 @@ describe('MCP calendar tools', function () {
 
     it('moves a whole series by as much as the occurrence moves', function () {
       waitsForPromise(async () => {
-        await call(this.client, 'update_event', {
+        const result = await call(this.client, 'update_event', {
           id: swimOn9th,
           scope: 'series',
           start: '2026-12-09T17:00:00Z',
@@ -468,6 +472,88 @@ describe('MCP calendar tools', function () {
         expect(unfold(event.ics)).not.toContain('RECURRENCE-ID');
         expect(event.recurrenceStart).toBe(Date.UTC(2026, 11, 2, 17) / 1000);
         expect(event.recurrenceEnd).toBe(Date.UTC(2026, 11, 2, 18) / 1000);
+        expect(result.start).toBe(moment('2026-12-09T17:00:00Z').format());
+      });
+    });
+
+    it('measures a series change from where a moved occurrence sits, not from its slot', function () {
+      const movedTo17 = `ev-swim-e${Date.UTC(2026, 11, 9, 17) / 1000}`;
+      waitsForPromise(async () => {
+        await call(this.client, 'update_event', {
+          id: swimOn9th,
+          scope: 'occurrence',
+          start: '2026-12-09T17:00:00Z',
+        });
+        const result = await call(this.client, 'update_event', {
+          id: movedTo17,
+          scope: 'series',
+          end: '2026-12-09T19:00:00Z',
+        });
+        const event = this.queued[1].event;
+        expect(event.recurrenceStart).toBe(Date.UTC(2026, 11, 2, 15) / 1000);
+        expect(event.recurrenceEnd).toBe(Date.UTC(2026, 11, 2, 17) / 1000);
+        expect(result.id).toBe(movedTo17);
+      });
+    });
+
+    it("won't set a series' times from an occurrence moved as a row of its own", function () {
+      const exception = eventRow('ev-swim-moved', 'cal-family', {
+        summary: 'Swimming',
+        start: new Date('2026-12-09T17:00:00Z'),
+        end: new Date('2026-12-09T18:00:00Z'),
+      });
+      exception.icsuid = 'ev-swim@example.com';
+      exception.recurrenceId = String(Date.UTC(2026, 11, 9, 15) / 1000);
+      this.events.push(exception);
+      waitsForPromise(async () => {
+        const times = await call(this.client, 'update_event', {
+          id: 'ev-swim-moved-e0',
+          scope: 'series',
+          end: '2026-12-09T19:00:00Z',
+        });
+        expect(times.error).toContain('moved on its own');
+        expect(this.queued.length).toBe(0);
+
+        const own = await call(this.client, 'update_event', {
+          id: 'ev-swim-moved-e0',
+          scope: 'occurrence',
+          end: '2026-12-09T19:00:00Z',
+        });
+        expect(this.queued[0].event.id).toBe('ev-swim-moved');
+        expect(own.end).toBe(moment('2026-12-09T19:00:00Z').format());
+      });
+    });
+
+    it('refuses a series whose master has guests, from an occurrence that has none', function () {
+      const series = this.events.find((e) => e.id === 'ev-swim');
+      series.ics = ICSEventHelpers.createICSString({
+        uid: series.icsuid,
+        timezone: 'UTC',
+        summary: 'Swimming',
+        start: new Date('2026-12-02T15:00:00Z'),
+        end: new Date('2026-12-02T16:00:00Z'),
+        recurrenceRule: 'FREQ=WEEKLY;COUNT=10',
+        organizer: { email: 'me@example.com' },
+        attendees: [{ email: 'coach@example.com' }],
+      } as any);
+      const exception = eventRow('ev-swim-moved', 'cal-family', {
+        summary: 'Swimming',
+        start: new Date('2026-12-09T17:00:00Z'),
+        end: new Date('2026-12-09T18:00:00Z'),
+      });
+      exception.icsuid = series.icsuid;
+      exception.recurrenceId = String(Date.UTC(2026, 11, 9, 15) / 1000);
+      this.events.push(exception);
+      waitsForPromise(async () => {
+        for (const scope of ['occurrence', 'series']) {
+          const result = await call(this.client, 'update_event', {
+            id: 'ev-swim-moved-e0',
+            scope,
+            title: 'X',
+          });
+          expect(result.error).toContain('has guests');
+        }
+        expect(this.queued.length).toBe(0);
       });
     });
 
@@ -488,13 +574,28 @@ describe('MCP calendar tools', function () {
         eventRow('ev-work', 'cal-work', { ...meeting, summary: 'Standup' })
       );
       waitsForPromise(async () => {
-        const guests = await call(this.client, 'update_event', { id: 'ev-meeting', title: 'X' });
+        const guests = await call(this.client, 'update_event', {
+          id: 'ev-meeting',
+          scope: 'occurrence',
+          title: 'X',
+        });
         expect(guests.error).toContain('has guests');
-        const readOnly = await call(this.client, 'update_event', { id: 'ev-holiday', title: 'X' });
+        const readOnly = await call(this.client, 'update_event', {
+          id: 'ev-holiday',
+          scope: 'occurrence',
+          title: 'X',
+        });
         expect(readOnly.error).toContain('read-only');
-        const hidden = await call(this.client, 'update_event', { id: 'ev-work', title: 'X' });
+        const hidden = await call(this.client, 'update_event', {
+          id: 'ev-work',
+          scope: 'occurrence',
+          title: 'X',
+        });
         expect(hidden.error).toBe("Event 'ev-work' not found");
-        const nothing = await call(this.client, 'update_event', { id: 'ev-dentist' });
+        const nothing = await call(this.client, 'update_event', {
+          id: 'ev-dentist',
+          scope: 'occurrence',
+        });
         expect(nothing.error).toBe('Nothing to change');
         expect(this.queued.length).toBe(0);
       });
@@ -503,6 +604,7 @@ describe('MCP calendar tools', function () {
 
   describe('delete_event', function () {
     beforeEach(function () {
+      AppEnv.config.set('core.mcp.accessLevel', 'read-write-send');
       this.events = [
         eventRow('ev-dentist', 'cal-family', {
           summary: 'Dentist',
@@ -522,7 +624,10 @@ describe('MCP calendar tools', function () {
 
     it('destroys a one-off event', function () {
       waitsForPromise(async () => {
-        const result = await call(this.client, 'delete_event', { id: 'ev-dentist' });
+        const result = await call(this.client, 'delete_event', {
+          id: 'ev-dentist',
+          scope: 'series',
+        });
         expect(this.queued.length).toBe(1);
         expect(this.queued[0] instanceof DestroyEventTask).toBe(true);
         expect(this.queued[0].events.map((e) => e.id)).toEqual(['ev-dentist']);
@@ -544,10 +649,13 @@ describe('MCP calendar tools', function () {
       });
     });
 
-    it('destroys a whole series, and asks which first', function () {
+    it('destroys a whole series, and requires a scope', function () {
       waitsForPromise(async () => {
-        const unscoped = await call(this.client, 'delete_event', { id: swimOn9th });
-        expect(unscoped.error).toBe('This event repeats: pass scope');
+        const unscoped: any = await this.client.callTool({
+          name: 'delete_event',
+          arguments: { id: swimOn9th },
+        });
+        expect(unscoped.isError).toBe(true);
         expect(this.queued.length).toBe(0);
 
         const result = await call(this.client, 'delete_event', { id: swimOn9th, scope: 'series' });
@@ -568,17 +676,23 @@ describe('MCP calendar tools', function () {
         })
       );
       waitsForPromise(async () => {
-        const result = await call(this.client, 'delete_event', { id: 'ev-meeting' });
+        const result = await call(this.client, 'delete_event', {
+          id: 'ev-meeting',
+          scope: 'occurrence',
+        });
         expect(result.error).toContain('has guests');
         expect(this.queued.length).toBe(0);
       });
     });
 
-    it('is a write: refused at Read Only, and recorded in the activity log', function () {
-      AppEnv.config.set('core.mcp.accessLevel', 'read-only');
+    it("needs Full Access, since it can't be undone, and is recorded in the activity log", function () {
+      AppEnv.config.set('core.mcp.accessLevel', 'read-write');
       waitsForPromise(async () => {
-        const result = await call(this.client, 'delete_event', { id: 'ev-dentist' });
-        expect(result.error).toContain("'write' operations require");
+        const result = await call(this.client, 'delete_event', {
+          id: 'ev-dentist',
+          scope: 'occurrence',
+        });
+        expect(result.error).toContain("'send' operations require");
         expect(this.queued.length).toBe(0);
         expect(getAuditLog().map((e) => e.toolName)).toContain('delete_event');
       });

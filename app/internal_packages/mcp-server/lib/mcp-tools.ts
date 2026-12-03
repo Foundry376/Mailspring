@@ -34,6 +34,7 @@ import {
   SanitizeTransformer,
   InlineStyleTransformer,
   imapUtf7,
+  Utils,
 } from 'mailspring-exports';
 import {
   AccessCategory,
@@ -58,17 +59,19 @@ import {
 } from './mcp-serializers';
 import {
   EventOccurrence,
+  occurrenceForId,
   occurrenceForRecurrenceId,
   occurrencesForEvents,
   occurrenceSlot,
   occurrenceStartUnix,
   occurrenceTimes,
 } from '../../main-calendar/lib/core/calendar-data-source';
-import { hasGuests, queueNewCalendarEvent } from '../../main-calendar/lib/core/calendar-helpers';
+import { queueNewCalendarEvent } from '../../main-calendar/lib/core/calendar-helpers';
 import {
   deleteOccurrences,
   EventPropertyEdit,
   modifyEventChange,
+  seriesMaster,
 } from '../../main-calendar/lib/core/recurring-event-actions';
 import {
   type AuditEntry,
@@ -355,70 +358,54 @@ async function findAllowedCalendar(calendarId: string): Promise<Calendar | null>
 
 const notNull = <T>(value: T | null): value is T => value !== null;
 
-/**
- * The occurrence an id from list_events names. One moved from a later slot is reached only from
- * that slot (the expander stops at the first regular occurrence past the range), so its inline
- * VEVENT is looked up by the start the id carries.
- */
-function occurrenceById(row: Event, id: string): EventOccurrence | undefined {
-  const { start } = CalendarUtils.parseOccurrenceId(id);
-  if (start === null) {
-    const all = occurrencesForEvents([row], {
-      startUnix: row.recurrenceStart - 86400,
-      endUnix: row.recurrenceEnd + 86400,
-    });
-    return all.length === 1 ? all[0] : undefined;
-  }
-  const near = occurrencesForEvents([row], { startUnix: start - 86400, endUnix: start + 86400 });
-  const found = near.find((o) => o.id === id);
-  if (found) return found;
-  const unix = (time: any) => time.toJSDate().getTime() / 1000;
-  for (const vevent of CalendarUtils.parseICSString(row.ics).root.getAllSubcomponents('vevent')) {
-    const rid = vevent.getFirstPropertyValue('recurrence-id');
-    if (rid && unix(vevent.getFirstPropertyValue('dtstart')) === start) {
-      return occurrenceForRecurrenceId([row], unix(rid));
-    }
-  }
-  return undefined;
+/** Anyone besides the organizer on any VEVENT of a calendar object, whom a change would email. */
+function icsHasGuests(ics: string): boolean {
+  const { root } = CalendarUtils.parseICSString(ics);
+  const vevents = root.name === 'vevent' ? [root] : root.getAllSubcomponents('vevent');
+  const email = (value: unknown) => CalendarUtils.emailFromParticipantURI(String(value || ''));
+  return vevents.some((vevent) => {
+    const organizer = email(vevent.getFirstPropertyValue('organizer'));
+    return vevent
+      .getAllProperties('attendee')
+      .some((a) => !organizer || !Utils.emailIsEquivalent(email(a.getFirstValue()), organizer));
+  });
 }
 
 interface WritableOccurrence {
   /** The stored event the id names: a one-off, a series' master, or an exception row. */
   row: Event;
   /** The series' master, which holds every occurrence; the row itself for a one-off. */
-  master: Event | null;
+  master: Event;
   occurrence: EventOccurrence;
   isSeries: boolean;
 }
 
 /**
  * The event behind an occurrence id, if MCP may change it: on a visible, writable calendar, and
- * with nobody else on it. A change to an event with guests emails them (an update, a
- * cancellation or, on a guest's copy, a reply), and these tools never send mail.
+ * with nobody else on any of its occurrences. A change to an event with guests emails them (an
+ * update, a cancellation or, on a guest's copy, a reply), and these tools never send mail. Every
+ * occurrence counts, whatever the scope: even cancelling one rewrites the master.
  */
 async function findWritableOccurrence(id: string): Promise<WritableOccurrence | string> {
   const row = await DatabaseStore.find<Event>(Event, CalendarUtils.parseOccurrenceId(id).eventId);
   const calendar = row && (await findAllowedCalendar(row.calendarId));
-  const occurrence = calendar && occurrenceById(row, id);
+  const occurrence = calendar && occurrenceForId(row, id);
   if (!calendar || !occurrence) return `Event '${id}' not found`;
   if (calendar.readOnly) return `Calendar '${calendar.name}' is read-only`;
-  if (hasGuests(occurrence)) {
+  const master = await seriesMaster(row);
+  if (!master) return `The series of event '${id}' was not found`;
+  if (icsHasGuests(master.ics) || icsHasGuests(row.ics)) {
     return 'This event has guests, and changing it would email them. Change it in Mailspring instead.';
   }
-  const master = row.isRecurrenceException()
-    ? await DatabaseStore.findBy<Event>(Event, {
-        accountId: row.accountId,
-        calendarId: row.calendarId,
-        icsuid: row.icsuid,
-        recurrenceId: '',
-      })
-    : row;
   const isSeries = row.isRecurrenceException() || ICSEventHelpers.isRecurringEvent(row.ics);
   return { row, master, occurrence, isSeries };
 }
 
 const SCOPE_DESCRIPTION =
-  "Required for a recurring event: 'occurrence' for only the one `id` names, 'series' for every occurrence";
+  "'occurrence' for only the one `id` names, 'series' for every occurrence of a recurring event. A one-off event has one occurrence, so either names it.";
+
+/** Midnight of the day an instant falls on, where an all-day occurrence starts. */
+const dayStart = (unix: number) => new Date(unix * 1000).setHours(0, 0, 0, 0) / 1000;
 
 export type { AuditEntry };
 export { getAuditLog, clearAuditLog, onAuditLogChanged };
@@ -1638,7 +1625,7 @@ export function registerTools(server: McpServer) {
   );
   // ── Calendar Tools ──
   // The calendar writes take no guests and refuse events that have them, so they never email
-  // anyone and count as writes, not sends.
+  // anyone. They count as writes, except delete_event: destroying an event can't be undone.
 
   defineTool(
     server,
@@ -1706,13 +1693,13 @@ export function registerTools(server: McpServer) {
       end: z.string().describe('End: an ISO 8601 date-time, or a date for an all-day event'),
       description: z.string().optional().describe('Event notes'),
       location: z.string().optional().describe('Event location'),
-      allDay: z
+      isAllDay: z
         .boolean()
         .optional()
         .describe('Whether the event is all-day (default: true when start and end are dates)'),
     },
     'write',
-    async ({ calendarId, title, start, end, description, location, allDay }) => {
+    async ({ calendarId, title, start, end, description, location, isAllDay: allDay }) => {
       const calendar = await findAllowedCalendar(calendarId);
       if (!calendar) return errorResult(`Calendar '${calendarId}' not found`);
       if (calendar.readOnly) {
@@ -1758,26 +1745,26 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'update_event',
-    "Change an event's title, times, notes or location, as editing it in the calendar does. `id` is an occurrence `id` from list_events. Give only what changes; new times take the same forms as create_event, and a new `start` alone keeps the duration. For a recurring event, `scope` picks one occurrence or the whole series; new times for the series move every occurrence by as much as this one moves. Events with guests are refused, since changing them would email the guests.",
+    "Change an event's title, times, notes or location, as editing it in the calendar does, and return the changed occurrence. `id` is an occurrence `id` from list_events. Give only what changes; new times take the same forms as create_event, and a new `start` alone keeps the duration. For a recurring event, `scope` picks one occurrence or the whole series; new times for the series move every occurrence by as much as this one moves. Events with guests are refused, since changing them would email the guests.",
     {
       id: z.string().describe('Occurrence ID from list_events'),
-      scope: z.enum(['occurrence', 'series']).optional().describe(SCOPE_DESCRIPTION),
+      scope: z.enum(['occurrence', 'series']).describe(SCOPE_DESCRIPTION),
       title: z.string().min(1).optional().describe('New title'),
       start: z.string().optional().describe('New start: an ISO 8601 date-time, or a date'),
       end: z.string().optional().describe('New end: an ISO 8601 date-time, or a date (exclusive)'),
       description: z.string().optional().describe('New notes ("" clears them)'),
       location: z.string().optional().describe('New location ("" clears it)'),
-      allDay: z
+      isAllDay: z
         .boolean()
         .optional()
         .describe('Whether the event is all-day (default: true when the new times are dates)'),
     },
     'write',
-    async ({ id, scope, title, start, end, description, location, allDay }) => {
+    async ({ id, scope, title, start, end, description, location, isAllDay: allDay }) => {
       const found = await findWritableOccurrence(id);
       if (typeof found === 'string') return errorResult(found);
       const { row, master, occurrence, isSeries } = found;
-      if (isSeries && !scope) return errorResult('This event repeats: pass scope');
+      const toSeries = isSeries && scope === 'series';
 
       const edits: EventPropertyEdit[] = [];
       if (title !== undefined) edits.push({ property: 'summary', value: title });
@@ -1786,6 +1773,13 @@ export function registerTools(server: McpServer) {
 
       let times: ReturnType<typeof occurrenceTimes> | undefined;
       if (start !== undefined || end !== undefined || allDay !== undefined) {
+        // The series' times are written from its master, which places this occurrence at its
+        // slot when the occurrence was moved as a row of its own.
+        if (toSeries && row !== master) {
+          return errorResult(
+            "This occurrence was moved on its own, so the series' times can't be set from it. Use the id of an occurrence that wasn't moved."
+          );
+        }
         const current = occurrenceTimes(occurrence);
         const startDate =
           start === undefined ? new Date(current.start * 1000) : parseDateInput(start);
@@ -1808,45 +1802,51 @@ export function registerTools(server: McpServer) {
       }
       if (!edits.length && !times) return errorResult('Nothing to change');
 
-      const target = scope === 'series' ? master : row;
-      if (!target) return errorResult(`The series of event '${id}' was not found`);
+      const target = toSeries ? master : row;
       const slot = isSeries ? occurrenceSlot(occurrence) : undefined;
+      const unmoved = toSeries ? occurrenceForRecurrenceId([master], slot) : occurrence;
       const task = modifyEventChange(
         target,
         { times, edits, slot },
-        scope === 'series' ? 'all-occurrences' : 'this-occurrence'
+        toSeries ? 'all-occurrences' : 'this-occurrence'
       );
       const performed = await TaskQueue.waitForPerformLocal(task);
       if (performed.error) {
         return errorResult(`The event could not be changed: ${JSON.stringify(performed.error)}`);
       }
 
-      const landed = times ? times.start : occurrenceStartUnix(occurrence);
-      const updated = occurrencesForEvents([target], {
-        startUnix: landed - 86400,
-        endUnix: landed + 86400,
-      }).find((o) => occurrenceStartUnix(o) === landed);
-      return textResult(
-        updated ? serializeEventOccurrence(updated) : { eventId: target.id, updated: true }
-      );
+      let updated: EventOccurrence | undefined;
+      if (target.isRecurrenceException() || !isSeries) {
+        updated = occurrenceForId(target, target.id);
+      } else {
+        // A moved occurrence keeps its own times when its series moves, and only its slot goes
+        // along, so it is looked up by slot when nothing starts where the new times put it.
+        const from = occurrenceStartUnix(unmoved ?? occurrence);
+        const landed = !times ? from : times.isAllDay ? dayStart(times.start) : times.start;
+        updated =
+          occurrenceForId(target, CalendarUtils.occurrenceId(target.id, landed)) ??
+          occurrenceForRecurrenceId([target], toSeries ? slot + landed - from : slot);
+      }
+      if (!updated) {
+        return errorResult(`Event '${id}' was changed, but list_events must be used to read it`);
+      }
+      return textResult(serializeEventOccurrence(updated));
     }
   );
 
   defineTool(
     server,
     'delete_event',
-    "Delete an event, as the calendar's Delete does. `id` is an occurrence `id` from list_events. For a recurring event, `scope` picks one occurrence (which can be undone in Mailspring) or the whole series (which can't). Events with guests are refused, since deleting them would email the guests.",
+    "Delete an event, as the calendar's Delete does. `id` is an occurrence `id` from list_events. For a recurring event, `scope` picks one occurrence (which can be undone in Mailspring) or the whole series. Deleting a one-off event or a series can't be undone, so this tool needs Full Access. Events with guests are refused, since deleting them would email the guests.",
     {
       id: z.string().describe('Occurrence ID from list_events'),
-      scope: z.enum(['occurrence', 'series']).optional().describe(SCOPE_DESCRIPTION),
+      scope: z.enum(['occurrence', 'series']).describe(SCOPE_DESCRIPTION),
     },
-    'write',
+    'send',
     async ({ id, scope }) => {
       const found = await findWritableOccurrence(id);
       if (typeof found === 'string') return errorResult(found);
       const { row, master, occurrence, isSeries } = found;
-      if (isSeries && !scope) return errorResult('This event repeats: pass scope');
-      if (!master) return errorResult(`The series of event '${id}' was not found`);
 
       // One occurrence is cancelled on its master, a moved one too: its row and the master
       // share one resource on the server, so destroying the row would take the series.

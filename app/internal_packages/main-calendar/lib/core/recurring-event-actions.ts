@@ -295,7 +295,11 @@ export function modifySeriesChange(
 
   if (change.times) {
     const { start, end, isAllDay, timezone } = change.times;
-    ics = ICSEventHelpers.updateRecurringEventTimes(ics, slot, start, end, isAllDay, timezone);
+    // New times are read where the occurrence sits now: measured from its slot, a moved
+    // occurrence would carry the whole series along by its own move as well.
+    const current = occurrenceForRecurrenceId([master], slot);
+    const from = current ? occurrenceStartUnix(current) : slot;
+    ics = ICSEventHelpers.updateRecurringEventTimes(ics, from, start, end, isAllDay, timezone);
   }
   master.ics = ICSEventHelpers.bumpEventSequence(ics);
 
@@ -474,6 +478,17 @@ interface DeleteTarget {
   master: Event;
 }
 
+/** The series `row` belongs to: the row itself unless it's an exception stored as its own row. */
+export async function seriesMaster(row: Event): Promise<Event | null> {
+  if (!row.isRecurrenceException()) return row;
+  return DatabaseStore.findBy<Event>(Event, {
+    accountId: row.accountId,
+    calendarId: row.calendarId,
+    icsuid: row.icsuid,
+    recurrenceId: '',
+  });
+}
+
 async function deleteTarget(occurrence: EventOccurrence): Promise<DeleteTarget | null> {
   const eventId = CalendarUtils.parseOccurrenceId(occurrence.id).eventId;
   const event = await DatabaseStore.find<Event>(Event, eventId);
@@ -483,14 +498,7 @@ async function deleteTarget(occurrence: EventOccurrence): Promise<DeleteTarget |
   }
   // A moved occurrence is cancelled on its master; see removeInlineException for why its row
   // must never be destroyed on its own.
-  const master = event.isRecurrenceException()
-    ? await DatabaseStore.findBy<Event>(Event, {
-        accountId: event.accountId,
-        calendarId: event.calendarId,
-        icsuid: event.icsuid,
-        recurrenceId: '',
-      })
-    : event;
+  const master = await seriesMaster(event);
   if (!master) {
     showOccurrenceNotFoundError();
     return null;

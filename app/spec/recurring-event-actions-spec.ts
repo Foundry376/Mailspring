@@ -1007,6 +1007,25 @@ describe('changes to a series', function () {
     expect(startOf(moved)).toBe(unix('2026-03-09T17:00:00Z'));
     expect(moved.getFirstPropertyValue('sequence')).toBe(5);
   });
+
+  it('measures new times from where a moved occurrence sits, not from its slot', function () {
+    const event = makeEvent(SERIES_ICS);
+
+    // The occurrence moved to 17:00 is lengthened to two hours and the series with it.
+    modifySeriesChange(event, MOVED_SLOT, {
+      times: {
+        start: unix('2026-03-09T17:00:00Z'),
+        end: unix('2026-03-09T19:00:00Z'),
+        isAllDay: false,
+      },
+      edits: [],
+    });
+
+    const series = master(event.ics);
+    expect(startOf(series)).toBe(unix('2026-03-02T15:00:00Z'));
+    expect(event.recurrenceEnd).toBe(unix('2026-03-02T17:00:00Z'));
+    expect(startOf(at(event.ics, MOVED_SLOT))).toBe(unix('2026-03-09T17:00:00Z'));
+  });
 });
 
 // ---------------------------------------------------------------------------
