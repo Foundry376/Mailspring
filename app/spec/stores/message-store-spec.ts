@@ -328,6 +328,29 @@ describe('MessageStore', function () {
           expect(Actions.queueTask).not.toHaveBeenCalled();
         });
 
+        it('should mark it as read if the app marked it unread, as when unsnoozing', function () {
+          MessageStore._onQueueTasks(
+            new ChangeUnreadTask({ threads: [testThread], unread: true, canBeUndone: false })
+          );
+          this.focus = testThread;
+          MessageStore._onApplyFocusChange();
+          advanceClock(1000);
+          expect(Actions.queueTask).toHaveBeenCalled();
+        });
+
+        it('should mark it as read when the user then clicks it', function () {
+          MessageStore._onQueueTasks(new ChangeUnreadTask({ threads: [testThread], unread: true }));
+          this.focus = testThread;
+          MessageStore._onApplyFocusChange();
+          advanceClock(1000);
+          expect(Actions.queueTask).not.toHaveBeenCalled();
+
+          (FocusedContentStore.didFocusAutomatically as jasmine.Spy).andReturn(false);
+          MessageStore._onApplyFocusChange();
+          advanceClock(1000);
+          expect(Actions.queueTask).toHaveBeenCalled();
+        });
+
         it('should mark it as read if it has been marked read since', function () {
           MessageStore._onQueueTasks([
             new ChangeUnreadTask({ threads: [testThread], unread: true }),

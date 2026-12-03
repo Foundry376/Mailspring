@@ -159,6 +159,11 @@ class FocusedContentStore extends MailspringStore {
 
     // same item
     if (item && this._focused[collection] && this._focused[collection].id === item.id) {
+      // Choosing the item the app focused for you makes it your choice.
+      if (!automatic && this._focusedAutomatically[collection]) {
+        this._focusedAutomatically[collection] = false;
+        this.triggerAfterAnimationFrame({ impactsCollection: (c) => c === collection });
+      }
       return;
     }
 

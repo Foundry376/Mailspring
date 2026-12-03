@@ -40,6 +40,15 @@ describe('FocusedContentStore', function () {
       FocusedContentStore._onFocus({ collection: 'thread', item: otherThread });
       expect(FocusedContentStore.didFocusAutomatically('thread')).toBe(false);
     });
+
+    it('should treat an item the app focused as chosen when it is focused again', function () {
+      FocusedContentStore._onFocus({ collection: 'thread', item: null });
+      FocusedContentStore._onFocus({ collection: 'thread', item: testThread, automatic: true });
+      spyOn(FocusedContentStore, 'triggerAfterAnimationFrame');
+      FocusedContentStore._onFocus({ collection: 'thread', item: testThread });
+      expect(FocusedContentStore.didFocusAutomatically('thread')).toBe(false);
+      expect(FocusedContentStore.triggerAfterAnimationFrame).toHaveBeenCalled();
+    });
   });
 
   describe('threadId', () =>

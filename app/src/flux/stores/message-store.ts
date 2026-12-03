@@ -204,7 +204,17 @@ class _MessageStore extends MailspringStore {
     }
 
     // if we already match the desired state, no need to trigger
-    if (this.threadId() === (focused || {}).id) return;
+    if (this.threadId() === (focused || {}).id) {
+      // The user chose the thread auto-advance opened, so treat it as opened by them.
+      if (
+        this._threadFocusedAutomatically &&
+        !FocusedContentStore.didFocusAutomatically('thread')
+      ) {
+        this._threadFocusedAutomatically = false;
+        this._markAsRead();
+      }
+      return;
+    }
 
     this._thread = focused;
     this._threadFocusedAutomatically = FocusedContentStore.didFocusAutomatically('thread');
@@ -228,6 +238,9 @@ class _MessageStore extends MailspringStore {
     const tasks = taskOrTasks instanceof Array ? taskOrTasks : [taskOrTasks];
     for (const task of tasks) {
       if (!(task instanceof ChangeUnreadTask)) continue;
+      // Changes the app makes by itself, like unsnoozing, can't be undone. Only keep what the
+      // user marked unread.
+      if (!task.canBeUndone) continue;
       for (const threadId of task.threadIds || []) {
         if (task.unread) {
           this._keptUnreadThreadIds.set(threadId, false);
@@ -264,12 +277,16 @@ class _MessageStore extends MailspringStore {
     // action.)
     if (!this._thread) return;
     if (this._lastMarkedAsReadThreadId === this._thread.id) return;
+    if (
+      this._thread.unread &&
+      this._threadFocusedAutomatically &&
+      this._keptUnreadThreadIds.has(this._thread.id)
+    ) {
+      return;
+    }
     this._lastMarkedAsReadThreadId = this._thread.id;
 
     if (this._thread.unread) {
-      if (this._threadFocusedAutomatically && this._keptUnreadThreadIds.has(this._thread.id)) {
-        return;
-      }
       const markAsReadDelay = AppEnv.config.get('core.reading.markAsReadDelay');
       const markAsReadId = this._thread.id;
       if (markAsReadDelay < 0) return;
