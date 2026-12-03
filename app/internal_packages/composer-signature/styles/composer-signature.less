@@ -60,6 +60,29 @@
   color: darken(#d29922, 10%);
 }
 
+.signature-picture {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.signature-picture-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 3px;
+  object-fit: contain;
+}
+
+// "Choose Picture" reads as a placeholder. Outranks the select's own `color: inherit`.
+.signature-picture select.signature-picture-none {
+  color: @text-color-very-subtle;
+}
+
 .signature-raw-html {
   display: block;
   width: 100%;

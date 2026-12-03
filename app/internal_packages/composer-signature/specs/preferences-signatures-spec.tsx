@@ -58,6 +58,8 @@ describe('PreferencesSignatures', function () {
       SignatureStore.trigger();
     });
     spyOn(Actions, 'removeSignature');
+    // The Picture row looks up Gravatar and the company logo; never let it reach them.
+    spyOn(window, 'Image').andReturn({});
     asked = false;
     spyOn(require('@electron/remote').dialog, 'showMessageBoxSync').andCallFake((...args) => {
       asked = true;
