@@ -1,4 +1,5 @@
 import React from 'react';
+import * as Actions from '../flux/actions';
 import * as SVGIcons from './svg-icons';
 
 interface SettingsGroupProps {
@@ -82,3 +83,69 @@ export const SettingsBackLink = ({ label, onClick }: SettingsButtonProps) => (
     {label}
   </button>
 );
+
+interface SettingsListPageProps {
+  /** The Preferences tab that goes back to the list when it's chosen again in the sidebar. */
+  tabId: string;
+  className?: string;
+  /** Shows `page` in place of the list. */
+  open: boolean;
+  /** Opens the page on its first field rather than the back link. */
+  isNew?: boolean;
+  page: React.ReactNode;
+  backLabel: string;
+  onBack: () => void;
+  deleteLabel: string;
+  /** Leave out while the item isn't saved yet. */
+  onDelete?: () => void;
+  /** The list. */
+  children: React.ReactNode;
+}
+
+/** A list whose items each open a page of their own in its place, such as Templates. */
+export class SettingsListPage extends React.Component<SettingsListPageProps> {
+  static displayName = 'SettingsListPage';
+
+  _root = React.createRef<HTMLDivElement>();
+  _unlisten: () => void;
+
+  componentDidMount() {
+    this._unlisten = Actions.switchPreferencesTab.listen((tabId: string) => {
+      if (tabId === this.props.tabId) this.props.onBack();
+    });
+  }
+
+  componentDidUpdate(prevProps: SettingsListPageProps) {
+    if (prevProps.open !== this.props.open) {
+      const root = this._root.current;
+      root.closest('.scroll-region-content').scrollTop = 0;
+      root.querySelector<HTMLElement>(this.props.isNew ? 'input' : 'button')?.focus();
+    }
+  }
+
+  componentWillUnmount() {
+    this._unlisten();
+  }
+
+  render() {
+    const { className, open, page, backLabel, onBack, deleteLabel, onDelete, children } =
+      this.props;
+    return (
+      <div ref={this._root} className={className}>
+        {open ? (
+          <>
+            <SettingsBackLink label={backLabel} onClick={onBack} />
+            {page}
+            {onDelete && (
+              <button className="btn settings-page-button" onClick={onDelete}>
+                {deleteLabel}
+              </button>
+            )}
+          </>
+        ) : (
+          children
+        )}
+      </div>
+    );
+  }
+}
