@@ -98,6 +98,10 @@ module.exports = {
         { label: localized('Go to %@', localized('Drafts')), command: 'navigation:go-to-drafts' },
         { label: localized('Go to %@', localized('All Mail')), command: 'navigation:go-to-all' },
         { type: 'separator' },
+        { label: localized('Actual Size'), command: 'window:zoom-reset' },
+        { label: localized('Zoom In'), command: 'window:zoom-in' },
+        { label: localized('Zoom Out'), command: 'window:zoom-out' },
+        { type: 'separator' },
         { label: localized('Enter Full Screen'), command: 'window:toggle-full-screen' },
         {
           label: localized('Exit Full Screen'),
