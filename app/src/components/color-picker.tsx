@@ -92,7 +92,7 @@ export class ColorPicker extends React.Component<ColorPickerProps, ColorPickerSt
     const isCustom = !!color && !(presets && PRESETS.some((preset) => preset.color === color));
 
     return (
-      <div className="color-picker" role="radiogroup" aria-label={this.props.label}>
+      <div className="settings-color-picker" role="radiogroup" aria-label={this.props.label}>
         {this._renderOption('', localized('None'))}
         {presets && PRESETS.map((preset) => this._renderOption(preset.color, preset.name))}
         <input

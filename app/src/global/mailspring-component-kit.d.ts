@@ -63,6 +63,7 @@ export const SettingsRow: typeof import('../components/settings-group').Settings
 export const SettingsLinkRow: typeof import('../components/settings-group').SettingsLinkRow;
 export const SettingsAddRow: typeof import('../components/settings-group').SettingsAddRow;
 export const SettingsBackLink: typeof import('../components/settings-group').SettingsBackLink;
+export const SettingsRemoveButton: typeof import('../components/settings-group').SettingsRemoveButton;
 export const Table: typeof import('../components/table/table').default;
 export const TableRow: typeof import('../components/table/table').TableRow;
 export const TableCell: typeof import('../components/table/table').TableCell;

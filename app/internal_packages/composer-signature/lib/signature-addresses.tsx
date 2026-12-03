@@ -1,6 +1,11 @@
 import React from 'react';
 import { Actions, ISignature, localized, localizedReactFragment } from 'mailspring-exports';
-import { SettingsAddRow, SettingsGroup, SettingsRow, SVGIcons } from 'mailspring-component-kit';
+import {
+  SettingsAddRow,
+  SettingsGroup,
+  SettingsRemoveButton,
+  SettingsRow,
+} from 'mailspring-component-kit';
 
 export interface AvailableAddress {
   email: string;
@@ -19,17 +24,6 @@ interface SignatureAddressesState {
   /** An address another signature uses, waiting to be moved to this one. */
   asking: AvailableAddress | null;
 }
-
-const RemoveButton = ({ email, onClick }: { email: string; onClick: () => void }) => (
-  <button
-    className="btn-ghost settings-row-remove"
-    title={localized('Remove %@', email)}
-    aria-label={localized('Remove %@', email)}
-    onClick={onClick}
-  >
-    <SVGIcons.Remove />
-  </button>
-);
 
 /** The addresses that use a signature, chosen here or on their account pages. */
 export class SignatureAddresses extends React.Component<
@@ -113,7 +107,7 @@ export class SignatureAddresses extends React.Component<
           </span>
         }
       >
-        <RemoveButton email={email} onClick={this._onCancel} />
+        <SettingsRemoveButton label={localized('Remove %@', email)} onClick={this._onCancel} />
       </SettingsRow>
     );
   }
@@ -130,7 +124,10 @@ export class SignatureAddresses extends React.Component<
       >
         {addresses.map((email) => (
           <SettingsRow key={email} label={email}>
-            <RemoveButton email={email} onClick={() => Actions.setDefaultSignature(email, null)} />
+            <SettingsRemoveButton
+              label={localized('Remove %@', email)}
+              onClick={() => Actions.setDefaultSignature(email, null)}
+            />
           </SettingsRow>
         ))}
         {asking && this._renderAsking(asking)}

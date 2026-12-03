@@ -7,8 +7,8 @@ import {
   ColorPicker,
   ListensToFluxStore,
   SettingsGroup,
+  SettingsRemoveButton,
   SettingsRow,
-  SVGIcons,
   TextField,
   TextSelect,
 } from 'mailspring-component-kit';
@@ -358,14 +358,10 @@ export class PreferencesAccount extends Component<
         onSave={(newAlias) => this._onAccountAliasUpdated(newAlias, alias, idx)}
         saveOnUnmount
       />
-      <button
-        className="btn-ghost settings-row-remove"
-        title={localized('Remove %@', alias)}
-        aria-label={localized('Remove %@', alias)}
+      <SettingsRemoveButton
+        label={localized('Remove %@', alias)}
         onClick={() => this._onAccountAliasRemoved(alias, idx)}
-      >
-        <SVGIcons.Remove />
-      </button>
+      />
     </SettingsRow>
   );
 

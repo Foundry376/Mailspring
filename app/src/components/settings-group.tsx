@@ -57,6 +57,24 @@ export const SettingsAddRow = ({ label, onClick }: SettingsButtonProps) => (
   </button>
 );
 
+/** Removes a row's item. Shows while the row is hovered or focused. */
+export const SettingsRemoveButton = ({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) => (
+  <button
+    className="btn-ghost settings-row-remove"
+    title={label}
+    aria-label={label}
+    onClick={onClick}
+  >
+    <SVGIcons.Remove />
+  </button>
+);
+
 /** Returns from an item's page to its list, above the page's first box. */
 export const SettingsBackLink = ({ label, onClick }: SettingsButtonProps) => (
   <button className="settings-back-link" onClick={onClick}>
