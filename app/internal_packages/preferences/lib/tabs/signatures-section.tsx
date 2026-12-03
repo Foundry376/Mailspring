@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Account,
+  AccountStore,
   Actions,
   IDefaultSignatures,
   ISignatureSet,
@@ -21,14 +22,9 @@ interface SignaturesSectionProps {
 }
 
 /** The signature each of the account's addresses starts new messages with. */
-const SignaturesSectionWithStores = ({ account, signatures, defaults }: SignaturesSectionProps) => {
+const SignaturesSectionWithData = ({ account, signatures, defaults }: SignaturesSectionProps) => {
   // Signatures go by address, and an alias can be another name for the account's own address.
-  const emails = [
-    ...new Set([
-      account.emailAddress,
-      ...account.aliases.map((a) => account.meUsingAlias(a).email),
-    ]),
-  ];
+  const emails = [...new Set(AccountStore.aliasesFor([account]).map((contact) => contact.email))];
 
   return (
     <SettingsGroup heading={localized('Signatures')}>
@@ -51,9 +47,9 @@ const SignaturesSectionWithStores = ({ account, signatures, defaults }: Signatur
     </SettingsGroup>
   );
 };
-SignaturesSectionWithStores.displayName = 'SignaturesSection';
+SignaturesSectionWithData.displayName = 'SignaturesSection';
 
-export const SignaturesSection = ListensToFluxStore(SignaturesSectionWithStores, {
+export const SignaturesSection = ListensToFluxStore(SignaturesSectionWithData, {
   stores: [SignatureStore],
   getStateFromStores: () => ({
     signatures: SignatureStore.getSignatures(),

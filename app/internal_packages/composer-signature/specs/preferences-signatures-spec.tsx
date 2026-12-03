@@ -170,6 +170,13 @@ describe('PreferencesSignatures', function () {
     expect(saved()[1].body).toBe(saved()[0].body);
   });
 
+  it('keeps a Theme Color already set when the custom color is opened', function () {
+    signatures.home.data = { ...signatures.home.data, tintColor: '#7f4fd4' } as any;
+    open('Home');
+    Simulate.click(input('Custom'));
+    expect(Actions.upsertSignature).not.toHaveBeenCalled();
+  });
+
   describe('choosing its addresses', function () {
     it('takes an address off the signature, leaving it with none', function () {
       open('Work');

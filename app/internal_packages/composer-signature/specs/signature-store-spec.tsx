@@ -1,5 +1,5 @@
 /* eslint quote-props: 0 */
-import { SignatureStore } from 'mailspring-exports';
+import { Actions, SignatureStore } from 'mailspring-exports';
 
 let SIGNATURES = {
   '1': {
@@ -60,7 +60,7 @@ describe('SignatureStore', function signatureStore() {
     it("saves the address's signature and keeps the others'", () => {
       spyOn(AppEnv.config, 'set');
       SignatureStore.defaultSignatures = { 'one@nylas.com': '1' };
-      SignatureStore._onSetDefaultSignature('two@nylas.com', '2');
+      Actions.setDefaultSignature('two@nylas.com', '2');
       expect(AppEnv.config.set).toHaveBeenCalledWith('defaultSignatures', {
         'one@nylas.com': '1',
         'two@nylas.com': '2',

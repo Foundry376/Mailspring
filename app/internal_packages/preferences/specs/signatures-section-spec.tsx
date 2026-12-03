@@ -1,6 +1,6 @@
 import React from 'react';
 import { cleanup, fireEvent, render, RenderResult } from '@testing-library/react';
-import { Account, Actions, SignatureStore } from 'mailspring-exports';
+import { Account, AccountStore, Actions, SignatureStore } from 'mailspring-exports';
 
 import { SignaturesSection } from '../lib/tabs/signatures-section';
 
@@ -14,6 +14,10 @@ describe('SignaturesSection', function signaturesSection() {
     });
     spyOn(SignatureStore, 'getDefaults').andReturn({ 'ada@example.com': 'work' });
     spyOn(Actions, 'setDefaultSignature');
+    spyOn(AccountStore, 'aliasesFor').andReturn([
+      { email: 'ada@example.com' },
+      { email: 'hello@example.com' },
+    ]);
 
     const account = new Account({
       id: 'a',

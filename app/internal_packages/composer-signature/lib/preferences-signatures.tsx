@@ -239,7 +239,7 @@ interface PreferencesSignaturesState {
 }
 
 const openSignature = ({ signatures, openId, newSignature }: PreferencesSignaturesState) =>
-  signatures[openId] || (newSignature?.id === openId ? newSignature : null);
+  signatures[openId] || newSignature;
 
 export default class PreferencesSignatures extends React.Component<
   Record<string, unknown>,
@@ -276,7 +276,7 @@ export default class PreferencesSignatures extends React.Component<
     if (!openSignature(prevState) !== !openSignature(this.state)) {
       const page = ReactDOM.findDOMNode(this) as HTMLElement;
       page.closest('.scroll-region-content').scrollTop = 0;
-      if (this._isNew()) this._editor.current.focusName();
+      if (this.state.newSignature) this._editor.current.focusName();
       else page.querySelector('button')?.focus();
     }
   }
@@ -285,9 +285,8 @@ export default class PreferencesSignatures extends React.Component<
     this.unsubscribers.forEach((unsubscribe) => unsubscribe());
   }
 
-  _isNew() {
-    const { newSignature, signatures } = this.state;
-    return !!newSignature && !signatures[newSignature.id];
+  _isUnsaved() {
+    return !this.state.signatures[this.state.openId];
   }
 
   _onBack = () => {
@@ -317,10 +316,9 @@ export default class PreferencesSignatures extends React.Component<
     });
   };
 
-  // An address picked for a new signature saves it first.
   _onAddAddress = (email: string) => {
     const signature = openSignature(this.state);
-    if (!this.state.signatures[signature.id]) this._onChange(signature);
+    if (this._isUnsaved()) this._onChange(signature);
     Actions.setDefaultSignature(email, signature.id);
   };
 
@@ -361,7 +359,7 @@ export default class PreferencesSignatures extends React.Component<
               onAddAddress={this._onAddAddress}
               onChange={this._onChange}
             />
-            {signatures[signature.id] && (
+            {!this._isUnsaved() && (
               <button className="btn signature-delete" onClick={this._onDelete}>
                 {localized('Delete Signature')}
               </button>
