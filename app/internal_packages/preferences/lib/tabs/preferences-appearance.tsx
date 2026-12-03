@@ -316,6 +316,9 @@ class PreferencesAppearance extends React.Component<{ config: ConfigLike; config
             <AppearanceModeSwitch config={this.props.config} />
           </SettingsRow>
           <SettingsRow label={localized('Theme')}>
+            <span className="settings-row-value">
+              {AppEnv.themes.getActiveThemeSetting().displayName}
+            </span>
             <button
               className="btn"
               aria-label={localized('Change Theme...')}
