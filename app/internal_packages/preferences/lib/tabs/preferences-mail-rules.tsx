@@ -18,6 +18,7 @@ import {
   SettingsGroup,
   SettingsLinkRow,
   SettingsListPage,
+  SettingsNotice,
   SettingsRow,
   Switch,
   TextField,
@@ -296,6 +297,12 @@ class PreferencesMailRules extends React.Component<
         deleteLabel={localized('Delete Rule...')}
         onDelete={this._isUnsaved() ? undefined : this._onDelete}
       >
+        <SettingsNotice type="warning">
+          {localizedReactFragment(
+            'Rules run on new mail as it arrives. %@ applies them to existing mail, which can take a long time and slow Mailspring down while it runs.',
+            <strong>{localized('Process Entire Inbox')}</strong>
+          )}
+        </SettingsNotice>
         {accounts.map((a) => (
           <SettingsGroup
             key={a.id}
