@@ -41,7 +41,6 @@ export * from '../components/injected-component-set';
 export const MetadataComposerToggleButton: typeof import('../components/metadata-composer-toggle-button').default;
 export * from '../components/config-prop-container';
 export * from '../components/disclosure-triangle';
-export const EditableList: typeof import('../components/editable-list').default;
 export const DropdownMenu: typeof import('../components/dropdown-menu').default;
 export const OutlineViewItem: typeof import('../components/outline-view-item').default;
 export * from '../components/outline-view';
