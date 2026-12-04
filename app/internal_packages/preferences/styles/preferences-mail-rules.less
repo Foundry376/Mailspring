@@ -18,55 +18,8 @@
     color: fadeout(@text-color, 35%);
   }
 
-  .mail-rule-scenarios {
-    margin-top: 20px;
-  }
-
-  .well {
-    background-color: @background-primary;
-    border: 1px solid @border-color-divider;
-    margin: @padding-base-vertical 0;
-    font-size: 0.9em;
-
-    .well-row {
-      padding: @padding-base-vertical @padding-base-horizontal;
-      border-bottom: 1px solid @border-color-divider;
-      select,
-      input {
-        margin: @padding-base-vertical / 4 @padding-base-horizontal / 2;
-        &:first-child {
-          margin-left: 0;
-        }
-        &:last-child {
-          margin-right: 0;
-        }
-      }
-      select {
-        max-width: 170px;
-      }
-      input {
-        flex: 1;
-        max-width: 200px;
-        min-width: 100px;
-      }
-      .actions {
-        white-space: nowrap;
-        vertical-align: middle;
-        .btn {
-          padding: 0;
-          border-radius: 100%;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          margin-left: 10px;
-          margin-top: 1px;
-          width: 24px;
-          height: 24px;
-        }
-      }
-    }
-    .well-row:last-child {
-      border-bottom: none;
-    }
+  // Chosen in a sentence of grey text, like a field's own value.
+  .settings-group-description .text-select {
+    color: @text-color;
   }
 }

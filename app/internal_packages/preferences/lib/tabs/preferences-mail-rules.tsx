@@ -22,6 +22,7 @@ import {
   SettingsRow,
   Switch,
   TextField,
+  TextSelect,
 } from 'mailspring-component-kit';
 
 import { AccountIcon } from '../account-icon';
@@ -110,10 +111,11 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps> {
             />
           </SettingsRow>
         </SettingsGroup>
-        <div className="mail-rule-scenarios">
-          {localizedReactFragment(
+        <SettingsGroup
+          heading={localized('Conditions')}
+          description={localizedReactFragment(
             'If %@ of the following conditions are met:',
-            <select
+            <TextSelect
               value={rule.conditionMode}
               onChange={(e) =>
                 onChange({ conditionMode: e.target.value as MailRule['conditionMode'] })
@@ -121,22 +123,26 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps> {
             >
               <option value="any">{localized('Any')}</option>
               <option value="all">{localized('All')}</option>
-            </select>
+            </TextSelect>
           )}
+        >
           <ScenarioEditor
             instances={rule.conditions}
             templates={ConditionTemplatesForAccount(account)}
             onChange={(conditions) => onChange({ conditions })}
-            className="well well-matchers"
+            addLabel={localized('Add Condition')}
+            removeLabel={localized('Remove Condition')}
           />
-          <span>{localized('Perform these actions:')}</span>
+        </SettingsGroup>
+        <SettingsGroup heading={localized('Actions')}>
           <ScenarioEditor
             instances={rule.actions}
             templates={ActionTemplatesForAccount(account)}
             onChange={(actions) => onChange({ actions })}
-            className="well well-actions"
+            addLabel={localized('Add Action')}
+            removeLabel={localized('Remove Action')}
           />
-        </div>
+        </SettingsGroup>
       </>
     );
   }

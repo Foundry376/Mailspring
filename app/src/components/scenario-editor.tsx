@@ -1,12 +1,15 @@
 import React from 'react';
 import { Comparator, Template } from './scenario-editor-models';
 import ScenarioEditorRow from './scenario-editor-row';
+import { SettingsAddRow } from './settings-group';
 
 type ScenarioEditorProps = {
   instances?: any[];
-  className?: string;
   onChange?: (...args: any[]) => any;
   templates?: any[];
+  /** The last row, which adds an instance, such as Add Condition. */
+  addLabel: string;
+  removeLabel: string;
 };
 type ScenarioEditorState = {
   collapsed: boolean;
@@ -81,21 +84,23 @@ export default class ScenarioEditor extends React.Component<
     });
   };
 
+  /** Rows for a `SettingsGroup`, ending in one that adds another. */
   render() {
     return (
-      <div className={this.props.className}>
+      <>
         {(this.props.instances || []).map((instance, idx) => (
           <ScenarioEditorRow
             key={idx}
             instance={instance}
             removable={this.props.instances.length > 1}
+            removeLabel={this.props.removeLabel}
             templates={this.props.templates}
             onRemove={() => this._onRemoveRule(idx)}
-            onInsert={() => this._onInsertRule()}
             onChange={(updatedInstance) => this._onChangeRowValue(updatedInstance, idx)}
           />
         ))}
-      </div>
+        <SettingsAddRow label={this.props.addLabel} onClick={this._onInsertRule} />
+      </>
     );
   }
 }
