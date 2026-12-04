@@ -141,5 +141,16 @@ describe('MailRulesStore', function () {
       ];
       expect(MailRulesStore.rulesWithErrors().map((r) => r.id)).toEqual(['failed']);
     });
+
+    it('moves a rule among its own account’s rules, leaving other accounts’ rules in place', function () {
+      MailRulesStore._rules = [
+        { ...MailRulesStore.defaultRule('a'), id: 'a1' },
+        { ...MailRulesStore.defaultRule('b'), id: 'b1' },
+        { ...MailRulesStore.defaultRule('a'), id: 'a2' },
+        { ...MailRulesStore.defaultRule('a'), id: 'a3' },
+      ];
+      Actions.reorderMailRule('a1', 2);
+      expect(MailRulesStore.rules().map((r) => r.id)).toEqual(['a2', 'b1', 'a3', 'a1']);
+    });
   });
 });

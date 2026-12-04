@@ -149,14 +149,17 @@ class MailRulesStore extends MailspringStore {
     this.trigger();
   };
 
+  /** Moves a rule to `newIdx` among its own account's rules, the only order rules run in. */
   _onReorderMailRule = (id: string, newIdx: number) => {
-    const currentIdx = this._rules.findIndex((r) => r.id === id);
-    if (currentIdx === -1) {
+    const rule = this._rules.find((r) => r.id === id);
+    if (!rule) {
       return;
     }
-    const rule = this._rules[currentIdx];
-    this._rules.splice(currentIdx, 1);
-    this._rules.splice(newIdx, 0, rule);
+    const accountRules = this._rules.filter((r) => r.accountId === rule.accountId && r !== rule);
+    accountRules.splice(newIdx, 0, rule);
+    this._rules = this._rules.map((r) =>
+      r.accountId === rule.accountId ? accountRules.shift() : r
+    );
     this._saveMailRules();
     this.trigger();
   };
