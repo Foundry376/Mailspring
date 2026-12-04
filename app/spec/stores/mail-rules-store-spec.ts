@@ -1,9 +1,10 @@
-import MailRulesStore from '../../src/flux/stores/mail-rules-store';
+import MailRulesStore, { MailRule } from '../../src/flux/stores/mail-rules-store';
 import MailRulesProcessor from '../../src/mail-rules-processor';
 import { DatabaseChangeRecord } from '../../src/flux/stores/database-change-record';
 import { Message } from '../../src/flux/models/message';
 import { Contact } from '../../src/flux/models/contact';
 import { AccountStore } from '../../src/flux/stores/account-store';
+import { Account } from '../../src/flux/models/account';
 import * as Actions from '../../src/flux/actions';
 
 describe('MailRulesStore', function () {
@@ -140,6 +141,18 @@ describe('MailRulesStore', function () {
         },
       ];
       expect(MailRulesStore.rulesWithErrors().map((r) => r.id)).toEqual(['failed']);
+    });
+
+    it('counts a rule as invalid when a condition or action that takes a value has none', function () {
+      spyOn(AccountStore, 'accountForId').andReturn(new Account({ id: 'a', provider: 'imap' }));
+      const rule = (fromContains: string, actionKey: string): MailRule => ({
+        ...MailRulesStore.defaultRule('a'),
+        conditions: [{ templateKey: 'from', comparatorKey: 'contains', value: fromContains }],
+        actions: [{ templateKey: actionKey, value: undefined }],
+      });
+      expect(MailRulesStore.isInvalid(rule('', 'markAsRead'))).toBe(true);
+      expect(MailRulesStore.isInvalid(rule('news', 'markAsRead'))).toBe(false);
+      expect(MailRulesStore.isInvalid(rule('news', 'changeFolder'))).toBe(true);
     });
 
     it('moves a rule among its own account’s rules, leaving other accounts’ rules in place', function () {

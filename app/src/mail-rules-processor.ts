@@ -186,7 +186,9 @@ class MailRulesProcessor {
       return;
     }
 
-    const enabledRules = MailRulesStore.rules().filter((r) => !r.disabled);
+    const enabledRules = MailRulesStore.rules().filter(
+      (r) => !r.disabled && !MailRulesStore.isInvalid(r)
+    );
     if (enabledRules.length === 0) {
       return;
     }

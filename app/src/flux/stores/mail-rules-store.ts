@@ -11,7 +11,14 @@ import { AccountStore } from '../stores/account-store';
 import MailRulesProcessor from '../../mail-rules-processor';
 import { localized } from '../../intl';
 
-import { ConditionMode, ConditionTemplates, ActionTemplates } from '../../mail-rules-templates';
+import {
+  ConditionMode,
+  ConditionTemplates,
+  ActionTemplates,
+  ActionTemplatesForAccount,
+  ConditionTemplatesForAccount,
+} from '../../mail-rules-templates';
+import { Template } from '../../components/scenario-editor-models';
 import { DatabaseChangeRecord } from 'mailspring-exports';
 
 const RulesJSONKey = 'MailRules-V2';
@@ -97,6 +104,22 @@ class MailRulesStore extends MailspringStore {
   /** Rules the app turned off because they failed; a rule the user turned off has no reason. */
   rulesWithErrors() {
     return this._rules.filter((f) => f.disabled && f.disabledReason);
+  }
+
+  /** A rule with a condition or action missing its value can't do anything, so it doesn't run,
+   * whether or not it's turned on. */
+  isInvalid(rule: MailRule) {
+    const account = AccountStore.accountForId(rule.accountId);
+    const missingValue =
+      (templates: Template[]) =>
+      ({ templateKey, value }: { templateKey: string; value: string }) => {
+        const template = templates.find((t) => t.key === templateKey);
+        return !!template && template.type !== Template.Type.None && !value;
+      };
+    return (
+      rule.conditions.some(missingValue(ConditionTemplatesForAccount(account))) ||
+      rule.actions.some(missingValue(ActionTemplatesForAccount(account)))
+    );
   }
 
   reprocessState() {

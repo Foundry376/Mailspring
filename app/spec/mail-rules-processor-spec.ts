@@ -183,6 +183,18 @@ describe('MailRulesProcessor', function () {
     });
   });
 
+  describe('processMessages', function () {
+    it('skips a rule that is on but invalid', async function () {
+      const MailRulesStore = require('../src/flux/stores/mail-rules-store').default;
+      const rule = Tests[0].rule;
+      spyOn(MailRulesStore, 'rules').andReturn([rule]);
+      spyOn(MailRulesStore, 'isInvalid').andReturn(true);
+      spyOn(MailRulesProcessor, '_checkRuleForMessage');
+      await MailRulesProcessor.processMessages([new Message({ accountId: rule.accountId })]);
+      expect(MailRulesProcessor._checkRuleForMessage).not.toHaveBeenCalled();
+    });
+  });
+
   describe('_applyRuleToMessage', () =>
     it('should queue tasks for messages', function () {
       spyOn(TaskQueue, 'waitForPerformLocal');
