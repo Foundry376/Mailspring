@@ -26,6 +26,13 @@ describe('PreferencesMailRules', function () {
   const addRuleIn = (accountIndex: number) =>
     Simulate.click(host.querySelectorAll('.settings-add-row')[accountIndex]);
   const back = () => Simulate.click(host.querySelector('.settings-back-link'));
+  const addCondition = () =>
+    Simulate.click(
+      [...host.querySelectorAll('.settings-add-row')].find(
+        (el) => el.textContent === 'Add Condition'
+      )
+    );
+  // Only there once the rule has two conditions.
   const chooseConditionMode = (mode: string) => {
     const select = [...host.querySelectorAll('select')].find((el) =>
       el.querySelector('option[value="any"]')
@@ -99,29 +106,29 @@ describe('PreferencesMailRules', function () {
 
     it('saves it to the account it was added in, as Untitled Rule, at the first change', function () {
       addRuleIn(1);
-      chooseConditionMode('any');
+      addCondition();
       expect(added().length).toBe(1);
       const [saved] = added();
-      expect([saved.accountId, saved.name, saved.conditionMode]).toEqual([
+      expect([saved.accountId, saved.name, saved.conditions.length]).toEqual([
         'work',
         'Untitled Rule',
-        'any',
+        2,
       ]);
     });
 
     it('numbers Untitled Rule when its account already has one', function () {
       addRuleIn(0);
-      chooseConditionMode('any');
+      addCondition();
       expect(added()[0].name).toBe('Untitled Rule 1');
     });
 
     it('saves later changes to the rule it added', function () {
       addRuleIn(1);
-      chooseConditionMode('any');
+      addCondition();
       const { id } = added()[0];
-      chooseConditionMode('all');
+      chooseConditionMode('any');
       expect(added().length).toBe(1);
-      expect(Actions.updateMailRule).toHaveBeenCalledWith(id, { conditionMode: 'all' });
+      expect(Actions.updateMailRule).toHaveBeenCalledWith(id, { conditionMode: 'any' });
     });
 
     it('saves it under the name you give it first', function () {

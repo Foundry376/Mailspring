@@ -113,18 +113,20 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps> {
         </SettingsGroup>
         <SettingsGroup
           heading={localized('Conditions')}
-          description={localizedReactFragment(
-            'If %@ of the following conditions are met:',
-            <TextSelect
-              value={rule.conditionMode}
-              onChange={(e) =>
-                onChange({ conditionMode: e.target.value as MailRule['conditionMode'] })
-              }
-            >
-              <option value="any">{localized('Any')}</option>
-              <option value="all">{localized('All')}</option>
-            </TextSelect>
-          )}
+          headingAction={
+            // With one condition, any and all match the same mail.
+            rule.conditions.length > 1 && (
+              <TextSelect
+                value={rule.conditionMode}
+                onChange={(e) =>
+                  onChange({ conditionMode: e.target.value as MailRule['conditionMode'] })
+                }
+              >
+                <option value="all">{localized('Match all conditions')}</option>
+                <option value="any">{localized('Match any condition')}</option>
+              </TextSelect>
+            )
+          }
         >
           <ScenarioEditor
             instances={rule.conditions}
