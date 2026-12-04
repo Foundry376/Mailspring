@@ -23,6 +23,7 @@ import {
   SettingsListPage,
   SettingsNotice,
   SettingsRow,
+  SVGIcons,
   Switch,
   TextField,
   TextSelect,
@@ -37,10 +38,15 @@ type MailRule = ReturnType<typeof MailRulesStore.rules>[number];
 
 const hasError = (rule: MailRule) => rule.disabled && !!rule.disabledReason;
 
-/** Off for a rule you turned off, Error for one the app turned off because it failed. */
+const runs = (rule: MailRule) => !rule.disabled && !MailRulesStore.isInvalid(rule);
+
+/** Error for a rule the app turned off because it failed, Invalid for one missing a value, Off
+ * for one you turned off. */
 const RuleTag = ({ rule }: { rule: MailRule }) =>
   hasError(rule) ? (
     <span className="settings-tag mail-rule-error">{localized('Error')}</span>
+  ) : MailRulesStore.isInvalid(rule) ? (
+    <span className="settings-tag mail-rule-invalid">{localized('Invalid')}</span>
   ) : rule.disabled ? (
     <span className="settings-tag mail-rule-off">{localized('Off')}</span>
   ) : null;
@@ -143,6 +149,9 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps> {
 
   render() {
     const { rule, account, onChange } = this.props;
+    const invalid = MailRulesStore.isInvalid(rule);
+    // The error as the processor recorded it, without its "Error: ".
+    const errorReason = hasError(rule) && `${rule.disabledReason.replace(/^\w*Error: /, '')} `;
 
     return (
       <>
@@ -169,17 +178,27 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps> {
               </>
             }
             hint={
-              hasError(rule) && (
-                // The error as the processor recorded it, without its "Error: ".
-                <>
-                  {rule.disabledReason.replace(/^\w*Error: /, '')}{' '}
-                  {localized('Fix the actions below, then turn it on.')}
-                </>
+              invalid ? (
+                <span className="mail-rule-warning">
+                  <SVGIcons.AlertTriangle size={14} />
+                  <span>
+                    {errorReason}
+                    {localized('Fill in every condition and action to turn it on.')}
+                  </span>
+                </span>
+              ) : (
+                errorReason && (
+                  <>
+                    {errorReason}
+                    {localized('Fix the actions below, then turn it on.')}
+                  </>
+                )
               )
             }
           >
             <Switch
-              checked={!rule.disabled}
+              checked={runs(rule)}
+              disabled={invalid}
               onChange={this._onToggleEnabled}
               label={localized('Enabled')}
             />
@@ -306,11 +325,10 @@ class PreferencesMailRules extends React.Component<{ itemId?: string }, Preferen
     }
   };
 
-  // Only rules that are on run, so a Body condition on a rule that's off doesn't stop it.
+  // Only rules that run count, so a Body condition on a rule that's off doesn't stop it.
   _onProcessInbox = (account: Account) => {
     const needsMessageBodies = this._rulesFor(account.id).some(
-      (rule) =>
-        !rule.disabled && rule.conditions.some((condition) => condition.templateKey === 'body')
+      (rule) => runs(rule) && rule.conditions.some((condition) => condition.templateKey === 'body')
     );
     if (needsMessageBodies) {
       AppEnv.showErrorDialog(
@@ -345,7 +363,7 @@ class PreferencesMailRules extends React.Component<{ itemId?: string }, Preferen
         </span>
       );
     }
-    if (!this._rulesFor(account.id).some((r) => !r.disabled)) return null;
+    if (!this._rulesFor(account.id).some(runs)) return null;
     return (
       <button className="btn" onClick={() => this._onProcessInbox(account)}>
         {localized('Process Entire Inbox')}
