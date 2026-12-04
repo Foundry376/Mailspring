@@ -65,6 +65,7 @@ export function serializeMessageDetail(message: Message): Record<string, any> | 
     subject: message.subject,
     date: message.date,
     body: message.body,
+    ...(message.body === null ? { bodyDownloaded: false } : {}),
     snippet: message.snippet,
     files: (message.files || []).map(serializeFile),
     unread: message.unread,
