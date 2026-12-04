@@ -6,6 +6,7 @@ export const ConditionTemplates = [
   new Template('from', Template.Type.String, {
     name: localized('From'),
     placeholder: localized('Name or Address'),
+    emptyHint: localized('Enter a name or address to match.'),
     valueForMessage: (message) =>
       [].concat(
         message.from.map((c) => c.email),
@@ -16,6 +17,7 @@ export const ConditionTemplates = [
   new Template('to', Template.Type.String, {
     name: localized('To'),
     placeholder: localized('Name or Address'),
+    emptyHint: localized('Enter a name or address to match.'),
     valueForMessage: (message) =>
       [].concat(
         message.to.map((c) => c.email),
@@ -26,6 +28,7 @@ export const ConditionTemplates = [
   new Template('cc', Template.Type.String, {
     name: localized('Cc'),
     placeholder: localized('Name or Address'),
+    emptyHint: localized('Enter a name or address to match.'),
     valueForMessage: (message) =>
       [].concat(
         message.cc.map((c) => c.email),
@@ -36,6 +39,7 @@ export const ConditionTemplates = [
   new Template('bcc', Template.Type.String, {
     name: localized('Bcc'),
     placeholder: localized('Name or Address'),
+    emptyHint: localized('Enter a name or address to match.'),
     valueForMessage: (message) =>
       [].concat(
         message.bcc.map((c) => c.email),
@@ -46,6 +50,7 @@ export const ConditionTemplates = [
   new Template('anyRecipient', Template.Type.String, {
     name: localized('Recipient'),
     placeholder: localized('Name or Address'),
+    emptyHint: localized('Enter a name or address to match.'),
     valueForMessage: (message) => {
       const recipients = [].concat(message.to, message.cc, message.bcc);
       return [].concat(
@@ -58,6 +63,7 @@ export const ConditionTemplates = [
   new Template('replyTo', Template.Type.String, {
     name: localized('Reply to'),
     placeholder: localized('Name or Address'),
+    emptyHint: localized('Enter a name or address to match.'),
     valueForMessage: (message) =>
       [].concat(
         message.replyTo.map((c) => c.email),
@@ -68,11 +74,13 @@ export const ConditionTemplates = [
   new Template('anyAttachmentName', Template.Type.String, {
     name: localized('Attachment name'),
     placeholder: localized('Text'),
+    emptyHint: localized('Enter text to match.'),
     valueForMessage: (message) => message.files.map((f) => f.filename),
   }),
 
   new Template('hasAttachment', Template.Type.Enum, {
     name: localized('Has attachment'),
+    emptyHint: localized('Choose True or False.'),
     values: [
       { name: localized('True'), value: 'true' },
       { name: localized('False'), value: 'false' },
@@ -85,6 +93,7 @@ export const ConditionTemplates = [
 
   new Template('starred', Template.Type.Enum, {
     name: localized('Starred'),
+    emptyHint: localized('Choose True or False.'),
     values: [
       { name: localized('True'), value: 'true' },
       { name: localized('False'), value: 'false' },
@@ -98,6 +107,7 @@ export const ConditionTemplates = [
   new Template('subject', Template.Type.String, {
     name: localized('Subject'),
     placeholder: localized('Text'),
+    emptyHint: localized('Enter text to match.'),
     valueForMessage: (message) => {
       return message.subject;
     },
@@ -106,6 +116,7 @@ export const ConditionTemplates = [
   new Template('body', Template.Type.String, {
     name: localized('Body'),
     placeholder: localized('Text'),
+    emptyHint: localized('Enter text to match.'),
     valueForMessage: (message) => {
       return message.body;
     },
@@ -120,6 +131,7 @@ export const ActionTemplates = [
     name: localized('Forward'),
     valueLabel: 'to:',
     placeholder: localized('Email Address'),
+    emptyHint: localized('Enter an email address.'),
   }),
 ];
 
@@ -165,12 +177,14 @@ export function ActionTemplatesForAccount(account): Template[] {
     templates.unshift(
       new Template('applyLabel', Template.Type.Enum, {
         name: localized('Apply Label'),
+        emptyHint: localized('Choose a label.'),
         values: CategoryNamesObservable,
       })
     );
     templates.unshift(
       new Template('moveToLabel', Template.Type.Enum, {
         name: localized('Move to Label'),
+        emptyHint: localized('Choose a label.'),
         values: CategoryNamesObservable,
       })
     );
@@ -178,6 +192,7 @@ export function ActionTemplatesForAccount(account): Template[] {
     templates.push(
       new Template('changeFolder', Template.Type.Enum, {
         name: localized('Move Message'),
+        emptyHint: localized('Choose a folder.'),
         valueLabel: 'to folder:',
         values: CategoryNamesObservable,
       })

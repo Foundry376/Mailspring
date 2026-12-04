@@ -17,13 +17,13 @@ import {
   insertionIndexAt,
   LoadingSpinner,
   ScenarioEditor,
+  valueWarnings,
   SettingsAddRow,
   SettingsGroup,
   SettingsLinkRow,
   SettingsListPage,
   SettingsNotice,
   SettingsRow,
-  SVGIcons,
   Switch,
   TextField,
   TextSelect,
@@ -132,10 +132,25 @@ class RuleRows extends React.Component<RuleRowsProps, { dropIndex: number }> {
 interface MailRuleEditorProps {
   rule: MailRule;
   account: Account;
+  /** Not saved yet, so none of its rows warn until focus first leaves them. */
+  isNew: boolean;
   onChange: (changes: Partial<MailRule>) => void;
 }
 
-class MailRuleEditor extends React.Component<MailRuleEditorProps> {
+interface MailRuleEditorState {
+  quietConditions: ReadonlySet<number>;
+  quietActions: ReadonlySet<number>;
+}
+
+const allRows = (instances: unknown[], isNew: boolean) =>
+  new Set(isNew ? instances.map((_, idx) => idx) : []);
+
+class MailRuleEditor extends React.Component<MailRuleEditorProps, MailRuleEditorState> {
+  state: MailRuleEditorState = {
+    quietConditions: allRows(this.props.rule.conditions, this.props.isNew),
+    quietActions: allRows(this.props.rule.actions, this.props.isNew),
+  };
+
   // A rule always has a name, so clearing it puts the old one back.
   _onNameSaved = (name: string) => {
     if (!name.trim()) return this.props.rule.name;
@@ -149,7 +164,14 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps> {
 
   render() {
     const { rule, account, onChange } = this.props;
-    const invalid = MailRulesStore.isInvalid(rule);
+    const { quietConditions, quietActions } = this.state;
+    const conditionTemplates = ConditionTemplatesForAccount(account);
+    const actionTemplates = ActionTemplatesForAccount(account);
+    // Shows with the rows' own warnings, so the two read as one problem.
+    const rowsWarn = [
+      ...valueWarnings(rule.conditions, conditionTemplates, quietConditions),
+      ...valueWarnings(rule.actions, actionTemplates, quietActions),
+    ].some(Boolean);
     // The error as the processor recorded it, without its "Error: ".
     const errorReason = hasError(rule) && `${rule.disabledReason.replace(/^\w*Error: /, '')} `;
 
@@ -178,27 +200,27 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps> {
               </>
             }
             hint={
-              invalid ? (
-                <span className="mail-rule-warning">
-                  <SVGIcons.AlertTriangle size={14} />
-                  <span>
-                    {errorReason}
-                    {localized('Fill in every condition and action to turn it on.')}
-                  </span>
-                </span>
-              ) : (
-                errorReason && (
-                  <>
-                    {errorReason}
-                    {localized('Fix the actions below, then turn it on.')}
-                  </>
-                )
-              )
+              rowsWarn
+                ? {
+                    type: 'warning',
+                    message: (
+                      <>
+                        {errorReason}
+                        {localized('Fill in every condition and action to turn it on.')}
+                      </>
+                    ),
+                  }
+                : errorReason && (
+                    <>
+                      {errorReason}
+                      {localized('Fix the actions below, then turn it on.')}
+                    </>
+                  )
             }
           >
             <Switch
               checked={runs(rule)}
-              disabled={invalid}
+              disabled={MailRulesStore.isInvalid(rule)}
               onChange={this._onToggleEnabled}
               label={localized('Enabled')}
             />
@@ -223,19 +245,23 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps> {
         >
           <ScenarioEditor
             instances={rule.conditions}
-            templates={ConditionTemplatesForAccount(account)}
+            templates={conditionTemplates}
             onChange={(conditions) => onChange({ conditions })}
             addLabel={localized('Add Condition')}
             removeLabel={localized('Remove Condition')}
+            quietRows={quietConditions}
+            onQuietRowsChange={(rows) => this.setState({ quietConditions: rows })}
           />
         </SettingsGroup>
         <SettingsGroup heading={localized('Actions')}>
           <ScenarioEditor
             instances={rule.actions}
-            templates={ActionTemplatesForAccount(account)}
+            templates={actionTemplates}
             onChange={(actions) => onChange({ actions })}
             addLabel={localized('Add Action')}
             removeLabel={localized('Remove Action')}
+            quietRows={quietActions}
+            onQuietRowsChange={(rows) => this.setState({ quietActions: rows })}
           />
         </SettingsGroup>
       </>
@@ -382,7 +408,16 @@ class PreferencesMailRules extends React.Component<{ itemId?: string }, Preferen
         className="container-mail-rules"
         open={!!account}
         isNew={!!newRule}
-        page={account && <MailRuleEditor rule={rule} account={account} onChange={this._onChange} />}
+        page={
+          account && (
+            <MailRuleEditor
+              rule={rule}
+              account={account}
+              isNew={this._isUnsaved()}
+              onChange={this._onChange}
+            />
+          )
+        }
         backLabel={localized('Mail Rules')}
         onBack={this._onBack}
         deleteLabel={localized('Delete Rule...')}

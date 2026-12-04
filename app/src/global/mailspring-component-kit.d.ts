@@ -95,6 +95,7 @@ export const MailLabelSet: typeof import('../components/mail-label-set').default
 export const MailImportantIcon: typeof import('../components/mail-important-icon').default;
 
 export const ScenarioEditor: typeof import('../components/scenario-editor').default;
+export const valueWarnings: typeof import('../components/scenario-editor').valueWarnings;
 
 // Higher order components
 export const ListensToObservable: typeof import('../components/decorators/listens-to-observable').default;

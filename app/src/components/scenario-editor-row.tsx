@@ -101,14 +101,24 @@ interface ScenarioEditorRowValue {
 
 interface ScenarioEditorRowProps {
   instance: ScenarioEditorRowValue;
+  /** Shown under the row with the warning icon. */
+  warning?: string;
   removable: boolean;
   removeLabel: string;
   templates: Template[];
   onChange: (item: ScenarioEditorRowValue) => void;
   onRemove: () => void;
+  /** Focus moved into the row, or between its own fields. */
+  onEnter: () => void;
+  /** Focus left the row, not just moved between its own fields. */
+  onLeave: () => void;
 }
 export default class ScenarioEditorRow extends React.Component<ScenarioEditorRowProps> {
   static displayName = 'ScenarioEditorRow';
+
+  _onBlur = (event: React.FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node)) this.props.onLeave();
+  };
 
   _onChangeValue = (event: { target: { value: string; name?: string } }) => {
     const instance = JSON.parse(JSON.stringify(this.props.instance));
@@ -198,8 +208,13 @@ export default class ScenarioEditorRow extends React.Component<ScenarioEditorRow
         </SettingsRow>
       );
     }
+    const { warning } = this.props;
     return (
-      <SettingsRow>
+      <SettingsRow
+        onFocus={this.props.onEnter}
+        onBlur={this._onBlur}
+        hint={warning && { type: 'warning', message: warning }}
+      >
         <span className="scenario-editor-fields">
           {this._renderTemplateSelect()}
           {this._renderComparator(template)}

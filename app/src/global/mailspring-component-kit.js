@@ -159,6 +159,7 @@ lazyLoad('MailLabelSet', 'mail-label-set');
 lazyLoad('MailImportantIcon', 'mail-important-icon');
 
 lazyLoad('ScenarioEditor', 'scenario-editor');
+lazyLoadFrom('valueWarnings', 'scenario-editor');
 
 // Higher order components
 lazyLoad('ListensToObservable', 'decorators/listens-to-observable');
