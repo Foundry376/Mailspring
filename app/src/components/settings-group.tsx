@@ -37,21 +37,47 @@ export const SettingsGroup = ({
   );
 };
 
+interface SettingsRowHint {
+  /** 'warning' shows the warning icon before the message. */
+  type?: 'warning';
+  message: React.ReactNode;
+}
+
+const isHintObject = (hint: React.ReactNode | SettingsRowHint): hint is SettingsRowHint =>
+  !!hint && typeof hint === 'object' && 'message' in hint;
+
 interface SettingsRowProps {
   label?: React.ReactNode;
-  hint?: React.ReactNode;
+  /** Text under the label, or a typed hint such as `{ type: 'warning', message }`. */
+  hint?: React.ReactNode | SettingsRowHint;
+  onFocus?: React.FocusEventHandler<HTMLDivElement>;
+  onBlur?: React.FocusEventHandler<HTMLDivElement>;
   children?: React.ReactNode;
 }
 
-export const SettingsRow = ({ label, hint, children }: SettingsRowProps) => (
-  <div className="settings-row">
-    <div className="settings-row-main">
-      {label && <div className="settings-row-label">{label}</div>}
-      {children}
+export const SettingsRow = ({ label, hint, onFocus, onBlur, children }: SettingsRowProps) => {
+  const { type, message } = isHintObject(hint) ? hint : { type: undefined, message: hint };
+  return (
+    <div className="settings-row" onFocus={onFocus} onBlur={onBlur}>
+      <div className="settings-row-main">
+        {label && <div className="settings-row-label">{label}</div>}
+        {children}
+      </div>
+      {message && (
+        <div className={type ? `settings-row-hint settings-row-hint-${type}` : 'settings-row-hint'}>
+          {type === 'warning' ? (
+            <>
+              <SVGIcons.AlertTriangle size={14} />
+              <span>{message}</span>
+            </>
+          ) : (
+            message
+          )}
+        </div>
+      )}
     </div>
-    {hint && <div className="settings-row-hint">{hint}</div>}
-  </div>
-);
+  );
+};
 
 interface SettingsButtonProps {
   label: React.ReactNode;
