@@ -40,33 +40,43 @@
   }
 
   .page {
-    background-color: #f3f3f3;
+    background-color: @white;
     flex: 1;
   }
 
   h1 {
-    font-weight: 100;
-    font-size: 40pt;
+    font-weight: @font-weight-medium;
+    font-size: 32px;
+    color: @text-color;
     margin: 0;
   }
 
   h2 {
-    line-height: 1.3em;
-    font-size: 30pt;
-    font-weight: 200;
+    line-height: 1.25;
+    font-size: 26px;
+    font-weight: @font-weight-medium;
+    color: @text-color;
   }
 
   h4 {
-    font-weight: 400;
-    font-size: 20pt;
+    font-weight: @font-weight-normal;
+    font-size: 17px;
+    color: #5d5d5d;
   }
 
   .logo-container {
     width: 117px;
-    height: 117px;
+    height: 72px;
     display: inline-block;
     padding-top: 40px;
     box-sizing: content-box;
+
+    // The badges are drawn for 117px; shown at 72px they sit above the heading
+    // instead of competing with it.
+    .logo {
+      transform: scale(0.62);
+      transform-origin: top center;
+    }
   }
 
   .btn-add-account {
@@ -85,22 +95,49 @@
   .prompt {
     color: #5d5d5d;
     font-size: 1.07em;
-    font-weight: 300;
-    margin-top: 20px;
+    font-weight: @font-weight-normal;
+    margin-top: 12px;
     margin-bottom: 14px;
   }
 
-  .close {
-    position: fixed;
-    z-index: 100;
-    top: 1px;
-    left: 6px;
+  .btn {
+    border-radius: @border-radius-large;
   }
 
+  // The one button that moves the flow forward. Not on the certificate warning: there
+  // accepting is the risky choice, and it stays as plain as Back.
+  .page:not(.AccountCertificatePage) .btn-add-account {
+    color: @text-color-inverse;
+    font-weight: @font-weight-medium;
+    background: @accent-primary;
+    box-shadow: none;
+    &:active {
+      background: @accent-primary-dark;
+    }
+    &.btn-disabled {
+      color: @text-color-inverse;
+      background: @accent-primary;
+      opacity: 0.45;
+    }
+    .loading-spinner {
+      filter: brightness(0) invert(1);
+    }
+  }
+
+  // The main window's controls, in the corner the main window has them in. workspace.less
+  // draws them on macOS and Linux; the Windows ones are at the end of this file.
+  .onboarding-window-controls {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 101;
+  }
+
+  // Beside the controls, where the main window's toolbar has its own Back.
   .back {
     position: fixed;
-    top: 15px;
-    left: 15px;
+    top: 0;
+    left: 78px;
     padding: 10px;
   }
 
@@ -136,12 +173,13 @@
   input {
     display: inline-block;
     width: 100%;
-    padding: 7px;
-    margin-bottom: 8px;
-    background: #fff;
+    padding: 7px 10px;
+    margin-bottom: 10px;
+    background: #f7f7f8;
     color: #333;
     text-align: left;
-    border: 1px solid #aaa;
+    border: 1px solid #dcdcde;
+    border-radius: @border-radius-large;
 
     &::-webkit-input-placeholder {
       color: #c6c6c6;
@@ -164,7 +202,9 @@
     display: inline-block;
     white-space: nowrap;
     width: 100%;
-    color: #888;
+    color: #5d5d5d;
+    font-size: @font-size-small;
+    font-weight: @font-weight-medium;
     text-align: left;
     padding: 3px 0;
   }
@@ -214,7 +254,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: #f3f3f3;
+    background-color: @white;
     opacity: 1;
     transition: opacity 200ms ease-out;
     display: flex;
@@ -254,13 +294,16 @@
 
 .page.account-choose {
   h2 {
-    margin-top: 90px;
-    margin-bottom: 20px;
+    margin-top: 104px;
+    margin-bottom: 24px;
   }
 
   .provider-list {
     margin: auto;
     width: 570px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
   }
   .cloud-sync-note {
     margin-bottom: 20px;
@@ -268,40 +311,60 @@
     color: @text-color-very-subtle;
   }
   .provider-name {
-    font-size: 18px;
-    font-weight: 300;
-    color: rgba(0, 0, 0, 0.7);
+    font-size: 15px;
+    font-weight: @font-weight-normal;
+    color: @text-color;
   }
 
   .provider {
+    display: flex;
+    align-items: center;
+    height: 56px;
+    padding: 0 16px;
     text-align: left;
     cursor: default;
-    line-height: 63px;
-    width: 280px;
-    display: inline-block;
-    border: 1px solid rgba(35, 31, 32, 0.1);
-    border-radius: 4px;
-    margin-left: 2.5px;
-    margin-right: 2.5px;
-    margin-bottom: 5px;
-    background: rgba(255, 255, 255, 0.4);
+    border-radius: @border-radius-large + 1;
+    background: #f3f3f4;
+    transition: background 100ms ease-out;
 
+    // The artwork is drawn for 50px; zoom shows it at 36px.
     .icon-container {
       width: 50px;
       height: 50px;
-      display: inline-block;
-      box-sizing: content-box;
-      padding: 0 15px 0 20px;
-      vertical-align: top;
-      zoom: 0.9;
+      flex-shrink: 0;
+      margin-right: 19px;
+      zoom: 0.72;
     }
   }
+  // Nine providers: the generic one closes the list on a row of its own.
+  .provider.imap {
+    grid-column: ~'1 / -1';
+  }
   .provider:hover {
-    background: rgba(255, 255, 255, 0.7);
+    background: #e9e9eb;
   }
 }
 
 .page.account-setup {
+  // Back and its like are flat and quiet beside the filled button. On the certificate
+  // warning that is both buttons.
+  .btn {
+    background: #f3f3f4;
+    box-shadow: none;
+    &:active {
+      background: #e9e9eb;
+    }
+  }
+  // The credentials form leads with its heading. The sign-in and success pages keep the
+  // provider badge, which is the only thing on them that says where you are signing in.
+  &.AccountBasicSettingsForm {
+    .logo-container {
+      display: none;
+    }
+    h2 {
+      padding-top: 84px;
+    }
+  }
   form {
     width: 400px;
     padding-top: 20px;
@@ -577,7 +640,7 @@
   .hero-text {
     font-size: 34px;
     line-height: 41px;
-    font-weight: 200;
+    font-weight: @font-weight-medium;
     cursor: default;
   }
 
@@ -614,6 +677,121 @@
       line-height: 2.5em;
       height: 2.5em;
     }
+  }
+}
+
+// A control that is switched off (zoom always, in a window of one size) looks the way all
+// three do while the window is in the background.
+body.platform-darwin .page-frame .onboarding-window-controls {
+  button:disabled {
+    background-color: fade(@text-color, 15%);
+    box-shadow: inset 0 0 0 0.5px fade(@black, 8%);
+    filter: none;
+    &::after {
+      display: none;
+    }
+  }
+  & + .back {
+    top: 5px;
+  }
+}
+body.platform-linux .page-frame .onboarding-window-controls {
+  button:disabled,
+  button:disabled:hover,
+  button:disabled:active {
+    background-position: 0 -45px;
+  }
+}
+
+// On Windows the main window's controls are the system's caption buttons, and workspace.less
+// hides the drawn ones. This window has no frame to fall back on, so it draws caption buttons
+// where Windows puts them: minimize and close, top right, close turning red.
+body.platform-win32 .page-frame {
+  .onboarding-window-controls {
+    display: flex;
+    flex-direction: row-reverse;
+    left: auto;
+    right: 0;
+    width: auto;
+    min-width: 0;
+    margin: 0;
+
+    button {
+      position: relative;
+      float: none;
+      width: 46px;
+      height: 32px;
+      margin: 0;
+      color: @text-color;
+      transition: background 100ms ease-out;
+
+      &::before,
+      &::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 10px;
+        height: 1px;
+        margin-left: -5px;
+        background: currentColor;
+      }
+      &:hover {
+        background: fade(@black, 8%);
+      }
+      &:active {
+        background: fade(@black, 14%);
+      }
+      &:disabled {
+        opacity: 0.3;
+        background: transparent;
+      }
+    }
+    .minimize::after,
+    .maximize {
+      display: none;
+    }
+    .close {
+      &::before,
+      &::after {
+        width: 14px;
+        margin-left: -7px;
+      }
+      &::before {
+        transform: rotate(45deg);
+      }
+      &::after {
+        transform: rotate(-45deg);
+      }
+      &:hover:not(:disabled) {
+        color: @white;
+        background: #c42b1c;
+      }
+      &:active:not(:disabled) {
+        color: @white;
+        background: #b22a1c;
+      }
+    }
+  }
+  // Welcome is the one dark page.
+  &:has(.page.welcome) .onboarding-window-controls {
+    button {
+      color: @white;
+    }
+    .minimize:hover {
+      background: fade(@white, 16%);
+    }
+  }
+  .back {
+    left: 4px;
+  }
+  // Below the caption buttons, which sit where the sign-in page's spinner is elsewhere.
+  .page.authenticate .webview-loading-spinner {
+    top: 49px;
+  }
+  // The rest of the app is square on Windows.
+  .page.account-choose .provider {
+    border-radius: 0;
   }
 }
 

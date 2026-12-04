@@ -18,6 +18,7 @@ class OnboardingStore extends MailspringStore {
   // Cleared by any later setAccount, such as submitting the form or going back.
   _confirmServers = false;
   _rejectedCertificates: RejectedCertificate[] = [];
+  _firstRun: boolean;
 
   constructor() {
     super();
@@ -33,6 +34,10 @@ class OnboardingStore extends MailspringStore {
 
     const hasAccounts = AccountStore.accounts().length > 0;
     const identity = IdentityStore.identity();
+
+    // The app opens this window instead of the main window when it starts with no account,
+    // and opens the main window only once setup is finished.
+    this._firstRun = !hasAccounts;
 
     this._account = new Account({
       name: identity ? `${identity.firstName || ''} ${identity.lastName || ''}` : '',
@@ -201,6 +206,10 @@ class OnboardingStore extends MailspringStore {
 
   pageDepth() {
     return this._pageStack.length;
+  }
+
+  isFirstRun() {
+    return this._firstRun;
   }
 
   account() {
