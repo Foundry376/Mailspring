@@ -142,7 +142,13 @@ export default class ScenarioEditorRow extends React.Component<ScenarioEditorRow
 
   _onChangeTemplate = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const instance = JSON.parse(JSON.stringify(this.props.instance));
+    const oldTemplate = this.props.templates.find((t) => t.key === instance.templateKey);
     const newTemplate = this.props.templates.find((t) => t.key === event.target.value);
+    // Typed text means nothing to a menu, nor a menu's choice to a text field.
+    if (oldTemplate?.type !== newTemplate.type) {
+      delete instance.value;
+      delete instance.valueName;
+    }
     this.props.onChange(newTemplate.coerceInstance(instance));
   };
 
