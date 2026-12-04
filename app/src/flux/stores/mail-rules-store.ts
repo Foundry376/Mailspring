@@ -94,8 +94,9 @@ class MailRulesStore extends MailspringStore {
     return this._rules.filter((f) => f.accountId === accountId);
   }
 
-  disabledRules(accountId?: string) {
-    return this._rules.filter((f) => (!accountId || f.accountId === accountId) && f.disabled);
+  /** Rules the app turned off because they failed; a rule the user turned off has no reason. */
+  rulesWithErrors() {
+    return this._rules.filter((f) => f.disabled && f.disabledReason);
   }
 
   reprocessState() {

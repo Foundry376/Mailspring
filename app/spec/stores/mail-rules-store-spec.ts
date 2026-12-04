@@ -104,7 +104,7 @@ describe('MailRulesStore', function () {
     expect(MailRulesProcessor.processMessages).not.toHaveBeenCalled();
   });
 
-  describe('adding a rule', function () {
+  describe('its rules', function () {
     beforeEach(function () {
       this.rules = MailRulesStore._rules;
       MailRulesStore._rules = [];
@@ -126,6 +126,20 @@ describe('MailRulesStore', function () {
       const [added] = MailRulesStore.rules();
       expect([added.id, added.name, added.conditionMode]).toEqual(['receipts', 'Receipts', 'any']);
       expect(added.actions.map((a) => a.templateKey)).toEqual(['markAsRead']);
+    });
+
+    it('counts only rules the app turned off as having errors, not ones turned off by hand', function () {
+      MailRulesStore._rules = [
+        { ...MailRulesStore.defaultRule('a'), id: 'on' },
+        { ...MailRulesStore.defaultRule('a'), id: 'off', disabled: true },
+        {
+          ...MailRulesStore.defaultRule('a'),
+          id: 'failed',
+          disabled: true,
+          disabledReason: 'Error: The label could not be found.',
+        },
+      ];
+      expect(MailRulesStore.rulesWithErrors().map((r) => r.id)).toEqual(['failed']);
     });
   });
 });

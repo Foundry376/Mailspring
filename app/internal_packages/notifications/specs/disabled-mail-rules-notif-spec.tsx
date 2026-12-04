@@ -15,7 +15,7 @@ describe('DisabledMailRulesNotification', function DisabledMailRulesNotifTests()
   describe('When there is one disabled mail rule', () => {
     let container;
     beforeEach(() => {
-      spyOn(MailRulesStore, 'disabledRules').andReturn([{ accountId: 'A' }]);
+      spyOn(MailRulesStore, 'rulesWithErrors').andReturn([{ accountId: 'A' }]);
       ({ container } = render(<DisabledMailRulesNotification />));
     });
     it('displays a notification', () => {
@@ -34,7 +34,7 @@ describe('DisabledMailRulesNotification', function DisabledMailRulesNotifTests()
   describe('When there are multiple disabled mail rules', () => {
     let container;
     beforeEach(() => {
-      spyOn(MailRulesStore, 'disabledRules').andReturn([{ accountId: 'A' }, { accountId: 'A' }]);
+      spyOn(MailRulesStore, 'rulesWithErrors').andReturn([{ accountId: 'A' }, { accountId: 'A' }]);
       ({ container } = render(<DisabledMailRulesNotification />));
     });
     it('displays a notification', () => {
@@ -53,7 +53,7 @@ describe('DisabledMailRulesNotification', function DisabledMailRulesNotifTests()
   describe('When there are no disabled mail rules', () => {
     let container;
     beforeEach(() => {
-      spyOn(MailRulesStore, 'disabledRules').andReturn([]);
+      spyOn(MailRulesStore, 'rulesWithErrors').andReturn([]);
       ({ container } = render(<DisabledMailRulesNotification />));
     });
     it('does not display a notification', () => {
