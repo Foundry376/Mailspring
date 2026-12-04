@@ -5,6 +5,7 @@ import { MutableQueryResultSet } from '../../../src/flux/models/mutable-query-re
 import { QueryRange } from '../../../src/flux/models/query-range';
 import SearchQuerySubscription from '../lib/search-query-subscription';
 import SearchMailboxPerspective from '../lib/search-mailbox-perspective';
+import MailsyncBridge from '../../../src/flux/mailsync-bridge';
 
 const gmail = new Account({ id: 'a1', provider: 'gmail' });
 const imap = new Account({ id: 'a2', provider: 'imap' });
@@ -279,6 +280,19 @@ describe('SearchQuerySubscription', function () {
       expect(completed).not.toHaveBeenCalled();
       sub._onSyncProcessExited(sentTo.a2);
       expect(completed.callCount).toBe(1);
+    });
+
+    it('goes off when another search takes over the server', function () {
+      (Actions.remoteSearchResultReceived.listen as jasmine.Spy).andCallThrough();
+      const realBridge = new MailsyncBridge();
+      realBridge._clients = { a1: { spawned: true, sendMessage: () => {} } } as any;
+      AppEnv.mailsyncBridge = realBridge;
+      const sub = subscribe('pineapple', ['a1']);
+      resultsArrive(sub);
+      expect(completed).not.toHaveBeenCalled();
+      realBridge.sendMessageToAccount('a1', { type: 'search-remote', searchId: 'newer' });
+      expect(completed.callCount).toBe(1);
+      sub.onLastCallbackRemoved();
     });
 
     it('goes off with the local results when no server was asked', function () {

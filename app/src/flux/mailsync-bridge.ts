@@ -141,6 +141,10 @@ export default class MailsyncBridge {
   _clients: { [accountId: string]: MailsyncProcess } = {};
   _resettingAccountIds = new Set<string>();
   _lastWait: number;
+  // accountId -> the server search its sync process is running, through the body downloads.
+  // Mailsync's SearchWorker runs one search per account and ends the running one without a
+  // result when another arrives.
+  _remoteSearches: { [accountId: string]: { searchId: string; client: MailsyncProcess } } = {};
 
   constructor() {
     if (!AppEnv.isMainWindow() || AppEnv.inSpecMode()) {
@@ -202,6 +206,11 @@ export default class MailsyncBridge {
 
   clients() {
     return this._clients;
+  }
+
+  isRemoteSearchRunning(accountId: string) {
+    const running = this._remoteSearches[accountId];
+    return !!running && running.client === this._clients[accountId];
   }
 
   ensureClients = _.throttle(async () => {
@@ -296,7 +305,22 @@ export default class MailsyncBridge {
         ),
       });
     }
-    this._clients[accountId].sendMessage(json);
+    const client = this._clients[accountId];
+    const running = this._remoteSearches[accountId];
+    if (json.type === 'search-remote') {
+      this._remoteSearches[accountId] = { searchId: json.searchId as string, client };
+      if (running) {
+        Actions.remoteSearchResultReceived({
+          id: running.searchId,
+          accountId,
+          done: true,
+          error: 'superseded',
+        });
+      }
+    } else if (json.type === 'search-remote-cancel' && running?.searchId === json.searchId) {
+      delete this._remoteSearches[accountId];
+    }
+    client.sendMessage(json);
   }
 
   isResettingCache(accountId: string) {
@@ -358,6 +382,7 @@ export default class MailsyncBridge {
       });
     } finally {
       delete this._clients[account.id];
+      delete this._remoteSearches[account.id];
       // Before the action, whose listeners run at once and may call isResettingCache.
       this._resettingAccountIds.delete(account.id);
       Actions.mailsyncProcessExited(resetClient);
@@ -401,6 +426,9 @@ export default class MailsyncBridge {
     client.sync();
     client.on('deltas', this._onIncomingMessages);
     client.on('close', ({ code, error, signal }: MailsyncProcessExit) => {
+      if (this._remoteSearches[account.id]?.client === client) {
+        delete this._remoteSearches[account.id];
+      }
       // Also for a client already replaced (restart, reset, relaunch): it answers nothing more.
       Actions.mailsyncProcessExited(client);
       if (this._clients[account.id] !== client) {
@@ -525,7 +553,12 @@ export default class MailsyncBridge {
         continue;
       }
       if (modelClass === 'ProcessSearchResult') {
-        modelJSONs.forEach((result) => Actions.remoteSearchResultReceived(result));
+        for (const result of modelJSONs) {
+          if (result.done && this._remoteSearches[result.accountId]?.searchId === result.id) {
+            delete this._remoteSearches[result.accountId];
+          }
+          Actions.remoteSearchResultReceived(result);
+        }
         continue;
       }
 

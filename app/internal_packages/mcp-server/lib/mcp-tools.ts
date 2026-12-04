@@ -87,6 +87,7 @@ import { FilterError, validateFilter } from '../../../src/services/mail-access/f
 import { countMessages, DIMS } from '../../../src/services/mail-access/counts';
 import { currentIdentity } from '../../../src/services/mail-access/identity';
 import { fetchMissingBodies } from '../../../src/services/mail-access/bodies';
+import { serverSearchQuery, searchMailServers } from './mcp-server-search';
 
 const BODY_FETCH_NOTE =
   "A body that hasn't been downloaded from the mail server yet (common for older mail) is " +
@@ -590,7 +591,7 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'search_mail',
-    'Search for email threads using query syntax. Keywords: from:<email>, to:<email>, subject:<text>, in:<folder> (matches a folder/label\'s standard role when it has one, e.g. "in:sent", "in:inbox", "in:trash", "in:drafts", "in:spam", "in:archive" — this works across providers without needing to look up folder names first; falls back to matching the folder/path name for custom folders/labels), is:unread|read|starred|unstarred, has:attachment, before:<date>/since:<date>/after:<date> (accepts natural language like "yesterday", "2 days ago", "last week", or an exact date like "2018/05/31"). Combine terms with AND (the default between adjacent terms), OR, and NOT; use parentheses to group and "quoted phrases" for exact matches. Examples: \'in:sent project alpha\', \'from:alice is:unread\', \'(to:bob OR to:carol) has:attachment\'.',
+    'Search for email threads using query syntax. Keywords: from:<email>, to:<email>, subject:<text>, in:<folder> (matches a folder/label\'s standard role when it has one, e.g. "in:sent", "in:inbox", "in:trash", "in:drafts", "in:spam", "in:archive" — this works across providers without needing to look up folder names first; falls back to matching the folder/path name for custom folders/labels), is:unread|read|starred|unstarred, has:attachment, before:<date>/since:<date>/after:<date> (accepts natural language like "yesterday", "2 days ago", "last week", or an exact date like "2018/05/31"). Combine terms with AND (the default between adjacent terms), OR, and NOT; use parentheses to group and "quoted phrases" for exact matches. Examples: \'in:sent project alpha\', \'from:alice is:unread\', \'(to:bob OR to:carol) has:attachment\'. Mailspring stores message bodies for recent mail only, so a `query` with plain words is also run on the mail server, which can take up to 15 s. The server search returns at most 1,000 threads per account, counting threads in excluded folders, which are then left out. Threads only the server matched carry `matchedOnServer: true`; their bodies may not be stored yet, and get_thread or get_message downloads them. A second text block explains any account whose server could not be searched.',
     {
       query: z
         .string()
@@ -603,41 +604,89 @@ export function registerTools(server: McpServer) {
         .number()
         .optional()
         .default(0)
-        .describe('Number of results to skip for pagination (default 0)'),
+        .describe(
+          'Number of results to skip for pagination (default 0). Each page runs the server search again, so a page can repeat or skip a thread when the server or stored mail changed in between.'
+        ),
+      searchServer: z
+        .boolean()
+        .optional()
+        .default(true)
+        .describe(
+          'Also run `query` on the mail server to find older mail by its body text (default true). False searches stored mail only and answers at once.'
+        ),
     },
     'read',
-    async ({ query, filter, accountId, limit, offset }) => {
+    async ({ query, filter, accountId, limit, offset, searchServer }) => {
       if (accountId) {
         const err = checkAccountAccess(accountId);
         if (err) return errorResult(err);
       }
       if (!query && !filter) return errorResult('Provide `query`, `filter`, or both.');
 
-      let dbQuery;
-      try {
-        dbQuery = threadQuery(mcpGrant(), {
-          search: query,
-          filter: filter ? validateFilter(filter) : undefined,
+      // Whole numbers, for SQL's LIMIT and OFFSET and for paging the merged results.
+      const pageStart = Math.max(0, Math.floor(offset || 0));
+      const pageSize = Math.max(1, Math.floor(limit || 150));
+      const pageEnd = pageStart + pageSize;
+      const serverQuery = query && searchServer !== false ? serverSearchQuery(query) : null;
+      const askServers = !!serverQuery;
+      let validFilter;
+      // Local and server matches are merged before paging, so with the servers both are read
+      // from the start.
+      const threadsMatching = (match: { search?: string; ids?: string[] }) =>
+        threadQuery(mcpGrant(), {
+          ...match,
+          filter: validFilter,
           accountId,
-          limit: limit || 150,
-          offset: offset || 0,
+          limit: askServers ? pageEnd : pageSize,
+          offset: askServers ? 0 : pageStart,
           background: !!filter,
         });
+
+      let localQuery;
+      try {
+        validFilter = filter ? validateFilter(filter) : undefined;
+        localQuery = threadsMatching({ search: query }).run();
       } catch (err) {
         if (err instanceof FilterError) return errorResult(err.message);
         throw err;
       }
+      // Stored mail first: a failed query then returns before any server is asked.
+      const localThreads = await localQuery;
+      const accountIds = getAllowedAccountIds(AccountStore.accounts().map((a) => a.id)).filter(
+        (id) => !accountId || id === accountId
+      );
+      const server = askServers ? await searchMailServers(serverQuery, accountIds) : null;
 
-      const threads = await dbQuery;
+      // The server's threads go through the same account scope and `filter` as local ones.
+      const localIds = new Set(localThreads.map((t) => t.id));
+      const serverOnlyIds = (server?.threadIds || []).filter((id) => !localIds.has(id));
+      const serverThreads = serverOnlyIds.length
+        ? await threadsMatching({ ids: serverOnlyIds }).run()
+        : [];
+      const serverOnly = new Set(serverThreads.map((t) => t.id));
+      const threads = askServers
+        ? [...localThreads, ...serverThreads]
+            .sort((a, b) => +b.lastMessageReceivedTimestamp - +a.lastMessageReceivedTimestamp)
+            .slice(pageStart, pageEnd)
+        : localThreads;
+
       // Folder-level exclusion can't be pushed into this query cheaply (it's
       // not a simple equality match against a thread's categories), so it's
       // applied here as a post-fetch filter via the shared serializer. This
       // means a page can return fewer than `limit` results when folders are
       // excluded — a known, accepted tradeoff.
       const results = threads
-        .map((t) => serializeThreadSummary(t, { includeMessageCount: true }))
+        .map((t) => {
+          const summary = serializeThreadSummary(t, { includeMessageCount: true });
+          if (summary && serverOnly.has(t.id)) summary.matchedOnServer = true;
+          return summary;
+        })
         .filter((r): r is Record<string, any> => r !== null);
-      return textResult(results);
+      const result = textResult(results);
+      if (server?.notes.length) {
+        result.content.push({ type: 'text', text: server.notes.join('\n') });
+      }
+      return result;
     }
   );
 

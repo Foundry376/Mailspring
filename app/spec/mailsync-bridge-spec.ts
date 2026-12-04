@@ -81,6 +81,35 @@ describe('MailsyncBridge account clients', function () {
     expect(bridge.clients()['acct-1']).not.toBe(resetClient);
   });
 
+  it('forgets the server search of a sync process that exits', async function () {
+    await bridge.ensureClients();
+    const client = bridge.clients()['acct-1'];
+    spyOn(client, 'sendMessage');
+    bridge.sendMessageToAccount('acct-1', { type: 'search-remote', searchId: 's1' });
+    expect(bridge.isRemoteSearchRunning('acct-1')).toBe(true);
+    client.emit('close', { code: null, error: null, signal: 'SIGTERM' });
+    expect(bridge.isRemoteSearchRunning('acct-1')).toBe(false);
+  });
+
+  it('forgets the server searches of a cache reset when it ends', async function () {
+    spyOn(IdentityStore, 'identity').andReturn(null);
+    let finishReset: () => void;
+    spyOn(MailsyncProcess.prototype, 'resetCache').andCallFake(
+      () => new Promise<void>((resolve) => (finishReset = resolve))
+    );
+    spyOn(MailsyncProcess.prototype, 'sendMessage');
+    await bridge.ensureClients();
+    const resetting = bridge.resetCacheForAccount(accounts[0], { silent: true });
+    await new Promise((resolve) => process.nextTick(resolve));
+    // The search bar asks a reset process like any other; it answers nothing.
+    bridge.sendMessageToAccount('acct-1', { type: 'search-remote', searchId: 's1' });
+    expect(bridge.isRemoteSearchRunning('acct-1')).toBe(true);
+
+    finishReset();
+    await resetting;
+    expect(bridge._remoteSearches['acct-1']).toBeUndefined();
+  });
+
   describe('isResettingCache', function () {
     let endReset: (error?: Error) => void;
 
@@ -139,6 +168,52 @@ describe('MailsyncBridge', function () {
       expect(received.calls.map((c) => c.args[0])).toEqual([first, second]);
       expect(ipcRenderer.send).not.toHaveBeenCalled();
       expect(AppEnv.reportError).not.toHaveBeenCalled();
+    });
+  });
+
+  // Mailsync's SearchWorker ends a running search without a result when another arrives.
+  describe('server searches', function () {
+    let bridge: MailsyncBridge;
+    let received: jasmine.Spy;
+    const send = (type: string, searchId: string) =>
+      bridge.sendMessageToAccount('a1', { type, searchId });
+    const engineSends = (result: object) =>
+      bridge._onIncomingMessages([
+        JSON.stringify({
+          type: 'persist',
+          modelClass: 'ProcessSearchResult',
+          modelJSONs: [{ accountId: 'a1', ...result }],
+        }),
+      ]);
+
+    beforeEach(function () {
+      bridge = new MailsyncBridge();
+      bridge._clients = { a1: { sendMessage: jasmine.createSpy('sendMessage') } } as any;
+      received = spyOn(Actions, 'remoteSearchResultReceived');
+    });
+
+    it('end a search that a newer one on the same account replaces', function () {
+      send('search-remote', 's1');
+      expect(received).not.toHaveBeenCalled();
+      send('search-remote', 's2');
+      expect(received.calls.map((c) => c.args[0])).toEqual([
+        { id: 's1', accountId: 'a1', done: true, error: 'superseded' },
+      ]);
+      expect(bridge.isRemoteSearchRunning('a1')).toBe(true);
+    });
+
+    it('run until done, through the body downloads, or until cancelled', function () {
+      send('search-remote', 's1');
+      engineSends({ id: 's1', done: false, phase: 'fetching' });
+      expect(bridge.isRemoteSearchRunning('a1')).toBe(true);
+      engineSends({ id: 's1', done: true, phase: 'done' });
+      expect(bridge.isRemoteSearchRunning('a1')).toBe(false);
+
+      send('search-remote', 's2');
+      send('search-remote-cancel', 's2');
+      expect(bridge.isRemoteSearchRunning('a1')).toBe(false);
+      send('search-remote', 's3');
+      expect(received.calls.some((c) => c.args[0].error === 'superseded')).toBe(false);
     });
   });
 });
