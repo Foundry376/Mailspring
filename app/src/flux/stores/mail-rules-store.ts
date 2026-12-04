@@ -106,19 +106,18 @@ class MailRulesStore extends MailspringStore {
     return this._rules.filter((f) => f.disabled && f.disabledReason);
   }
 
-  /** A rule with a condition or action missing its value can't do anything, so it doesn't run,
-   * whether or not it's turned on. */
+  /** A rule with a condition or action whose value can't work, such as one that's missing or a
+   * broken pattern, can't do anything, so it doesn't run, whether or not it's turned on. */
   isInvalid(rule: MailRule) {
     const account = AccountStore.accountForId(rule.accountId);
-    const missingValue =
-      (templates: Template[]) =>
-      ({ templateKey, value }: { templateKey: string; value: string }) => {
-        const template = templates.find((t) => t.key === templateKey);
-        return !!template && template.type !== Template.Type.None && !value;
+    const hasProblem =
+      (templates: Template[]) => (instance: { templateKey: string; value: string }) => {
+        const template = templates.find((t) => t.key === instance.templateKey);
+        return !!template?.valueProblem(instance);
       };
     return (
-      rule.conditions.some(missingValue(ConditionTemplatesForAccount(account))) ||
-      rule.actions.some(missingValue(ActionTemplatesForAccount(account)))
+      rule.conditions.some(hasProblem(ConditionTemplatesForAccount(account))) ||
+      rule.actions.some(hasProblem(ActionTemplatesForAccount(account)))
     );
   }
 

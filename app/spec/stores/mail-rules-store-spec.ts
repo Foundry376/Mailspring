@@ -143,16 +143,20 @@ describe('MailRulesStore', function () {
       expect(MailRulesStore.rulesWithErrors().map((r) => r.id)).toEqual(['failed']);
     });
 
-    it('counts a rule as invalid when a condition or action that takes a value has none', function () {
+    it('counts a rule as invalid when a value is missing or one its comparator can’t use', function () {
       spyOn(AccountStore, 'accountForId').andReturn(new Account({ id: 'a', provider: 'imap' }));
-      const rule = (fromContains: string, actionKey: string): MailRule => ({
+      const rule = (comparatorKey: string, from: string, actionKey: string): MailRule => ({
         ...MailRulesStore.defaultRule('a'),
-        conditions: [{ templateKey: 'from', comparatorKey: 'contains', value: fromContains }],
+        conditions: [{ templateKey: 'from', comparatorKey, value: from }],
         actions: [{ templateKey: actionKey, value: undefined }],
       });
-      expect(MailRulesStore.isInvalid(rule('', 'markAsRead'))).toBe(true);
-      expect(MailRulesStore.isInvalid(rule('news', 'markAsRead'))).toBe(false);
-      expect(MailRulesStore.isInvalid(rule('news', 'changeFolder'))).toBe(true);
+      expect(MailRulesStore.isInvalid(rule('contains', '', 'markAsRead'))).toBe(true);
+      expect(MailRulesStore.isInvalid(rule('contains', 'news', 'markAsRead'))).toBe(false);
+      expect(MailRulesStore.isInvalid(rule('contains', 'news', 'changeFolder'))).toBe(true);
+      expect(MailRulesStore.isInvalid(rule('matchesExpression', 'news(', 'markAsRead'))).toBe(true);
+      expect(MailRulesStore.isInvalid(rule('matchesExpression', 'news\\d', 'markAsRead'))).toBe(
+        false
+      );
     });
 
     it('moves a rule among its own account’s rules, leaving other accounts’ rules in place', function () {
