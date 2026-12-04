@@ -59,11 +59,16 @@ interface SettingsButtonProps {
 }
 
 /** A row that opens a page of its own, such as one template. */
-export const SettingsLinkRow = ({ label, onClick }: SettingsButtonProps) => (
+export const SettingsLinkRow = ({
+  label,
+  tag,
+  onClick,
+}: SettingsButtonProps & { tag?: React.ReactNode }) => (
   <button className="settings-row settings-link-row" onClick={onClick}>
     <span className="settings-link-row-label" dir="auto">
       {label}
     </span>
+    {tag}
     <SVGIcons.ChevronRight />
   </button>
 );
