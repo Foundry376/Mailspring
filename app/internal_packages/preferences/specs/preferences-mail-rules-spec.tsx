@@ -86,6 +86,7 @@ describe('PreferencesMailRules', function () {
     });
     spyOn(Actions, 'updateMailRule');
     spyOn(Actions, 'deleteMailRule');
+    spyOn(Actions, 'reorderMailRule');
     spyOn(Actions, 'startReprocessingMailRules');
     spyOn(require('@electron/remote').dialog, 'showMessageBoxSync').andCallFake((...args) =>
       args[args.length - 1].buttons.indexOf(answer)
@@ -136,6 +137,15 @@ describe('PreferencesMailRules', function () {
       typeName('Receipts');
       expect(added()[0].name).toBe('Receipts');
     });
+  });
+
+  // The host isn't in the document, so every row measures 0 high and a drop lands last.
+  it('moves a dragged rule to its place among its own account’s rules', function () {
+    const rows = host.querySelectorAll('[draggable="true"]');
+    Simulate.dragStart(rows[0], { dataTransfer: { setData: () => {} } } as any);
+    Simulate.dragOver(rows[2], { clientY: 100 } as any);
+    Simulate.drop(rows[2]);
+    expect(Actions.reorderMailRule).toHaveBeenCalledWith('newsletters', 2);
   });
 
   describe('deleting a rule', function () {
