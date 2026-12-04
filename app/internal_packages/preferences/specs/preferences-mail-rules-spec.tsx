@@ -20,7 +20,7 @@ describe('PreferencesMailRules', function () {
 
   const open = (name: string) =>
     Simulate.click(
-      [...host.querySelectorAll('.settings-link-row')].find((el) => el.textContent === name)
+      [...host.querySelectorAll('.settings-link-row-label')].find((el) => el.textContent === name)
     );
   // One Add Rule per account, in the accounts' order.
   const addRuleIn = (accountIndex: number) =>
@@ -40,6 +40,7 @@ describe('PreferencesMailRules', function () {
     Simulate.change(field);
     Simulate.blur(field);
   };
+  const toggleEnabled = () => Simulate.click(host.querySelector('[role="switch"]'));
   const deleteButton = () => host.querySelector('.settings-page-button');
   const added = (): MailRule[] => (Actions.addMailRule as any).calls.map(({ args }) => args[0]);
 
@@ -54,6 +55,11 @@ describe('PreferencesMailRules', function () {
       rule('newsletters', 'personal', 'Newsletters'),
       rule('invoices', 'work', 'Invoices'),
       rule('untitled', 'personal', 'Untitled Rule'),
+      {
+        ...rule('receipts', 'personal', 'Receipts'),
+        disabled: true,
+        disabledReason: 'Error: The label could not be found.',
+      },
     ];
     spyOn(AccountStore, 'accounts').andReturn([
       new Account({ id: 'personal', label: 'Personal', provider: 'imap' } as any),
@@ -133,6 +139,23 @@ describe('PreferencesMailRules', function () {
       Simulate.click(deleteButton());
       expect(Actions.deleteMailRule).not.toHaveBeenCalled();
       expect(deleteButton()).not.toBe(null);
+    });
+  });
+
+  describe('turning a rule off and on', function () {
+    it('turns it off with no error, so it is not counted as failed', function () {
+      open('Newsletters');
+      toggleEnabled();
+      expect(Actions.updateMailRule).toHaveBeenCalledWith('newsletters', { disabled: true });
+    });
+
+    it('clears the error of a rule the app turned off when it is turned back on', function () {
+      open('Receipts');
+      toggleEnabled();
+      expect(Actions.updateMailRule).toHaveBeenCalledWith('receipts', {
+        disabled: false,
+        disabledReason: null,
+      });
     });
   });
 });

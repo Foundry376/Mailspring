@@ -20,6 +20,7 @@ import {
   SettingsLinkRow,
   SettingsListPage,
   SettingsRow,
+  Switch,
   TextField,
 } from 'mailspring-component-kit';
 
@@ -29,6 +30,16 @@ import { confirm } from './confirm';
 const { ActionTemplatesForAccount, ConditionTemplatesForAccount } = MailRulesTemplates;
 
 type MailRule = ReturnType<typeof MailRulesStore.rules>[number];
+
+const hasError = (rule: MailRule) => rule.disabled && !!rule.disabledReason;
+
+/** Off for a rule you turned off, Error for one the app turned off because it failed. */
+const RuleTag = ({ rule }: { rule: MailRule }) =>
+  hasError(rule) ? (
+    <span className="settings-tag mail-rule-error">{localized('Error')}</span>
+  ) : rule.disabled ? (
+    <span className="settings-tag mail-rule-off">{localized('Off')}</span>
+  ) : null;
 
 const AccountName = ({ account }: { account: Account }) => (
   <span className="mail-rules-account">
@@ -50,21 +61,10 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps> {
     this.props.onChange({ name });
   };
 
-  _renderDisabledNotice() {
+  _onToggleEnabled = () => {
     const { rule, onChange } = this.props;
-    if (!rule.disabled) return null;
-    return (
-      <div className="disabled-reason">
-        <button className="btn" onClick={() => onChange({ disabled: false, disabledReason: null })}>
-          {localized('Enable')}
-        </button>
-        {localized(
-          'This rule has been disabled. Make sure the actions below are valid and re-enable the rule.'
-        )}
-        <div>({rule.disabledReason})</div>
-      </div>
-    );
-  }
+    onChange(rule.disabled ? { disabled: false, disabledReason: null } : { disabled: true });
+  };
 
   render() {
     const { rule, account, onChange } = this.props;
@@ -86,8 +86,30 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps> {
               <AccountName account={account} />
             </span>
           </SettingsRow>
+          <SettingsRow
+            label={
+              <>
+                {localized('Enabled')}
+                {hasError(rule) && <RuleTag rule={rule} />}
+              </>
+            }
+            hint={
+              hasError(rule) && (
+                // The error as the processor recorded it, without its "Error: ".
+                <>
+                  {rule.disabledReason.replace(/^\w*Error: /, '')}{' '}
+                  {localized('Fix the actions below, then turn it on.')}
+                </>
+              )
+            }
+          >
+            <Switch
+              checked={!rule.disabled}
+              onChange={this._onToggleEnabled}
+              label={localized('Enabled')}
+            />
+          </SettingsRow>
         </SettingsGroup>
-        {this._renderDisabledNotice()}
         <div className="mail-rule-scenarios">
           {localizedReactFragment(
             'If %@ of the following conditions are met:',
@@ -303,6 +325,7 @@ class PreferencesMailRules extends React.Component<
               <SettingsLinkRow
                 key={r.id}
                 label={r.name}
+                tag={<RuleTag rule={r} />}
                 onClick={() => this.setState({ openId: r.id })}
               />
             ))}

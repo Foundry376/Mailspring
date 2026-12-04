@@ -7,16 +7,15 @@
     gap: 8px;
   }
 
-  .disabled-reason {
-    margin-top: 20px;
-    padding: @padding-base-vertical * 2 @padding-base-vertical * 2;
-    background-color: fade(@background-color-error, 30%);
-    border-bottom: 1px solid @background-color-error;
-    margin-bottom: @padding-base-vertical;
-    .btn {
-      margin-left: @padding-base-horizontal * 2;
-      float: right;
-    }
+  // The AI page's Remote tag mixes its colors the same way.
+  .mail-rule-error {
+    background: fade(@color-error, 18%);
+    color: darken(@color-error, 10%);
+  }
+
+  .mail-rule-off {
+    background: fadeout(@text-color, 92%);
+    color: fadeout(@text-color, 35%);
   }
 
   .mail-rule-scenarios {
