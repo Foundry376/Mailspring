@@ -120,6 +120,47 @@
   margin-top: 0;
 }
 
+.settings-notice {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: @border-radius-large;
+  font-size: @font-size-small;
+  line-height: 18px;
+  color: @text-color;
+
+  // Centered on the first line.
+  > svg {
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  strong {
+    font-weight: @font-weight-semi-bold;
+  }
+}
+
+.settings-notice-info {
+  background: fade(@color-info, 14%);
+
+  > svg {
+    color: @color-info;
+  }
+}
+
+.settings-notice-warning {
+  background: fade(@color-warning, 14%);
+
+  > svg {
+    color: darken(@color-warning, 10%);
+  }
+}
+
+// The description is inset like the heading; a notice lines up with the box.
+.settings-group-description > .settings-notice {
+  margin: 0 -@padding-small-horizontal;
+}
+
 .settings-group-description,
 .settings-row-hint,
 .settings-group-footnote {

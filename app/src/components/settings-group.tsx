@@ -107,6 +107,20 @@ export const SettingsBackLink = ({ label, onClick }: SettingsButtonProps) => (
   </button>
 );
 
+/** A note as wide as the boxes, above a page or as a box's description. */
+export const SettingsNotice = ({
+  type = 'info',
+  children,
+}: {
+  type?: 'info' | 'warning';
+  children: React.ReactNode;
+}) => (
+  <div className={`settings-notice settings-notice-${type}`}>
+    {type === 'warning' ? <SVGIcons.AlertTriangle /> : <SVGIcons.InfoCircle />}
+    <div>{children}</div>
+  </div>
+);
+
 interface SettingsListPageProps {
   /** The Preferences tab that goes back to the list when it's chosen again in the sidebar. */
   tabId: string;
