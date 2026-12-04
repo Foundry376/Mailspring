@@ -542,7 +542,6 @@ class MessageList extends React.Component<Record<string, unknown>, MessageListSt
           />
         </div>
         <SubjectLineIcons
-          thread={this.state.currentThread}
           canCollapse={this.state.canCollapse}
           hasCollapsedItems={this.state.hasCollapsedItems}
           onPrint={this._onPrintThread}

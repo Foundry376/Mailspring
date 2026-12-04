@@ -1,12 +1,10 @@
 import React from 'react';
 import { RetinaImg } from 'mailspring-component-kit';
-import { localized, Thread } from 'mailspring-exports';
-import { ThreadPopoutActions } from './thread-popout-actions';
+import { localized } from 'mailspring-exports';
 
 const EMAIL_RENDER_MODE_KEY = 'core.reading.emailRenderMode';
 
 interface SubjectLineIconsProps {
-  thread?: Thread;
   canCollapse: boolean;
   hasCollapsedItems: boolean;
 
@@ -79,7 +77,6 @@ class EmailRenderModeToggle extends React.Component<Record<string, never>, { mod
 
 export const SubjectLineIcons: React.FunctionComponent<SubjectLineIconsProps> = (props) => (
   <div className="message-icons-wrap">
-    {AppEnv.isThreadWindow() && <ThreadPopoutActions thread={props.thread} />}
     {props.canCollapse && (
       <div
         role="button"

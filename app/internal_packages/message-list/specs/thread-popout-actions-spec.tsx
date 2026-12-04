@@ -10,8 +10,9 @@ import {
   CategoryStore,
   MailboxPerspective,
   FocusedPerspectiveStore,
+  MessageStore,
 } from 'mailspring-exports';
-import { ThreadPopoutActions } from '../lib/thread-popout-actions';
+import { ThreadPopoutActions, ThreadPopoutToolbar } from '../lib/thread-popout-actions';
 
 const folder = (id: string, role: string) =>
   new Folder({ id, accountId: TEST_ACCOUNT_ID, role, path: id } as any);
@@ -111,6 +112,27 @@ describe('ThreadPopoutActions', function () {
 
   it('renders nothing without a thread', function () {
     expect(render({}).innerHTML).toBe('');
+  });
+
+  it('groups the buttons as the main window toolbar does, after its trailing spacer', function () {
+    const groups = Array.from(render().querySelectorAll('.button-group')) as HTMLElement[];
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual([
+      'Move Actions',
+      'Flag Actions',
+    ]);
+    expect(groups.map((g) => g.style.order)).toEqual(['101', '102']);
+    const labels = (g: HTMLElement) =>
+      Array.from(g.querySelectorAll('button.btn-toolbar')).map((b) => b.getAttribute('title'));
+    expect(labels(groups[0])).toEqual(['Archive', 'Mark as Spam', 'Move to Trash']);
+    expect(labels(groups[1])).toEqual(['Star', 'Mark as Unread']);
+  });
+
+  it('reads the thread for the toolbar from MessageStore', function () {
+    spyOn(MessageStore, 'thread').andReturn(thread);
+    const container = document.createElement('div');
+    ReactDOM.render(<ThreadPopoutToolbar />, container);
+    containers.push(container);
+    expect(button(container, 'Archive')).not.toBe(null);
   });
 
   describe('spam, unread and star', function () {

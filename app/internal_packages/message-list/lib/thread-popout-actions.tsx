@@ -1,5 +1,10 @@
 import React from 'react';
-import { RetinaImg, BindGlobalCommands } from 'mailspring-component-kit';
+import {
+  RetinaImg,
+  BindGlobalCommands,
+  ListensToFluxStore,
+  RovingTabIndexToolbar,
+} from 'mailspring-component-kit';
 import {
   localized,
   Actions,
@@ -7,15 +12,17 @@ import {
   TaskFactory,
   AccountStore,
   CategoryStore,
+  MessageStore,
 } from 'mailspring-exports';
 
 const SOURCE = 'Thread Popout';
 
 /*
-A thread popped out into its own window has no thread list, so none of the toolbar's Archive or
-Trash, Spam, Mark as Unread or Star buttons and nothing that handles their keyboard shortcuts.
-These put those actions next to the other subject line icons and bind their shortcuts, along
-with remove from view.
+A thread popped out into its own window has no thread list, so none of the main window's toolbar
+buttons and nothing that handles their keyboard shortcuts. These put Archive, Spam, Trash, Star
+and Mark as Unread in the popout's own toolbar, grouped as the main window groups them, and bind
+their shortcuts along with remove from view. The main window's buttons can't be reused: they
+decide what to offer from the focused perspective and close the reading pane with popSheet.
 
 A popout shows one thread, not a mailbox: its focused perspective is just whatever the main
 window showed, and a thread opened from the activity feed, a permalink or a calendar invitation
@@ -90,21 +97,15 @@ export class ThreadPopoutActions extends React.Component<{ thread?: Thread }> {
 
   _renderButton(label: string, image: string, onActivate: () => void) {
     return (
-      <div
-        role="button"
-        tabIndex={0}
+      <button
+        tabIndex={-1}
+        className="btn btn-toolbar"
         aria-label={label}
         title={label}
         onClick={onActivate}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onActivate();
-          }
-        }}
       >
         <RetinaImg name={image} mode={RetinaImg.Mode.ContentIsMask} aria-hidden="true" />
-      </div>
+      </button>
     );
   }
 
@@ -132,26 +133,53 @@ export class ThreadPopoutActions extends React.Component<{ thread?: Thread }> {
       commands['core:gmail-remove-from-view'] = this._onRemoveFromView;
     }
 
+    // Ordered after the toolbar's trailing flex: 1 spacer (order 50), so the groups sit at the
+    // window's right edge.
     return (
       <BindGlobalCommands commands={commands}>
-        {canArchive &&
-          this._renderButton(localized('Archive'), 'toolbar-archive.png', this._onArchive)}
-        {canTrash &&
-          this._renderButton(localized('Move to Trash'), 'toolbar-trash.png', this._onTrash)}
-        {canSpam && this._renderButton(localized('Mark as Spam'), 'toolbar-spam.png', this._onSpam)}
-        {inSpam &&
-          this._renderButton(localized('Not Spam'), 'toolbar-not-spam.png', this._onNotSpam)}
-        {this._renderButton(
-          localized('Mark as %@', localized('Unread')),
-          'toolbar-markasunread.png',
-          this._onMarkUnread
-        )}
-        {this._renderButton(
-          starred ? localized('Unstar') : localized('Star'),
-          starred ? 'toolbar-star-selected.png' : 'toolbar-star.png',
-          this._onToggleStarred
-        )}
+        <RovingTabIndexToolbar
+          label={localized('Move Actions')}
+          className="button-group"
+          style={{ order: 101 }}
+        >
+          {canArchive &&
+            this._renderButton(localized('Archive'), 'toolbar-archive.png', this._onArchive)}
+          {canSpam &&
+            this._renderButton(localized('Mark as Spam'), 'toolbar-spam.png', this._onSpam)}
+          {inSpam &&
+            this._renderButton(localized('Not Spam'), 'toolbar-not-spam.png', this._onNotSpam)}
+          {canTrash &&
+            this._renderButton(localized('Move to Trash'), 'toolbar-trash.png', this._onTrash)}
+        </RovingTabIndexToolbar>
+        <RovingTabIndexToolbar
+          label={localized('Flag Actions')}
+          className="button-group"
+          style={{ order: 102 }}
+        >
+          {this._renderButton(
+            starred ? localized('Unstar') : localized('Star'),
+            starred ? 'toolbar-star-selected.png' : 'toolbar-star.png',
+            this._onToggleStarred
+          )}
+          {this._renderButton(
+            localized('Mark as %@', localized('Unread')),
+            'toolbar-markasunread.png',
+            this._onMarkUnread
+          )}
+        </RovingTabIndexToolbar>
       </BindGlobalCommands>
     );
   }
 }
+
+const ThreadPopoutToolbarInner = ({ thread }: { thread: Thread | null }) => (
+  <ThreadPopoutActions thread={thread} />
+);
+ThreadPopoutToolbarInner.displayName = 'ThreadPopoutToolbar';
+
+// Registered in the popout's toolbar, outside the message list, so it reads the thread from
+// MessageStore, which also re-renders it when the thread is starred or unstarred.
+export const ThreadPopoutToolbar = ListensToFluxStore(ThreadPopoutToolbarInner, {
+  stores: [MessageStore],
+  getStateFromStores: () => ({ thread: MessageStore.thread() }),
+});
