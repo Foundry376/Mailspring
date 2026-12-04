@@ -41,10 +41,10 @@ export * from '../components/injected-component-set';
 export const MetadataComposerToggleButton: typeof import('../components/metadata-composer-toggle-button').default;
 export * from '../components/config-prop-container';
 export * from '../components/disclosure-triangle';
-export const EditableList: typeof import('../components/editable-list').default;
 export const DropdownMenu: typeof import('../components/dropdown-menu').default;
 export const OutlineViewItem: typeof import('../components/outline-view-item').default;
 export * from '../components/outline-view';
+export * from '../components/insertion-point';
 export const DateInput: typeof import('../components/date-input').default;
 export * from '../components/mini-month-view';
 export * from '../components/snap-scroller';
@@ -63,6 +63,8 @@ export const SettingsRow: typeof import('../components/settings-group').Settings
 export const SettingsLinkRow: typeof import('../components/settings-group').SettingsLinkRow;
 export const SettingsAddRow: typeof import('../components/settings-group').SettingsAddRow;
 export const SettingsBackLink: typeof import('../components/settings-group').SettingsBackLink;
+export const SettingsNotice: typeof import('../components/settings-group').SettingsNotice;
+export const SettingsListPage: typeof import('../components/settings-group').SettingsListPage;
 export const SettingsRemoveButton: typeof import('../components/settings-group').SettingsRemoveButton;
 export const Table: typeof import('../components/table/table').default;
 export const TableRow: typeof import('../components/table/table').TableRow;
@@ -92,6 +94,7 @@ export const MailLabelSet: typeof import('../components/mail-label-set').default
 export const MailImportantIcon: typeof import('../components/mail-important-icon').default;
 
 export const ScenarioEditor: typeof import('../components/scenario-editor').default;
+export const valueWarnings: typeof import('../components/scenario-editor').valueWarnings;
 
 // Higher order components
 export const ListensToObservable: typeof import('../components/decorators/listens-to-observable').default;

@@ -5,9 +5,9 @@ import {
   ComposerEditor,
   ComposerSupport,
   SettingsAddRow,
-  SettingsBackLink,
   SettingsGroup,
   SettingsLinkRow,
+  SettingsListPage,
   SettingsRow,
   TextField,
 } from 'mailspring-component-kit';
@@ -31,7 +31,6 @@ class TemplateEditor extends React.Component<
   { editorState: Value; subject: string }
 > {
   _composer: ComposerEditor;
-  _nameField = React.createRef<TextField>();
   _initialBody: string;
 
   constructor(props) {
@@ -46,10 +45,6 @@ class TemplateEditor extends React.Component<
 
   _name() {
     return this.props.template?.name ?? '';
-  }
-
-  focusName() {
-    this._nameField.current?.focus();
   }
 
   // A new template is Untitled until it's named, so a change made first isn't lost.
@@ -100,7 +95,6 @@ class TemplateEditor extends React.Component<
         <SettingsGroup>
           <SettingsRow label={localized('Name')}>
             <TextField
-              ref={this._nameField}
               aria-label={localized('Name')}
               value={this._name()}
               placeholder={localized('Name')}
@@ -156,8 +150,6 @@ interface PreferencesTemplatesState {
   adding: boolean;
 }
 
-const isPageOpen = ({ selected, adding }: PreferencesTemplatesState) => adding || !!selected;
-
 export default class PreferencesTemplates extends React.Component<
   Record<string, unknown>,
   PreferencesTemplatesState
@@ -170,30 +162,14 @@ export default class PreferencesTemplates extends React.Component<
     adding: false,
   };
 
-  unsubscribers: Array<() => void>;
-  _editor = React.createRef<TemplateEditor>();
+  _unlisten: () => void;
 
   componentDidMount() {
-    this.unsubscribers = [
-      TemplateStore.listen(this._onTemplatesChanged),
-      // Choosing Templates in the sidebar again goes back to the list.
-      Actions.switchPreferencesTab.listen((tabId: string) => {
-        if (tabId === 'Templates') this._onBack();
-      }),
-    ];
-  }
-
-  componentDidUpdate(prevProps, prevState: PreferencesTemplatesState) {
-    if (isPageOpen(prevState) !== isPageOpen(this.state)) {
-      const page = ReactDOM.findDOMNode(this) as HTMLElement;
-      page.closest('.scroll-region-content').scrollTop = 0;
-      if (this.state.adding) this._editor.current.focusName();
-      else page.querySelector('button')?.focus();
-    }
+    this._unlisten = TemplateStore.listen(this._onTemplatesChanged);
   }
 
   componentWillUnmount() {
-    this.unsubscribers.forEach((unsubscribe) => unsubscribe());
+    this._unlisten();
   }
 
   // The store renames a template in place, so the open one is found by its new name.
@@ -233,39 +209,41 @@ export default class PreferencesTemplates extends React.Component<
   };
 
   render() {
-    const { templates, selected } = this.state;
+    const { templates, selected, adding } = this.state;
 
     return (
-      <div className="preferences-templates-container">
-        {isPageOpen(this.state) ? (
-          <>
-            <SettingsBackLink label={localized('Templates')} onClick={this._onBack} />
-            <TemplateEditor ref={this._editor} template={selected} onCreate={this._onCreate} />
-            {selected && (
-              <button className="btn template-delete" onClick={this._onDelete}>
-                {localized('Delete Template...')}
-              </button>
-            )}
-          </>
-        ) : (
-          <SettingsGroup
-            heading={localized('My Templates')}
-            footnote={<a onClick={this._onShowFolder}>{localized('Show Templates Folder...')}</a>}
-          >
-            {templates.map((template) => (
-              <SettingsLinkRow
-                key={template.id}
-                label={template.name}
-                onClick={() => this.setState({ selected: template })}
-              />
-            ))}
-            <SettingsAddRow
-              label={localized('Add Template')}
-              onClick={() => this.setState({ adding: true })}
+      <SettingsListPage
+        tabId="Templates"
+        className="preferences-templates-container"
+        open={adding || !!selected}
+        isNew={adding}
+        page={<TemplateEditor template={selected} onCreate={this._onCreate} />}
+        backLabel={localized('Templates')}
+        onBack={this._onBack}
+        deleteLabel={localized('Delete Template...')}
+        onDelete={selected ? this._onDelete : undefined}
+      >
+        <SettingsGroup
+          heading={localized('My Templates')}
+          headingAction={
+            <button className="btn" onClick={this._onShowFolder}>
+              {localized('Show Templates Folder')}
+            </button>
+          }
+        >
+          {templates.map((template) => (
+            <SettingsLinkRow
+              key={template.id}
+              label={template.name}
+              onClick={() => this.setState({ selected: template })}
             />
-          </SettingsGroup>
-        )}
-      </div>
+          ))}
+          <SettingsAddRow
+            label={localized('Add Template')}
+            onClick={() => this.setState({ adding: true })}
+          />
+        </SettingsGroup>
+      </SettingsListPage>
     );
   }
 }

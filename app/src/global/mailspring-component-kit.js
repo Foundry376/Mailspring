@@ -105,6 +105,8 @@ lazyLoadFrom('SettingsRow', 'settings-group');
 lazyLoadFrom('SettingsLinkRow', 'settings-group');
 lazyLoadFrom('SettingsAddRow', 'settings-group');
 lazyLoadFrom('SettingsBackLink', 'settings-group');
+lazyLoadFrom('SettingsNotice', 'settings-group');
+lazyLoadFrom('SettingsListPage', 'settings-group');
 lazyLoadFrom('SettingsRemoveButton', 'settings-group');
 lazyLoad('InjectedComponent', 'injected-component');
 lazyLoad('TokenizingTextField', 'tokenizing-text-field');
@@ -114,10 +116,12 @@ lazyLoad('InjectedComponentSet', 'injected-component-set');
 lazyLoad('MetadataComposerToggleButton', 'metadata-composer-toggle-button');
 lazyLoad('ConfigPropContainer', 'config-prop-container');
 lazyLoad('DisclosureTriangle', 'disclosure-triangle');
-lazyLoad('EditableList', 'editable-list');
 lazyLoad('DropdownMenu', 'dropdown-menu');
 lazyLoad('OutlineViewItem', 'outline-view-item');
 lazyLoad('OutlineView', 'outline-view');
+lazyLoadFrom('InsertionPoint', 'insertion-point');
+lazyLoadFrom('insertionIndexAt', 'insertion-point');
+lazyLoadFrom('indexAfterMove', 'insertion-point');
 lazyLoad('DateInput', 'date-input');
 lazyLoad('MiniMonthView', 'mini-month-view');
 lazyLoad('SnapScroller', 'snap-scroller');
@@ -154,6 +158,7 @@ lazyLoad('MailLabelSet', 'mail-label-set');
 lazyLoad('MailImportantIcon', 'mail-important-icon');
 
 lazyLoad('ScenarioEditor', 'scenario-editor');
+lazyLoadFrom('valueWarnings', 'scenario-editor');
 
 // Higher order components
 lazyLoad('ListensToObservable', 'decorators/listens-to-observable');

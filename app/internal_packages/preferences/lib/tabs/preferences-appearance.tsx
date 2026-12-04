@@ -397,7 +397,7 @@ class PreferencesAppearance extends React.Component<{ config: ConfigLike; config
           <TrayIconStylePicker config={this.props.config} />
           <TrayIconThemePicker config={this.props.config} />
         </SettingsGroup>
-        <button className="btn appearance-restore" onClick={this._onRestoreDefaults}>
+        <button className="btn settings-page-button" onClick={this._onRestoreDefaults}>
           {localized('Restore Defaults...')}
         </button>
       </div>

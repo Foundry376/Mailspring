@@ -1,8 +1,9 @@
 import React from 'react';
 import Rx, { Disposable } from 'rx-lite';
-import { Flexbox, SVGIcons } from 'mailspring-component-kit';
 
 import { Template } from './scenario-editor-models';
+import { SettingsRemoveButton, SettingsRow } from './settings-group';
+import { TextSelect } from './text-select';
 
 const SOURCE_SELECT_NULL = 'NULL';
 
@@ -79,14 +80,14 @@ class SourceSelect extends React.Component<SourceSelectProps, SourceSelectState>
     // previous render. To work around this, we coerce null/undefined to SOURCE_SELECT_NULL.
 
     return (
-      <select value={this.props.value || SOURCE_SELECT_NULL} onChange={this._onChange}>
+      <TextSelect value={this.props.value || SOURCE_SELECT_NULL} onChange={this._onChange}>
         <option key={SOURCE_SELECT_NULL} value={SOURCE_SELECT_NULL} />
         {this.state.options.map(({ value, name }) => (
           <option key={value} value={value}>
             {name}
           </option>
         ))}
-      </select>
+      </TextSelect>
     );
   }
 }
@@ -100,14 +101,24 @@ interface ScenarioEditorRowValue {
 
 interface ScenarioEditorRowProps {
   instance: ScenarioEditorRowValue;
+  /** Shown under the row with the warning icon. */
+  warning?: string;
   removable: boolean;
+  removeLabel: string;
   templates: Template[];
   onChange: (item: ScenarioEditorRowValue) => void;
-  onInsert: () => void;
   onRemove: () => void;
+  /** Focus moved into the row, or between its own fields. */
+  onEnter: () => void;
+  /** Focus left the row, not just moved between its own fields. */
+  onLeave: () => void;
 }
 export default class ScenarioEditorRow extends React.Component<ScenarioEditorRowProps> {
   static displayName = 'ScenarioEditorRow';
+
+  _onBlur = (event: React.FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node)) this.props.onLeave();
+  };
 
   _onChangeValue = (event: { target: { value: string; name?: string } }) => {
     const instance = JSON.parse(JSON.stringify(this.props.instance));
@@ -131,7 +142,13 @@ export default class ScenarioEditorRow extends React.Component<ScenarioEditorRow
 
   _onChangeTemplate = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const instance = JSON.parse(JSON.stringify(this.props.instance));
+    const oldTemplate = this.props.templates.find((t) => t.key === instance.templateKey);
     const newTemplate = this.props.templates.find((t) => t.key === event.target.value);
+    // Typed text means nothing to a menu, nor a menu's choice to a text field.
+    if (oldTemplate?.type !== newTemplate.type) {
+      delete instance.value;
+      delete instance.valueName;
+    }
     this.props.onChange(newTemplate.coerceInstance(instance));
   };
 
@@ -142,9 +159,9 @@ export default class ScenarioEditorRow extends React.Component<ScenarioEditorRow
       </option>
     ));
     return (
-      <select value={this.props.instance.templateKey} onChange={this._onChangeTemplate}>
+      <TextSelect value={this.props.instance.templateKey} onChange={this._onChangeTemplate}>
         {options}
-      </select>
+      </TextSelect>
     );
   }
 
@@ -158,9 +175,9 @@ export default class ScenarioEditorRow extends React.Component<ScenarioEditorRow
       return false;
     }
     return (
-      <select value={this.props.instance.comparatorKey} onChange={this._onChangeComparator}>
+      <TextSelect value={this.props.instance.comparatorKey} onChange={this._onChangeComparator}>
         {options}
-      </select>
+      </TextSelect>
     );
   }
 
@@ -176,43 +193,46 @@ export default class ScenarioEditorRow extends React.Component<ScenarioEditorRow
     }
 
     if (template.type === Template.Type.String || template.type === Template.Type.InputString) {
-      return <input type="text" value={this.props.instance.value} onChange={this._onChangeValue} />;
+      return (
+        <input
+          className="text-field"
+          placeholder={template.placeholder}
+          value={this.props.instance.value || ''}
+          onChange={this._onChangeValue}
+        />
+      );
     }
     return false;
-  }
-
-  _renderActions() {
-    return (
-      <div className="actions">
-        {this.props.removable && (
-          <div className="btn" onClick={this.props.onRemove}>
-            <SVGIcons.Minus size={10} />
-          </div>
-        )}
-        <div className="btn" onClick={this.props.onInsert}>
-          <SVGIcons.Plus size={10} />
-        </div>
-      </div>
-    );
   }
 
   render() {
     const template = this.props.templates.find((t) => t.key === this.props.instance.templateKey);
     if (!template) {
       return (
-        <span> Could not find template for instance key: {this.props.instance.templateKey}</span>
+        <SettingsRow>
+          Could not find template for instance key: {this.props.instance.templateKey}
+        </SettingsRow>
       );
     }
+    const { warning } = this.props;
     return (
-      <Flexbox direction="row" className="well-row">
-        <div style={{ flex: 1, display: 'flex', flexWrap: 'wrap' }}>
+      <SettingsRow
+        onFocus={this.props.onEnter}
+        onBlur={this._onBlur}
+        hint={warning && { type: 'warning', message: warning }}
+      >
+        <span className="scenario-editor-fields">
           {this._renderTemplateSelect()}
           {this._renderComparator(template)}
-          <span>{template.valueLabel}</span>
+          {template.valueLabel && (
+            <span className="scenario-editor-value-label">{template.valueLabel}</span>
+          )}
           {this._renderValue(template)}
-        </div>
-        {this._renderActions()}
-      </Flexbox>
+        </span>
+        {this.props.removable && (
+          <SettingsRemoveButton label={this.props.removeLabel} onClick={this.props.onRemove} />
+        )}
+      </SettingsRow>
     );
   }
 }

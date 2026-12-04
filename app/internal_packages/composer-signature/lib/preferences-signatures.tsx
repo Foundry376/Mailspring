@@ -1,5 +1,4 @@
 import React from 'react';
-import ReactDOM from 'react-dom';
 import {
   localized,
   getCurrentLocale,
@@ -17,9 +16,9 @@ import {
 import {
   ColorPicker,
   SettingsAddRow,
-  SettingsBackLink,
   SettingsGroup,
   SettingsLinkRow,
+  SettingsListPage,
   SettingsRow,
   TextField,
 } from 'mailspring-component-kit';
@@ -47,12 +46,6 @@ interface SignatureEditorProps {
 }
 
 class SignatureEditor extends React.Component<SignatureEditorProps> {
-  _nameField = React.createRef<TextField>();
-
-  focusName() {
-    this._nameField.current?.focus();
-  }
-
   // A signature always has a name, so clearing it puts the old one back.
   _onTitleSaved = (title: string) => {
     const sig = this.props.signature;
@@ -153,7 +146,6 @@ class SignatureEditor extends React.Component<SignatureEditorProps> {
         <SettingsGroup>
           <SettingsRow label={localized('Name')}>
             <TextField
-              ref={this._nameField}
               // The Information box has a Name too.
               aria-label={localized('Signature Name')}
               value={signature.title}
@@ -254,35 +246,19 @@ export default class PreferencesSignatures extends React.Component<
     newSignature: null,
   };
 
-  unsubscribers: Array<() => void>;
-  _editor = React.createRef<SignatureEditor>();
+  _unlisten: () => void;
 
   componentDidMount() {
-    this.unsubscribers = [
-      SignatureStore.listen(() =>
-        this.setState({
-          signatures: SignatureStore.getSignatures(),
-          defaults: SignatureStore.getDefaults(),
-        })
-      ),
-      // Choosing Signatures in the sidebar again goes back to the list.
-      Actions.switchPreferencesTab.listen((tabId: string) => {
-        if (tabId === 'Signatures') this._onBack();
-      }),
-    ];
-  }
-
-  componentDidUpdate(prevProps, prevState: PreferencesSignaturesState) {
-    if (!openSignature(prevState) !== !openSignature(this.state)) {
-      const page = ReactDOM.findDOMNode(this) as HTMLElement;
-      page.closest('.scroll-region-content').scrollTop = 0;
-      if (this.state.newSignature) this._editor.current.focusName();
-      else page.querySelector('button')?.focus();
-    }
+    this._unlisten = SignatureStore.listen(() =>
+      this.setState({
+        signatures: SignatureStore.getSignatures(),
+        defaults: SignatureStore.getDefaults(),
+      })
+    );
   }
 
   componentWillUnmount() {
-    this.unsubscribers.forEach((unsubscribe) => unsubscribe());
+    this._unlisten();
   }
 
   _isUnsaved() {
@@ -341,16 +317,18 @@ export default class PreferencesSignatures extends React.Component<
   };
 
   render() {
-    const { signatures, defaults } = this.state;
+    const { signatures, defaults, newSignature } = this.state;
     const signature = openSignature(this.state);
 
     return (
-      <div className="preferences-signatures-container">
-        {signature ? (
-          <>
-            <SettingsBackLink label={localized('Signatures')} onClick={this._onBack} />
+      <SettingsListPage
+        tabId="Signatures"
+        className="preferences-signatures-container"
+        open={!!signature}
+        isNew={!!newSignature}
+        page={
+          signature && (
             <SignatureEditor
-              ref={this._editor}
               signature={signature}
               addresses={addressesUsing(signature.id, defaults)}
               available={allAddresses()
@@ -359,25 +337,24 @@ export default class PreferencesSignatures extends React.Component<
               onAddAddress={this._onAddAddress}
               onChange={this._onChange}
             />
-            {!this._isUnsaved() && (
-              <button className="btn signature-delete" onClick={this._onDelete}>
-                {localized('Delete Signature')}
-              </button>
-            )}
-          </>
-        ) : (
-          <SettingsGroup heading={localized('My Signatures')}>
-            {Object.values(signatures).map((s) => (
-              <SettingsLinkRow
-                key={s.id}
-                label={s.title}
-                onClick={() => this.setState({ openId: s.id })}
-              />
-            ))}
-            <SettingsAddRow label={localized('Add Signature')} onClick={this._onAdd} />
-          </SettingsGroup>
-        )}
-      </div>
+          )
+        }
+        backLabel={localized('Signatures')}
+        onBack={this._onBack}
+        deleteLabel={localized('Delete Signature')}
+        onDelete={this._isUnsaved() ? undefined : this._onDelete}
+      >
+        <SettingsGroup heading={localized('My Signatures')}>
+          {Object.values(signatures).map((s) => (
+            <SettingsLinkRow
+              key={s.id}
+              label={s.title}
+              onClick={() => this.setState({ openId: s.id })}
+            />
+          ))}
+          <SettingsAddRow label={localized('Add Signature')} onClick={this._onAdd} />
+        </SettingsGroup>
+      </SettingsListPage>
     );
   }
 }

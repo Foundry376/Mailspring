@@ -30,6 +30,18 @@ describe('PreferencesRoot', function preferencesRoot() {
     expect(document.activeElement).toBe(container.querySelector('.preferences-wrap'));
   });
 
+  it('hands the page the item Preferences was switched to', () => {
+    const Page = ({ itemId }: { itemId?: string }) => <div>{itemId}</div>;
+    spyOn(PreferencesUIStore, 'tabs').andReturn([{ tabId: 'Page', componentClassFn: () => Page }]);
+    spyOn(PreferencesUIStore, 'selection').andReturn({
+      tabId: 'Page',
+      accountId: 'a',
+      itemId: 'rule',
+    });
+    const { container } = render(<PreferencesRoot />);
+    expect(container.textContent).toBe('rule');
+  });
+
   describe('when another account opens', () => {
     const openThenSwitch = (Account: React.ComponentType<{ id: string }>) => {
       const Page = ListensToFluxStore(

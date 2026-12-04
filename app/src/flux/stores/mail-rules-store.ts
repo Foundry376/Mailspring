@@ -11,14 +11,20 @@ import { AccountStore } from '../stores/account-store';
 import MailRulesProcessor from '../../mail-rules-processor';
 import { localized } from '../../intl';
 
+import {
+  ConditionMode,
+  ConditionTemplates,
+  ActionTemplates,
+  ActionTemplatesForAccount,
+  ConditionTemplatesForAccount,
+} from '../../mail-rules-templates';
 import { Template } from '../../components/scenario-editor-models';
-import { ConditionMode, ConditionTemplates, ActionTemplates } from '../../mail-rules-templates';
 import { DatabaseChangeRecord } from 'mailspring-exports';
 
 const RulesJSONKey = 'MailRules-V2';
 const AutoSinceJSONKey = 'MailRules-Auto-Since';
 
-export interface MailRule extends Template {
+export interface MailRule {
   id: string;
   accountId: string;
   disabled?: boolean;
@@ -95,8 +101,24 @@ class MailRulesStore extends MailspringStore {
     return this._rules.filter((f) => f.accountId === accountId);
   }
 
-  disabledRules(accountId?: string) {
-    return this._rules.filter((f) => (!accountId || f.accountId === accountId) && f.disabled);
+  /** Rules the app turned off because they failed; a rule the user turned off has no reason. */
+  rulesWithErrors() {
+    return this._rules.filter((f) => f.disabled && f.disabledReason);
+  }
+
+  /** A rule with a condition or action whose value can't work, such as one that's missing or a
+   * broken pattern, can't do anything, so it doesn't run, whether or not it's turned on. */
+  isInvalid(rule: MailRule) {
+    const account = AccountStore.accountForId(rule.accountId);
+    const hasProblem =
+      (templates: Template[]) => (instance: { templateKey: string; value: string }) => {
+        const template = templates.find((t) => t.key === instance.templateKey);
+        return !!template?.valueProblem(instance);
+      };
+    return (
+      rule.conditions.some(hasProblem(ConditionTemplatesForAccount(account))) ||
+      rule.actions.some(hasProblem(ActionTemplatesForAccount(account)))
+    );
   }
 
   reprocessState() {
@@ -149,33 +171,40 @@ class MailRulesStore extends MailspringStore {
     this.trigger();
   };
 
+  /** Moves a rule to `newIdx` among its own account's rules, the only order rules run in. */
   _onReorderMailRule = (id: string, newIdx: number) => {
-    const currentIdx = this._rules.findIndex((r) => r.id === id);
-    if (currentIdx === -1) {
+    const rule = this._rules.find((r) => r.id === id);
+    if (!rule) {
       return;
     }
-    const rule = this._rules[currentIdx];
-    this._rules.splice(currentIdx, 1);
-    this._rules.splice(newIdx, 0, rule);
+    const accountRules = this._rules.filter((r) => r.accountId === rule.accountId && r !== rule);
+    accountRules.splice(newIdx, 0, rule);
+    this._rules = this._rules.map((r) =>
+      r.accountId === rule.accountId ? accountRules.shift() : r
+    );
     this._saveMailRules();
     this.trigger();
   };
 
-  _onAddMailRule = (properties: Partial<MailRule> & { accountId: string }) => {
-    const defaults = {
+  /** A rule as Add Rule starts it. */
+  defaultRule(accountId: string) {
+    return {
       id: Utils.generateTempId(),
+      accountId,
       name: localized('Untitled Rule'),
       conditionMode: ConditionMode.All,
       conditions: [ConditionTemplates[0].createDefaultInstance()],
       actions: [ActionTemplates[0].createDefaultInstance()],
       disabled: false,
-    };
+    } as MailRule;
+  }
 
+  _onAddMailRule = (properties: Partial<MailRule> & { accountId: string }) => {
     if (!properties.accountId) {
       throw new Error('AddMailRule: you must provide an account id.');
     }
 
-    this._rules.push(Object.assign(defaults, properties) as MailRule);
+    this._rules.push({ ...this.defaultRule(properties.accountId), ...properties });
     this._saveMailRules();
     this.trigger();
   };

@@ -6,6 +6,8 @@ export class Comparator {
   name: string;
   arrayMatchFn: any;
   fn: any;
+  /** Says what's wrong with a value this comparator can't use, or returns null. */
+  checkValue?: (value: string) => string | null;
 
   static get Default() {
     return new Comparator(
@@ -18,12 +20,21 @@ export class Comparator {
   }
 
   constructor(
-    { name, arrayMatchFn }: { name: string; arrayMatchFn: typeof Array.prototype.some },
+    {
+      name,
+      arrayMatchFn,
+      checkValue,
+    }: {
+      name: string;
+      arrayMatchFn: typeof Array.prototype.some;
+      checkValue?: Comparator['checkValue'];
+    },
     fn: (args: { actual: any; desired: any }) => boolean
   ) {
     this.name = name;
     this.fn = fn;
     this.arrayMatchFn = arrayMatchFn;
+    this.checkValue = checkValue;
   }
 
   evaluate({ actual, desired }: { actual: any; desired: any }) {
@@ -115,6 +126,15 @@ export const Comparators = {
       {
         name: localized('matches expression'),
         arrayMatchFn: Array.prototype.some,
+        // The same RegExp the comparison builds, which throws on a broken pattern.
+        checkValue: (value) => {
+          try {
+            new RegExp(value, 'gi');
+            return null;
+          } catch {
+            return localized('Enter a valid regular expression.');
+          }
+        },
       },
       ({ actual, desired }) => {
         if (!actual || !desired) {
@@ -141,6 +161,10 @@ export class Template {
   type: string;
   values: Observable<TemplateEnumValue[]> | TemplateEnumValue[] | undefined;
   valueLabel: string | undefined;
+  /** Shown in an empty value field, saying what to type. */
+  placeholder?: string;
+  /** A warning under a row whose value is missing, saying what it needs. */
+  emptyHint?: string;
   valueForMessage?: (message: Message) => any;
   comparators: { [comparatorKey: string]: Comparator };
 
@@ -174,6 +198,19 @@ export class Template {
       comparatorKey: Object.keys(this.comparators)[0],
       value: undefined,
     };
+  }
+
+  /** Whether an instance lacks the value this template takes, such as a condition's text. */
+  isMissingValue(instance: { value?: any }) {
+    return this.type !== Types.None && !instance.value;
+  }
+
+  /** What's wrong with an instance's value, or null if it can be used: it's missing, or its
+   * comparator can't use it, such as a broken pattern. */
+  valueProblem(instance: { comparatorKey?: string; value?: any }): { message: string } | null {
+    if (this.isMissingValue(instance)) return { message: this.emptyHint };
+    const message = this.comparators[instance.comparatorKey]?.checkValue?.(instance.value);
+    return message ? { message } : null;
   }
 
   coerceInstance(instance: { templateKey: string; comparatorKey: string; value: any }) {
