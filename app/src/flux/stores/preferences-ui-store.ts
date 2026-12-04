@@ -29,7 +29,7 @@ export class PreferencesUIStoreTab {
 
 class _PreferencesUIStore extends MailspringStore {
   _tabs: PreferencesUIStoreTab[] = [];
-  _selection = {
+  _selection: { tabId: string; accountId: string; itemId?: string } = {
     tabId: null,
     accountId: null,
   };
@@ -88,9 +88,15 @@ class _PreferencesUIStore extends MailspringStore {
     Actions.openPreferences();
   };
 
-  switchPreferencesTab = (tabId: string, options: { accountId?: string } = {}) => {
+  /** `itemId` opens the tab on one of its items, such as a mail rule. Unlike the account, it
+   * isn't kept for the next switch. */
+  switchPreferencesTab = (tabId: string, options: { accountId?: string; itemId?: string } = {}) => {
     // A new object, so a listener can compare it with the last one.
-    this._selection = { tabId, accountId: options.accountId || this._selection.accountId };
+    this._selection = {
+      tabId,
+      accountId: options.accountId || this._selection.accountId,
+      itemId: options.itemId,
+    };
     this.trigger();
   };
 
