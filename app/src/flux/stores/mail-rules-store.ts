@@ -11,14 +11,13 @@ import { AccountStore } from '../stores/account-store';
 import MailRulesProcessor from '../../mail-rules-processor';
 import { localized } from '../../intl';
 
-import { Template } from '../../components/scenario-editor-models';
 import { ConditionMode, ConditionTemplates, ActionTemplates } from '../../mail-rules-templates';
 import { DatabaseChangeRecord } from 'mailspring-exports';
 
 const RulesJSONKey = 'MailRules-V2';
 const AutoSinceJSONKey = 'MailRules-Auto-Since';
 
-export interface MailRule extends Template {
+export interface MailRule {
   id: string;
   accountId: string;
   disabled?: boolean;
@@ -161,21 +160,25 @@ class MailRulesStore extends MailspringStore {
     this.trigger();
   };
 
-  _onAddMailRule = (properties: Partial<MailRule> & { accountId: string }) => {
-    const defaults = {
+  /** A rule as Add Rule starts it. */
+  defaultRule(accountId: string) {
+    return {
       id: Utils.generateTempId(),
+      accountId,
       name: localized('Untitled Rule'),
       conditionMode: ConditionMode.All,
       conditions: [ConditionTemplates[0].createDefaultInstance()],
       actions: [ActionTemplates[0].createDefaultInstance()],
       disabled: false,
-    };
+    } as MailRule;
+  }
 
+  _onAddMailRule = (properties: Partial<MailRule> & { accountId: string }) => {
     if (!properties.accountId) {
       throw new Error('AddMailRule: you must provide an account id.');
     }
 
-    this._rules.push(Object.assign(defaults, properties) as MailRule);
+    this._rules.push({ ...this.defaultRule(properties.accountId), ...properties });
     this._saveMailRules();
     this.trigger();
   };

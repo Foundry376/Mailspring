@@ -4,6 +4,7 @@ import { DatabaseChangeRecord } from '../../src/flux/stores/database-change-reco
 import { Message } from '../../src/flux/models/message';
 import { Contact } from '../../src/flux/models/contact';
 import { AccountStore } from '../../src/flux/stores/account-store';
+import * as Actions from '../../src/flux/actions';
 
 describe('MailRulesStore', function () {
   const now = Date.now();
@@ -101,5 +102,30 @@ describe('MailRulesStore', function () {
       })
     );
     expect(MailRulesProcessor.processMessages).not.toHaveBeenCalled();
+  });
+
+  describe('adding a rule', function () {
+    beforeEach(function () {
+      this.rules = MailRulesStore._rules;
+      MailRulesStore._rules = [];
+      spyOn(MailRulesStore, '_saveMailRules');
+    });
+
+    afterEach(function () {
+      MailRulesStore._rules = this.rules;
+    });
+
+    // Preferences opens a new rule before saving it, then finds it again by its id.
+    it('keeps the id and fields it is given, and starts the rest as a new rule', function () {
+      Actions.addMailRule({
+        id: 'receipts',
+        accountId: 'a',
+        name: 'Receipts',
+        conditionMode: 'any',
+      });
+      const [added] = MailRulesStore.rules();
+      expect([added.id, added.name, added.conditionMode]).toEqual(['receipts', 'Receipts', 'any']);
+      expect(added.actions.map((a) => a.templateKey)).toEqual(['markAsRead']);
+    });
   });
 });
