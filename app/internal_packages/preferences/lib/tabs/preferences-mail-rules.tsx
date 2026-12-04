@@ -12,7 +12,6 @@ import {
 } from 'mailspring-exports';
 
 import {
-  Flexbox,
   LoadingSpinner,
   ScenarioEditor,
   SettingsAddRow,
@@ -233,12 +232,12 @@ class PreferencesMailRules extends React.Component<
     }
   };
 
-  _onReprocessRules = (account: Account) => {
-    const rules = this._rulesFor(account.id);
-    const needsMessageBodies = rules.some((rule) =>
-      rule.conditions.some((condition) => condition.templateKey === 'body')
+  // Only rules that are on run, so a Body condition on a rule that's off doesn't stop it.
+  _onProcessInbox = (account: Account) => {
+    const needsMessageBodies = this._rulesFor(account.id).some(
+      (rule) =>
+        !rule.disabled && rule.conditions.some((condition) => condition.templateKey === 'body')
     );
-
     if (needsMessageBodies) {
       AppEnv.showErrorDialog(
         localized(
@@ -248,56 +247,40 @@ class PreferencesMailRules extends React.Component<
       return;
     }
 
-    if (rules.length === 0) {
-      AppEnv.showErrorDialog(
-        localized(
-          "You haven't created any mail rules. To get started, define a new rule above and tell Mailspring how to process your inbox."
-        )
-      );
-      return;
-    }
-
-    if (!rules.some((r) => !r.disabled)) {
-      AppEnv.showErrorDialog(
-        localized(
-          'All of the mail rules for this account are disabled. Re-enable at least one rule before processing your inbox.'
-        )
-      );
-      return;
-    }
-    Actions.startReprocessingMailRules(account.id);
+    const confirmed = confirm({
+      message: localized("Apply your rules to everything in %@'s Inbox?", account.label),
+      action: localized('Process Inbox'),
+      type: 'warning',
+    });
+    if (confirmed) Actions.startReprocessingMailRules(account.id);
   };
 
-  _renderTasks() {
+  _renderProcessInbox(account: Account) {
+    const processing = this.state.reprocessing[account.id];
+    if (processing) {
+      return (
+        <span className="mail-rules-progress">
+          <LoadingSpinner size={12} />
+          {`${Number(processing.count).toLocaleString()} ${localized('processed')}`}
+          <button
+            className="btn btn-small"
+            onClick={() => Actions.stopReprocessingMailRules(account.id)}
+          >
+            {localized('Stop')}
+          </button>
+        </span>
+      );
+    }
+    if (!this._rulesFor(account.id).some((r) => !r.disabled)) return null;
     return (
-      <div style={{ flex: 1, paddingLeft: 20 }}>
-        {Object.keys(this.state.reprocessing).map((accountId) => {
-          const { count } = this.state.reprocessing[accountId];
-          return (
-            <Flexbox key={accountId} style={{ alignItems: 'baseline' }}>
-              <div style={{ paddingRight: '12px' }}>
-                <LoadingSpinner size={18} />
-              </div>
-              <div>
-                <strong>{AccountStore.accountForId(accountId).emailAddress}</strong>
-                {` — ${Number(count).toLocaleString()} ${localized(`processed`)}`}
-              </div>
-              <div style={{ flex: 1 }} />
-              <button
-                className="btn btn-sm"
-                onClick={() => Actions.stopReprocessingMailRules(accountId)}
-              >
-                {localized('Stop')}
-              </button>
-            </Flexbox>
-          );
-        })}
-      </div>
+      <button className="btn" onClick={() => this._onProcessInbox(account)}>
+        {localized('Process Entire Inbox')}
+      </button>
     );
   }
 
   render() {
-    const { accounts, reprocessing, newRule } = this.state;
+    const { accounts, newRule } = this.state;
     const rule = openRule(this.state);
     const account = rule && accounts.find((a) => a.id === rule.accountId);
 
@@ -317,15 +300,7 @@ class PreferencesMailRules extends React.Component<
           <SettingsGroup
             key={a.id}
             heading={<AccountName account={a} />}
-            headingAction={
-              <button
-                className="btn"
-                disabled={!!reprocessing[a.id]}
-                onClick={() => this._onReprocessRules(a)}
-              >
-                {localized('Process entire inbox')}
-              </button>
-            }
+            headingAction={this._renderProcessInbox(a)}
           >
             {this._rulesFor(a.id).map((r) => (
               <SettingsLinkRow
@@ -338,12 +313,6 @@ class PreferencesMailRules extends React.Component<
             <SettingsAddRow label={localized('Add Rule')} onClick={() => this._onAdd(a)} />
           </SettingsGroup>
         ))}
-        {this._renderTasks()}
-        <p>
-          {localized(
-            'By default, mail rules are only applied to new mail as it arrives. Applying rules to your entire inbox may take a long time and degrade performance.'
-          )}
-        </p>
       </SettingsListPage>
     );
   }

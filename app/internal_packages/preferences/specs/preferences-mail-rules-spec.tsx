@@ -40,6 +40,12 @@ describe('PreferencesMailRules', function () {
     Simulate.change(field);
     Simulate.blur(field);
   };
+  const processInbox = (accountIndex: number) =>
+    Simulate.click(
+      [...host.querySelectorAll('button')].filter(
+        (el) => el.textContent === 'Process Entire Inbox'
+      )[accountIndex]
+    );
   const toggleEnabled = () => Simulate.click(host.querySelector('[role="switch"]'));
   const deleteButton = () => host.querySelector('.settings-page-button');
   const added = (): MailRule[] => (Actions.addMailRule as any).calls.map(({ args }) => args[0]);
@@ -73,6 +79,7 @@ describe('PreferencesMailRules', function () {
     });
     spyOn(Actions, 'updateMailRule');
     spyOn(Actions, 'deleteMailRule');
+    spyOn(Actions, 'startReprocessingMailRules');
     spyOn(require('@electron/remote').dialog, 'showMessageBoxSync').andCallFake((...args) =>
       args[args.length - 1].buttons.indexOf(answer)
     );
@@ -156,6 +163,20 @@ describe('PreferencesMailRules', function () {
         disabled: false,
         disabledReason: null,
       });
+    });
+  });
+
+  describe('processing an inbox', function () {
+    it("runs the account's rules over its inbox once you confirm", function () {
+      answer = 'Process Inbox';
+      processInbox(1);
+      expect(Actions.startReprocessingMailRules).toHaveBeenCalledWith('work');
+    });
+
+    it('runs nothing if you cancel', function () {
+      answer = 'Cancel';
+      processInbox(1);
+      expect(Actions.startReprocessingMailRules).not.toHaveBeenCalled();
     });
   });
 });
