@@ -144,13 +144,15 @@ export class MailsyncProcess extends EventEmitter {
   identity: IIdentity = null;
 
   verbose: boolean;
+  bodySyncDays: number | null;
   resourcePath: string;
   configDirPath: string;
   binaryPath: string;
 
-  constructor({ configDirPath, resourcePath, verbose }) {
+  constructor({ configDirPath, resourcePath, verbose, bodySyncDays = null }) {
     super();
     this.verbose = verbose;
+    this.bodySyncDays = bodySyncDays;
     this.resourcePath = resourcePath;
     this.configDirPath = configDirPath;
     this.binaryPath = path.join(resourcePath, 'mailsync').replace('app.asar', 'app.asar.unpacked');
@@ -223,6 +225,9 @@ export class MailsyncProcess extends EventEmitter {
     const args = [`--mode`, mode];
     if (this.verbose) {
       args.push('--verbose');
+    }
+    if (Number.isInteger(this.bodySyncDays) && this.bodySyncDays >= 0) {
+      args.push('--body-sync-days', `${this.bodySyncDays}`);
     }
     if (this.account) {
       args.push('--info', this.account.emailAddress);

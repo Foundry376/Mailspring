@@ -22,6 +22,12 @@ export default {
             default: 0,
             title: localized('Enable verbose IMAP / SMTP logging'),
           },
+          // Days of mail whose bodies mailsync downloads ahead of time and keeps; 0 keeps all.
+          bodySyncDays: {
+            type: 'integer',
+            default: 90,
+            enum: [90, 180, 365, 730, 0],
+          },
         },
       },
       updates: {

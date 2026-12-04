@@ -23,6 +23,12 @@ import { Model } from 'mailspring-exports';
 const MAX_CRASH_HISTORY = 10;
 
 const VERBOSE_UNTIL_KEY = 'core.sync.verboseUntil';
+const BODY_SYNC_DAYS_KEY = 'core.sync.bodySyncDays';
+// mailsync's own default and range for --body-sync-days; 0 keeps every body.
+const BODY_SYNC_DAYS_DEFAULT = 90;
+const BODY_SYNC_DAYS_MAX = 36500;
+// How long the window must stay unchanged before the clients are relaunched with it.
+export const BODY_SYNC_RESTART_DELAY = 2000;
 
 // Model classes whose delta entries have already failed to inflate this session. The
 // same defect repeats on every delta for that class, so it is reported to Sentry once.
@@ -140,6 +146,7 @@ export default class MailsyncBridge {
   _crashTracker = new CrashTracker();
   _clients: { [accountId: string]: MailsyncProcess } = {};
   _resettingAccountIds = new Set<string>();
+  _bodySyncRestartTimer: ReturnType<typeof setTimeout> = null;
   _lastWait: number;
 
   constructor() {
@@ -159,6 +166,7 @@ export default class MailsyncBridge {
     Actions.restartAccountSync.listen(this._onRestartAccountSync, this);
 
     AccountStore.listen(this.ensureClients, this);
+    this._relaunchOnBodySyncDaysChange();
 
     AppEnv.onBeforeUnload(this._onBeforeUnload);
     AppEnv.onReadyToUnload(this._onReadyToUnload);
@@ -231,13 +239,33 @@ export default class MailsyncBridge {
   // cache is being reset is skipped: the reset relaunches it with its saved settings when done.
   _onRestartAccountSync = async (account: Account) => {
     const keys = await KeyManager._getKeyHash();
+    this._relaunchClient(account, keys);
+  };
+
+  _relaunchClient(account: Account, keys: { [key: string]: string }) {
     const running = this._clients[account.id];
     if (!running || this._resettingAccountIds.has(account.id)) {
       return;
     }
     this._launchClient(account, keys, { force: true });
     running.kill();
-  };
+  }
+
+  // mailsync reads the body sync window only at launch, so a change relaunches every running
+  // client. A burst of changes (a control stepped through its values) relaunches each once,
+  // with the last value.
+  _relaunchOnBodySyncDaysChange() {
+    return AppEnv.config.onDidChange(BODY_SYNC_DAYS_KEY, () => {
+      clearTimeout(this._bodySyncRestartTimer);
+      this._bodySyncRestartTimer = setTimeout(async () => {
+        const keys = await KeyManager._getKeyHash();
+        // The accounts are read after the keys, so one removed meanwhile is not relaunched.
+        for (const account of AccountStore.accounts()) {
+          this._relaunchClient(account, keys);
+        }
+      }, BODY_SYNC_RESTART_DELAY);
+    });
+  }
 
   async forceRelaunchClient(account: Account) {
     const keys = await KeyManager._getKeyHash();
@@ -376,7 +404,13 @@ export default class MailsyncBridge {
     if (verbose) {
       console.warn(`Verbose mailsync logging is enabled until ${new Date(verboseUntil)}`);
     }
-    return { configDirPath, resourcePath, verbose };
+    // A value mailsync would refuse (a hand-edited config.json) would stop it from launching.
+    const days = AppEnv.config.get(BODY_SYNC_DAYS_KEY);
+    const bodySyncDays =
+      Number.isInteger(days) && days >= 0 && days <= BODY_SYNC_DAYS_MAX
+        ? days
+        : BODY_SYNC_DAYS_DEFAULT;
+    return { configDirPath, resourcePath, verbose, bodySyncDays };
   }
 
   async _launchClient(
@@ -388,6 +422,12 @@ export default class MailsyncBridge {
     this._clients[account.id] = client; // set this synchornously so we never spawn two
 
     const fullAccountJSON = (await KeyManager.insertAccountSecrets(account, keys)).toJSON();
+
+    // Replaced while the secrets were read (restarts in quick succession): killing it did
+    // nothing, as it had no process yet, so it must not start one that nothing tracks.
+    if (this._clients[account.id] !== client) {
+      return;
+    }
 
     if (force) {
       this._crashTracker.forgetCrashes(fullAccountJSON);
@@ -613,6 +653,7 @@ export default class MailsyncBridge {
   };
 
   _onReadyToUnload = () => {
+    clearTimeout(this._bodySyncRestartTimer);
     for (const client of Object.values(this._clients)) {
       client.kill();
     }
