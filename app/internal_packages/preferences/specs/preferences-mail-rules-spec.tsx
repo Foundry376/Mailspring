@@ -1,0 +1,138 @@
+import React from 'react';
+import ReactDOM from 'react-dom';
+import { Simulate } from 'react-dom/test-utils';
+import { Account, AccountStore, Actions, MailRulesStore } from 'mailspring-exports';
+
+import PreferencesMailRules from '../lib/tabs/preferences-mail-rules';
+
+type MailRule = ReturnType<typeof MailRulesStore.rules>[number];
+
+const rule = (id: string, accountId: string, name: string): MailRule => ({
+  ...MailRulesStore.defaultRule(accountId),
+  id,
+  name,
+});
+
+describe('PreferencesMailRules', function () {
+  let host: HTMLDivElement;
+  let rules: MailRule[];
+  let answer: string;
+
+  const open = (name: string) =>
+    Simulate.click(
+      [...host.querySelectorAll('.settings-link-row')].find((el) => el.textContent === name)
+    );
+  // One Add Rule per account, in the accounts' order.
+  const addRuleIn = (accountIndex: number) =>
+    Simulate.click(host.querySelectorAll('.settings-add-row')[accountIndex]);
+  const back = () => Simulate.click(host.querySelector('.settings-back-link'));
+  const chooseConditionMode = (mode: string) => {
+    const select = [...host.querySelectorAll('select')].find((el) =>
+      el.querySelector('option[value="any"]')
+    );
+    select.value = mode;
+    Simulate.change(select);
+  };
+  const typeName = (value: string) => {
+    const field = host.querySelector<HTMLInputElement>('input[aria-label="Name"]');
+    Simulate.focus(field);
+    field.value = value;
+    Simulate.change(field);
+    Simulate.blur(field);
+  };
+  const deleteButton = () => host.querySelector('.settings-page-button');
+  const added = (): MailRule[] => (Actions.addMailRule as any).calls.map(({ args }) => args[0]);
+
+  beforeEach(function () {
+    // The page scrolls its Preferences scroll region when a rule opens or closes.
+    const scrollRegion = document.createElement('div');
+    scrollRegion.className = 'scroll-region-content';
+    host = document.createElement('div');
+    scrollRegion.appendChild(host);
+
+    rules = [
+      rule('newsletters', 'personal', 'Newsletters'),
+      rule('invoices', 'work', 'Invoices'),
+      rule('untitled', 'personal', 'Untitled Rule'),
+    ];
+    spyOn(AccountStore, 'accounts').andReturn([
+      new Account({ id: 'personal', label: 'Personal', provider: 'imap' } as any),
+      new Account({ id: 'work', label: 'Work', provider: 'imap' } as any),
+    ]);
+    spyOn(MailRulesStore, 'rules').andCallFake(() => rules);
+    spyOn(MailRulesStore, 'reprocessState').andReturn({});
+    spyOn(Actions, 'addMailRule').andCallFake((added: MailRule) => {
+      rules = [...rules, added];
+      MailRulesStore.trigger();
+    });
+    spyOn(Actions, 'updateMailRule');
+    spyOn(Actions, 'deleteMailRule');
+    spyOn(require('@electron/remote').dialog, 'showMessageBoxSync').andCallFake((...args) =>
+      args[args.length - 1].buttons.indexOf(answer)
+    );
+    ReactDOM.render(<PreferencesMailRules />, host);
+  });
+
+  afterEach(function () {
+    ReactDOM.unmountComponentAtNode(host);
+  });
+
+  describe('a new rule', function () {
+    it('adds nothing when you go back without a change', function () {
+      addRuleIn(0);
+      back();
+      expect(Actions.addMailRule).not.toHaveBeenCalled();
+    });
+
+    it('saves it to the account it was added in, as Untitled Rule, at the first change', function () {
+      addRuleIn(1);
+      chooseConditionMode('any');
+      expect(added().length).toBe(1);
+      const [saved] = added();
+      expect([saved.accountId, saved.name, saved.conditionMode]).toEqual([
+        'work',
+        'Untitled Rule',
+        'any',
+      ]);
+    });
+
+    it('numbers Untitled Rule when its account already has one', function () {
+      addRuleIn(0);
+      chooseConditionMode('any');
+      expect(added()[0].name).toBe('Untitled Rule 1');
+    });
+
+    it('saves later changes to the rule it added', function () {
+      addRuleIn(1);
+      chooseConditionMode('any');
+      const { id } = added()[0];
+      chooseConditionMode('all');
+      expect(added().length).toBe(1);
+      expect(Actions.updateMailRule).toHaveBeenCalledWith(id, { conditionMode: 'all' });
+    });
+
+    it('saves it under the name you give it first', function () {
+      addRuleIn(1);
+      typeName('Receipts');
+      expect(added()[0].name).toBe('Receipts');
+    });
+  });
+
+  describe('deleting a rule', function () {
+    it('deletes the open rule once you confirm, and goes back to the list', function () {
+      open('Untitled Rule');
+      answer = 'Delete';
+      Simulate.click(deleteButton());
+      expect(Actions.deleteMailRule).toHaveBeenCalledWith('untitled');
+      expect(deleteButton()).toBe(null);
+    });
+
+    it('keeps the rule when you cancel', function () {
+      open('Untitled Rule');
+      answer = 'Cancel';
+      Simulate.click(deleteButton());
+      expect(Actions.deleteMailRule).not.toHaveBeenCalled();
+      expect(deleteButton()).not.toBe(null);
+    });
+  });
+});
