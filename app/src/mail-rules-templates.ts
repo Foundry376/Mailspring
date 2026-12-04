@@ -5,6 +5,7 @@ import { localized } from './intl';
 export const ConditionTemplates = [
   new Template('from', Template.Type.String, {
     name: localized('From'),
+    placeholder: localized('Name or Address'),
     valueForMessage: (message) =>
       [].concat(
         message.from.map((c) => c.email),
@@ -14,6 +15,7 @@ export const ConditionTemplates = [
 
   new Template('to', Template.Type.String, {
     name: localized('To'),
+    placeholder: localized('Name or Address'),
     valueForMessage: (message) =>
       [].concat(
         message.to.map((c) => c.email),
@@ -23,6 +25,7 @@ export const ConditionTemplates = [
 
   new Template('cc', Template.Type.String, {
     name: localized('Cc'),
+    placeholder: localized('Name or Address'),
     valueForMessage: (message) =>
       [].concat(
         message.cc.map((c) => c.email),
@@ -32,6 +35,7 @@ export const ConditionTemplates = [
 
   new Template('bcc', Template.Type.String, {
     name: localized('Bcc'),
+    placeholder: localized('Name or Address'),
     valueForMessage: (message) =>
       [].concat(
         message.bcc.map((c) => c.email),
@@ -41,6 +45,7 @@ export const ConditionTemplates = [
 
   new Template('anyRecipient', Template.Type.String, {
     name: localized('Recipient'),
+    placeholder: localized('Name or Address'),
     valueForMessage: (message) => {
       const recipients = [].concat(message.to, message.cc, message.bcc);
       return [].concat(
@@ -52,6 +57,7 @@ export const ConditionTemplates = [
 
   new Template('replyTo', Template.Type.String, {
     name: localized('Reply to'),
+    placeholder: localized('Name or Address'),
     valueForMessage: (message) =>
       [].concat(
         message.replyTo.map((c) => c.email),
@@ -61,6 +67,7 @@ export const ConditionTemplates = [
 
   new Template('anyAttachmentName', Template.Type.String, {
     name: localized('Attachment name'),
+    placeholder: localized('Text'),
     valueForMessage: (message) => message.files.map((f) => f.filename),
   }),
 
@@ -90,6 +97,7 @@ export const ConditionTemplates = [
 
   new Template('subject', Template.Type.String, {
     name: localized('Subject'),
+    placeholder: localized('Text'),
     valueForMessage: (message) => {
       return message.subject;
     },
@@ -97,6 +105,7 @@ export const ConditionTemplates = [
 
   new Template('body', Template.Type.String, {
     name: localized('Body'),
+    placeholder: localized('Text'),
     valueForMessage: (message) => {
       return message.body;
     },
@@ -110,6 +119,7 @@ export const ActionTemplates = [
   new Template('forward', Template.Type.InputString, {
     name: localized('Forward'),
     valueLabel: 'to:',
+    placeholder: localized('Email Address'),
   }),
 ];
 

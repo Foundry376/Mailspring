@@ -141,6 +141,8 @@ export class Template {
   type: string;
   values: Observable<TemplateEnumValue[]> | TemplateEnumValue[] | undefined;
   valueLabel: string | undefined;
+  /** Shown in an empty value field, saying what to type. */
+  placeholder?: string;
   valueForMessage?: (message: Message) => any;
   comparators: { [comparatorKey: string]: Comparator };
 

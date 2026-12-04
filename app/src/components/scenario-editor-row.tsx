@@ -180,6 +180,7 @@ export default class ScenarioEditorRow extends React.Component<ScenarioEditorRow
       return (
         <input
           className="text-field"
+          placeholder={template.placeholder}
           value={this.props.instance.value || ''}
           onChange={this._onChangeValue}
         />
