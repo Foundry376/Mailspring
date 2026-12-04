@@ -44,6 +44,7 @@ import {
   isAccountAllowed,
   isFolderAllowed,
   isThreadAllowed,
+  isMessageAllowed,
   allowedMessages,
   isMessageVisible,
   getAllowedAccountIds,
@@ -85,6 +86,12 @@ import { threadQuery } from '../../../src/services/mail-access/queries';
 import { FilterError, validateFilter } from '../../../src/services/mail-access/filter';
 import { countMessages, DIMS } from '../../../src/services/mail-access/counts';
 import { currentIdentity } from '../../../src/services/mail-access/identity';
+import { fetchMissingBodies } from '../../../src/services/mail-access/bodies';
+
+const BODY_FETCH_NOTE =
+  "A body that hasn't been downloaded from the mail server yet (common for older mail) is " +
+  'fetched first, which can take several seconds; one that still could not be fetched is ' +
+  'returned as null with `bodyDownloaded: false`.';
 
 const FILTER_DESCRIPTION =
   'Structured JSON filter, an alternative to `query` that avoids search-syntax parsing. Each ' +
@@ -730,7 +737,7 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'get_thread',
-    "Get a thread with all its messages, full body content, and attachment metadata (each message's `files` array; retrieve one with get_attachment)",
+    `Get a thread with all its messages, full body content, and attachment metadata (each message's \`files\` array; retrieve one with get_attachment). ${BODY_FETCH_NOTE}`,
     { threadId: z.string().describe('The thread ID') },
     'read',
     async ({ threadId }) => {
@@ -740,11 +747,29 @@ export function registerTools(server: McpServer) {
       // the two would confirm the existence of data the caller can't see.
       if (!thread || !isThreadAllowed(thread)) return errorResult(`Thread '${threadId}' not found`);
 
-      const messages = await DatabaseStore.findAll<Message>(Message, { threadId })
-        .include(Message.attributes.body)
-        .order(Message.attributes.date.ascending());
+      const loadMessages = () =>
+        DatabaseStore.findAll<Message>(Message, { threadId })
+          .include(Message.attributes.body)
+          .order(Message.attributes.date.ascending());
+      const loadAllowedThread = async () => {
+        const t = await DatabaseStore.find<Thread>(Thread, threadId);
+        return t && isThreadAllowed(t) ? t : null;
+      };
+      // Filtered first so bodies are only requested for messages the caller can see.
+      let messages = (await loadMessages()).filter((m) => isMessageAllowed(m));
+      let current = thread;
+      if (messages.some((m) => m.body === null)) {
+        // Checked again right before asking for bodies, and again after the wait, which can take
+        // seconds: the thread or its messages may have been moved, relabelled or deleted meanwhile.
+        current = await loadAllowedThread();
+        if (!current) return errorResult(`Thread '${threadId}' not found`);
+        await fetchMissingBodies(messages);
+        current = await loadAllowedThread();
+        if (!current) return errorResult(`Thread '${threadId}' not found`);
+        messages = (await loadMessages()).filter((m) => isMessageAllowed(m));
+      }
 
-      const result = serializeThreadDetail(thread, messages);
+      const result = serializeThreadDetail(current, messages);
       if (!result) return errorResult(`Thread '${threadId}' not found`);
       return textResult(result);
     }
@@ -753,7 +778,7 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'get_message',
-    'Get a single message with full body content and attachment metadata (`files` array; retrieve one with get_attachment)',
+    `Get a single message with full body content and attachment metadata (\`files\` array; retrieve one with get_attachment). ${BODY_FETCH_NOTE}`,
     { messageId: z.string().describe('The message ID') },
     'read',
     async ({ messageId }) => {
@@ -764,7 +789,18 @@ export function registerTools(server: McpServer) {
         return errorResult(`Message '${messageId}' not found`);
       }
 
-      const result = serializeMessageDetail(message);
+      let current = message;
+      if (message.body === null) {
+        await fetchMissingBodies([message]);
+        // Read it again: during the wait it may have been moved to an excluded folder or deleted.
+        current = await DatabaseStore.find<Message>(Message, messageId).include(
+          Message.attributes.body
+        );
+        if (!(await isMessageVisible(current))) {
+          return errorResult(`Message '${messageId}' not found`);
+        }
+      }
+      const result = serializeMessageDetail(current);
       if (!result) return errorResult(`Message '${messageId}' not found`);
       return textResult(result);
     }
