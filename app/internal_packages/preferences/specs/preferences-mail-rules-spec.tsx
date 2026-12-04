@@ -139,6 +139,14 @@ describe('PreferencesMailRules', function () {
     });
   });
 
+  // The failed-rules notification opens Preferences this way.
+  it('opens on the rule Preferences was switched to', function () {
+    ReactDOM.unmountComponentAtNode(host);
+    ReactDOM.render(<PreferencesMailRules itemId="receipts" />, host);
+    const name = host.querySelector<HTMLInputElement>('input[aria-label="Name"]');
+    expect(name.value).toBe('Receipts');
+  });
+
   // The host isn't in the document, so every row measures 0 high and a drop lands last.
   it('moves a dragged rule to its place among its own account’s rules', function () {
     const rows = host.querySelectorAll('[draggable="true"]');

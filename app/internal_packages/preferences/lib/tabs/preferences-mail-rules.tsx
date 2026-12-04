@@ -237,15 +237,12 @@ interface PreferencesMailRulesState {
 const openRule = ({ rules, openId, newRule }: PreferencesMailRulesState) =>
   rules.find((r) => r.id === openId) || newRule;
 
-class PreferencesMailRules extends React.Component<
-  Record<string, unknown>,
-  PreferencesMailRulesState
-> {
+class PreferencesMailRules extends React.Component<{ itemId?: string }, PreferencesMailRulesState> {
   static displayName = 'PreferencesMailRules';
 
   state: PreferencesMailRulesState = {
     ...this._getStateFromStores(),
-    openId: null,
+    openId: this.props.itemId ?? null,
     newRule: null,
   };
 

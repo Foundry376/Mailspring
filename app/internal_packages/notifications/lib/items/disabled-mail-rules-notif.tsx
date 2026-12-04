@@ -30,9 +30,7 @@ export default class DisabledMailRulesNotification extends React.Component<
   }
 
   _onOpenMailRulesPreferences = () => {
-    Actions.switchPreferencesTab('Mail Rules', {
-      accountId: this.state.rulesWithErrors[0].accountId,
-    });
+    Actions.switchPreferencesTab('Mail Rules', { itemId: this.state.rulesWithErrors[0].id });
     Actions.openPreferences();
   };
 

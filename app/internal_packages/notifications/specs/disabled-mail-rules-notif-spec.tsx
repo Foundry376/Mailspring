@@ -15,18 +15,18 @@ describe('DisabledMailRulesNotification', function DisabledMailRulesNotifTests()
   describe('When there is one disabled mail rule', () => {
     let container;
     beforeEach(() => {
-      spyOn(MailRulesStore, 'rulesWithErrors').andReturn([{ accountId: 'A' }]);
+      spyOn(MailRulesStore, 'rulesWithErrors').andReturn([{ id: 'r1', accountId: 'A' }]);
       ({ container } = render(<DisabledMailRulesNotification />));
     });
     it('displays a notification', () => {
       expect(container.querySelector('.notification') !== null).toEqual(true);
     });
 
-    it('allows users to open the preferences', () => {
+    it('opens the rule that failed', () => {
       spyOn(Actions, 'switchPreferencesTab');
       spyOn(Actions, 'openPreferences');
       fireEvent.click(container.querySelector('#action-0'));
-      expect(Actions.switchPreferencesTab).toHaveBeenCalledWith('Mail Rules', { accountId: 'A' });
+      expect(Actions.switchPreferencesTab).toHaveBeenCalledWith('Mail Rules', { itemId: 'r1' });
       expect(Actions.openPreferences).toHaveBeenCalled();
     });
   });
@@ -34,18 +34,21 @@ describe('DisabledMailRulesNotification', function DisabledMailRulesNotifTests()
   describe('When there are multiple disabled mail rules', () => {
     let container;
     beforeEach(() => {
-      spyOn(MailRulesStore, 'rulesWithErrors').andReturn([{ accountId: 'A' }, { accountId: 'A' }]);
+      spyOn(MailRulesStore, 'rulesWithErrors').andReturn([
+        { id: 'r1', accountId: 'A' },
+        { id: 'r2', accountId: 'A' },
+      ]);
       ({ container } = render(<DisabledMailRulesNotification />));
     });
     it('displays a notification', () => {
       expect(container.querySelector('.notification') !== null).toEqual(true);
     });
 
-    it('allows users to open the preferences', () => {
+    it('opens the first rule that failed', () => {
       spyOn(Actions, 'switchPreferencesTab');
       spyOn(Actions, 'openPreferences');
       fireEvent.click(container.querySelector('#action-0'));
-      expect(Actions.switchPreferencesTab).toHaveBeenCalledWith('Mail Rules', { accountId: 'A' });
+      expect(Actions.switchPreferencesTab).toHaveBeenCalledWith('Mail Rules', { itemId: 'r1' });
       expect(Actions.openPreferences).toHaveBeenCalled();
     });
   });
