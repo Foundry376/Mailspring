@@ -1,11 +1,11 @@
 import DOMPurify from 'dompurify';
 import {
-  Actions,
   DatabaseStore,
   Message,
   QuotedHTMLTransformer,
   SanitizeTransformer,
 } from 'mailspring-exports';
+import { fetchMissingBodies } from '../../../../src/services/mail-access/bodies';
 import { bodyText } from '../bridge/content';
 import { Example, ExampleChip } from './types';
 
@@ -17,8 +17,6 @@ import { Example, ExampleChip } from './types';
 
 const MAX_TEXT_CHARS = 20000;
 const MAX_HTML_CHARS = 150000;
-const BODY_FETCH_TIMEOUT_MS = 10000;
-const BODY_POLL_INTERVAL_MS = 500;
 
 // A second pass over SanitizeTransformer's output (which already drops scripts, frames, SVG,
 // <link> and <meta>) for everything else that loads content or submits data. Images
@@ -123,8 +121,6 @@ export function chipFor(example: Example): ExampleChip {
   };
 }
 
-const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 async function latestMessages(threadIds: string[]) {
   const messages = await DatabaseStore.findAll<Message>(Message)
     .where(Message.attributes.threadId.in(threadIds))
@@ -143,15 +139,6 @@ async function latestMessages(threadIds: string[]) {
  * downloaded yet (waiting briefly; a body still missing after that is sent as empty text).
  */
 export async function examplesForThreads(threadIds: string[]): Promise<Example[]> {
-  let messages = await latestMessages(threadIds);
-  const missing = messages.filter((m) => m.body === null);
-  if (missing.length) {
-    Actions.fetchBodies(missing);
-    const deadline = Date.now() + BODY_FETCH_TIMEOUT_MS;
-    while (Date.now() < deadline && messages.some((m) => m.body === null)) {
-      await delay(BODY_POLL_INTERVAL_MS);
-      messages = await latestMessages(threadIds);
-    }
-  }
+  const messages = await fetchMissingBodies(await latestMessages(threadIds));
   return messages.map(buildExample);
 }

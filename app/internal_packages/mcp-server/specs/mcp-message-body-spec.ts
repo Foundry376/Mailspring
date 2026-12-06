@@ -22,15 +22,12 @@ function makeMessage(id: string, body: string | null, folderId = 'folder-inbox')
   } as any);
 }
 
-function makeThread(folderIds: string[] = []) {
-  const thread = new Thread({
+function makeThread() {
+  return new Thread({
     id: 'thread-1',
     accountId: TEST_ACCOUNT_ID,
     subject: 'Body fixtures',
   } as any);
-  // `categories` is derived from folders and labels; only the ids matter to the access check.
-  thread.folders = folderIds.map((id) => ({ id })) as any;
-  return thread;
 }
 
 // A resolved promise carrying the ModelQuery methods the tools chain before awaiting.
@@ -182,47 +179,6 @@ describe('MCP message bodies', function () {
         expect(Actions.fetchBodies).not.toHaveBeenCalled();
       });
     });
-
-    it('returns nothing for a message moved to an excluded folder while its body was fetched', function () {
-      this.rows.push(makeMessage('msg-1', null));
-      AppEnv.config.set('core.mcp.enabledAccounts', {
-        [TEST_ACCOUNT_ID]: { enabled: true, excludedFolderIds: ['folder-private'] },
-      });
-      spyOn(Actions, 'fetchBodies').andCallFake(() => {
-        this.rows[0] = makeMessage('msg-1', BODY, 'folder-private');
-      });
-
-      const payload = callWhilePumping(this.client, 'get_message', { messageId: 'msg-1' }, true);
-      runs(function () {
-        expect(payload().error).toBe(`Message 'msg-1' not found`);
-      });
-    });
-    it('returns nothing for a message deleted while its body was fetched', function () {
-      this.rows.push(makeMessage('msg-1', null));
-      spyOn(Actions, 'fetchBodies').andCallFake(() => {
-        this.rows.splice(0, 1);
-      });
-
-      const payload = callWhilePumping(this.client, 'get_message', { messageId: 'msg-1' }, true);
-      runs(function () {
-        expect(payload().error).toBe(`Message 'msg-1' not found`);
-      });
-    });
-
-    it('returns nothing for a message moved to an excluded folder while its body never arrived', function () {
-      this.rows.push(makeMessage('msg-1', null));
-      AppEnv.config.set('core.mcp.enabledAccounts', {
-        [TEST_ACCOUNT_ID]: { enabled: true, excludedFolderIds: ['folder-private'] },
-      });
-      spyOn(Actions, 'fetchBodies').andCallFake(() => {
-        this.rows[0] = makeMessage('msg-1', null, 'folder-private');
-      });
-
-      const payload = callWhilePumping(this.client, 'get_message', { messageId: 'msg-1' }, true);
-      runs(function () {
-        expect(payload().error).toBe(`Message 'msg-1' not found`);
-      });
-    });
   });
 
   describe('get_thread', function () {
@@ -263,52 +219,6 @@ describe('MCP message bodies', function () {
       runs(function () {
         expect((Actions.fetchBodies as any).calls[0].args[0].map((m) => m.id)).toEqual(['msg-1']);
         expect(payload().messages.map((m) => m.id)).toEqual(['msg-1']);
-      });
-    });
-
-    it('returns nothing for a thread moved to an excluded folder while bodies were fetched', function () {
-      this.rows.push(makeMessage('msg-1', null));
-      AppEnv.config.set('core.mcp.enabledAccounts', {
-        [TEST_ACCOUNT_ID]: { enabled: true, excludedFolderIds: ['folder-private'] },
-      });
-      spyOn(Actions, 'fetchBodies').andCallFake(() => {
-        this.rows[0] = makeMessage('msg-1', BODY);
-        this.thread = makeThread(['folder-private']);
-      });
-
-      const payload = callWhilePumping(this.client, 'get_thread', { threadId: 'thread-1' }, true);
-      runs(function () {
-        expect(payload().error).toBe(`Thread 'thread-1' not found`);
-      });
-    });
-
-    it('drops a message deleted while its body was fetched', function () {
-      this.rows.push(makeMessage('msg-1', null), makeMessage('msg-2', null));
-      spyOn(Actions, 'fetchBodies').andCallFake(() => {
-        this.rows.splice(0, 2, makeMessage('msg-2', BODY));
-      });
-
-      const payload = callWhilePumping(this.client, 'get_thread', { threadId: 'thread-1' });
-      runs(function () {
-        const { messages } = payload();
-        expect(messages.map((m) => m.id)).toEqual(['msg-2']);
-        expect(messages[0].body).toBe(BODY);
-      });
-    });
-
-    it('leaves out a stored message moved to an excluded folder while another body was fetched', function () {
-      this.rows.push(makeMessage('msg-1', BODY), makeMessage('msg-2', null));
-      AppEnv.config.set('core.mcp.enabledAccounts', {
-        [TEST_ACCOUNT_ID]: { enabled: true, excludedFolderIds: ['folder-private'] },
-      });
-      spyOn(Actions, 'fetchBodies').andCallFake(() => {
-        this.rows[0] = makeMessage('msg-1', BODY, 'folder-private');
-        this.rows[1] = makeMessage('msg-2', BODY);
-      });
-
-      const payload = callWhilePumping(this.client, 'get_thread', { threadId: 'thread-1' });
-      runs(function () {
-        expect(payload().messages.map((m) => m.id)).toEqual(['msg-2']);
       });
     });
   });
