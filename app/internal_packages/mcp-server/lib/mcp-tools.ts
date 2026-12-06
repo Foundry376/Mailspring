@@ -44,6 +44,7 @@ import {
   isAccountAllowed,
   isFolderAllowed,
   isThreadAllowed,
+  isMessageAllowed,
   allowedMessages,
   isMessageVisible,
   getAllowedAccountIds,
@@ -85,6 +86,12 @@ import { threadQuery } from '../../../src/services/mail-access/queries';
 import { FilterError, validateFilter } from '../../../src/services/mail-access/filter';
 import { countMessages, DIMS } from '../../../src/services/mail-access/counts';
 import { currentIdentity } from '../../../src/services/mail-access/identity';
+import { fetchMissingBodies } from '../../../src/services/mail-access/bodies';
+
+const BODY_FETCH_NOTE =
+  "A body that hasn't been downloaded from the mail server yet (common for older mail) is " +
+  'fetched first, which can take several seconds; one that still could not be fetched is ' +
+  'returned as null with `bodyDownloaded: false`.';
 
 const FILTER_DESCRIPTION =
   'Structured JSON filter, an alternative to `query` that avoids search-syntax parsing. Each ' +
@@ -730,7 +737,7 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'get_thread',
-    "Get a thread with all its messages, full body content, and attachment metadata (each message's `files` array; retrieve one with get_attachment)",
+    `Get a thread with all its messages, full body content, and attachment metadata (each message's \`files\` array; retrieve one with get_attachment). ${BODY_FETCH_NOTE}`,
     { threadId: z.string().describe('The thread ID') },
     'read',
     async ({ threadId }) => {
@@ -743,8 +750,10 @@ export function registerTools(server: McpServer) {
       const messages = await DatabaseStore.findAll<Message>(Message, { threadId })
         .include(Message.attributes.body)
         .order(Message.attributes.date.ascending());
+      // Filtered first so bodies are only requested for messages the caller can see.
+      const allowed = await fetchMissingBodies(messages.filter((m) => isMessageAllowed(m)));
 
-      const result = serializeThreadDetail(thread, messages);
+      const result = serializeThreadDetail(thread, allowed);
       if (!result) return errorResult(`Thread '${threadId}' not found`);
       return textResult(result);
     }
@@ -753,7 +762,7 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'get_message',
-    'Get a single message with full body content and attachment metadata (`files` array; retrieve one with get_attachment)',
+    `Get a single message with full body content and attachment metadata (\`files\` array; retrieve one with get_attachment). ${BODY_FETCH_NOTE}`,
     { messageId: z.string().describe('The message ID') },
     'read',
     async ({ messageId }) => {
@@ -764,7 +773,8 @@ export function registerTools(server: McpServer) {
         return errorResult(`Message '${messageId}' not found`);
       }
 
-      const result = serializeMessageDetail(message);
+      const [withBody] = await fetchMissingBodies([message]);
+      const result = serializeMessageDetail(withBody);
       if (!result) return errorResult(`Message '${messageId}' not found`);
       return textResult(result);
     }

@@ -1,39 +1,18 @@
-import { Actions, DatabaseStore, Message } from 'mailspring-exports';
+import { DatabaseStore, Message } from 'mailspring-exports';
 import { isMessageAllowed } from '../../../../src/services/mail-access/grant';
+import { fetchMissingBodies } from '../../../../src/services/mail-access/bodies';
 import type { ViewGrant } from './grant';
 import { bodyText, structuredData } from './content';
-
-const BODY_FETCH_TIMEOUT_MS = 20 * 1000;
-const BODY_POLL_INTERVAL_MS = 500;
-
-const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function loadMessages(ids: string[]) {
-  return DatabaseStore.findAll<Message>(Message)
-    .where(Message.attributes.id.in(ids))
-    .include(Message.attributes.body);
-}
 
 /**
  * Messages with their bodies, in the grant. Bodies the sync engine hasn't downloaded yet are
  * requested and waited for briefly; any still missing come back with a null body.
  */
 export async function messagesWithBodies(grant: ViewGrant, ids: string[]) {
-  let messages = (await loadMessages(ids)).filter((m) => isMessageAllowed(grant.scope, m));
-  const missing = messages.filter((m) => m.body === null);
-  if (missing.length) {
-    Actions.fetchBodies(missing);
-    const deadline = Date.now() + BODY_FETCH_TIMEOUT_MS;
-    let stillMissing = missing.map((m) => m.id);
-    while (stillMissing.length && Date.now() < deadline) {
-      await delay(BODY_POLL_INTERVAL_MS);
-      const reloaded = await loadMessages(stillMissing);
-      const arrived = reloaded.filter((m) => m.body !== null);
-      messages = messages.map((m) => arrived.find((a) => a.id === m.id) || m);
-      stillMissing = stillMissing.filter((id) => !arrived.find((a) => a.id === id));
-    }
-  }
-  return messages;
+  const messages = await DatabaseStore.findAll<Message>(Message)
+    .where(Message.attributes.id.in(ids))
+    .include(Message.attributes.body);
+  return fetchMissingBodies(messages.filter((m) => isMessageAllowed(grant.scope, m)));
 }
 
 export interface ContentOpts {
