@@ -26,17 +26,20 @@ describe('clearTextFormatting', () => {
     expect(editor.value.document.text).toBe('red link blue');
   });
 
-  it('clears pending formatting at the caret while preserving its link', () => {
+  it('makes text typed right after a link plain, and leaves the link as it was', () => {
     const editor = editorWithFormatting();
-    editor.moveTo(editor.value.document.getFirstText().key as any, 3);
+    editor.moveTo(editor.value.document.getFirstText().key as any, 'red link'.length);
     clearTextFormatting(editor);
     editor.insertText('X');
     editor.moveAnchorBackward(1);
 
-    const marks = editor.value.marks;
-    expect(editor.value.document.text).toBe('redX link blue');
-    expect(marks.size).toBe(1);
-    expect(marks.first().type).toBe('link');
-    expect(marks.first().data.get('href')).toBe('https://example.com/');
+    expect(editor.value.document.text).toBe('red linkX blue');
+    expect(editor.value.marks.size).toBe(0);
+    const linked = editor.value.document
+      .getTexts()
+      .flatMap((t) => t.getLeaves())
+      .filter((leaf) => leaf.marks.some((m) => m.type === 'link'))
+      .map((leaf) => leaf.text);
+    expect(linked.toArray()).toEqual(['red link']);
   });
 });

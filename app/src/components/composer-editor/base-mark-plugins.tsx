@@ -299,9 +299,15 @@ const rules: Rule[] = [
   },
 ];
 
+/**
+ * Clears the formatting of the selected text but keeps its links, which have their own toolbar
+ * button. At a caret it clears every pending mark, link included, so text typed right after a
+ * link comes out plain (#603); the link's own text is unchanged.
+ */
 export function clearTextFormatting(editor: Editor) {
-  editor.value.marks
-    .filter((mark) => mark.type !== LINK_TYPE)
+  const { marks, selection } = editor.value;
+  marks
+    .filter((mark) => selection.isCollapsed || mark.type !== LINK_TYPE)
     .forEach((mark) => editor.removeMark(mark));
   editor.focus();
 }
