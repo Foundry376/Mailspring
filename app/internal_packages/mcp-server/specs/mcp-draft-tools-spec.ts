@@ -1,8 +1,14 @@
+import { execFileSync } from 'child_process';
+import crypto from 'crypto';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
   Actions,
+  AttachmentStore,
   DatabaseStore,
   DraftFactory,
   InlineStyleTransformer,
@@ -10,7 +16,7 @@ import {
   SyncbackDraftTask,
   TaskQueue,
 } from 'mailspring-exports';
-import { registerTools, clearAuditLog } from '../lib/mcp-tools';
+import { registerTools, clearAuditLog, getAuditLog } from '../lib/mcp-tools';
 
 const STYLE_BLOCK = '<style>p { color: red; }</style>';
 const INLINED_MARKER = '<!-- inlined -->';
@@ -35,6 +41,64 @@ function expectSanitizedThenInlined(body: string) {
   expectSanitized(inlinerInput);
   expect(inlinerInput).toContain(STYLE_BLOCK);
   expect(body).toContain(INLINED_MARKER + inlinerInput);
+}
+
+// Points AttachmentStore at a temporary files directory and writes the files an agent attaches.
+function useLocalFiles(spec: { dir?: string }) {
+  let originalFilesDirectory: string;
+
+  beforeEach(function () {
+    spec.dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mailspring-mcp-draft-spec-'));
+    originalFilesDirectory = AttachmentStore._filesDirectory;
+    AttachmentStore._filesDirectory = path.join(spec.dir, 'files');
+    fs.writeFileSync(path.join(spec.dir, 'invoice.pdf'), 'invoice');
+    fs.writeFileSync(path.join(spec.dir, 'photo.png'), 'photo');
+  });
+
+  afterEach(function () {
+    AttachmentStore._filesDirectory = originalFilesDirectory;
+    fs.rmSync(spec.dir, { recursive: true, force: true });
+  });
+}
+
+type LocalAttachment = { path: string; sha256: string };
+
+function sha256Of(filePath: string) {
+  return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+}
+
+// What an agent sends after hashing the file with its own tools.
+function hashed(filePath: string): LocalAttachment {
+  return { path: filePath, sha256: sha256Of(filePath) };
+}
+
+// A refused attachment waits on a real timer before answering, which the spec runner's fake
+// clock would hold forever.
+function useRealTimers() {
+  beforeEach(function () {
+    jasmine.unspy(window, 'setTimeout');
+    jasmine.unspy(window, 'clearTimeout');
+  });
+}
+
+function filesCopiedInto(dir: string): string[] {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name);
+}
+
+function expectAttached(draft: Message, result: any, localDir: string, names: string[]) {
+  expect(draft.files.map((f) => f.filename)).toEqual(names);
+  for (const file of draft.files) {
+    expect(fs.readFileSync(AttachmentStore.pathForFile(file), 'utf8')).toEqual(
+      fs.readFileSync(path.join(localDir, file.filename), 'utf8')
+    );
+  }
+  const { files } = JSON.parse(result.content[0].text);
+  expect(files.map((f) => f.filename)).toEqual(names);
+  expect(files.map((f) => f.id)).toEqual(draft.files.map((f) => f.id));
 }
 
 function expectSanitized(body: string) {
@@ -87,10 +151,10 @@ describe('MCP draft tools', function () {
       );
     });
 
-    const createDraft = (client: Client, body: string) =>
+    const createDraft = (client: Client, body: string, attachments?: LocalAttachment[]) =>
       client.callTool({
         name: 'create_draft',
-        arguments: { to: [{ email: 'a@example.com' }], subject: 'Hi', body },
+        arguments: { to: [{ email: 'a@example.com' }], subject: 'Hi', body, attachments },
       });
 
     it('sanitizes the agent-supplied body, then inlines its styles', function () {
@@ -113,6 +177,218 @@ describe('MCP draft tools', function () {
         expect(draft.plaintext).toBe(true);
         expect(draft.body).toBe(PLAINTEXT_BODY);
         expect((InlineStyleTransformer.run as jasmine.Spy).calls.length).toBe(0);
+      });
+    });
+
+    describe('with attachments', function () {
+      const local: { dir?: string } = {};
+      useLocalFiles(local);
+      useRealTimers();
+
+      const expectRefused = (result: any, queued: any[], filePath: string) => {
+        expect(result.isError).toBe(true);
+        expect(result.content[0].text).toContain(`Couldn't attach '${filePath}'`);
+        expect(queued.length).toBe(0);
+        expect(filesCopiedInto(AttachmentStore._filesDirectory)).toEqual([]);
+      };
+
+      it('attaches each file whose sha256 matches, in the order given', function () {
+        waitsForPromise(async () => {
+          const invoice = hashed(path.join(local.dir, 'invoice.pdf'));
+          const photo = hashed(path.join(local.dir, 'photo.png'));
+          // shasum prints lowercase, Get-FileHash uppercase.
+          photo.sha256 = photo.sha256.toUpperCase();
+          const result: any = await createDraft(this.client, '<p>Hi</p>', [invoice, photo]);
+          expect(result.isError).toBeFalsy();
+          const draft = queuedDraft(this.queued);
+          expectAttached(draft, result, local.dir, ['invoice.pdf', 'photo.png']);
+          expect(draft.files.every((f) => f.messageId === null && !f.contentId)).toBe(true);
+        });
+      });
+
+      it('refuses a file whose sha256 does not match, writing nothing', function () {
+        spyOn(AttachmentStore, 'createFileForDraftFromBytes').andCallThrough();
+
+        waitsForPromise(async () => {
+          const invoice = hashed(path.join(local.dir, 'invoice.pdf'));
+          const photo = path.join(local.dir, 'photo.png');
+          const result: any = await createDraft(this.client, '<p>Hi</p>', [
+            invoice,
+            { path: photo, sha256: sha256Of(invoice.path) },
+          ]);
+          expectRefused(result, this.queued, photo);
+          // Only the invoice, whose hash matched, was ever written; it was removed on refusal.
+          const written = (AttachmentStore.createFileForDraftFromBytes as jasmine.Spy).calls;
+          expect(written.map((c) => c.args[0])).toEqual(['invoice.pdf']);
+        });
+      });
+
+      it('attaches the bytes it hashed when the path is swapped for a symlink after opening', function () {
+        const secret = path.join(local.dir, 'secret.txt');
+        fs.writeFileSync(secret, 'secret');
+        const invoice = hashed(path.join(local.dir, 'invoice.pdf'));
+        const realOpen = fs.promises.open;
+        spyOn(fs.promises, 'open').andCallFake(async (p: string, flags: number) => {
+          const handle = await realOpen.call(fs.promises, p, flags);
+          fs.unlinkSync(p);
+          fs.symlinkSync(secret, p);
+          return handle;
+        });
+
+        waitsForPromise(async () => {
+          const result: any = await createDraft(this.client, '<p>Hi</p>', [invoice]);
+          expect(result.isError).toBeFalsy();
+          const [file] = queuedDraft(this.queued).files;
+          expect(fs.readFileSync(AttachmentStore.pathForFile(file), 'utf8')).toEqual('invoice');
+        });
+      });
+
+      it('never reveals the hash of a file it refuses', function () {
+        waitsForPromise(async () => {
+          const photo = path.join(local.dir, 'photo.png');
+          const actual = sha256Of(photo);
+          const result: any = await createDraft(this.client, '<p>Hi</p>', [
+            { path: photo, sha256: 'ab'.repeat(32) },
+          ]);
+          expect(result.isError).toBe(true);
+          const everything = JSON.stringify([result, getAuditLog()]).toLowerCase();
+          expect(everything).not.toContain(actual);
+        });
+      });
+
+      it('refuses a missing file, a directory and a wrong hash with the same message', function () {
+        waitsForPromise(async () => {
+          const target = path.join(local.dir, 'target');
+          const messages: string[] = [];
+          const attempt = async () => {
+            const result: any = await createDraft(this.client, '<p>Hi</p>', [
+              { path: target, sha256: 'ab'.repeat(32) },
+            ]);
+            expectRefused(result, this.queued, target);
+            messages.push(result.content[0].text);
+          };
+          await attempt();
+          fs.mkdirSync(target);
+          await attempt();
+          fs.rmdirSync(target);
+          fs.writeFileSync(target, 'contents');
+          await attempt();
+          expect(new Set(messages).size).toBe(1);
+        });
+      });
+
+      if (process.platform !== 'win32') {
+        it('refuses a named pipe without waiting on it', function () {
+          const fifo = path.join(local.dir, 'pipe');
+          execFileSync('mkfifo', [fifo]);
+          waitsForPromise({ timeout: 2000 }, async () => {
+            const result: any = await createDraft(this.client, '<p>Hi</p>', [
+              { path: fifo, sha256: 'ab'.repeat(32) },
+            ]);
+            expectRefused(result, this.queued, fifo);
+          });
+        });
+      }
+
+      it('refuses a missing or malformed sha256 before reading anything', function () {
+        spyOn(fs.promises, 'open').andCallThrough();
+        const invoice = path.join(local.dir, 'invoice.pdf');
+
+        waitsForPromise(async () => {
+          for (const attachment of [
+            { path: invoice },
+            { path: invoice, sha256: sha256Of(invoice).slice(1) },
+            { path: invoice, sha256: 'z'.repeat(64) },
+          ]) {
+            const result: any = await createDraft(this.client, '<p>Hi</p>', [attachment as any]);
+            expect(result.isError).toBe(true);
+          }
+          expect(fs.promises.open).not.toHaveBeenCalled();
+          expect(this.queued.length).toBe(0);
+        });
+      });
+
+      it('refuses a relative path', function () {
+        waitsForPromise(async () => {
+          const result: any = await createDraft(this.client, '<p>Hi</p>', [
+            { path: 'invoice.pdf', sha256: sha256Of(path.join(local.dir, 'invoice.pdf')) },
+          ]);
+          expect(result.isError).toBe(true);
+          expect(result.content[0].text).toContain('absolute');
+          expect(this.queued.length).toBe(0);
+        });
+      });
+
+      it('refuses a UNC or device path without touching it', function () {
+        spyOn(fs.promises, 'stat').andCallThrough();
+
+        waitsForPromise(async () => {
+          for (const unc of [
+            '\\\\attacker\\share\\x.pdf',
+            '//attacker/share/x.pdf',
+            '\\\\?\\C:\\x.pdf',
+          ]) {
+            const result: any = await createDraft(this.client, '<p>Hi</p>', [
+              { path: unc, sha256: 'ab'.repeat(32) },
+            ]);
+            expect(result.isError).toBe(true);
+            expect(result.content[0].text).toContain('on this computer');
+          }
+          expect(fs.promises.stat).not.toHaveBeenCalled();
+          expect(this.queued.length).toBe(0);
+        });
+      });
+
+      it('takes as long to refuse a missing file as one it had to copy and hash', function () {
+        waitsForPromise(async () => {
+          const started = Date.now();
+          await createDraft(this.client, '<p>Hi</p>', [
+            { path: path.join(local.dir, 'missing.pdf'), sha256: 'ab'.repeat(32) },
+          ]);
+          expect(Date.now() - started).not.toBeLessThan(500);
+        });
+      });
+
+      it('refuses files over 25MB in total before reading the one that goes over', function () {
+        // Sparse files, so the spec writes no real data.
+        const big = [path.join(local.dir, 'part1.bin'), path.join(local.dir, 'part2.bin')];
+        for (const p of big) {
+          fs.writeFileSync(p, '');
+          fs.truncateSync(p, 13 * 1000000);
+        }
+        spyOn(fs.promises, 'open').andCallThrough();
+
+        waitsForPromise(async () => {
+          const result: any = await createDraft(this.client, '<p>Hi</p>', big.map(hashed));
+          expectRefused(result, this.queued, big[1]);
+          const opened = (fs.promises.open as jasmine.Spy).calls.map((c) => c.args[0]);
+          expect(opened.filter((p) => p.startsWith(local.dir))).toEqual([big[0]]);
+        });
+      });
+
+      it('records each file it was asked to attach in the audit log', function () {
+        waitsForPromise(async () => {
+          const invoice = hashed(path.join(local.dir, 'invoice.pdf'));
+          const missing = path.join(local.dir, 'missing.pdf');
+          await createDraft(this.client, `<p>${'Long body. '.repeat(40)}</p>`, [
+            invoice,
+            { path: missing, sha256: 'ab'.repeat(32) },
+          ]);
+          const attaches = getAuditLog().filter((e) => e.toolName === 'create_draft: attach');
+          expect(attaches.map((e) => [e.params, e.resultSummary])).toEqual([
+            [invoice.path, 'ok'],
+            [missing, 'refused'],
+          ]);
+        });
+      });
+
+      it('returns an empty file list when nothing is attached', function () {
+        waitsForPromise(async () => {
+          const result: any = await createDraft(this.client, '<p>Hi</p>');
+          expect(result.isError).toBeFalsy();
+          expect(queuedDraft(this.queued).files).toEqual([]);
+          expect(JSON.parse(result.content[0].text).files).toEqual([]);
+        });
       });
     });
 
@@ -155,8 +431,11 @@ describe('MCP draft tools', function () {
         )
       );
 
-    const replyToThread = (client: Client, body: string) =>
-      client.callTool({ name: 'reply_to_thread', arguments: { threadId: 'thread-1', body } });
+    const replyToThread = (client: Client, body: string, attachments?: LocalAttachment[]) =>
+      client.callTool({
+        name: 'reply_to_thread',
+        arguments: { threadId: 'thread-1', body, attachments },
+      });
 
     it('sanitizes and inlines the agent-supplied body, keeping the quoted reply', function () {
       stubReplyDraft({ plaintext: false, body: '<blockquote>Original</blockquote>' });
@@ -178,6 +457,36 @@ describe('MCP draft tools', function () {
         expect(result.isError).toBeFalsy();
         expect(queuedDraft(this.queued).body).toBe(`${PLAINTEXT_BODY}\n\n> Original`);
         expect((InlineStyleTransformer.run as jasmine.Spy).calls.length).toBe(0);
+      });
+    });
+
+    describe('with attachments', function () {
+      const local: { dir?: string } = {};
+      useLocalFiles(local);
+      useRealTimers();
+
+      it('copies each local file into the reply', function () {
+        stubReplyDraft({ plaintext: false, body: '<blockquote>Original</blockquote>' });
+
+        waitsForPromise(async () => {
+          const result: any = await replyToThread(this.client, '<p>Attached.</p>', [
+            hashed(path.join(local.dir, 'photo.png')),
+          ]);
+          expect(result.isError).toBeFalsy();
+          expectAttached(queuedDraft(this.queued), result, local.dir, ['photo.png']);
+        });
+      });
+
+      it('creates no reply when a sha256 does not match', function () {
+        stubReplyDraft({ plaintext: false, body: '<blockquote>Original</blockquote>' });
+
+        waitsForPromise(async () => {
+          const result: any = await replyToThread(this.client, '<p>Attached.</p>', [
+            { path: path.join(local.dir, 'photo.png'), sha256: 'ab'.repeat(32) },
+          ]);
+          expect(result.isError).toBe(true);
+          expect(this.queued.length).toBe(0);
+        });
       });
     });
   });
