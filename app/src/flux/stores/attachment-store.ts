@@ -29,6 +29,13 @@ const fileAccessibleAtPath = async (filePath) => {
 
 export type AttachmentDownloadData = null;
 
+// The most a draft's attachments may add up to, whoever attaches them.
+export const MAX_DRAFT_ATTACHMENT_BYTES = 25 * 1000000;
+
+export function totalAttachmentBytes(files: File[]) {
+  return files.reduce((total, f) => total + f.size, 0);
+}
+
 class AttachmentStore extends MailspringStore {
   _filePreviewPaths = {};
   _filesDirectory: string = path.join(AppEnv.getConfigDirPath(), 'files');
@@ -395,6 +402,8 @@ class AttachmentStore extends MailspringStore {
         () => true,
         () => false
       );
+      // A copy that fails partway can leave a fragment behind.
+      await _fs.promises.rm(targetPath, { force: true }).catch(() => {});
       throw new Error(
         readable
           ? `Could not write ${path.basename(targetPath)} to files directory.`
@@ -543,16 +552,20 @@ class AttachmentStore extends MailspringStore {
     return failedAfter === failedBefore ? 'attached' : 'failed';
   }
 
-  // Public: Copies a local file into the files directory as a new attachment, refusing a
-  // directory or a file over 25MB. Adding the returned File to a draft is up to the caller.
+  // Public: Copies a local file into the files directory as a new attachment, refusing anything
+  // but a regular file (a FIFO or device would block or never end the copy) and a file over
+  // 25MB. Adding the returned File to a draft is up to the caller.
   async createFileForDraft(filePath: string, { inline = false }: { inline?: boolean } = {}) {
     const filename = path.basename(filePath);
     const stats = await this._getFileStats(filePath);
-    if (stats.isDirectory()) {
+    if (!stats.isFile()) {
       throw new Error(
-        localized(`%@ is a directory. Try compressing it and attaching it again.`, filename)
+        localized(
+          `%@ can't be attached because it isn't a file. To attach a folder, compress it first.`,
+          filename
+        )
       );
-    } else if (stats.size > 25 * 1000000) {
+    } else if (stats.size > MAX_DRAFT_ATTACHMENT_BYTES) {
       throw new Error(localized(`%@ cannot be attached because it is larger than 25MB.`, filename));
     }
 
@@ -566,8 +579,9 @@ class AttachmentStore extends MailspringStore {
     });
     file.localFilename = file.safeDisplayName();
 
-    await _fs.promises.mkdir(path.dirname(this.pathForFile(file)), { recursive: true });
-    await this._copyToInternalPath(filePath, this.pathForFile(file));
+    const target = this.pathForFile(file);
+    await _fs.promises.mkdir(path.dirname(target), { recursive: true });
+    await this._copyToInternalPath(filePath, target);
     return file;
   }
 
@@ -587,12 +601,17 @@ class AttachmentStore extends MailspringStore {
     try {
       const file = await this.createFileForDraft(await filePathOrPromise, { inline });
 
-      await this._applySessionChanges(headerMessageId, (files) => {
-        if (files.reduce((c, f) => c + f.size, 0) >= 25 * 1000000) {
-          throw new Error(localized(`Sorry, you can't attach more than 25MB of attachments`));
-        }
-        return files.concat([file]);
-      });
+      try {
+        await this._applySessionChanges(headerMessageId, (files) => {
+          if (totalAttachmentBytes(files) + file.size > MAX_DRAFT_ATTACHMENT_BYTES) {
+            throw new Error(localized(`Sorry, you can't attach more than 25MB of attachments`));
+          }
+          return files.concat([file]);
+        });
+      } catch (err) {
+        this.deleteFilesOwnedByDraft([file]);
+        throw err;
+      }
       // The add (and a Send waiting for it) settles after this, so the composer's inline image
       // is in the editor when the Send goes on.
       onCreated(file);

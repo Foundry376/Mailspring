@@ -1,3 +1,5 @@
+import { execFileSync } from 'child_process';
+import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -14,7 +16,7 @@ import {
   SyncbackDraftTask,
   TaskQueue,
 } from 'mailspring-exports';
-import { registerTools, clearAuditLog } from '../lib/mcp-tools';
+import { registerTools, clearAuditLog, getAuditLog } from '../lib/mcp-tools';
 
 const STYLE_BLOCK = '<style>p { color: red; }</style>';
 const INLINED_MARKER = '<!-- inlined -->';
@@ -57,6 +59,17 @@ function useLocalFiles(spec: { dir?: string }) {
     AttachmentStore._filesDirectory = originalFilesDirectory;
     fs.rmSync(spec.dir, { recursive: true, force: true });
   });
+}
+
+type LocalAttachment = { path: string; sha256: string };
+
+function sha256Of(filePath: string) {
+  return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+}
+
+// What an agent sends after hashing the file with its own tools.
+function hashed(filePath: string): LocalAttachment {
+  return { path: filePath, sha256: sha256Of(filePath) };
 }
 
 function filesCopiedInto(dir: string): string[] {
@@ -129,7 +142,7 @@ describe('MCP draft tools', function () {
       );
     });
 
-    const createDraft = (client: Client, body: string, attachments?: string[]) =>
+    const createDraft = (client: Client, body: string, attachments?: LocalAttachment[]) =>
       client.callTool({
         name: 'create_draft',
         arguments: { to: [{ email: 'a@example.com' }], subject: 'Hi', body, attachments },
@@ -162,10 +175,20 @@ describe('MCP draft tools', function () {
       const local: { dir?: string } = {};
       useLocalFiles(local);
 
-      it('copies each local file into the draft, in the order given', function () {
+      const expectRefused = (result: any, queued: any[], filePath: string) => {
+        expect(result.isError).toBe(true);
+        expect(result.content[0].text).toContain(`Couldn't attach '${filePath}'`);
+        expect(queued.length).toBe(0);
+        expect(filesCopiedInto(AttachmentStore._filesDirectory)).toEqual([]);
+      };
+
+      it('attaches each file whose sha256 matches, in the order given', function () {
         waitsForPromise(async () => {
-          const paths = [path.join(local.dir, 'invoice.pdf'), path.join(local.dir, 'photo.png')];
-          const result: any = await createDraft(this.client, '<p>Hi</p>', paths);
+          const invoice = hashed(path.join(local.dir, 'invoice.pdf'));
+          const photo = hashed(path.join(local.dir, 'photo.png'));
+          // shasum prints lowercase, Get-FileHash uppercase.
+          photo.sha256 = photo.sha256.toUpperCase();
+          const result: any = await createDraft(this.client, '<p>Hi</p>', [invoice, photo]);
           expect(result.isError).toBeFalsy();
           const draft = queuedDraft(this.queued);
           expectAttached(draft, result, local.dir, ['invoice.pdf', 'photo.png']);
@@ -173,51 +196,123 @@ describe('MCP draft tools', function () {
         });
       });
 
-      it('creates no draft and leaves no copied files when a path cannot be read', function () {
+      it('refuses a file whose sha256 does not match, keeping nothing', function () {
         waitsForPromise(async () => {
-          const missing = path.join(local.dir, 'missing.pdf');
+          const invoice = hashed(path.join(local.dir, 'invoice.pdf'));
+          const photo = path.join(local.dir, 'photo.png');
           const result: any = await createDraft(this.client, '<p>Hi</p>', [
-            path.join(local.dir, 'invoice.pdf'),
-            missing,
+            invoice,
+            { path: photo, sha256: sha256Of(invoice.path) },
+          ]);
+          expectRefused(result, this.queued, photo);
+        });
+      });
+
+      it('never reveals the hash of a file it refuses', function () {
+        waitsForPromise(async () => {
+          const photo = path.join(local.dir, 'photo.png');
+          const actual = sha256Of(photo);
+          const result: any = await createDraft(this.client, '<p>Hi</p>', [
+            { path: photo, sha256: 'ab'.repeat(32) },
           ]);
           expect(result.isError).toBe(true);
-          expect(result.content[0].text).toContain(missing);
+          const everything = JSON.stringify([result, getAuditLog()]).toLowerCase();
+          expect(everything).not.toContain(actual);
+        });
+      });
+
+      it('refuses a missing file, a directory and a wrong hash with the same message', function () {
+        waitsForPromise(async () => {
+          const target = path.join(local.dir, 'target');
+          const messages: string[] = [];
+          const attempt = async () => {
+            const result: any = await createDraft(this.client, '<p>Hi</p>', [
+              { path: target, sha256: 'ab'.repeat(32) },
+            ]);
+            expectRefused(result, this.queued, target);
+            messages.push(result.content[0].text);
+          };
+          await attempt();
+          fs.mkdirSync(target);
+          await attempt();
+          fs.rmdirSync(target);
+          fs.writeFileSync(target, 'contents');
+          await attempt();
+          expect(new Set(messages).size).toBe(1);
+        });
+      });
+
+      if (process.platform !== 'win32') {
+        it('refuses a named pipe without waiting on it', function () {
+          const fifo = path.join(local.dir, 'pipe');
+          execFileSync('mkfifo', [fifo]);
+          waitsForPromise({ timeout: 2000 }, async () => {
+            const result: any = await createDraft(this.client, '<p>Hi</p>', [
+              { path: fifo, sha256: 'ab'.repeat(32) },
+            ]);
+            expectRefused(result, this.queued, fifo);
+          });
+        });
+      }
+
+      it('refuses a missing or malformed sha256 before reading anything', function () {
+        spyOn(AttachmentStore, 'createFileForDraft').andCallThrough();
+        const invoice = path.join(local.dir, 'invoice.pdf');
+
+        waitsForPromise(async () => {
+          for (const attachment of [
+            { path: invoice },
+            { path: invoice, sha256: sha256Of(invoice).slice(1) },
+            { path: invoice, sha256: 'z'.repeat(64) },
+          ]) {
+            const result: any = await createDraft(this.client, '<p>Hi</p>', [attachment as any]);
+            expect(result.isError).toBe(true);
+          }
+          expect(AttachmentStore.createFileForDraft).not.toHaveBeenCalled();
           expect(this.queued.length).toBe(0);
-          expect(filesCopiedInto(AttachmentStore._filesDirectory)).toEqual([]);
         });
       });
 
       it('refuses a relative path', function () {
         waitsForPromise(async () => {
-          const result: any = await createDraft(this.client, '<p>Hi</p>', ['invoice.pdf']);
+          const result: any = await createDraft(this.client, '<p>Hi</p>', [
+            { path: 'invoice.pdf', sha256: sha256Of(path.join(local.dir, 'invoice.pdf')) },
+          ]);
           expect(result.isError).toBe(true);
           expect(result.content[0].text).toContain('absolute');
           expect(this.queued.length).toBe(0);
         });
       });
 
-      it('refuses a directory', function () {
-        waitsForPromise(async () => {
-          const result: any = await createDraft(this.client, '<p>Hi</p>', [local.dir]);
-          expect(result.isError).toBe(true);
-          expect(this.queued.length).toBe(0);
-        });
-      });
-
-      it('refuses files that add up to more than 25MB, removing the copies', function () {
+      it('refuses files over 25MB in total before copying the one that goes over', function () {
         // Sparse files, so the spec writes no real data.
         const big = [path.join(local.dir, 'part1.bin'), path.join(local.dir, 'part2.bin')];
         for (const p of big) {
           fs.writeFileSync(p, '');
           fs.truncateSync(p, 13 * 1000000);
         }
+        spyOn(AttachmentStore, 'createFileForDraft').andCallThrough();
 
         waitsForPromise(async () => {
-          const result: any = await createDraft(this.client, '<p>Hi</p>', big);
-          expect(result.isError).toBe(true);
-          expect(result.content[0].text).toContain('25MB');
-          expect(this.queued.length).toBe(0);
-          expect(filesCopiedInto(AttachmentStore._filesDirectory)).toEqual([]);
+          const result: any = await createDraft(this.client, '<p>Hi</p>', big.map(hashed));
+          expectRefused(result, this.queued, big[1]);
+          expect((AttachmentStore.createFileForDraft as jasmine.Spy).calls.length).toBe(1);
+        });
+      });
+
+      it('records each file it was asked to attach in the audit log', function () {
+        waitsForPromise(async () => {
+          const invoice = hashed(path.join(local.dir, 'invoice.pdf'));
+          const missing = path.join(local.dir, 'missing.pdf');
+          await createDraft(this.client, `<p>${'Long body. '.repeat(40)}</p>`, [
+            invoice,
+            { path: missing, sha256: 'ab'.repeat(32) },
+          ]);
+          const attaches = getAuditLog().filter((e) => e.toolName === 'create_draft: attach');
+          expect(attaches.map((e) => [e.params, e.resultSummary])).toEqual([
+            [invoice.path, 'ok'],
+            [missing, 'refused'],
+          ]);
         });
       });
 
@@ -270,7 +365,7 @@ describe('MCP draft tools', function () {
         )
       );
 
-    const replyToThread = (client: Client, body: string, attachments?: string[]) =>
+    const replyToThread = (client: Client, body: string, attachments?: LocalAttachment[]) =>
       client.callTool({
         name: 'reply_to_thread',
         arguments: { threadId: 'thread-1', body, attachments },
@@ -308,19 +403,19 @@ describe('MCP draft tools', function () {
 
         waitsForPromise(async () => {
           const result: any = await replyToThread(this.client, '<p>Attached.</p>', [
-            path.join(local.dir, 'photo.png'),
+            hashed(path.join(local.dir, 'photo.png')),
           ]);
           expect(result.isError).toBeFalsy();
           expectAttached(queuedDraft(this.queued), result, local.dir, ['photo.png']);
         });
       });
 
-      it('creates no reply when a path cannot be read', function () {
+      it('creates no reply when a sha256 does not match', function () {
         stubReplyDraft({ plaintext: false, body: '<blockquote>Original</blockquote>' });
 
         waitsForPromise(async () => {
           const result: any = await replyToThread(this.client, '<p>Attached.</p>', [
-            path.join(local.dir, 'missing.png'),
+            { path: path.join(local.dir, 'photo.png'), sha256: 'ab'.repeat(32) },
           ]);
           expect(result.isError).toBe(true);
           expect(this.queued.length).toBe(0);

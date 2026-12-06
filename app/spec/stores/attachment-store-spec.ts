@@ -1,3 +1,4 @@
+import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -17,7 +18,7 @@ describe('AttachmentStore', function () {
       };
       spyOn(DraftStore, 'sessionForClientId').andReturn(Promise.resolve(this.session));
       spyOn(AttachmentStore, '_getFileStats').andReturn(
-        Promise.resolve({ isDirectory: () => false, size: 10 })
+        Promise.resolve({ isFile: () => true, size: 10 })
       );
       spyOn(require('fs').promises, 'mkdir').andReturn(Promise.resolve());
       spyOn(AppEnv, 'showErrorDialog');
@@ -176,7 +177,7 @@ describe('AttachmentStore', function () {
 
       it('ignores a failure that happened before the wait began', async () => {
         (AttachmentStore._getFileStats as jasmine.Spy).andReturn(
-          Promise.resolve({ isDirectory: () => true, size: 10 })
+          Promise.resolve({ isFile: () => false, size: 10 })
         );
         await AttachmentStore._onAddAttachment({ headerMessageId: 'draft-1', filePath: '/tmp/a' });
         expect(AppEnv.showErrorDialog).toHaveBeenCalled();
@@ -202,6 +203,36 @@ describe('AttachmentStore', function () {
 
         expect(AttachmentStore._copyToInternalPath).not.toHaveBeenCalled();
         expect(this.files.length).toBe(0);
+      });
+    });
+
+    describe('the 25MB limit for a draft', () => {
+      beforeEach(() => {
+        spyOn(AttachmentStore, '_copyToInternalPath').andReturn(Promise.resolve());
+        spyOn(AttachmentStore, 'deleteFilesOwnedByDraft');
+        (AttachmentStore._getFileStats as jasmine.Spy).andReturn(
+          Promise.resolve({ isFile: () => true, size: 10 * 1000000 })
+        );
+      });
+
+      it('counts the file being added, refusing one that takes the draft over', async () => {
+        this.files = [new File({ id: 'f-1', filename: 'a.pdf', size: 20 * 1000000 })];
+        await AttachmentStore._onAddAttachment({ headerMessageId: 'draft-1', filePath: '/b.pdf' });
+
+        expect(this.files.map((f: File) => f.filename)).toEqual(['a.pdf']);
+        expect(AppEnv.showErrorDialog).toHaveBeenCalledWith(
+          "Sorry, you can't attach more than 25MB of attachments"
+        );
+        const [deleted] = (AttachmentStore.deleteFilesOwnedByDraft as jasmine.Spy).calls[0].args;
+        expect(deleted.map((f: File) => f.filename)).toEqual(['b.pdf']);
+      });
+
+      it('allows a file that brings the draft to exactly 25MB', async () => {
+        this.files = [new File({ id: 'f-1', filename: 'a.pdf', size: 15 * 1000000 })];
+        await AttachmentStore._onAddAttachment({ headerMessageId: 'draft-1', filePath: '/b.pdf' });
+
+        expect(this.files.map((f: File) => f.filename)).toEqual(['a.pdf', 'b.pdf']);
+        expect(AttachmentStore.deleteFilesOwnedByDraft).not.toHaveBeenCalled();
       });
     });
 
@@ -255,6 +286,17 @@ describe('AttachmentStore', function () {
       expect(error.message).toEqual('Could not write target.png to files directory.');
     });
 
+    it('removes what it wrote when the copy fails partway', async () => {
+      spyOn(fs.promises, 'copyFile').andCallFake(async (from: string, to: string) => {
+        fs.writeFileSync(to, 'image');
+        throw new Error('EIO');
+      });
+      let error: Error = null;
+      await AttachmentStore._copyToInternalPath(source, target).catch((e) => (error = e));
+      expect(error).not.toBe(null);
+      expect(fs.existsSync(target)).toBe(false);
+    });
+
     it('rejects when the file cannot be read', async () => {
       let error: Error = null;
       await AttachmentStore._copyToInternalPath(path.join(tmpDir, 'missing.png'), target).catch(
@@ -262,6 +304,46 @@ describe('AttachmentStore', function () {
       );
       expect(error.message).toContain('Could not read file at path');
     });
+  });
+
+  describe('createFileForDraft', () => {
+    let tmpDir: string;
+    let originalFilesDirectory: string;
+
+    beforeEach(() => {
+      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mailspring-create-file-spec-'));
+      originalFilesDirectory = AttachmentStore._filesDirectory;
+      AttachmentStore._filesDirectory = path.join(tmpDir, 'files');
+    });
+
+    afterEach(() => {
+      AttachmentStore._filesDirectory = originalFilesDirectory;
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    });
+
+    it('copies a regular file into the files directory', async () => {
+      const source = path.join(tmpDir, 'notes.txt');
+      fs.writeFileSync(source, 'notes');
+      const file = await AttachmentStore.createFileForDraft(source);
+      expect(file.size).toBe(5);
+      expect(fs.readFileSync(AttachmentStore.pathForFile(file), 'utf8')).toEqual('notes');
+    });
+
+    it('refuses a directory', async () => {
+      let error: Error = null;
+      await AttachmentStore.createFileForDraft(tmpDir).catch((e) => (error = e));
+      expect(error.message).toContain("isn't a file");
+    });
+
+    if (process.platform !== 'win32') {
+      it('refuses a named pipe without opening it', async () => {
+        const fifo = path.join(tmpDir, 'pipe');
+        execFileSync('mkfifo', [fifo]);
+        let error: Error = null;
+        await AttachmentStore.createFileForDraft(fifo).catch((e) => (error = e));
+        expect(error.message).toContain("isn't a file");
+      });
+    }
   });
 
   describe('copyFilesForDraft', () => {

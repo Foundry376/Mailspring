@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -83,6 +84,10 @@ import {
   getAuditLog,
   onAuditLogChanged,
 } from '../../../src/services/mail-access/audit';
+import {
+  MAX_DRAFT_ATTACHMENT_BYTES,
+  totalAttachmentBytes,
+} from '../../../src/flux/stores/attachment-store';
 import { threadQuery } from '../../../src/services/mail-access/queries';
 import { FilterError, validateFilter } from '../../../src/services/mail-access/filter';
 import { countMessages, DIMS } from '../../../src/services/mail-access/counts';
@@ -283,39 +288,100 @@ function delay(ms: number) {
 }
 
 // ── Attaching local files to drafts (create_draft, reply_to_thread) ──────
+//
+// Mailspring must not let a client read files it couldn't read itself: an attachment can be read
+// back with get_attachment, and the draft syncs to the provider's Drafts folder. So an agent may
+// attach only a file whose SHA-256 it supplies, which it can get only by reading the file through
+// its own tools and its client's permission prompts. Until a file's hash matches, every refusal
+// reads the same, so a path's existence, type and size stay hidden too, and the hash Mailspring
+// computes is never returned or logged.
 
-// The composer's limit for everything attached to one draft.
-const MAX_DRAFT_ATTACHMENTS_BYTES = 25 * 1000000;
+type LocalAttachment = { path: string; sha256: string };
+
+const ATTACHMENTS_USAGE =
+  "To attach local files, pass each file's absolute path and its SHA-256, which you compute first with your own tools: `shasum -a 256 <path>` (macOS, Linux) or `Get-FileHash <path>` (Windows).";
 
 const DRAFT_ATTACHMENTS_PARAM = z
-  .array(z.string())
+  .array(
+    z.object({
+      path: z.string().describe('Absolute path of a local file'),
+      sha256: z
+        .string()
+        .regex(/^[0-9a-fA-F]{64}$/)
+        .describe(
+          'Hex SHA-256 of the file, e.g. from `shasum -a 256 <path>` (macOS, Linux) or `Get-FileHash <path>` (Windows)'
+        ),
+    })
+  )
   .optional()
   .describe(
-    'Absolute paths of local files to attach (this server only accepts connections from the same machine, so it reads them directly). Each file is copied into the draft; up to 25MB in total.'
+    "Local files to attach, up to 25MB in total. A file whose contents don't match its sha256 is refused, and so is the whole call."
   );
 
-// Copies the files in and adds them to the draft before it is first saved. One path that can't
-// be attached fails the whole call, and removes the copies already made, so no draft is half-built.
-async function attachLocalFiles(draft: Message, filePaths: string[]): Promise<string | null> {
-  const relativePath = filePaths.find((p) => !path.isAbsolute(p));
-  if (relativePath) return `Attachment path '${relativePath}' is not absolute`;
+function attachmentRefused(filePath: string) {
+  return `Couldn't attach '${filePath}'. An attachment must be a readable regular file whose contents match the sha256 given, and a draft's attachments can't add up to more than 25MB.`;
+}
+
+async function sha256OfFile(filePath: string) {
+  const hash = crypto.createHash('sha256');
+  let size = 0;
+  for await (const chunk of fs.createReadStream(filePath)) {
+    hash.update(chunk);
+    size += chunk.length;
+  }
+  return { digest: hash.digest(), size };
+}
+
+// The hash is checked on the copy, so a file that changes mid-copy is judged by exactly the bytes
+// the draft would carry. Returns null, with any copy removed, when the file can't be attached.
+async function copyVerifiedFile({ path: filePath, sha256 }: LocalAttachment, maxBytes: number) {
+  const stats = await fs.promises.stat(filePath).catch(() => null);
+  if (!stats || stats.size > maxBytes) return null;
+
+  const file: File = await AttachmentStore.createFileForDraft(filePath).catch(() => null);
+  if (!file) return null;
+  const copy = await sha256OfFile(AttachmentStore.pathForFile(file)).catch(() => null);
+  const matches =
+    copy &&
+    copy.size === file.size &&
+    crypto.timingSafeEqual(copy.digest, Buffer.from(sha256, 'hex'));
+  if (!matches) {
+    AttachmentStore.deleteFilesOwnedByDraft([file]);
+    return null;
+  }
+  return file;
+}
+
+// Adds the files to the draft before it is first saved. One file that can't be attached fails
+// the whole call and removes the copies already made, so no draft is half-built. Each file gets
+// its own audit entry, because the tool's entry is truncated long before its attachments.
+async function attachLocalFiles(
+  toolName: string,
+  draft: Message,
+  attachments: LocalAttachment[]
+): Promise<string | null> {
+  const relative = attachments.find((a) => !path.isAbsolute(a.path));
+  if (relative) return `Attachment path '${relative.path}' is not absolute`;
 
   const files: File[] = [];
-  try {
-    for (const filePath of filePaths) {
-      files.push(await AttachmentStore.createFileForDraft(filePath));
+  for (const attachment of attachments) {
+    const start = Date.now();
+    const budget = MAX_DRAFT_ATTACHMENT_BYTES - totalAttachmentBytes(draft.files.concat(files));
+    const file = await copyVerifiedFile(attachment, budget);
+    addAuditEntry({
+      source: 'mcp',
+      toolName: `${toolName}: attach`,
+      params: attachment.path.slice(0, 200),
+      resultSummary: file ? 'ok' : 'refused',
+      durationMs: Date.now() - start,
+    });
+    if (!file) {
+      AttachmentStore.deleteFilesOwnedByDraft(files);
+      return attachmentRefused(attachment.path);
     }
-  } catch (err) {
-    AttachmentStore.deleteFilesOwnedByDraft(files);
-    return err.message;
+    files.push(file);
   }
-
-  const allFiles = draft.files.concat(files);
-  if (allFiles.reduce((total, f) => total + f.size, 0) > MAX_DRAFT_ATTACHMENTS_BYTES) {
-    AttachmentStore.deleteFilesOwnedByDraft(files);
-    return 'The attachments add up to more than 25MB';
-  }
-  draft.files = allFiles;
+  draft.files = draft.files.concat(files);
   return null;
 }
 
@@ -1192,7 +1258,7 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'create_draft',
-    'Create a new email draft (does not send it)',
+    `Create a new email draft (does not send it). ${ATTACHMENTS_USAGE}`,
     {
       to: z
         .array(z.object({ name: z.string().optional(), email: z.string() }))
@@ -1245,7 +1311,7 @@ export function registerTools(server: McpServer) {
       if (accountErr) return errorResult(accountErr);
 
       if (attachments) {
-        const attachErr = await attachLocalFiles(draft, attachments);
+        const attachErr = await attachLocalFiles('create_draft', draft, attachments);
         if (attachErr) return errorResult(attachErr);
       }
 
@@ -1266,7 +1332,7 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'reply_to_thread',
-    'Create a reply draft to the latest message in a thread',
+    `Create a reply draft to the latest message in a thread. ${ATTACHMENTS_USAGE}`,
     {
       threadId: z.string().describe('Thread ID to reply to'),
       body: z.string().describe('Reply body (HTML)'),
@@ -1298,7 +1364,7 @@ export function registerTools(server: McpServer) {
       draft.pristine = false;
 
       if (attachments) {
-        const attachErr = await attachLocalFiles(draft, attachments);
+        const attachErr = await attachLocalFiles('reply_to_thread', draft, attachments);
         if (attachErr) return errorResult(attachErr);
       }
 
