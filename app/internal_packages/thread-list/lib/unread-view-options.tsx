@@ -1,9 +1,7 @@
 import React from 'react';
 import { Actions, ReactDOM, localized, FocusedPerspectiveStore } from 'mailspring-exports';
 import { SVGIcons } from 'mailspring-component-kit';
-
-// Read by UnreadQuerySubscription, set here and in Preferences > General.
-const RELEASE_ON_NEXT_KEY = 'core.reading.unreadViewReleaseReadOnNext';
+import { RELEASE_ON_NEXT_KEY } from '../../../src/flux/models/unread-query-subscription';
 
 // The Unread view setting lives next to the view as well as in Preferences > General:
 // people only care about it while working through Unread, so that is where they look.
@@ -70,7 +68,7 @@ export class UnreadViewOptionsButton extends React.Component<
 
   _isUnreadView() {
     const perspective = FocusedPerspectiveStore.current();
-    return !!(perspective && (perspective as { unread?: boolean }).unread);
+    return !!perspective && 'unread' in perspective;
   }
 
   _onClick = () => {
