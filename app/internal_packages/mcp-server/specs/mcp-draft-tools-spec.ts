@@ -206,7 +206,9 @@ describe('MCP draft tools', function () {
         });
       });
 
-      it('refuses a file whose sha256 does not match, keeping nothing', function () {
+      it('refuses a file whose sha256 does not match, writing nothing', function () {
+        spyOn(AttachmentStore, 'createFileForDraftFromBytes').andCallThrough();
+
         waitsForPromise(async () => {
           const invoice = hashed(path.join(local.dir, 'invoice.pdf'));
           const photo = path.join(local.dir, 'photo.png');
@@ -215,6 +217,29 @@ describe('MCP draft tools', function () {
             { path: photo, sha256: sha256Of(invoice.path) },
           ]);
           expectRefused(result, this.queued, photo);
+          // Only the invoice, whose hash matched, was ever written; it was removed on refusal.
+          const written = (AttachmentStore.createFileForDraftFromBytes as jasmine.Spy).calls;
+          expect(written.map((c) => c.args[0])).toEqual(['invoice.pdf']);
+        });
+      });
+
+      it('attaches the bytes it hashed when the path is swapped for a symlink after opening', function () {
+        const secret = path.join(local.dir, 'secret.txt');
+        fs.writeFileSync(secret, 'secret');
+        const invoice = hashed(path.join(local.dir, 'invoice.pdf'));
+        const realOpen = fs.promises.open;
+        spyOn(fs.promises, 'open').andCallFake(async (p: string, flags: number) => {
+          const handle = await realOpen.call(fs.promises, p, flags);
+          fs.unlinkSync(p);
+          fs.symlinkSync(secret, p);
+          return handle;
+        });
+
+        waitsForPromise(async () => {
+          const result: any = await createDraft(this.client, '<p>Hi</p>', [invoice]);
+          expect(result.isError).toBeFalsy();
+          const [file] = queuedDraft(this.queued).files;
+          expect(fs.readFileSync(AttachmentStore.pathForFile(file), 'utf8')).toEqual('invoice');
         });
       });
 
@@ -266,7 +291,7 @@ describe('MCP draft tools', function () {
       }
 
       it('refuses a missing or malformed sha256 before reading anything', function () {
-        spyOn(AttachmentStore, 'createFileForDraft').andCallThrough();
+        spyOn(fs.promises, 'open').andCallThrough();
         const invoice = path.join(local.dir, 'invoice.pdf');
 
         waitsForPromise(async () => {
@@ -278,7 +303,7 @@ describe('MCP draft tools', function () {
             const result: any = await createDraft(this.client, '<p>Hi</p>', [attachment as any]);
             expect(result.isError).toBe(true);
           }
-          expect(AttachmentStore.createFileForDraft).not.toHaveBeenCalled();
+          expect(fs.promises.open).not.toHaveBeenCalled();
           expect(this.queued.length).toBe(0);
         });
       });
@@ -324,19 +349,20 @@ describe('MCP draft tools', function () {
         });
       });
 
-      it('refuses files over 25MB in total before copying the one that goes over', function () {
+      it('refuses files over 25MB in total before reading the one that goes over', function () {
         // Sparse files, so the spec writes no real data.
         const big = [path.join(local.dir, 'part1.bin'), path.join(local.dir, 'part2.bin')];
         for (const p of big) {
           fs.writeFileSync(p, '');
           fs.truncateSync(p, 13 * 1000000);
         }
-        spyOn(AttachmentStore, 'createFileForDraft').andCallThrough();
+        spyOn(fs.promises, 'open').andCallThrough();
 
         waitsForPromise(async () => {
           const result: any = await createDraft(this.client, '<p>Hi</p>', big.map(hashed));
           expectRefused(result, this.queued, big[1]);
-          expect((AttachmentStore.createFileForDraft as jasmine.Spy).calls.length).toBe(1);
+          const opened = (fs.promises.open as jasmine.Spy).calls.map((c) => c.args[0]);
+          expect(opened.filter((p) => p.startsWith(local.dir))).toEqual([big[0]]);
         });
       });
 

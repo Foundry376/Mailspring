@@ -293,7 +293,7 @@ function delay(ms: number) {
 // back with get_attachment, and the draft syncs to the provider's Drafts folder. So an agent may
 // attach only a file whose SHA-256 it supplies, which it can get only by reading the file through
 // its own tools and its client's permission prompts. Until a file's hash matches, every refusal
-// reads the same and takes at least ATTACHMENT_REFUSAL_MS, longer than copying and hashing 25MB
+// reads the same and takes at least ATTACHMENT_REFUSAL_MS, longer than reading and hashing 25MB
 // takes on a typical disk, so a path's existence, type and size stay hidden too. The wait also
 // slows guessing a small file's contents one call at a time. The hash Mailspring computes is
 // never returned or logged.
@@ -326,38 +326,47 @@ function attachmentRefused(filePath: string) {
   return `Couldn't attach '${filePath}'. An attachment must be a readable regular file whose contents match the sha256 given, and a draft's attachments can't add up to more than 25MB.`;
 }
 
-async function sha256OfFile(filePath: string) {
-  const hash = crypto.createHash('sha256');
-  let size = 0;
-  for await (const chunk of fs.createReadStream(filePath)) {
-    hash.update(chunk);
-    size += chunk.length;
-  }
-  return { digest: hash.digest(), size };
-}
+// The file is read once, through one open handle, and the bytes hashed are the bytes written. A
+// path swapped for a symlink to another file after the hash check would otherwise be copied with
+// Mailspring's own access, so hashing the original and copying it later is not safe. Nothing
+// reaches the files directory unless the hash matches. Returns null if the file can't be attached.
+async function attachVerifiedFile({ path: filePath, sha256 }: LocalAttachment, maxBytes: number) {
+  const fits = (stats: fs.Stats) => stats.isFile() && stats.size <= maxBytes;
 
-// The hash is checked on the copy, so a file that changes mid-copy is judged by exactly the bytes
-// the draft would carry. Returns null, with any copy removed, when the file can't be attached.
-async function copyVerifiedFile({ path: filePath, sha256 }: LocalAttachment, maxBytes: number) {
-  const stats = await fs.promises.stat(filePath).catch(() => null);
-  if (!stats || stats.size > maxBytes) return null;
+  // Checked on the path first so a device or FIFO is normally never opened, and again on the
+  // handle, which is what is read. Non-blocking, so a FIFO swapped in between can't hang the open.
+  const pathStats = await fs.promises.stat(filePath).catch(() => null);
+  if (!pathStats || !fits(pathStats)) return null;
+  const handle = await fs.promises
+    .open(filePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK)
+    .catch(() => null);
+  if (!handle) return null;
 
-  const file: File = await AttachmentStore.createFileForDraft(filePath).catch(() => null);
-  if (!file) return null;
-  const copy = await sha256OfFile(AttachmentStore.pathForFile(file)).catch(() => null);
-  const matches =
-    copy &&
-    copy.size === file.size &&
-    crypto.timingSafeEqual(copy.digest, Buffer.from(sha256, 'hex'));
-  if (!matches) {
-    AttachmentStore.deleteFilesOwnedByDraft([file]);
+  try {
+    const stats = await handle.stat();
+    if (!fits(stats)) return null;
+    // Read only the size measured, so a file still growing can't push the read past the budget.
+    const bytes = Buffer.alloc(stats.size);
+    let read = 0;
+    while (read < bytes.length) {
+      const { bytesRead } = await handle.read(bytes, read, bytes.length - read, read);
+      if (bytesRead === 0) break;
+      read += bytesRead;
+    }
+    const contents = bytes.subarray(0, read);
+
+    const digest = crypto.createHash('sha256').update(contents).digest();
+    if (!crypto.timingSafeEqual(digest, Buffer.from(sha256, 'hex'))) return null;
+    return await AttachmentStore.createFileForDraftFromBytes(path.basename(filePath), contents);
+  } catch (err) {
     return null;
+  } finally {
+    await handle.close().catch(() => {});
   }
-  return file;
 }
 
 // Adds the files to the draft before it is first saved. One file that can't be attached fails
-// the whole call and removes the copies already made, so no draft is half-built. Each file gets
+// the whole call and removes the files already written, so no draft is half-built. Each file gets
 // its own audit entry, because the tool's entry is truncated long before its attachments.
 async function attachLocalFiles(
   toolName: string,
@@ -375,7 +384,7 @@ async function attachLocalFiles(
   for (const attachment of attachments) {
     const start = Date.now();
     const budget = MAX_DRAFT_ATTACHMENT_BYTES - totalAttachmentBytes(draft.files.concat(files));
-    const file = await copyVerifiedFile(attachment, budget);
+    const file = await attachVerifiedFile(attachment, budget);
     addAuditEntry({
       source: 'mcp',
       toolName: `${toolName}: attach`,

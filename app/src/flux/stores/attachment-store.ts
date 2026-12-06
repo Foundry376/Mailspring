@@ -552,36 +552,32 @@ class AttachmentStore extends MailspringStore {
     return failedAfter === failedBefore ? 'attached' : 'failed';
   }
 
-  // Public: Copies a local file into the files directory as a new attachment, refusing anything
-  // but a regular file (a FIFO or device would block or never end the copy) and a file over
-  // 25MB. Adding the returned File to a draft is up to the caller.
-  async createFileForDraft(filePath: string, { inline = false }: { inline?: boolean } = {}) {
-    const filename = path.basename(filePath);
-    const stats = await this._getFileStats(filePath);
-    if (!stats.isFile()) {
-      throw new Error(
-        localized(
-          `%@ can't be attached because it isn't a file. To attach a folder, compress it first.`,
-          filename
-        )
-      );
-    } else if (stats.size > MAX_DRAFT_ATTACHMENT_BYTES) {
-      throw new Error(localized(`%@ cannot be attached because it is larger than 25MB.`, filename));
+  // Public: Writes bytes into the files directory as a new attachment named `filename`, for a
+  // caller that has already read and checked them. Adding the returned File to a draft is up to
+  // the caller.
+  async createFileForDraftFromBytes(filename: string, bytes: Buffer) {
+    const file = this._newDraftFile(filename, bytes.length, false);
+    const target = this.pathForFile(file);
+    await _fs.promises.mkdir(path.dirname(target), { recursive: true });
+    try {
+      await _fs.promises.writeFile(target, bytes);
+    } catch (err) {
+      await _fs.promises.rm(target, { force: true }).catch(() => {});
+      throw err;
     }
+    return file;
+  }
 
+  _newDraftFile(filename: string, size: number, inline: boolean) {
     const file = new File({
       id: Utils.generateTempId(),
       filename: filename,
-      size: stats.size,
+      size: size,
       contentType: null,
       messageId: null,
       contentId: inline ? Utils.generateContentId() : null,
     });
     file.localFilename = file.safeDisplayName();
-
-    const target = this.pathForFile(file);
-    await _fs.promises.mkdir(path.dirname(target), { recursive: true });
-    await this._copyToInternalPath(filePath, target);
     return file;
   }
 
@@ -599,19 +595,34 @@ class AttachmentStore extends MailspringStore {
     onCreated: (file: File) => void;
   }): Promise<boolean> {
     try {
-      const file = await this.createFileForDraft(await filePathOrPromise, { inline });
-
-      try {
-        await this._applySessionChanges(headerMessageId, (files) => {
-          if (totalAttachmentBytes(files) + file.size > MAX_DRAFT_ATTACHMENT_BYTES) {
-            throw new Error(localized(`Sorry, you can't attach more than 25MB of attachments`));
-          }
-          return files.concat([file]);
-        });
-      } catch (err) {
-        this.deleteFilesOwnedByDraft([file]);
-        throw err;
+      const filePath = await filePathOrPromise;
+      const filename = path.basename(filePath);
+      const stats = await this._getFileStats(filePath);
+      // A FIFO or device would block or never end the copy.
+      if (!stats.isFile()) {
+        throw new Error(
+          localized(
+            `%@ can't be attached because it isn't a file. To attach a folder, compress it first.`,
+            filename
+          )
+        );
+      } else if (stats.size > MAX_DRAFT_ATTACHMENT_BYTES) {
+        throw new Error(
+          localized(`%@ cannot be attached because it is larger than 25MB.`, filename)
+        );
       }
+      // Adds to one draft run one at a time, so no other add lands between this check and this
+      // file's, and a file over the limit is never copied.
+      const session = await DraftStore.sessionForClientId(headerMessageId);
+      if (totalAttachmentBytes(session.draft().files) + stats.size > MAX_DRAFT_ATTACHMENT_BYTES) {
+        throw new Error(localized(`Sorry, you can't attach more than 25MB of attachments`));
+      }
+
+      const file = this._newDraftFile(filename, stats.size, inline);
+      const target = this.pathForFile(file);
+      await _fs.promises.mkdir(path.dirname(target), { recursive: true });
+      await this._copyToInternalPath(filePath, target);
+      await this._applySessionChanges(headerMessageId, (files) => files.concat([file]));
       // The add (and a Send waiting for it) settles after this, so the composer's inline image
       // is in the editor when the Send goes on.
       onCreated(file);
