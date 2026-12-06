@@ -72,6 +72,15 @@ function hashed(filePath: string): LocalAttachment {
   return { path: filePath, sha256: sha256Of(filePath) };
 }
 
+// A refused attachment waits on a real timer before answering, which the spec runner's fake
+// clock would hold forever.
+function useRealTimers() {
+  beforeEach(function () {
+    jasmine.unspy(window, 'setTimeout');
+    jasmine.unspy(window, 'clearTimeout');
+  });
+}
+
 function filesCopiedInto(dir: string): string[] {
   if (!fs.existsSync(dir)) return [];
   return fs
@@ -174,6 +183,7 @@ describe('MCP draft tools', function () {
     describe('with attachments', function () {
       const local: { dir?: string } = {};
       useLocalFiles(local);
+      useRealTimers();
 
       const expectRefused = (result: any, queued: any[], filePath: string) => {
         expect(result.isError).toBe(true);
@@ -281,6 +291,36 @@ describe('MCP draft tools', function () {
           expect(result.isError).toBe(true);
           expect(result.content[0].text).toContain('absolute');
           expect(this.queued.length).toBe(0);
+        });
+      });
+
+      it('refuses a UNC or device path without touching it', function () {
+        spyOn(fs.promises, 'stat').andCallThrough();
+
+        waitsForPromise(async () => {
+          for (const unc of [
+            '\\\\attacker\\share\\x.pdf',
+            '//attacker/share/x.pdf',
+            '\\\\?\\C:\\x.pdf',
+          ]) {
+            const result: any = await createDraft(this.client, '<p>Hi</p>', [
+              { path: unc, sha256: 'ab'.repeat(32) },
+            ]);
+            expect(result.isError).toBe(true);
+            expect(result.content[0].text).toContain('on this computer');
+          }
+          expect(fs.promises.stat).not.toHaveBeenCalled();
+          expect(this.queued.length).toBe(0);
+        });
+      });
+
+      it('takes as long to refuse a missing file as one it had to copy and hash', function () {
+        waitsForPromise(async () => {
+          const started = Date.now();
+          await createDraft(this.client, '<p>Hi</p>', [
+            { path: path.join(local.dir, 'missing.pdf'), sha256: 'ab'.repeat(32) },
+          ]);
+          expect(Date.now() - started).not.toBeLessThan(500);
         });
       });
 
@@ -397,6 +437,7 @@ describe('MCP draft tools', function () {
     describe('with attachments', function () {
       const local: { dir?: string } = {};
       useLocalFiles(local);
+      useRealTimers();
 
       it('copies each local file into the reply', function () {
         stubReplyDraft({ plaintext: false, body: '<blockquote>Original</blockquote>' });

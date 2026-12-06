@@ -293,8 +293,12 @@ function delay(ms: number) {
 // back with get_attachment, and the draft syncs to the provider's Drafts folder. So an agent may
 // attach only a file whose SHA-256 it supplies, which it can get only by reading the file through
 // its own tools and its client's permission prompts. Until a file's hash matches, every refusal
-// reads the same, so a path's existence, type and size stay hidden too, and the hash Mailspring
-// computes is never returned or logged.
+// reads the same and takes at least ATTACHMENT_REFUSAL_MS, longer than copying and hashing 25MB
+// takes on a typical disk, so a path's existence, type and size stay hidden too. The wait also
+// slows guessing a small file's contents one call at a time. The hash Mailspring computes is
+// never returned or logged.
+
+const ATTACHMENT_REFUSAL_MS = 500;
 
 type LocalAttachment = { path: string; sha256: string };
 
@@ -360,8 +364,12 @@ async function attachLocalFiles(
   draft: Message,
   attachments: LocalAttachment[]
 ): Promise<string | null> {
-  const relative = attachments.find((a) => !path.isAbsolute(a.path));
-  if (relative) return `Attachment path '${relative.path}' is not absolute`;
+  // A UNC or device path (\\host\share) is absolute too, and touching it makes Windows connect
+  // to a host the agent picked and offer it the user's NTLM credentials, before any hash check.
+  const notLocal = attachments.find((a) => !path.isAbsolute(a.path) || /^[\\/]{2}/.test(a.path));
+  if (notLocal) {
+    return `Attachment path '${notLocal.path}' must be an absolute path on this computer`;
+  }
 
   const files: File[] = [];
   for (const attachment of attachments) {
@@ -377,6 +385,7 @@ async function attachLocalFiles(
     });
     if (!file) {
       AttachmentStore.deleteFilesOwnedByDraft(files);
+      await delay(start + ATTACHMENT_REFUSAL_MS - Date.now());
       return attachmentRefused(attachment.path);
     }
     files.push(file);
