@@ -34,6 +34,7 @@ import {
   SanitizeTransformer,
   InlineStyleTransformer,
   imapUtf7,
+  SearchQueryParser,
   Utils,
 } from 'mailspring-exports';
 import {
@@ -87,12 +88,56 @@ import { FilterError, validateFilter } from '../../../src/services/mail-access/f
 import { countMessages, DIMS } from '../../../src/services/mail-access/counts';
 import { currentIdentity } from '../../../src/services/mail-access/identity';
 import { fetchMissingBodies } from '../../../src/services/mail-access/bodies';
-import { serverSearchQuery, searchMailServers } from './mcp-server-search';
+import { searchMailServers } from '../../../src/services/search/server-search';
 
 const BODY_FETCH_NOTE =
   "A body that hasn't been downloaded from the mail server yet (common for older mail) is " +
   'fetched first, which can take several seconds; one that still could not be fetched is ' +
   'returned as null with `bodyDownloaded: false`.';
+
+// A server can take 10 s or more to answer (Yahoo, live 2026-10-25).
+const SERVER_SEARCH_TIMEOUT_MS = 15 * 1000;
+
+/**
+ * Runs `query` on each account's mail server as the search bar does, which downloads the bodies
+ * of older matching mail so the local query can match them. Resolves once every server is done
+ * or SERVER_SEARCH_TIMEOUT_MS has passed, with notes on the accounts it didn't fully search.
+ */
+async function searchMailServersFirst(query: string, accountIds: string[]) {
+  let ast;
+  try {
+    ast = SearchQueryParser.parse(query);
+  } catch {
+    return [];
+  }
+  const search = searchMailServers(ast, accountIds);
+  let timer: NodeJS.Timeout;
+  const timeout = new Promise((resolve) => (timer = setTimeout(resolve, SERVER_SEARCH_TIMEOUT_MS)));
+  await Promise.race([search.done, timeout]);
+  clearTimeout(timer);
+  search.cancel();
+
+  const notes: string[] = [];
+  for (const accountId of accountIds) {
+    const label = AccountStore.accountForId(accountId)?.emailAddress || accountId;
+    const result = search.results.find((r) => r.accountId === accountId);
+    if (result?.status === 'skipped') {
+      notes.push(`${label}: the mail server could not be searched, so only stored mail was.`);
+    } else if (!result || result.status === 'exited' || result.error) {
+      notes.push(`${label}: the mail server search did not finish, so older mail may be missing.`);
+    }
+    // A folder MCP may not see goes unnamed, as its threads go unlisted.
+    const folders = (result?.errors || [])
+      .filter(({ folderId }) => isFolderAllowed(accountId, folderId))
+      .map(({ folderId }) => CategoryStore.byId(accountId, folderId)?.displayName || folderId);
+    if (folders.length) {
+      notes.push(
+        `${label}: some folders could not be searched on the server: ${folders.join(', ')}.`
+      );
+    }
+  }
+  return notes;
+}
 
 const FILTER_DESCRIPTION =
   'Structured JSON filter, an alternative to `query` that avoids search-syntax parsing. Each ' +
@@ -591,7 +636,7 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'search_mail',
-    'Search for email threads using query syntax. Keywords: from:<email>, to:<email>, subject:<text>, in:<folder> (matches a folder/label\'s standard role when it has one, e.g. "in:sent", "in:inbox", "in:trash", "in:drafts", "in:spam", "in:archive" — this works across providers without needing to look up folder names first; falls back to matching the folder/path name for custom folders/labels), is:unread|read|starred|unstarred, has:attachment, before:<date>/since:<date>/after:<date> (accepts natural language like "yesterday", "2 days ago", "last week", or an exact date like "2018/05/31"). Combine terms with AND (the default between adjacent terms), OR, and NOT; use parentheses to group and "quoted phrases" for exact matches. Examples: \'in:sent project alpha\', \'from:alice is:unread\', \'(to:bob OR to:carol) has:attachment\'. Mailspring stores message bodies for recent mail only, so a `query` with plain words is also run on the mail server, which can take up to 15 s. The server search returns at most 1,000 threads per account, counting threads in excluded folders, which are then left out. Threads only the server matched carry `matchedOnServer: true`; their bodies may not be stored yet, and get_thread or get_message downloads them. A second text block explains any account whose server could not be searched.',
+    'Search for email threads using query syntax. Keywords: from:<email>, to:<email>, subject:<text>, in:<folder> (matches a folder/label\'s standard role when it has one, e.g. "in:sent", "in:inbox", "in:trash", "in:drafts", "in:spam", "in:archive" — this works across providers without needing to look up folder names first; falls back to matching the folder/path name for custom folders/labels), is:unread|read|starred|unstarred, has:attachment, before:<date>/since:<date>/after:<date> (accepts natural language like "yesterday", "2 days ago", "last week", or an exact date like "2018/05/31"). Combine terms with AND (the default between adjacent terms), OR, and NOT; use parentheses to group and "quoted phrases" for exact matches. Examples: \'in:sent project alpha\', \'from:alice is:unread\', \'(to:bob OR to:carol) has:attachment\'. Mailspring stores message bodies for recent mail only, so a `query` first runs on each account\'s mail server, which downloads the bodies of older matching mail; this can take up to 15 s. A second text block names any account whose server could not be fully searched.',
     {
       query: z
         .string()
@@ -604,88 +649,46 @@ export function registerTools(server: McpServer) {
         .number()
         .optional()
         .default(0)
-        .describe(
-          'Number of results to skip for pagination (default 0). Each page runs the server search again, so a page can repeat or skip a thread when the server or stored mail changed in between.'
-        ),
-      searchServer: z
-        .boolean()
-        .optional()
-        .default(true)
-        .describe(
-          'Also run `query` on the mail server to find older mail by its body text (default true). False searches stored mail only and answers at once.'
-        ),
+        .describe('Number of results to skip for pagination (default 0)'),
     },
     'read',
-    async ({ query, filter, accountId, limit, offset, searchServer }) => {
+    async ({ query, filter, accountId, limit, offset }) => {
       if (accountId) {
         const err = checkAccountAccess(accountId);
         if (err) return errorResult(err);
       }
       if (!query && !filter) return errorResult('Provide `query`, `filter`, or both.');
 
-      // Whole numbers, for SQL's LIMIT and OFFSET and for paging the merged results.
-      const pageStart = Math.max(0, Math.floor(offset || 0));
-      const pageSize = Math.max(1, Math.floor(limit || 150));
-      const pageEnd = pageStart + pageSize;
-      const serverQuery = query && searchServer !== false ? serverSearchQuery(query) : null;
-      const askServers = !!serverQuery;
-      let validFilter;
-      // Local and server matches are merged before paging, so with the servers both are read
-      // from the start.
-      const threadsMatching = (match: { search?: string; ids?: string[] }) =>
-        threadQuery(mcpGrant(), {
-          ...match,
-          filter: validFilter,
+      let dbQuery;
+      try {
+        dbQuery = threadQuery(mcpGrant(), {
+          search: query,
+          filter: filter ? validateFilter(filter) : undefined,
           accountId,
-          limit: askServers ? pageEnd : pageSize,
-          offset: askServers ? 0 : pageStart,
+          limit: limit || 150,
+          offset: offset || 0,
           background: !!filter,
         });
-
-      let localQuery;
-      try {
-        validFilter = filter ? validateFilter(filter) : undefined;
-        localQuery = threadsMatching({ search: query }).run();
       } catch (err) {
         if (err instanceof FilterError) return errorResult(err.message);
         throw err;
       }
-      // Stored mail first: a failed query then returns before any server is asked.
-      const localThreads = await localQuery;
+
       const accountIds = getAllowedAccountIds(AccountStore.accounts().map((a) => a.id)).filter(
         (id) => !accountId || id === accountId
       );
-      const server = askServers ? await searchMailServers(serverQuery, accountIds) : null;
-
-      // The server's threads go through the same account scope and `filter` as local ones.
-      const localIds = new Set(localThreads.map((t) => t.id));
-      const serverOnlyIds = (server?.threadIds || []).filter((id) => !localIds.has(id));
-      const serverThreads = serverOnlyIds.length
-        ? await threadsMatching({ ids: serverOnlyIds }).run()
-        : [];
-      const serverOnly = new Set(serverThreads.map((t) => t.id));
-      const threads = askServers
-        ? [...localThreads, ...serverThreads]
-            .sort((a, b) => +b.lastMessageReceivedTimestamp - +a.lastMessageReceivedTimestamp)
-            .slice(pageStart, pageEnd)
-        : localThreads;
-
+      const notes = query?.trim() ? await searchMailServersFirst(query, accountIds) : [];
+      const threads = await dbQuery;
       // Folder-level exclusion can't be pushed into this query cheaply (it's
       // not a simple equality match against a thread's categories), so it's
       // applied here as a post-fetch filter via the shared serializer. This
       // means a page can return fewer than `limit` results when folders are
       // excluded — a known, accepted tradeoff.
       const results = threads
-        .map((t) => {
-          const summary = serializeThreadSummary(t, { includeMessageCount: true });
-          if (summary && serverOnly.has(t.id)) summary.matchedOnServer = true;
-          return summary;
-        })
+        .map((t) => serializeThreadSummary(t, { includeMessageCount: true }))
         .filter((r): r is Record<string, any> => r !== null);
       const result = textResult(results);
-      if (server?.notes.length) {
-        result.content.push({ type: 'text', text: server.notes.join('\n') });
-      }
+      if (notes.length) result.content.push({ type: 'text', text: notes.join('\n') });
       return result;
     }
   );
