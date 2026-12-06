@@ -76,6 +76,7 @@ describe('AccountErrorNotif', function AccountErrorNotifTests() {
   describe('when more than one account is in the `invalid` state', () => {
     beforeEach(() => {
       spyOn(AccountStore, 'accounts').andReturn([
+        new Account({ id: 'C', syncState: Account.SYNC_STATE_OK, emailAddress: 'ok@gmail.com' }),
         new Account({
           id: 'A',
           syncState: Account.SYNC_STATE_AUTH_FAILED,
@@ -101,13 +102,13 @@ describe('AccountErrorNotif', function AccountErrorNotifTests() {
       expect(AppEnv.mailsyncBridge.forceRelaunchClient).toHaveBeenCalled();
     });
 
-    it('allows the user to open preferences', () => {
+    it('opens the first account with an error', () => {
       spyOn(Actions, 'switchPreferencesTab');
       spyOn(Actions, 'openPreferences');
       const { container } = render(<AccountErrorNotification />);
       fireEvent.click(container.querySelector('#action-1'));
       expect(Actions.openPreferences).toHaveBeenCalled();
-      expect(Actions.switchPreferencesTab).toHaveBeenCalledWith('Accounts');
+      expect(Actions.switchPreferencesTab).toHaveBeenCalledWith('Account', { accountId: 'A' });
     });
   });
 

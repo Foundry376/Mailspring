@@ -1,5 +1,6 @@
 import { ipcRenderer } from 'electron';
 import MailspringStore from 'mailspring-store';
+import { AI_CONFIG } from '../../browser/ai-config';
 import type { LocalAIAnswer, LocalAIRequest, LocalAIStatus } from '../../browser/local-ai-service';
 import type {
   LocalModelProvider,
@@ -19,31 +20,22 @@ export type {
 /**
  * The on-device model, for any feature that wants to run prompts locally. A renderer mirror of
  * the main process's local AI service (app/src/browser/local-ai-service.ts): which model is in
- * use (Apple's system model or the downloadable one), its download, the user's choice to turn
- * model downloads off, and the prompt queue.
+ * use (Apple's system model or the downloadable one), its download, and the prompt queue.
  *
- * Nothing runs until a feature asks. `status()` starts listening for changes; `prepare()`
- * starts the first download when no model is available yet. Build prompts with
- * `chatPrompt` (local-model-prompt.ts), which both backends understand.
+ * The main process follows the AI settings on its own: turning AI on with the local backend
+ * (AIStore) starts the download, and turning AI off deletes the model. `status()` starts
+ * listening for changes. Build prompts with `chatPrompt` (local-model-prompt.ts), which both
+ * backends understand.
  */
 class LocalModelStore extends MailspringStore {
   private _status: LocalModelStatus | null = null;
+  private _remoteError: string | null = null;
   private _listening = false;
 
   /** The last status received; null until the main process first answers. */
   status() {
     this._listen();
     return this._status;
-  }
-
-  /**
-   * A feature that uses the model is in use: starts the first download in the background, and
-   * resumes one a previous launch left partway. After the user cancels a download, it waits
-   * for them to ask again.
-   */
-  prepare() {
-    this._listen();
-    return this._invoke('local-ai:prepare');
   }
 
   /** Whether prompts can run now, and the model version to key any caller-side caches by. */
@@ -64,6 +56,19 @@ class LocalModelStore extends MailspringStore {
     return ipcRenderer.invoke('local-ai:cancel', ownerId);
   }
 
+  /** Why the last OpenRouter prompt failed, e.g. a revoked key; null once one succeeds. */
+  remoteError() {
+    this._listen();
+    return this._remoteError;
+  }
+
+  /** Checks an OpenRouter key: its label and spending, or why OpenRouter refused it. */
+  openRouterKeyInfo(
+    apiKey: string
+  ): Promise<{ info?: { label?: string; usage?: number; limit?: number | null }; error?: string }> {
+    return ipcRenderer.invoke('local-ai:openrouter-key-info', apiKey);
+  }
+
   /** `force` skips the free-space check. */
   startDownload(force: boolean) {
     return this._invoke('local-ai:download', force);
@@ -73,13 +78,9 @@ class LocalModelStore extends MailspringStore {
     return this._invoke('local-ai:cancel-download');
   }
 
-  /** Turning downloads off deletes the downloaded model; resolves with the bytes freed. */
-  setEnabled(enabled: boolean): Promise<{ bytesFreed: number }> {
-    return ipcRenderer.invoke('local-ai:set-enabled', enabled).finally(() => this.refresh());
-  }
-
+  /** `auto` uses Apple's model when this Mac has it; the main process downloads Qwen if needed. */
   setProvider(provider: LocalModelProvider) {
-    return this._invoke('local-ai:set-provider', provider);
+    AppEnv.config.set(AI_CONFIG.localModel, provider);
   }
 
   deleteDownloaded(): Promise<{ bytesFreed: number }> {
@@ -113,7 +114,19 @@ class LocalModelStore extends MailspringStore {
     ipcRenderer.on('local-ai:model-status', (_event, status: LocalModelStatus) =>
       this._set(status)
     );
+    ipcRenderer.on('local-ai:remote-error', (_event, message: string | null) => {
+      this._remoteError = message;
+      this.trigger();
+    });
     this.refresh();
+    // A failure from before this window listened is only in the service's status.
+    this.availability().then(
+      (status) => {
+        this._remoteError = status.remoteError;
+        this.trigger();
+      },
+      () => {}
+    );
   }
 }
 

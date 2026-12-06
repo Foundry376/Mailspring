@@ -264,6 +264,10 @@ describe('MessageStore', function () {
         });
       });
 
+      afterEach(function () {
+        MessageStore._keptUnreadThreadIds.clear();
+      });
+
       it('should queue a task to mark the thread as read', function () {
         this.focus = testThread;
         MessageStore._onApplyFocusChange();
@@ -301,6 +305,82 @@ describe('MessageStore', function () {
         MessageStore._fetchFromCache();
         advanceClock(500);
         expect(Actions.queueTask).not.toHaveBeenCalled();
+      });
+
+      describe('when it opens because the thread before it left the list', function () {
+        beforeEach(function () {
+          spyOn(FocusedContentStore, 'didFocusAutomatically').andReturn(true);
+        });
+
+        it('should mark it as read, as when the user opens it', function () {
+          this.focus = testThread;
+          MessageStore._onApplyFocusChange();
+          advanceClock(1000);
+          expect(Actions.queueTask).toHaveBeenCalled();
+        });
+
+        it('should leave it unread if the user marked it unread', function () {
+          MessageStore._onQueueTasks(new ChangeUnreadTask({ threads: [testThread], unread: true }));
+          this.focus = testThread;
+          MessageStore._onApplyFocusChange();
+          advanceClock(1000);
+          expect(Actions.queueTask).not.toHaveBeenCalled();
+        });
+
+        it('should mark it as read if the app marked it unread, as when unsnoozing', function () {
+          MessageStore._onQueueTasks(
+            new ChangeUnreadTask({ threads: [testThread], unread: true, canBeUndone: false })
+          );
+          this.focus = testThread;
+          MessageStore._onApplyFocusChange();
+          advanceClock(1000);
+          expect(Actions.queueTask).toHaveBeenCalled();
+        });
+
+        it('should mark it as read when the user then clicks it', function () {
+          MessageStore._onQueueTasks(new ChangeUnreadTask({ threads: [testThread], unread: true }));
+          this.focus = testThread;
+          MessageStore._onApplyFocusChange();
+          advanceClock(1000);
+          expect(Actions.queueTask).not.toHaveBeenCalled();
+
+          (FocusedContentStore.didFocusAutomatically as jasmine.Spy).andReturn(false);
+          MessageStore._onApplyFocusChange();
+          advanceClock(1000);
+          expect(Actions.queueTask).toHaveBeenCalled();
+        });
+
+        it('should mark it as read if it has been marked read since', function () {
+          MessageStore._onQueueTasks([
+            new ChangeUnreadTask({ threads: [testThread], unread: true }),
+          ]);
+          MessageStore._onQueueTasks(
+            new ChangeUnreadTask({ threads: [testThread], unread: false })
+          );
+          this.focus = testThread;
+          MessageStore._onApplyFocusChange();
+          advanceClock(1000);
+          expect(Actions.queueTask).toHaveBeenCalled();
+        });
+
+        it('should mark it as read if it was read on opening since', function () {
+          MessageStore._onQueueTasks(new ChangeUnreadTask({ threads: [testThread], unread: true }));
+          MessageStore._onQueueTasks(
+            new ChangeUnreadTask({ threads: [testThread], unread: false, canBeUndone: false })
+          );
+          this.focus = testThread;
+          MessageStore._onApplyFocusChange();
+          advanceClock(1000);
+          expect(Actions.queueTask).toHaveBeenCalled();
+        });
+      });
+
+      it('should mark a thread the user marked unread as read when they open it themselves', function () {
+        MessageStore._onQueueTasks(new ChangeUnreadTask({ threads: [testThread], unread: true }));
+        this.focus = testThread;
+        MessageStore._onApplyFocusChange();
+        advanceClock(1000);
+        expect(Actions.queueTask).toHaveBeenCalled();
       });
     });
   });

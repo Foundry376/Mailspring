@@ -1,6 +1,7 @@
 import React from 'react';
 import _ from 'underscore';
 import _str from 'underscore.string';
+import { SettingsGroup, SettingsRow, Switch, TextSelect } from 'mailspring-component-kit';
 import { ConfigLike, ConfigSchemaLike } from '../types';
 
 /*
@@ -15,90 +16,67 @@ interface ConfigSchemaItemProps {
   keyPath: string;
   config: ConfigLike;
   configSchema: ConfigSchemaLike;
+  children?: React.ReactNode;
 }
+
+const isShown = (schema: ConfigSchemaLike) =>
+  !schema.advanced && (!schema.platforms || schema.platforms.includes(process.platform));
 
 class ConfigSchemaItem extends React.Component<ConfigSchemaItemProps> {
   static displayName = 'ConfigSchemaItem';
 
-  _appliesToPlatform() {
-    if (!this.props.configSchema.platforms) {
-      return true;
-    } else if (this.props.configSchema.platforms.indexOf(process.platform) !== -1) {
-      return true;
-    }
-    return false;
-  }
-
-  _onChangeChecked = (event: React.ChangeEvent<HTMLInputElement>) => {
+  _onToggle = () => {
     this.props.config.toggle(this.props.keyPath);
-    event.target.blur();
   };
 
   _onChangeValue = (event: React.ChangeEvent<HTMLSelectElement>) => {
     this.props.config.set(this.props.keyPath, event.target.value);
-    event.target.blur();
   };
 
   render() {
-    if (!this._appliesToPlatform()) return false;
+    const { configSchema, keyName, keyPath, config, children } = this.props;
+    if (!isShown(configSchema)) return false;
 
-    // In the future, we may add an option to reveal "advanced settings"
-    if (this.props.configSchema.advanced) return false;
-
-    const note = this.props.configSchema.note ? (
-      <div className="platform-note">{this.props.configSchema.note}</div>
-    ) : null;
-
-    if (this.props.configSchema.type === 'object') {
+    if (configSchema.type === 'object') {
       return (
-        <section>
-          <h6>{_str.humanize(this.props.keyName)}</h6>
-          {Object.entries(this.props.configSchema.properties).map(([key, value]) => (
+        <SettingsGroup heading={keyName && _str.humanize(keyName)} footnote={configSchema.note}>
+          {Object.entries(configSchema.properties).map(([key, value]) => (
             <ConfigSchemaItem
               key={key}
               keyName={key}
-              keyPath={`${this.props.keyPath}.${key}`}
+              keyPath={`${keyPath}.${key}`}
               configSchema={value}
-              config={this.props.config}
+              config={config}
             />
           ))}
-          {note}
-        </section>
+          {children}
+        </SettingsGroup>
       );
-    } else if (this.props.configSchema.enum) {
+    } else if (configSchema.enum) {
       return (
-        <div className="item">
-          <label htmlFor={this.props.keyPath} style={{ paddingRight: 8 }}>
-            {this.props.configSchema.title}:
-          </label>
-          <select
-            id={this.props.keyPath}
+        <SettingsRow label={configSchema.title} hint={configSchema.note}>
+          <TextSelect
+            aria-label={configSchema.title}
             onChange={this._onChangeValue}
-            value={this.props.config.get(this.props.keyPath)}
+            value={config.get(keyPath)}
           >
-            {_.zip(this.props.configSchema.enum, this.props.configSchema.enumLabels).map(
-              ([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              )
-            )}
-          </select>
-          {note}
-        </div>
+            {_.zip(configSchema.enum, configSchema.enumLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </TextSelect>
+        </SettingsRow>
       );
-    } else if (this.props.configSchema.type === 'boolean') {
+    } else if (configSchema.type === 'boolean') {
       return (
-        <div className="item">
-          <input
-            id={this.props.keyPath}
-            type="checkbox"
-            onChange={this._onChangeChecked}
-            checked={!!this.props.config.get(this.props.keyPath)}
+        <SettingsRow label={configSchema.title} hint={configSchema.note}>
+          <Switch
+            checked={!!config.get(keyPath)}
+            onChange={this._onToggle}
+            label={configSchema.title}
           />
-          <label htmlFor={this.props.keyPath}>{this.props.configSchema.title}</label>
-          {note}
-        </div>
+        </SettingsRow>
       );
     }
     return <span />;

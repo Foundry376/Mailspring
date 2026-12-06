@@ -1,0 +1,33 @@
+@import 'ui-variables';
+@import 'ui-mixins';
+
+.text-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  // A long choice ends in "…" inside its row, so the caret stays in view.
+  min-width: 0;
+  max-width: 100%;
+
+  select {
+    appearance: none;
+    field-sizing: content;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    .field-text();
+    padding: 0 14px 0 0;
+  }
+
+  img.content-mask {
+    position: absolute;
+    right: 0;
+    pointer-events: none;
+    background-color: @text-color-very-subtle;
+  }
+
+  &:hover {
+    .field-hover();
+  }
+}

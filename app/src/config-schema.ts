@@ -9,7 +9,7 @@ export default {
         properties: {
           language: {
             type: 'string',
-            title: 'Interface Langauge',
+            title: 'Interface Language',
             default: '',
           },
         },
@@ -21,6 +21,16 @@ export default {
             type: 'number',
             default: 0,
             title: localized('Enable verbose IMAP / SMTP logging'),
+          },
+        },
+      },
+      updates: {
+        type: 'object',
+        properties: {
+          checkAutomatically: {
+            type: 'boolean',
+            default: true,
+            title: localized('Automatically check for updates'),
           },
         },
       },
@@ -49,7 +59,7 @@ export default {
             note:
               process.platform === 'linux'
                 ? localized(
-                    'On Linux you need to restart Mailspring for the tray icon to disappear.'
+                    'Needs libappindicator or libayatana-appindicator. Turning it off takes effect after a restart.'
                   )
                 : undefined,
           },
@@ -108,6 +118,10 @@ export default {
       keymapTemplate: {
         type: 'string',
         default: 'Gmail',
+      },
+      keymapSingleKeys: {
+        type: 'boolean',
+        default: true,
       },
       attachments: {
         type: 'object',
@@ -351,6 +365,11 @@ export default {
             type: 'boolean',
             default: true,
             title: localized('Show notifications for new unread messages'),
+          },
+          enabledForCalendarAlerts: {
+            type: 'boolean',
+            default: true,
+            title: localized('Show notifications for calendar alerts'),
           },
           enabledForRepeatedTrackingEvents: {
             type: 'boolean',

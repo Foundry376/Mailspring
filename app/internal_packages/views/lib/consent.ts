@@ -1,4 +1,6 @@
 import { EventEmitter } from 'events';
+import { AIStore, LocalModelStore } from 'mailspring-exports';
+import type { AIReadiness } from 'mailspring-exports';
 import {
   APPROVALS_CONFIG_KEY,
   approvedSubset,
@@ -20,14 +22,36 @@ import { removeAllCredentials } from './credentials/store';
  * Allow on a revision never outlives the revision.
  */
 
-export type ViewPermission = 'mail.bodies' | 'mail.modify' | 'calendar.read' | 'calendar.write';
+export type ViewPermission =
+  | 'mail.bodies'
+  | 'mail.modify'
+  | 'calendar.read'
+  | 'calendar.write'
+  /** ai.extract, ai.summarize and ai.generate. A View that declares it never runs without AI. */
+  | 'ai';
 
 export const CONSENTED_PERMISSIONS: ViewPermission[] = [
   'mail.bodies',
   'mail.modify',
   'calendar.read',
   'calendar.write',
+  'ai',
 ];
+
+/**
+ * The approval record behind a permission. Allowing `ai` with AI on this computer doesn't
+ * cover sending mail to OpenRouter, so that's approved separately as `ai.remote`, and
+ * switching backends asks again. `ai.remote` also covers local AI, which shares less.
+ */
+function approvalNames(permission: string): string[] {
+  if (permission !== 'ai') return [permission];
+  return AIStore.willRunRemotely() ? ['ai.remote'] : ['ai', 'ai.remote'];
+}
+
+function approvedIn(record: ViewGrants | undefined, permission: string) {
+  const approved = (record && record.permissions) || [];
+  return approvalNames(permission).some((name) => (approved as string[]).includes(name));
+}
 
 export interface ViewGrants {
   permissions: ViewPermission[];
@@ -59,7 +83,7 @@ export function declaredGrants(json: any): ViewGrants {
 }
 
 export function approvedPermissions(viewId: string, declared: string[]) {
-  return approvedSubset(declared, approvals(), viewId, 'permissions');
+  return declared.filter((p) => approvedIn(approvals()[viewId], p));
 }
 
 export function hasApproval(viewId: string) {
@@ -71,7 +95,7 @@ export function unapprovedGrants(view: ViewManifest): ViewGrants | null {
   const declared = declaredGrants(view.json);
   const all = approvals();
   const approved = {
-    permissions: approvedSubset(declared.permissions, all, view.id, 'permissions'),
+    permissions: declared.permissions.filter((p) => approvedIn(all[view.id], p)),
     network: approvedSubset(declared.network, all, view.id, 'network'),
   };
   const missing: ViewGrants = {
@@ -88,14 +112,29 @@ export function approveView(viewId: string) {
   const declared = declaredGrants(view.json);
   const previous = approvals()[viewId] || { permissions: [], network: [] };
   const union = (a: string[], b: string[]) => [...new Set([...(a || []), ...b])];
+  const names = declared.permissions.map((p) => approvalNames(p)[0]);
   saveApproval(viewId, {
-    permissions: union(previous.permissions, declared.permissions) as ViewPermission[],
+    permissions: union(previous.permissions, names) as ViewPermission[],
     network: union(previous.network, declared.network),
   });
 }
 
-export function declineView(viewId: string) {
-  ConsentEvents.emit('declined', viewId);
+export type AIBlock = Exclude<AIReadiness, 'ready'>;
+
+/**
+ * Why a View that declares `ai`, and is allowed to use it, can't run yet (AIStore.readiness),
+ * or null when it can run or doesn't use AI. The host shows a card until this clears, so the
+ * View starts with AI ready.
+ */
+export function aiBlockFor(view: ViewManifest): AIBlock | null {
+  if (!declaredGrants(view.json).permissions.includes('ai')) return null;
+  const readiness = AIStore.readiness();
+  return readiness === 'ready' ? null : readiness;
+}
+
+/** `what` the user declined: the access on the consent card, or turning AI on. */
+export function declineView(viewId: string, what: 'access' | 'ai') {
+  ConsentEvents.emit('declined', viewId, what);
 }
 
 /**
@@ -113,7 +152,9 @@ export function narrowApprovalToCurrent(viewId: string) {
   const declared = declaredGrants(view.json);
   const previous = approvals()[viewId];
   saveApproval(viewId, {
-    permissions: declared.permissions.filter((p) => (previous.permissions || []).includes(p)),
+    permissions: (previous.permissions || []).filter((name: string) =>
+      declared.permissions.some((p) => name === p || approvalNames(p).includes(name))
+    ) as ViewPermission[],
     network: declared.network.filter((h) => (previous.network || []).includes(h)),
   });
 }
@@ -125,21 +166,23 @@ export function forgetView(viewId: string) {
 }
 
 /**
- * Resolves when the user allows or declines the View's pending grants, or after `timeoutMs`.
- * Resolves `approved` at once if nothing is pending.
+ * Resolves when the user allows or declines the View's pending grants and, for a View that
+ * uses AI, once AI is ready for it; or after `timeoutMs`. Resolves `approved` at once if
+ * nothing is pending.
  */
-export function waitForConsent(
-  viewId: string,
-  timeoutMs: number
-): Promise<'approved' | 'declined' | 'timeout'> {
+export type ConsentOutcome = 'approved' | 'declined' | 'ai-declined' | 'timeout';
+
+export function waitForConsent(viewId: string, timeoutMs: number): Promise<ConsentOutcome> {
   const pending = () => {
     const view = allViews().find((v) => v.id === viewId);
-    return !!view && !!unapprovedGrants(view);
+    return !!view && (!!unapprovedGrants(view) || !!aiBlockFor(view));
   };
   if (!pending()) return Promise.resolve('approved');
+  let stopListening = () => {};
   return new Promise((resolve) => {
-    const finish = (result: 'approved' | 'declined' | 'timeout') => {
+    const finish = (result: ConsentOutcome) => {
       clearTimeout(timer);
+      stopListening();
       ConsentEvents.removeListener('changed', onChanged);
       ConsentEvents.removeListener('declined', onDeclined);
       resolve(result);
@@ -147,11 +190,14 @@ export function waitForConsent(
     const onChanged = (id: string) => {
       if (id === viewId && !pending()) finish('approved');
     };
-    const onDeclined = (id: string) => {
-      if (id === viewId) finish('declined');
+    const onDeclined = (id: string, what: 'access' | 'ai') => {
+      if (id === viewId) finish(what === 'ai' ? 'ai-declined' : 'declined');
     };
+    const onAIChanged = () => onChanged(viewId);
+    const unlisten = [AIStore.listen(onAIChanged), LocalModelStore.listen(onAIChanged)];
     const timer = setTimeout(() => finish('timeout'), timeoutMs);
     ConsentEvents.on('changed', onChanged);
     ConsentEvents.on('declined', onDeclined);
+    stopListening = () => unlisten.forEach((u) => u());
   });
 }

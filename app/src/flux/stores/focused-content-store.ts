@@ -56,6 +56,9 @@ class FocusedContentStore extends MailspringStore {
   _focusedUsingClick: {
     [view: string]: boolean;
   };
+  _focusedAutomatically: {
+    [view: string]: boolean;
+  };
   _keyboardCursor: {
     [view: string]: Model | null;
   };
@@ -78,6 +81,7 @@ class FocusedContentStore extends MailspringStore {
   _resetInstanceVars() {
     this._focused = {};
     this._focusedUsingClick = {};
+    this._focusedAutomatically = {};
     this._keyboardCursor = {};
     this._keyboardCursorEnabled = WorkspaceStore.layoutMode() === 'list';
   }
@@ -88,12 +92,17 @@ class FocusedContentStore extends MailspringStore {
     // Ensure internal consistency by removing any focused items that belong
     // to accounts which no longer exist.
     const changed = [];
+    const unfocused = [];
 
     for (const dict of [this._focused, this._keyboardCursor]) {
       for (const [collection, item] of Object.entries(dict)) {
         if (item && item.accountId && !AccountStore.accountForId(item.accountId)) {
-          delete dict[collection];
-          changed.push(collection);
+          if (dict === this._focused) {
+            unfocused.push(collection);
+          } else {
+            delete dict[collection];
+            changed.push(collection);
+          }
         }
       }
     }
@@ -101,7 +110,15 @@ class FocusedContentStore extends MailspringStore {
     if (changed.length > 0) {
       this.trigger({ impactsCollection: (c) => changed.includes(c) });
     }
+    this._unfocus(unfocused);
   };
+
+  // Through the action rather than in place, so WorkspaceStore also closes the thread's sheet and sidebar.
+  _unfocus(collections: string[]) {
+    for (const collection of collections) {
+      Actions.setFocus({ collection, item: null });
+    }
+  }
 
   _onFocusKeyboard = ({ collection, item }: { collection: string; item: Model | null }) => {
     if (item && !(item instanceof Model)) {
@@ -126,10 +143,12 @@ class FocusedContentStore extends MailspringStore {
     collection,
     item,
     usingClick,
+    automatic,
   }: {
     collection: string;
     item: Model;
     usingClick?: boolean;
+    automatic?: boolean;
   }) => {
     if (item && !(item instanceof Model)) {
       throw new Error('focus() requires a Model or null');
@@ -140,6 +159,11 @@ class FocusedContentStore extends MailspringStore {
 
     // same item
     if (item && this._focused[collection] && this._focused[collection].id === item.id) {
+      // Choosing the item the app focused for you makes it your choice.
+      if (!automatic && this._focusedAutomatically[collection]) {
+        this._focusedAutomatically[collection] = false;
+        this.triggerAfterAnimationFrame({ impactsCollection: (c) => c === collection });
+      }
       return;
     }
 
@@ -150,6 +174,7 @@ class FocusedContentStore extends MailspringStore {
 
     this._focused[collection] = item;
     this._focusedUsingClick[collection] = usingClick;
+    this._focusedAutomatically[collection] = automatic;
     if (item) {
       this._keyboardCursor[collection] = item;
     }
@@ -168,7 +193,11 @@ class FocusedContentStore extends MailspringStore {
         }
         this._focused = {};
       } else {
+        // Focusing a thread opens it and marks it read, so the inbox's cursor stays a cursor
+        // when a split-only section such as Contacts takes over the window.
+        const showingMail = require('./focused-perspective-store').default.isShowingMail();
         for (const [collection, item] of Object.entries(this._keyboardCursor)) {
+          if (collection === 'thread' && !showingMail) continue;
           this._onFocus({ collection, item });
         }
       }
@@ -185,6 +214,7 @@ class FocusedContentStore extends MailspringStore {
     }
 
     const touched = [];
+    const unfocused = [];
 
     for (const data of [this._focused, this._keyboardCursor]) {
       for (const [key, val] of Object.entries(data)) {
@@ -193,8 +223,12 @@ class FocusedContentStore extends MailspringStore {
         }
         for (const obj of change.objects) {
           if (val.id === obj.id) {
-            data[key] = change.type === 'unpersist' ? null : obj;
-            touched.push(key);
+            if (change.type === 'unpersist' && data === this._focused) {
+              unfocused.push(key);
+            } else {
+              data[key] = change.type === 'unpersist' ? null : obj;
+              touched.push(key);
+            }
           }
         }
       }
@@ -203,6 +237,7 @@ class FocusedContentStore extends MailspringStore {
     if (touched.length > 0) {
       this.trigger({ impactsCollection: (c) => c in touched });
     }
+    this._unfocus(unfocused);
   };
 
   // Public Methods
@@ -241,6 +276,17 @@ class FocusedContentStore extends MailspringStore {
   */
   didFocusUsingClick(collection: string) {
     return this._focusedUsingClick[collection] || false;
+  }
+
+  /**
+  Public: Returns true if the item was focused for the user rather than by them, as when
+  the thread they had open leaves the list and the next one takes its place.
+
+  - `collection` The {String} name of a collection. Standard collections are
+    listed above.
+  */
+  didFocusAutomatically(collection: string) {
+    return this._focusedAutomatically[collection] || false;
   }
 
   /**

@@ -28,6 +28,10 @@
   }
 }
 
+.btn-templates svg {
+  vertical-align: middle;
+}
+
 .template-status-bar {
   background-color: @code-bg-color;
   color: darken(@code-bg-color, 70%);
@@ -55,93 +59,11 @@
   }
 }
 
-// Styles for Preferences Signatures
-.preferences-templates-container {
-  max-width: 800px;
-  margin: 0 auto;
+.template-body .RichEditor-root {
+  min-height: 240px;
+  padding: @padding-small-horizontal;
+}
 
-  .template-list {
-    position: relative;
-    height: inherit;
-    width: inherit;
-
-    .items-wrapper {
-      min-width: 200px;
-      height: 262px;
-    }
-    .editable-item {
-      padding: 8px 10px;
-      border-bottom: none;
-    }
-    .btn-editable-list {
-      height: 37px;
-      width: 37px;
-      line-height: 37px;
-      font-size: 1em;
-    }
-  }
-
-  .template-wrap {
-    display: flex;
-    position: relative;
-    margin-left: @padding-base-horizontal;
-    flex-direction: column;
-    min-height: 200px;
-    width: 100%;
-
-    &.empty {
-      opacity: 0.5;
-      pointer-events: none;
-    }
-
-    .section {
-      margin-bottom: 10px;
-      &.fields {
-        display: flex;
-
-        .field {
-          display: flex;
-          &.name {
-            flex: 0 1 240px;
-            margin-right: 6px;
-          }
-          &.subject {
-            flex: 1 1 auto;
-          }
-          input {
-            width: 100%;
-          }
-        }
-      }
-      &.editor {
-        display: flex;
-        flex: 1;
-        margin-bottom: 0;
-      }
-      &.note {
-        font-size: 0.9em;
-        margin-top: 8px;
-        color: @text-color-very-subtle;
-      }
-    }
-
-    textarea.raw-html {
-      font-family: @font-family-monospace;
-      font-size: 0.9em;
-      width: 100%;
-      height: 240px;
-      padding: @padding-base-horizontal;
-      flex: 1;
-      background: @background-primary;
-      border: 1px solid @border-color-divider;
-    }
-
-    .RichEditor-root {
-      flex: 1;
-      background: @background-primary;
-      padding: 10px;
-      padding-top: 2px;
-      border: 1px solid @border-color-divider;
-    }
-  }
+.template-delete {
+  margin-top: 28px;
 }

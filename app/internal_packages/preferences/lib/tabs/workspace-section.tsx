@@ -1,6 +1,7 @@
 import React from 'react';
 import { localized, DefaultClientHelper, SystemStartService } from 'mailspring-exports';
 import { shell } from 'electron';
+import { SettingsGroup, SettingsRow, Switch } from 'mailspring-component-kit';
 
 import ConfigSchemaItem from './config-schema-item';
 
@@ -38,7 +39,7 @@ class DefaultMailClientItem extends React.Component<
     this._mounted = false;
   }
 
-  toggleDefaultMailClient = (event: React.ChangeEvent<HTMLInputElement>) => {
+  toggleDefaultMailClient = () => {
     if (this.state.defaultClient) {
       this.setState({ defaultClient: false });
       helper.resetURLScheme('mailto');
@@ -46,15 +47,13 @@ class DefaultMailClientItem extends React.Component<
       this.setState({ defaultClient: true });
       helper.registerForURLScheme('mailto');
     }
-    event.target.blur();
   };
 
   render() {
     if (this.state.defaultClient === 'unknown') {
       return (
-        <div className="item">
+        <SettingsRow>
           <div
-            style={{ marginBottom: 12 }}
             className="btn btn-small"
             onClick={() => {
               if (process.platform === 'win32') {
@@ -68,20 +67,19 @@ class DefaultMailClientItem extends React.Component<
           >
             {localized('Use Mailspring as default mail client')}
           </div>
-        </div>
+        </SettingsRow>
       );
     }
 
+    const label = localized('Use Mailspring as default mail client');
     return (
-      <div className="item">
-        <input
-          type="checkbox"
-          id="default-client"
+      <SettingsRow label={label}>
+        <Switch
           checked={this.state.defaultClient}
           onChange={this.toggleDefaultMailClient}
+          label={label}
         />
-        <label htmlFor="default-client">{localized('Use Mailspring as default mail client')}</label>
-      </div>
+      </SettingsRow>
     );
   }
 }
@@ -116,7 +114,7 @@ class LaunchSystemStartItem extends React.Component {
     this._mounted = false;
   }
 
-  _toggleLaunchOnStart = (event: React.ChangeEvent<HTMLInputElement>) => {
+  _toggleLaunchOnStart = () => {
     if (this.state.launchOnStart) {
       this.setState({ launchOnStart: false });
       service.dontLaunchOnSystemStart();
@@ -124,29 +122,37 @@ class LaunchSystemStartItem extends React.Component {
       this.setState({ launchOnStart: true });
       service.configureToLaunchOnSystemStart();
     }
-    event.target.blur();
   };
 
   render() {
     if (this.state.launchOnStart === 'unavailable') return false;
 
+    const label = localized('Launch on system start');
     return (
-      <div className="item">
-        <input
-          type="checkbox"
-          id="launch-on-start"
+      <SettingsRow
+        label={label}
+        hint={
+          process.platform === 'linux' &&
+          localized('Only works in XDG-compliant desktop environments.')
+        }
+      >
+        <Switch
           checked={this.state.launchOnStart}
           onChange={this._toggleLaunchOnStart}
+          label={label}
         />
-        <label htmlFor="launch-on-start">{localized('Launch on system start')}</label>
-      </div>
+      </SettingsRow>
     );
   }
 }
 
-const WorkspaceSection = (props: { config: any; configSchema: any }) => {
+const WorkspaceSection = (props: {
+  config: any;
+  configSchema: any;
+  children?: React.ReactNode;
+}) => {
   return (
-    <section>
+    <SettingsGroup>
       <DefaultMailClientItem />
 
       <LaunchSystemStartItem />
@@ -158,37 +164,20 @@ const WorkspaceSection = (props: { config: any; configSchema: any }) => {
       />
 
       <ConfigSchemaItem
-        configSchema={props.configSchema.properties.workspace.properties.showImportant}
-        keyPath="core.workspace.showImportant"
-        config={props.config}
-      />
-
-      <ConfigSchemaItem
-        configSchema={props.configSchema.properties.workspace.properties.showUnreadForAllCategories}
-        keyPath="core.workspace.showUnreadForAllCategories"
-        config={props.config}
-      />
-
-      <ConfigSchemaItem
         configSchema={props.configSchema.properties.workspace.properties.use24HourClock}
         keyPath="core.workspace.use24HourClock"
         config={props.config}
       />
 
-      <ConfigSchemaItem
-        configSchema={props.configSchema.properties.workspace.properties.interfaceZoom}
-        keyPath="core.workspace.interfaceZoom"
-        config={props.config}
-      />
-
-      {process.platform === 'linux' && (
-        <div className="platform-note">
-          {localized(
-            `"Launch on system start" only works in XDG-compliant desktop environments. To enable the Mailspring icon in the system tray, you may need to install libappindicator or libayatana-appindicator.`
-          )}
-        </div>
+      {!process.env.SNAP && (
+        <ConfigSchemaItem
+          configSchema={props.configSchema.properties.updates.properties.checkAutomatically}
+          keyPath="core.updates.checkAutomatically"
+          config={props.config}
+        />
       )}
-    </section>
+      {props.children}
+    </SettingsGroup>
   );
 };
 

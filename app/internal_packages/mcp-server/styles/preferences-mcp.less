@@ -2,49 +2,21 @@
 
 .container-mcp {
   width: 100%;
-  max-width: 800px;
-  margin: 0 auto;
 
-  section {
-    margin-bottom: 20px;
-  }
-
-  .mcp-columns {
-    display: flex;
-    gap: 40px;
-    align-items: flex-start;
-  }
-
-  .mcp-column {
+  // As tall above and below as a row's label.
+  .mcp-quick-setup,
+  .mcp-try-it-prompt,
+  .mcp-accounts-list,
+  .mcp-audit-table {
     flex: 1;
-    min-width: 0;
-  }
-
-  .mcp-description {
-    color: @text-color-subtle;
-    font-size: 0.95em;
-    margin-bottom: 10px;
-  }
-
-  .mcp-toggle-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .mcp-toggle-label {
-    cursor: default;
+    margin: 7px 0;
   }
 
   .mcp-status {
-    font-size: 0.85em;
-    padding: 2px 8px;
-    border-radius: 3px;
-    margin-left: 12px;
-
+    // As much darker as AI's Remote tag, so the text reads on its tint.
     &.running {
       background: fadeout(@color-success, 80%);
-      color: @color-success;
+      color: darken(@color-success, 10%);
     }
     &.stopped {
       background: fadeout(@text-color-subtle, 80%);
@@ -61,49 +33,21 @@
     font-size: 0.9em;
   }
 
-  .mcp-field-row {
-    display: flex;
-    align-items: baseline;
-    margin-bottom: 8px;
-    gap: 10px;
-
-    > label {
-      min-width: 100px;
-      text-align: right;
-      color: @text-color-subtle;
-      font-size: 0.9em;
-    }
-
-    select,
-    input[type='number'] {
-      padding: 4px 8px;
-      border-radius: 4px;
-      border: 1px solid @border-color-divider;
-      background: @input-bg;
-      color: @text-color;
-    }
-  }
-
-  .mcp-port-input {
-    width: 80px;
-  }
-
   .mcp-endpoint {
-    background: @background-secondary;
-    padding: 4px 8px;
-    border-radius: 3px;
-    font-size: 0.9em;
+    font-size: 0.85em;
     user-select: all;
   }
 
+  // The token and its two icons sit an even 12px apart.
   .mcp-token-row {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 12px;
     flex-wrap: wrap;
 
     .btn-icon {
-      padding: 5px 7px;
+      padding: 0;
+      margin: 0;
       min-width: 0;
       display: inline-flex;
       align-items: center;
@@ -112,13 +56,9 @@
   }
 
   .mcp-token {
-    background: @background-secondary;
-    padding: 4px 8px;
-    border-radius: 3px;
-    font-size: 0.8em;
+    font-size: 0.85em;
     word-break: break-all;
     user-select: all;
-    max-width: 260px;
   }
 
   // Quick Setup
@@ -133,10 +73,6 @@
   .mcp-quick-setup-btn {
     width: 190px;
     text-align: center;
-  }
-
-  .mcp-try-it {
-    margin-top: 16px;
   }
 
   .mcp-try-it-prompt {
@@ -179,7 +115,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 8px 12px;
+    padding: 5px 10px;
+    font-size: 0.95em;
     cursor: pointer;
 
     &:hover {
@@ -203,7 +140,7 @@
   }
 
   .mcp-account-name {
-    font-weight: 500;
+    font-weight: normal;
   }
 
   .mcp-account-email {
@@ -233,23 +170,8 @@
   }
 
   // Audit Log
-  .mcp-audit {
-    .mcp-audit-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 8px;
-
-      h6 {
-        margin: 0;
-      }
-    }
-  }
-
-  .mcp-audit-empty {
-    color: @text-color-subtle;
-    font-size: 0.9em;
-    padding: 12px 0;
+  .mcp-audit-clear {
+    margin-top: 20px;
   }
 
   .mcp-audit-table {

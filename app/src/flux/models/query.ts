@@ -147,22 +147,17 @@ export default class ModelQuery<T extends Model | Model[]> {
     return this;
   }
 
-  search(query: string) {
+  // The full-text match is capped at `matchLimit` rows (null for none) before the query's own
+  // conditions and ordering apply.
+  search(query: string, { matchLimit = 1000 }: { matchLimit?: number | null } = {}) {
     this._assertNotFinalized();
-    this._matchers.push(new Matcher.Search(query));
+    this._matchers.push(new Matcher.Search(query, matchLimit));
     return this;
   }
 
-  // `alsoMatchingIds` adds models found some other way, such as a search run on the mail
-  // server, to the query's matches.
-  structuredSearch(query: QueryExpression, alsoMatchingIds: string[] = []) {
+  structuredSearch(query: QueryExpression) {
     this._assertNotFinalized();
-    const matcher = new Matcher.StructuredSearch(query);
-    this._matchers.push(
-      alsoMatchingIds.length
-        ? new Matcher.Or([matcher, this._klass.attributes.id.in(alsoMatchingIds)])
-        : matcher
-    );
+    this._matchers.push(new Matcher.StructuredSearch(query));
     return this;
   }
 

@@ -11,6 +11,26 @@ const isIFrame = (node: EventTarget) => {
   return node instanceof HTMLElement && node.tagName === 'IFRAME';
 };
 
+// Zoom In / Zoom Out step the same setting as the Scaling slider in Preferences > Appearance
+// (WorkspaceStore applies it with webFrame.setZoomFactor), within the slider's range. A value
+// already outside that range (set in config.json) is never pushed further out, nor snapped back.
+const INTERFACE_ZOOM_KEY = 'core.workspace.interfaceZoom';
+const INTERFACE_ZOOM_STEP = 0.1;
+const INTERFACE_ZOOM_MIN = 0.8;
+const INTERFACE_ZOOM_MAX = 1.4;
+
+export const nextInterfaceZoom = (current: number, delta: number) => {
+  const base = Number.isFinite(current) ? current : 1;
+  const next = Math.round((base + delta) * 100) / 100;
+  if (delta > 0) return Math.max(base, Math.min(INTERFACE_ZOOM_MAX, next));
+  return Math.min(base, Math.max(INTERFACE_ZOOM_MIN, next));
+};
+
+const stepInterfaceZoom = (delta: number) => {
+  const current = Number(AppEnv.config.get(INTERFACE_ZOOM_KEY));
+  AppEnv.config.set(INTERFACE_ZOOM_KEY, nextInterfaceZoom(current, delta));
+};
+
 // Handles low-level events related to the window.
 export default class WindowEventHandler {
   unloadCallbacks = [];
@@ -64,6 +84,18 @@ export default class WindowEventHandler {
 
     AppEnv.commands.add(document.body, 'window:toggle-full-screen', () => {
       AppEnv.toggleFullScreen();
+    });
+
+    AppEnv.commands.add(document.body, 'window:zoom-in', () => {
+      stepInterfaceZoom(INTERFACE_ZOOM_STEP);
+    });
+
+    AppEnv.commands.add(document.body, 'window:zoom-out', () => {
+      stepInterfaceZoom(-INTERFACE_ZOOM_STEP);
+    });
+
+    AppEnv.commands.add(document.body, 'window:zoom-reset', () => {
+      AppEnv.config.set(INTERFACE_ZOOM_KEY, 1);
     });
 
     AppEnv.commands.add(document.body, 'window:close', () => {
@@ -132,11 +164,11 @@ export default class WindowEventHandler {
           : AppEnv.commands.dispatch('multiselect-list:select-all'),
     });
 
-    webContents.on('input-event', (e, input) => {
-      if (input.type === 'gestureScrollBegin') {
+    ipcRenderer.on('gesture-scroll', (event, type: string) => {
+      if (type === 'gestureScrollBegin') {
         window.dispatchEvent(new Event('gesture-scroll-begin'));
       }
-      if (input.type === 'gestureScrollEnd') {
+      if (type === 'gestureScrollEnd') {
         window.dispatchEvent(new Event('gesture-scroll-end'));
       }
     });

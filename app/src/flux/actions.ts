@@ -249,6 +249,9 @@ export const setCursorPosition = create('setCursorPosition', ActionScopeWindow);
   ```
   Actions.setFocus(collection: 'thread', item: <Thread>)
   ```
+
+  Pass `automatic: true` when the app moves the focus itself rather than the user choosing
+  the item. See {FocusedContentStore::didFocusAutomatically}.
   */
 export const setFocus = create('setFocus', ActionScopeWindow);
 
@@ -455,13 +458,16 @@ export const composeNewDraftToRecipient = create('composeNewDraftToRecipient', A
   */
 export const sendDraft = create('sendDraft', ActionScopeWindow);
 /*
-  Public: Fired when a draft is successfully sent
+  Public: Fired when a draft is successfully sent, or could not be sent. The send task finishes
+  in the main window, but the draft may have been sent from a thread popout, which shows the
+  message as sending until it hears one of these.
+
   *Scope: Global*
 
   Recieves the id of the message that was sent
   */
-export const draftDeliverySucceeded = create('draftDeliverySucceeded', ActionScopeMainWindow);
-export const draftDeliveryFailed = create('draftDeliveryFailed', ActionScopeMainWindow);
+export const draftDeliverySucceeded = create('draftDeliverySucceeded', ActionScopeGlobal);
+export const draftDeliveryFailed = create('draftDeliveryFailed', ActionScopeGlobal);
 
 /*
   Public: Destroys the draft with the given ID. This Action is handled by the {DraftStore},
@@ -567,8 +573,7 @@ export const previousSearchResult = create('previousSearchResult', ActionScopeWi
 // Actions for the signature preferences and shared with the composer
 export const upsertSignature = create('upsertSignature', ActionScopeWindow);
 export const removeSignature = create('removeSignature', ActionScopeWindow);
-export const selectSignature = create('selectSignature', ActionScopeWindow);
-export const toggleAccount = create('toggleAccount', ActionScopeWindow);
+export const setDefaultSignature = create('setDefaultSignature', ActionScopeWindow);
 
 export const expandSyncState = create('expandSyncState', ActionScopeWindow);
 

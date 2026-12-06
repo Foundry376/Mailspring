@@ -1,6 +1,7 @@
 import { ipcRenderer } from 'electron';
 import _ from 'underscore';
 import MailspringStore from 'mailspring-store';
+import { AccountStore } from './account-store';
 import WorkspaceStore from './workspace-store';
 import FocusedPerspectiveStore from './focused-perspective-store';
 import * as Actions from '../actions';
@@ -80,11 +81,16 @@ class _PreferencesUIStore extends MailspringStore {
     }
   };
 
+  manageAccounts = () => {
+    const { accountIds } = FocusedPerspectiveStore.current();
+    const accountId = accountIds.length === 1 ? accountIds[0] : AccountStore.accounts()[0].id;
+    Actions.switchPreferencesTab('Account', { accountId });
+    Actions.openPreferences();
+  };
+
   switchPreferencesTab = (tabId: string, options: { accountId?: string } = {}) => {
-    this._selection.tabId = tabId;
-    if (options.accountId) {
-      this._selection.accountId = options.accountId;
-    }
+    // A new object, so a listener can compare it with the last one.
+    this._selection = { tabId, accountId: options.accountId || this._selection.accountId };
     this.trigger();
   };
 
@@ -103,8 +109,7 @@ class _PreferencesUIStore extends MailspringStore {
 
   */
   registerPreferencesTab = (tabItem: PreferencesUIStoreTab) => {
-    this._tabs.push(tabItem);
-    this._tabs.sort((a, b) => (a.order > b.order) as any);
+    this._tabs = _.sortBy([...this._tabs, tabItem], 'order');
     if (tabItem.tabId === MAIN_TAB_ITEM_ID) {
       this._selection.tabId = tabItem.tabId;
     }

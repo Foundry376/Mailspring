@@ -1,8 +1,10 @@
 import {
   Actions,
   DatabaseStore,
+  DateUtils,
   DestroyEventTask,
   Event,
+  EventRSVPTask,
   SyncbackEventTask,
   TaskQueue,
   ICSEventHelpers,
@@ -10,6 +12,8 @@ import {
   localized,
 } from 'mailspring-exports';
 import {
+  DeleteRole,
+  showDeleteDialog,
   showRecurringEventDialog,
   RecurringEventChoice,
   RecurringEventOperation,
@@ -18,11 +22,18 @@ import {
   EventOccurrence,
   focusedEventInfoForEvents,
   occurrenceForRecurrenceId,
+  occurrenceSlot,
   occurrenceStartUnix,
   occurrenceTimes,
 } from './calendar-data-source';
 import { ShowAsOption } from './show-as-selector';
-import { organizerForAccount } from './calendar-helpers';
+import { hasGuests, momentOf, organizerForAccount } from './calendar-helpers';
+import {
+  canRespondToEvent,
+  myAttendeeEmail,
+  occurrenceRecurrenceId,
+  recordAndSendRSVP,
+} from './calendar-rsvp';
 import { UnsentChange, unsentEdit } from './unsent-change';
 import type { AttendeeChange } from '../../../../src/ics-event-helpers';
 
@@ -72,8 +83,7 @@ export interface EventTimeChangeOptions {
   /**
    * True when the occurrence being modified is already an inline exception.
    * When set, `modifyEventWithRecurringSupport` skips the "edit all / this
-   * occurrence" dialog and always edits only this exception — matching the
-   * behaviour of the popover's `saveEdits` path.
+   * occurrence" dialog and always edits only this exception.
    */
   isException?: boolean;
 }
@@ -109,7 +119,8 @@ export type EventPropertyEdit =
 
 /** Edits to one simple event sent as a single update, so its guests get one email. */
 export interface EventChange {
-  times?: { start: number; end: number; isAllDay: boolean };
+  /** With `timezone` only when the event moves to that zone, which a series does as a whole. */
+  times?: { start: number; end: number; isAllDay: boolean; timezone?: string };
   edits: EventPropertyEdit[];
   attendees?: AttendeeChange;
 }
@@ -283,10 +294,12 @@ export function modifySeriesChange(
   let ics = applyAttendeeChange(change.edits.reduce(applyPropertyEdit, master.ics), master, change);
 
   if (change.times) {
-    const { start, end, isAllDay } = change.times;
-    ics = ICSEventHelpers.updateRecurringEventTimes(ics, slot, start, end, isAllDay);
-    // Exceptions keep their own times; only their RECURRENCE-IDs follow the rule's slots.
-    if (start !== slot) ics = ICSEventHelpers.shiftInlineExceptions(ics, (start - slot) * 1000);
+    const { start, end, isAllDay, timezone } = change.times;
+    // New times are read where the occurrence sits now: measured from its slot, a moved
+    // occurrence would carry the whole series along by its own move as well.
+    const current = occurrenceForRecurrenceId([master], slot);
+    const from = current ? occurrenceStartUnix(current) : slot;
+    ics = ICSEventHelpers.updateRecurringEventTimes(ics, from, start, end, isAllDay, timezone);
   }
   master.ics = ICSEventHelpers.bumpEventSequence(ics);
 
@@ -328,6 +341,38 @@ function occurrenceAtSlot(row: Event, slot: number) {
   const occurrence = occurrenceForRecurrenceId([row], slot);
   if (!occurrence) throw new Error(`No occurrence of ${row.id} at ${slot} to change`);
   return occurrence;
+}
+
+/**
+ * A moved occurrence's slot as a UTC instant, which names its VEVENT whatever form its series
+ * writes RECURRENCE-ID in. Undefined where the row's first VEVENT is the one.
+ */
+export function ownRecurrenceId(occurrence: EventOccurrence, row: Event): string | undefined {
+  if (!occurrence.isException || row.isRecurrenceException()) return undefined;
+  return new Date(occurrenceSlot(occurrence) * 1000).toISOString().replace(/[-:]|\.\d+/g, '');
+}
+
+/**
+ * Written at once with the SEQUENCE kept: a reminder is the user's own, so guests get no update
+ * for it.
+ */
+export async function updateEventAlarm(
+  occurrence: EventOccurrence,
+  index: number,
+  trigger: string | null
+) {
+  const eventId = CalendarUtils.parseOccurrenceId(occurrence.id).eventId;
+  const row = await DatabaseStore.find<Event>(Event, eventId);
+  if (!row) return;
+  const undoData = captureEventSnapshot(row);
+  row.ics = ICSEventHelpers.editAlarm(row.ics, index, trigger, ownRecurrenceId(occurrence, row));
+  const task = SyncbackEventTask.forUpdating({
+    event: row,
+    undoData,
+    description: localized('Edit event'),
+  });
+  Actions.queueTask(task);
+  await TaskQueue.waitForPerformLocal(task);
 }
 
 /**
@@ -427,57 +472,105 @@ export async function modifyEventWithRecurringSupport(
   }
 }
 
-/**
- * Delete a single event occurrence, handling recurring events appropriately
- */
-export async function deleteEvent(occurrence: EventOccurrence) {
-  try {
-    // Parse the event ID from the occurrence ID (handles recurring instance IDs)
-    const eventId = CalendarUtils.parseOccurrenceId(occurrence.id).eventId;
+interface DeleteTarget {
+  occurrence: EventOccurrence;
+  event: Event;
+  master: Event;
+}
 
-    // Fetch the full event from database to get ICS data
-    const event = await DatabaseStore.find<Event>(Event, eventId);
-    if (!event) {
-      console.error('Could not find event to delete:', eventId);
+/** The series `row` belongs to: the row itself unless it's an exception stored as its own row. */
+export async function seriesMaster(row: Event): Promise<Event | null> {
+  if (!row.isRecurrenceException()) return row;
+  return DatabaseStore.findBy<Event>(Event, {
+    accountId: row.accountId,
+    calendarId: row.calendarId,
+    icsuid: row.icsuid,
+    recurrenceId: '',
+  });
+}
+
+async function deleteTarget(occurrence: EventOccurrence): Promise<DeleteTarget | null> {
+  const eventId = CalendarUtils.parseOccurrenceId(occurrence.id).eventId;
+  const event = await DatabaseStore.find<Event>(Event, eventId);
+  if (!event) {
+    console.error('Could not find event to delete:', eventId);
+    return null;
+  }
+  // A moved occurrence is cancelled on its master; see removeInlineException for why its row
+  // must never be destroyed on its own.
+  const master = await seriesMaster(event);
+  if (!master) {
+    showOccurrenceNotFoundError();
+    return null;
+  }
+  return { occurrence, event, master };
+}
+
+function showOccurrenceNotFoundError() {
+  AppEnv.showErrorDialog({
+    title: localized('Delete Failed'),
+    message: localized(
+      'This occurrence could not be found in its series. Refresh the calendar and try again.'
+    ),
+  });
+}
+
+function isSeries({ event, master }: DeleteTarget) {
+  return event.isRecurrenceException() || ICSEventHelpers.isRecurringEvent(master.ics);
+}
+
+/** A date its organizer cancelled doesn't cancel the series it belongs to. */
+function wholeEventOccurrence({ occurrence, master }: DeleteTarget): EventOccurrence {
+  const { event } = CalendarUtils.parseICSString(master.ics);
+  return {
+    ...occurrence,
+    isCancelled: event.component.getFirstPropertyValue('status') === 'CANCELLED',
+  };
+}
+
+function deleteRole(occurrence: EventOccurrence): DeleteRole {
+  if (!occurrence.isMine && canRespondToEvent(occurrence)) return 'guest';
+  return occurrence.isMine && hasGuests(occurrence) ? 'organizer' : 'own';
+}
+
+/** `skipped` counts selected events left out as read-only, which the dialog mentions. */
+export async function deleteEvents(occurrences: EventOccurrence[], skipped = 0) {
+  try {
+    const targets = (await Promise.all(occurrences.map(deleteTarget))).filter(Boolean);
+    if (targets.length === 0) return;
+
+    const choice = showDeleteDialog(
+      targets.map((target) => ({
+        title: target.occurrence.title || localized('(No title)'),
+        role: deleteRole(
+          targets.length === 1 && isSeries(target)
+            ? wholeEventOccurrence(target)
+            : target.occurrence
+        ),
+        eventId: target.master.id,
+        day: isSeries(target)
+          ? DateUtils.dayString(momentOf(target.occurrence.startDate))
+          : undefined,
+      })),
+      { series: targets.length === 1 && isSeries(targets[0]), skipped }
+    );
+    if (choice === 'cancel') return;
+
+    if (choice === 'all-occurrences') {
+      await deleteEntireEvent(targets[0]);
       return;
     }
 
-    // Check if this is a recurring event (and not already an exception)
-    const isRecurring = ICSEventHelpers.isRecurringEvent(event.ics);
-
-    if (event.isRecurrenceException()) {
-      // Deleting a moved occurrence means cancelling it on the master; see
-      // removeInlineException for why the row must never be destroyed on its own.
-      const master = await DatabaseStore.findBy<Event>(Event, {
-        accountId: event.accountId,
-        calendarId: event.calendarId,
-        icsuid: event.icsuid,
-        recurrenceId: '',
-      });
-      if (master) {
-        await cancelExceptionOccurrence(master, event);
-        return;
-      }
+    const byMaster = new Map<string, DeleteTarget[]>();
+    for (const target of targets) {
+      byMaster.set(target.master.id, [...(byMaster.get(target.master.id) || []), target]);
     }
-
-    if (isRecurring && !event.isRecurrenceException()) {
-      // Show recurring event dialog
-      const choice = await showRecurringEventDialog('delete', occurrence.title);
-
-      if (choice === 'cancel') {
-        return; // User cancelled this deletion
-      }
-
-      if (choice === 'this-occurrence') {
-        // Delete only this occurrence by adding EXDATE to master
-        await deleteOccurrence(event, occurrence);
+    for (const group of byMaster.values()) {
+      if (isSeries(group[0])) {
+        if (!deleteOccurrences(group[0].master, group)) showOccurrenceNotFoundError();
       } else {
-        // Delete entire series
-        await deleteEntireEvent(event);
+        await deleteEntireEvent(group[0]);
       }
-    } else {
-      // Non-recurring event or already an exception - delete normally
-      await deleteEntireEvent(event);
     }
   } catch (error) {
     console.error('Failed to delete event:', error);
@@ -489,72 +582,54 @@ export async function deleteEvent(occurrence: EventOccurrence) {
 }
 
 /**
- * Delete a single occurrence of a recurring event by adding EXDATE to master.
- * Supports undo - restores the original ICS without the EXDATE.
+ * Cancels occurrences of one series on its master and queues one syncback task. Null, with
+ * nothing queued, when an occurrence can't be found in the series.
  */
-async function deleteOccurrence(masterEvent: Event, occurrence: EventOccurrence) {
-  // Capture original state for undo BEFORE modifying
-  const undoData = {
-    ics: masterEvent.ics,
-    recurrenceStart: masterEvent.recurrenceStart,
-    recurrenceEnd: masterEvent.recurrenceEnd,
-  };
+export function deleteOccurrences(
+  masterEvent: Event,
+  targets: Pick<DeleteTarget, 'occurrence' | 'event'>[]
+): SyncbackEventTask | null {
+  const undoData = captureEventSnapshot(masterEvent);
+  let ics = masterEvent.ics;
+  for (const { occurrence, event } of targets) {
+    // On Google a guest's EXDATE reaches the organizer as a decline of that date.
+    if (!occurrence.isException) {
+      ics = ICSEventHelpers.addExclusionDate(
+        ics,
+        occurrenceStartUnix(occurrence),
+        occurrence.isAllDay
+      );
+      continue;
+    }
+    const recurrenceId = event.isRecurrenceException()
+      ? event.recurrenceId
+      : occurrenceRecurrenceId(occurrence).toICALString();
+    const updated = ICSEventHelpers.removeInlineException(ics, recurrenceId);
+    if (updated === ics) {
+      // The row and its master disagree about which occurrence this is. Both live in one
+      // resource, so a DELETE would take the series; refuse rather than guess.
+      return null;
+    }
+    ics = updated;
+  }
 
-  // Add EXDATE to exclude this occurrence.
-  masterEvent.ics = ICSEventHelpers.bumpEventSequence(
-    ICSEventHelpers.addExclusionDate(
-      masterEvent.ics,
-      occurrenceStartUnix(occurrence),
-      occurrence.isAllDay
-    )
-  );
-
-  // Queue syncback with undo support
+  masterEvent.ics = ICSEventHelpers.bumpEventSequence(ics);
   const task = SyncbackEventTask.forUpdating({
     event: masterEvent,
     undoData,
     description: localized('Delete occurrence'),
   });
   Actions.queueTask(task);
+  return task;
 }
 
-/** Cancels the occurrence an inline exception overrides, by editing the master. */
-async function cancelExceptionOccurrence(masterEvent: Event, exceptionEvent: Event) {
-  const undoData = {
-    ics: masterEvent.ics,
-    recurrenceStart: masterEvent.recurrenceStart,
-    recurrenceEnd: masterEvent.recurrenceEnd,
-  };
-
-  const updated = ICSEventHelpers.removeInlineException(
-    masterEvent.ics,
-    exceptionEvent.recurrenceId
-  );
-  if (updated === masterEvent.ics) {
-    // The row and its master disagree about which occurrence this is. Both live in one
-    // resource, so a DELETE would take the series; refuse rather than guess.
-    AppEnv.showErrorDialog({
-      title: localized('Delete Failed'),
-      message: localized(
-        'This occurrence could not be found in its series. Refresh the calendar and try again.'
-      ),
-    });
-    return;
+/** On Google a guest's DELETE tells the organizer nothing, but a declined copy does. */
+async function deleteEntireEvent(target: DeleteTarget) {
+  const { master: event, occurrence } = target;
+  const myEmail =
+    deleteRole(wholeEventOccurrence(target)) === 'guest' && myAttendeeEmail(occurrence);
+  if (myEmail && EventRSVPTask.calendarWriteSendsReply(event.accountId)) {
+    await recordAndSendRSVP({ event, myEmail, status: 'DECLINED', recurrenceId: null });
   }
-
-  masterEvent.ics = ICSEventHelpers.bumpEventSequence(updated);
-  Actions.queueTask(
-    SyncbackEventTask.forUpdating({
-      event: masterEvent,
-      undoData,
-      description: localized('Delete occurrence'),
-    })
-  );
-}
-
-/**
- * Delete an entire event (or series)
- */
-async function deleteEntireEvent(event: Event) {
   Actions.queueTask(DestroyEventTask.forRemoving({ events: [event] }));
 }

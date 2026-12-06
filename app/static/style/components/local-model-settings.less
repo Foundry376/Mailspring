@@ -1,0 +1,126 @@
+@import 'ui-variables';
+
+// The on-device model's controls (components/local-model-settings.tsx).
+.local-model-settings {
+  font-size: 13px;
+
+  .local-model-intro {
+    margin: 0 0 10px;
+    color: @text-color-subtle;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .local-model-detail {
+    color: @text-color-very-subtle;
+    font-size: 12px;
+    margin-bottom: 10px;
+  }
+
+  .local-model-error {
+    color: @text-color;
+    margin-bottom: 10px;
+    line-height: 1.45;
+  }
+
+  .local-model-progress {
+    margin-bottom: 10px;
+  }
+
+  .local-model-progress-bar {
+    height: 6px;
+    border-radius: 3px;
+    background: fade(@text-color, 10%);
+    overflow: hidden;
+  }
+
+  .local-model-progress-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: @accent-primary;
+    transition: width 250ms linear;
+  }
+
+  .local-model-progress-text {
+    margin-top: 4px;
+    font-size: 11px;
+    color: @text-color-very-subtle;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .local-model-actions {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+}
+
+// A text-style button for secondary AI actions, inside and outside the model's controls.
+.local-model-link {
+  display: block;
+  border: 0;
+  padding: 0;
+  margin: 0 0 10px;
+  background: none;
+  color: @text-color-link;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+// Asks to turn AI on where a feature needs it (components/enable-ai-prompt.tsx). The body and
+// the Settings link are styled on their own so a host with its own layout can reuse them.
+.enable-ai-prompt {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.45;
+  color: @text-color;
+
+  .enable-ai-prompt-title {
+    font-size: 15px;
+    font-weight: @font-weight-semi-bold;
+    color: @text-color-heading;
+    margin-bottom: 8px;
+  }
+
+  .enable-ai-prompt-body {
+    margin-bottom: 14px;
+  }
+
+  .enable-ai-prompt-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .enable-ai-prompt-more {
+    margin: 10px 0 0 auto;
+  }
+}
+
+.enable-ai-prompt-body {
+  text-align: start;
+  line-height: 1.45;
+
+  p {
+    margin: 0 0 8px;
+  }
+
+  .enable-ai-prompt-reason {
+    color: @text-color;
+  }
+
+  .enable-ai-prompt-plan {
+    margin-bottom: 0;
+    color: @text-color-subtle;
+  }
+
+  .local-model-settings {
+    margin-top: 10px;
+  }
+}
+
+
+.enable-ai-prompt-modal {
+  padding: 20px 22px;
+}

@@ -5,6 +5,7 @@ import path from 'path';
 
 import {
   File,
+  Account,
   Actions,
   Thread,
   Contact,
@@ -644,6 +645,7 @@ describe('DraftFactory', function draftFactory() {
       beforeEach(() => {
         this.existingDraft = new Message({
           id: 'asd',
+          headerMessageId: 'existing-reply@mailspring',
           accountId: TEST_ACCOUNT_ID,
           replyToHeaderMessageId: fakeMessage1.headerMessageId,
           threadId: fakeMessage1.threadId,
@@ -656,6 +658,31 @@ describe('DraftFactory', function draftFactory() {
         };
         spyOn(DatabaseStore, 'run').andReturn(Promise.resolve([fakeMessage1, this.existingDraft]));
         spyOn(DraftStore, 'sessionForClientId').andReturn(Promise.resolve(this.sessionStub));
+      });
+
+      afterEach(() => {
+        DraftStore._draftsSending = {};
+        DraftStore._draftsAwaitingAddsToSend.clear();
+      });
+
+      it('does not reuse it while its Send waits for attachments or is sending', async () => {
+        spyOn(DraftFactory, 'createDraftForReply').andCallFake(async () => new Message({}));
+        const reply = () =>
+          DraftFactory.createOrUpdateDraftForReply({
+            thread: fakeThread,
+            message: fakeMessage1,
+            type: 'reply',
+            behavior: 'prefer-existing',
+          });
+
+        DraftStore._draftsAwaitingAddsToSend.add(this.existingDraft.headerMessageId);
+        await reply();
+        expect((DraftFactory.createDraftForReply as jasmine.Spy).callCount).toBe(1);
+
+        DraftStore._draftsAwaitingAddsToSend.clear();
+        DraftStore._draftsSending = { [this.existingDraft.headerMessageId]: true };
+        await reply();
+        expect((DraftFactory.createDraftForReply as jasmine.Spy).callCount).toBe(2);
       });
 
       describe('when reply-all is passed', () => {
@@ -716,6 +743,94 @@ describe('DraftFactory', function draftFactory() {
           expectContactsEqual(to, fakeMessage1.participantsForReply().to.concat([randomA]));
           expectContactsEqual(cc, fakeMessage1.participantsForReply().cc.concat([randomB]));
         });
+      });
+    });
+
+    describe('when a reply draft has a session but has not reached the database yet', () => {
+      let savedSessions;
+      let pendingDraft;
+
+      beforeEach(() => {
+        pendingDraft = new Message({
+          accountId: TEST_ACCOUNT_ID,
+          headerMessageId: 'pending-reply@mailspring',
+          replyToHeaderMessageId: fakeMessage1.headerMessageId,
+          threadId: fakeMessage1.threadId,
+          to: fakeMessage1.participantsForReply().to,
+          cc: [],
+          draft: true,
+        });
+        savedSessions = DraftStore._draftSessions;
+        DraftStore._draftSessions = {
+          [pendingDraft.headerMessageId]: { draft: () => pendingDraft } as any,
+        };
+        DraftStore._draftsAwaitingFirstSave.add(pendingDraft.headerMessageId);
+        spyOn(DatabaseStore, 'run').andCallFake(async () => [fakeMessage1]);
+        spyOn(DraftFactory, 'createDraftForReply').andCallFake(async () => new Message({}));
+      });
+
+      afterEach(() => {
+        DraftStore._draftSessions = savedSessions;
+        DraftStore._draftsSending = {};
+        DraftStore._draftsAwaitingAddsToSend.clear();
+        DraftStore._draftsAwaitingFirstSave.clear();
+      });
+
+      it('reuses that draft instead of creating a second reply', async () => {
+        const draft = await DraftFactory.createOrUpdateDraftForReply({
+          thread: fakeThread,
+          message: fakeMessage1,
+          type: 'reply',
+          behavior: 'prefer-existing',
+        });
+        expect(draft).toBe(pendingDraft);
+        expect(DraftFactory.createDraftForReply).not.toHaveBeenCalled();
+      });
+
+      it('does not reuse a session draft once the sync engine has reported it', async () => {
+        // Saved drafts are found through the query; a session left behind by a draft that was
+        // since discarded or sent elsewhere must not bring it back.
+        DraftStore._draftsAwaitingFirstSave.clear();
+        await DraftFactory.createOrUpdateDraftForReply({
+          thread: fakeThread,
+          message: fakeMessage1,
+          type: 'reply',
+          behavior: 'prefer-existing',
+        });
+        expect(DraftFactory.createDraftForReply).toHaveBeenCalled();
+      });
+
+      it('does not reuse a draft in another account', async () => {
+        pendingDraft.accountId = 'another-account';
+        await DraftFactory.createOrUpdateDraftForReply({
+          thread: fakeThread,
+          message: fakeMessage1,
+          type: 'reply',
+          behavior: 'prefer-existing',
+        });
+        expect(DraftFactory.createDraftForReply).toHaveBeenCalled();
+      });
+
+      it('does not reuse a draft whose Send is waiting for attachments', async () => {
+        DraftStore._draftsAwaitingAddsToSend.add(pendingDraft.headerMessageId);
+        await DraftFactory.createOrUpdateDraftForReply({
+          thread: fakeThread,
+          message: fakeMessage1,
+          type: 'reply',
+          behavior: 'prefer-existing',
+        });
+        expect(DraftFactory.createDraftForReply).toHaveBeenCalled();
+      });
+
+      it('does not reuse a draft that is being sent', async () => {
+        DraftStore._draftsSending = { [pendingDraft.headerMessageId]: true };
+        await DraftFactory.createOrUpdateDraftForReply({
+          thread: fakeThread,
+          message: fakeMessage1,
+          type: 'reply',
+          behavior: 'prefer-existing',
+        });
+        expect(DraftFactory.createDraftForReply).toHaveBeenCalled();
       });
     });
 
@@ -788,6 +903,16 @@ describe('DraftFactory', function draftFactory() {
           cc: [new Contact({ email: 'second+third@gmail.com' })], // exact alias match, but in CC
           expected: new Contact({ name: 'Second', email: 'second+third@gmail.com' }),
         },
+        {
+          to: [new Contact({ email: 'Second+Alternate@Gmail.com' })], // alias match, different case
+          cc: [],
+          expected: new Contact({ name: 'Second Alternate', email: 'second+alternate@gmail.com' }),
+        },
+        {
+          to: [new Contact({ email: 'second+news@gmail.com' })], // tagged account address, no such alias
+          cc: [],
+          expected: account.defaultMe(),
+        },
       ];
       cases.forEach(({ to, cc, expected }) => {
         const contact = DraftFactory._fromContactForReply(
@@ -799,6 +924,35 @@ describe('DraftFactory', function draftFactory() {
         );
         expect(contact.name).toEqual(expected.name);
         expect(contact.email).toEqual(expected.email);
+      });
+    });
+
+    describe('when the message was sent to a subaddress of an alias', () => {
+      const fromForReply = (to: Contact[], cc: Contact[] = []) =>
+        DraftFactory._fromContactForReply(new Message({ accountId: account.id, to, cc }));
+
+      beforeEach(() => {
+        account = new Account({
+          id: 'subaddress-test-account-id',
+          name: 'Second',
+          emailAddress: 'second@gmail.com',
+          aliases: ['Second Sales <sales@second.com>', 'Second <second+third@gmail.com>'],
+        });
+        spyOn(AccountStore, 'accountForId').andReturn(account);
+      });
+
+      it('replies from the alias, not the tagged address', () => {
+        const contact = fromForReply([new Contact({ email: 'Sales+Leads@second.com' })]);
+        expect(contact.name).toEqual('Second Sales');
+        expect(contact.email).toEqual('sales@second.com');
+      });
+
+      it('prefers an alias the message was sent to exactly', () => {
+        const contact = fromForReply(
+          [new Contact({ email: 'sales+leads@second.com' })],
+          [new Contact({ email: 'second+third@gmail.com' })]
+        );
+        expect(contact.email).toEqual('second+third@gmail.com');
       });
     });
   });
@@ -1075,6 +1229,44 @@ describe('DraftFactory', function draftFactory() {
       const draft = await DraftFactory.createDraft();
       expect(draft.accountId).toEqual(secondAccount.id);
       expect(draft.from[0].email).toEqual(secondAccount.defaultMe().email);
+    });
+  });
+
+  describe('createDraft with an explicit accountId', () => {
+    // Regression for https://github.com/Foundry376/Mailspring/issues/3080: the MCP create_draft
+    // tool passes only `accountId`. The draft must take both `accountId` and its From identity from
+    // that account, otherwise SendDraftTask refuses to send it ("the from address has changed").
+    it('uses the requested account as the From identity', () => {
+      const otherAccount = AccountStore.accounts()[1];
+
+      waitsForPromise(async () => {
+        const draft = await DraftFactory.createDraft({
+          accountId: otherAccount.id,
+          subject: 'Hello',
+          body: 'Body',
+        });
+        expect(draft.accountId).toEqual(otherAccount.id);
+        expect(draft.from[0].email).toEqual(otherAccount.defaultMe().email);
+        expect(draft.from[0].email).not.toEqual(account.emailAddress);
+      });
+    });
+
+    it("applies the requested account's auto-CC/BCC, not the default account's", () => {
+      // accountForId caches its result across specs, so set the field on the instance it returns.
+      const otherAccount = AccountStore.accountForId(AccountStore.accounts()[1].id);
+      const originals = [account.autoaddress, otherAccount.autoaddress];
+      spyOn(DraftFactory, '_accountForNewDraft').andReturn(account);
+      account.autoaddress = { type: 'bcc', value: 'default-archive@example.com' };
+      otherAccount.autoaddress = { type: 'cc', value: 'other-team@example.com' };
+
+      waitsForPromise(async () => {
+        const draft = await DraftFactory.createDraft({ accountId: otherAccount.id });
+        expect(draft.cc.map((c) => c.email)).toEqual(['other-team@example.com']);
+        expect(draft.bcc).toEqual([]);
+      });
+      runs(() => {
+        [account.autoaddress, otherAccount.autoaddress] = originals;
+      });
     });
   });
 });

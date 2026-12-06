@@ -18,7 +18,7 @@ export function activate() {
     tabId: 'MCP',
     displayName: localized('MCP Server'),
     componentClassFn: () => require('./preferences-mcp').default,
-    order: 10,
+    order: 11,
   });
   PreferencesUIStore.registerPreferencesTab(preferencesTab);
 }
@@ -26,7 +26,7 @@ export function activate() {
 export function deactivate() {
   McpServerManager.deactivate();
   if (preferencesTab) {
-    PreferencesUIStore.unregisterPreferencesTab(preferencesTab.sectionId);
+    PreferencesUIStore.unregisterPreferencesTab(preferencesTab.tabId);
     preferencesTab = null;
   }
 }

@@ -100,6 +100,10 @@
       flex-shrink: 0;
       padding-right: @padding-small-horizontal * 0.85;
       order: 1;
+
+      svg {
+        display: block;
+      }
     }
     .name {
       order: 2;
@@ -126,6 +130,16 @@
     .item-count-box.all,
     .item-count-box.spam {
       display: none;
+    }
+    .item-status {
+      order: 3;
+      flex-shrink: 0;
+      margin-left: auto;
+      padding-left: @padding-small-horizontal * 0.8;
+
+      svg {
+        display: block;
+      }
     }
     .item-action-button {
       order: 4;

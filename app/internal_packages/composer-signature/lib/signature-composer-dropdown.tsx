@@ -9,7 +9,7 @@ import {
   ISignatureSet,
   MessageWithEditorState,
 } from 'mailspring-exports';
-import { Menu, RetinaImg, ButtonDropdown } from 'mailspring-component-kit';
+import { Menu, ButtonDropdown, SVGIcons } from 'mailspring-component-kit';
 
 import { applySignature, currentSignatureIdSlate, currentSignatureId } from './signature-utils';
 
@@ -27,14 +27,6 @@ export default class SignatureComposerDropdown extends React.Component<
   static displayName = 'SignatureComposerDropdown';
 
   static containerRequired = false;
-
-  _staticIcon = (
-    <RetinaImg
-      className="signature-button"
-      name="top-signature-dropdown.png"
-      mode={RetinaImg.Mode.ContentIsMask}
-    />
-  );
 
   _staticFooterItems = [
     <div
@@ -130,7 +122,7 @@ export default class SignatureComposerDropdown extends React.Component<
       <div className="signature-button-dropdown">
         <ButtonDropdown
           bordered={false}
-          primaryItem={this._staticIcon}
+          primaryItem={<SVGIcons.Signature />}
           menu={this._renderSignatures()}
         />
       </div>

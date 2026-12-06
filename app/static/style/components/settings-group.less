@@ -1,0 +1,185 @@
+@import 'ui-variables';
+@import 'ui-mixins';
+
+// One class each, so a theme's own rules win.
+.settings-group-heading {
+  font-size: @font-size-large;
+  font-weight: @font-weight-semi-bold;
+  line-height: 1.3;
+  color: @text-color;
+  margin: 28px @padding-small-horizontal 8px;
+
+  &:first-child {
+    margin-top: 0;
+  }
+}
+
+.settings-group-description {
+  // 2px below the heading, whose own margin leaves 8px.
+  margin: -6px @padding-small-horizontal 8px;
+}
+
+.settings-group {
+  .outlined-box();
+  border-radius: @border-radius-large;
+}
+
+.settings-group + .settings-group,
+.settings-group-footnote + .settings-group {
+  margin-top: 20px;
+}
+
+.settings-row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 36px;
+  margin: 0 @padding-small-horizontal;
+
+  & + & {
+    border-top: 1px solid fadeout(@text-color, 92%);
+  }
+}
+
+.settings-row-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.settings-row-main > .text-field {
+  flex: 1;
+}
+
+// Ends where the other rows' controls do.
+.settings-row-label + .text-field {
+  flex: 0 1 60%;
+  text-align: right;
+}
+
+.settings-row-controls {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+// A one-line label still fits the row's 36px.
+.settings-row-label {
+  padding: 7px 0;
+}
+
+// Text that can't be changed in this row. Takes only the space the label leaves.
+.settings-row-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: end;
+  color: fadeout(@text-color, 35%);
+}
+
+.settings-row-remove {
+  width: 18px;
+  height: 18px;
+  color: @text-color-very-subtle;
+  visibility: hidden;
+
+  .settings-row:hover &,
+  .settings-row:focus-within & {
+    visibility: visible;
+  }
+}
+
+// Right under the label, with the label's space below it instead.
+.settings-row-hint {
+  margin-top: -7px;
+  padding-bottom: 7px;
+}
+
+// Buttons are taller than a one-line label.
+.settings-row-main:has(.btn) + .settings-row-hint {
+  margin-top: 0;
+}
+
+.settings-group-description,
+.settings-row-hint,
+.settings-group-footnote {
+  font-size: @font-size-smaller;
+  line-height: 16px;
+  color: fadeout(@text-color, 35%);
+}
+
+.settings-group-footnote {
+  margin: 6px @padding-small-horizontal 0;
+}
+
+.settings-link-row,
+.settings-add-row,
+.settings-back-link {
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: default;
+
+  svg {
+    flex-shrink: 0;
+    transform: scaleX(1) /*rtl: scaleX(-1) */;
+  }
+}
+
+// Buttons don't stretch to the box like the other rows.
+.settings-link-row,
+.settings-add-row {
+  flex-direction: row;
+  justify-content: flex-start;
+  width: calc(100% - @padding-small-horizontal * 2);
+}
+
+.settings-link-row {
+  gap: 12px;
+  color: inherit;
+
+  svg {
+    color: fadeout(@text-color, 60%);
+  }
+}
+
+.settings-link-row-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-add-row,
+.settings-back-link {
+  color: @component-active-color;
+}
+
+// The sidebar's gap between an icon and its name.
+.settings-add-row {
+  gap: @padding-small-horizontal * 0.85;
+}
+
+.settings-back-link {
+  display: inline-flex;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+// A short status after a row's label or a choice's name, on its baseline; its page gives the
+// colors.
+.settings-tag {
+  margin-left: 8px;
+  font-size: 0.85em;
+  font-weight: @font-weight-semi-bold;
+  padding: 1px 6px;
+  border-radius: 3px;
+}

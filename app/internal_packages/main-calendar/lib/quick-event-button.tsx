@@ -1,6 +1,6 @@
 import React from 'react';
 import { localized } from 'mailspring-exports';
-import { NewItemButton, BindGlobalCommands } from 'mailspring-component-kit';
+import { NewItemButton, BindGlobalCommands, SVGIcons } from 'mailspring-component-kit';
 import { openQuickEventPopover } from './quick-event-popover';
 
 export class QuickEventButton extends React.Component<Record<string, unknown>> {
@@ -25,7 +25,8 @@ export class QuickEventButton extends React.Component<Record<string, unknown>> {
           buttonRef={this._button}
           tabIndex={-1}
           label={localized('New Event')}
-          matchWidthOf={[localized('Compose')]}
+          matchWidthOf={[localized('Compose'), localized('New Contact')]}
+          icon={<SVGIcons.CalendarPlus strokeWidth={1.5} />}
           onClick={this.onClick}
         />
       </BindGlobalCommands>

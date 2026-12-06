@@ -22,25 +22,22 @@ test('Cmd+, opens preferences panel', async () => {
 });
 
 test('preferences shows all expected tabs', async () => {
-  const tabs = ['General', 'Accounts', 'Subscription', 'Appearance', 'Shortcuts', 'Mail Rules', 'Folders', 'Signatures', 'Templates'];
+  const tabs = ['General', 'Subscription', 'Appearance', 'Notifications', 'Mail', 'Shortcuts', 'Mail Rules', 'Signatures', 'Templates'];
   for (const tab of tabs) {
-    await expect(mainWindow.locator(`.preferences-tabs .item:has-text("${tab}")`)).toBeVisible();
+    await expect(mainWindow.locator('.preferences-sidebar').getByText(tab, { exact: true })).toBeVisible();
   }
 });
 
 test('clicking Shortcuts tab shows shortcut preferences', async () => {
-  await mainWindow.locator('.preferences-tabs .item:has-text("Shortcuts")').click();
+  await mainWindow.locator('.preferences-sidebar .item:has-text("Shortcuts")').click();
   await expect(mainWindow.locator('text=Shortcut set')).toBeVisible({ timeout: 3_000 });
 });
 
-test('clicking back arrow closes preferences', async () => {
-  const backButton = mainWindow.locator('.sheet-toolbar .btn-back, .sheet-toolbar-container .item-back');
-  if (await backButton.count() > 0) {
-    await backButton.click();
-  } else {
-    await mainWindow.keyboard.press('Escape');
-  }
+// Preferences is a section of the main window (#2970), so it's left by picking another section.
+test('picking Mail on the nav rail leaves preferences', async () => {
+  await mainWindow.locator('.nav-rail-item[aria-label="Mail"]').click();
   await expect(mainWindow.locator('.preferences-wrap')).not.toBeVisible({ timeout: 5_000 });
+  await expect(mainWindow.locator('.thread-list')).toBeVisible();
 });
 
 // Note: '/ focuses the search bar' is tested in search.spec.ts

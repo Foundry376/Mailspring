@@ -23,6 +23,7 @@ import {
 } from './types';
 import { editButtonRect } from './launch';
 import { ViewsNavStore } from '../views-nav';
+import { HostCardEvents, hostCardShowing } from '../authoring/hosts';
 
 const GEOMETRY_KEY = 'views-authoring-panel-geometry';
 const EDGE = 12;
@@ -256,7 +257,11 @@ function Chip({ chip, onRemove }: { chip: ExampleChip; onRemove?: () => void }) 
         {chip.bytes ? ` · ${formatBytes(chip.bytes)}` : ''}
       </span>
       {onRemove && (
-        <button className="ap-chip-remove" onClick={onRemove} aria-label="Remove example">
+        <button
+          className="ap-chip-remove"
+          onClick={onRemove}
+          aria-label={localized('Remove example')}
+        >
           ×
         </button>
       )}
@@ -302,6 +307,11 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
   _answerEl: HTMLTextAreaElement = null;
   /** The last refused message the composer took back, so each hand-back is applied once. */
   _returnedDraftSeq = 0;
+  /** Collapsed to uncover a consent or AI card over the View; expands again when it's answered. */
+  _collapsedForCard = false;
+  _panelEl: HTMLDivElement = null;
+  /** The panel's size before a card collapsed or expanded it; animated from after the render. */
+  _resizeFrom: DOMRect = null;
 
   state: State = {
     session: null,
@@ -322,11 +332,13 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
   componentDidMount() {
     this._subscribe();
     window.addEventListener('resize', this._onWindowResize);
+    HostCardEvents.on('changed', this._onHostCard);
   }
 
   componentWillUnmount() {
     if (this._unlisten) this._unlisten();
     window.removeEventListener('resize', this._onWindowResize);
+    HostCardEvents.removeListener('changed', this._onHostCard);
     this._endPointer();
     clearTimeout(this._exitTimer);
     clearInterval(this._ticker);
@@ -366,6 +378,12 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
     if (prevState.draft && !this.state.draft) autoGrow(this._composerEl);
     if (prevState.answer && !this.state.answer) autoGrow(this._answerEl);
     this._takeReturnedDraft();
+    if (this._resizeFrom && prevState.geometry.collapsed !== this.state.geometry.collapsed) {
+      this._runResizeAnimation();
+    }
+    if (next && (!prev || prev.viewId !== next.viewId) && hostCardShowing(next.viewId)) {
+      this._followHostCard(true);
+    }
 
     // The elapsed timer ticks only while the agent is working.
     if (this.state.busySince && !this._ticker) {
@@ -603,7 +621,55 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
     }
   };
 
+  _onHostCard = (viewId: string, showing: boolean) => {
+    const { session } = this.state;
+    if (session && session.viewId === viewId) this._followHostCard(showing);
+  };
+
+  /**
+   * The panel floats over the View, so it collapses while the View's host asks the user
+   * something (Allow, Turn On AI) whose buttons it could cover, and expands once they answer.
+   * It stays collapsed if the user expanded or collapsed it themselves in between.
+   */
+  _followHostCard(showing: boolean) {
+    const g = this.state.geometry;
+    if (showing && !g.collapsed) {
+      this._collapsedForCard = true;
+      this._resizeCollapsed(true);
+    } else if (!showing && this._collapsedForCard) {
+      this._collapsedForCard = false;
+      if (g.collapsed) this._resizeCollapsed(false);
+    }
+  }
+
+  /**
+   * Collapses or expands by animating the panel's size, anchored at its corner, so it visibly
+   * shrinks out of the way. Its height is often `auto` (a compact intro), which CSS can't
+   * transition, so the size is measured before and after the render and animated between.
+   */
+  _resizeCollapsed(collapsed: boolean) {
+    this._resizeFrom = this._panelEl ? this._panelEl.getBoundingClientRect() : null;
+    this.setState({ anim: null });
+    this._setGeometry({ ...this.state.geometry, collapsed }, false);
+  }
+
+  _runResizeAnimation() {
+    const from = this._resizeFrom;
+    this._resizeFrom = null;
+    const el = this._panelEl;
+    if (!from || !el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const to = el.getBoundingClientRect();
+    el.animate(
+      [
+        { width: `${from.width}px`, height: `${from.height}px` },
+        { width: `${to.width}px`, height: `${to.height}px` },
+      ],
+      { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+    );
+  }
+
   _toggleCollapsed = () => {
+    this._collapsedForCard = false;
     const g = this.state.geometry;
     // Over its own View the panel minimizes back into the Edit button rather than to a pill.
     if (!g.collapsed && this.state.session && morphFor(this.state.session.viewId, g)) {
@@ -658,7 +724,7 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
         >
           {this.state.geometry.collapsed ? <SVGIcons.Expand /> : <SVGIcons.Minimize />}
         </button>
-        <button className="ap-icon-btn" onClick={this._close} aria-label="Close">
+        <button className="ap-icon-btn" onClick={this._close} aria-label={localized('Close')}>
           <SVGIcons.Close />
         </button>
       </div>
@@ -822,8 +888,8 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
               />
               {pending.screenshot.capturedAt &&
                 this.state.now - pending.screenshot.capturedAt < LIVE_WINDOW_MS && (
-                  <span className="ap-live" title="Updates as the View changes">
-                    Live
+                  <span className="ap-live" title={localized('Updates as the View changes')}>
+                    {localized('Live')}
                   </span>
                 )}
             </div>
@@ -845,7 +911,7 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
               className="ap-btn ap-btn-primary"
               onClick={() => this._run((a, v) => a.approveScreenshot(v))}
             >
-              Send screenshot
+              {localized('Send screenshot')}
             </button>
           </div>
         </div>
@@ -908,7 +974,7 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
         <span className="ap-ready-spacer" />
         <button
           className="ap-btn ap-btn-ghost"
-          title="Restore the version from before the agent's previous set of changes"
+          title={localized("Restore the version from before the agent's previous set of changes")}
           onClick={() => this._run((a, v) => a.revert(v))}
         >
           Revert
@@ -938,7 +1004,7 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
     // Below the warning threshold the header stays quiet; the session's own cost is not shown.
     if (account || !own) return null;
     return (
-      <span className="ap-usage" title="This View's chat so far">
+      <span className="ap-usage" title={localized("This View's chat so far")}>
         {own}
       </span>
     );
@@ -963,7 +1029,7 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
                 className="ap-btn ap-btn-primary"
                 onClick={() => this._run((a, v) => a.startFresh(v))}
               >
-                Start fresh
+                {localized('Start fresh')}
               </button>
             )}
           </div>
@@ -1004,7 +1070,7 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
               className="ap-btn ap-btn-ghost"
               onClick={() => this._run((a, v) => a.stopBudget(v))}
             >
-              Stop here
+              {localized('Stop here')}
             </button>
             {step > 0 && (
               <button
@@ -1055,7 +1121,7 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
             ))}
           </div>
         ) : (
-          <div className="ap-drop-hint">Drop emails here</div>
+          <div className="ap-drop-hint">{localized('Drop emails here')}</div>
         )}
         {wantsExamples && (
           <div className="ap-actions ap-actions-end">
@@ -1169,12 +1235,13 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
           'has-request': !!session.pendingRequest,
         })}
         style={style}
+        ref={(el) => (this._panelEl = el)}
         onDragEnter={this._onDragEnter}
         onDragOver={this._onDragOver}
         onDragLeave={this._onDragLeave}
         onDrop={this._onDrop}
         role="complementary"
-        aria-label="View authoring assistant"
+        aria-label={localized('View authoring assistant')}
       >
         {!geometry.collapsed && !compact && (
           <div className="ap-resize" onMouseDown={this._onResizeMouseDown} title="Resize" />
@@ -1184,8 +1251,10 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
         {!geometry.collapsed && this._renderComposer(session)}
         {dragDepth > 0 && (
           <div className="ap-drop-overlay">
-            <div>Drop to attach as examples</div>
-            <div className="ap-drop-sub">You'll see exactly what is shared before it's sent.</div>
+            <div>{localized('Drop to attach as examples')}</div>
+            <div className="ap-drop-sub">
+              {localized("You'll see exactly what is shared before it's sent.")}
+            </div>
           </div>
         )}
       </div>

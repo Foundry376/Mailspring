@@ -8,12 +8,18 @@ import {
   AttachmentStore,
   MessageStore,
 } from 'mailspring-exports';
-import { RetinaImg, InjectedComponentSet, InjectedComponent } from 'mailspring-component-kit';
+import {
+  RetinaImg,
+  LoadingSpinner,
+  InjectedComponentSet,
+  InjectedComponent,
+} from 'mailspring-component-kit';
 
 import MessageParticipants from './message-participants';
 import MessageItemBody from './message-item-body';
 import MessageTimestamp from './message-timestamp';
 import MessageControls from './message-controls';
+import { messageRenderPropsEqual } from './message-render-props-equal';
 
 interface MessageItemProps {
   thread: Thread;
@@ -37,6 +43,7 @@ export default class MessageItem extends React.Component<MessageItemProps, Messa
   static displayName = 'MessageItem';
 
   _headerEl: HTMLElement;
+  _pressBeganOnSelectableText = false;
 
   constructor(props: MessageItemProps, context: object) {
     super(props, context);
@@ -58,7 +65,9 @@ export default class MessageItem extends React.Component<MessageItemProps, Messa
   }
 
   shouldComponentUpdate(nextProps: MessageItemProps, nextState: MessageItemState) {
-    return !Utils.isEqualReact(nextProps, this.props) || !Utils.isEqualReact(nextState, this.state);
+    return (
+      !messageRenderPropsEqual(nextProps, this.props) || !Utils.isEqualReact(nextState, this.state)
+    );
   }
 
   componentWillUnmount() {
@@ -80,8 +89,26 @@ export default class MessageItem extends React.Component<MessageItemProps, Messa
     return;
   };
 
-  _onClickHeader = (e: React.MouseEvent<HTMLElement>) => {
+  _onMouseDownHeader = (e: React.MouseEvent<HTMLElement>) => {
+    this._pressBeganOnSelectableText = !!(e.target as HTMLElement).closest('.selectable');
+  };
+
+  // A drag that selects header text and is released outside it still ends in a click on the header.
+  _onClickHeader = () => {
+    if (this._pressBeganOnSelectableText) {
+      return;
+    }
     this._onToggleCollapsed();
+  };
+
+  _onSubjectContextMenu = () => {
+    if (window.getSelection()?.type !== 'Range') {
+      return;
+    }
+    const { Menu, MenuItem } = require('@electron/remote');
+    const menu = new Menu();
+    menu.append(new MenuItem({ role: 'copy' }));
+    menu.popup({});
   };
 
   _onDownloadAll = () => {
@@ -176,6 +203,7 @@ export default class MessageItem extends React.Component<MessageItemProps, Messa
       <header
         ref={(el) => (this._headerEl = el)}
         className={`message-header ${pending && 'pending'}`}
+        onMouseDown={this._onMouseDownHeader}
         onClick={this._onClickHeader}
       >
         <InjectedComponent
@@ -183,7 +211,7 @@ export default class MessageItem extends React.Component<MessageItemProps, Messa
           exposedProps={{ message: message, thread: thread, messages: messages }}
         />
         <div className="pending-spinner" style={{ position: 'absolute', marginTop: -2 }}>
-          <RetinaImg width={18} name="sending-spinner.gif" mode={RetinaImg.Mode.ContentPreserve} />
+          <LoadingSpinner size={18} />
         </div>
         <div className="message-header-right">
           <MessageTimestamp
@@ -268,7 +296,11 @@ export default class MessageItem extends React.Component<MessageItemProps, Messa
     return (
       <div className="header-row">
         <div className="header-label">{localized('Subject')}:&nbsp;</div>
-        <div className="header-name">{subject}</div>
+        <div className="header-name">
+          <span className="selectable" onContextMenu={this._onSubjectContextMenu}>
+            {subject}
+          </span>
+        </div>
       </div>
     );
   }

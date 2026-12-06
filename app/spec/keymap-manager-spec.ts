@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import mousetrap from 'mousetrap';
-import KeymapManager from '../src/keymap-manager';
+import KeymapManager, { isCharacterKeyShortcut } from '../src/keymap-manager';
 
 describe('KeymapManager', function () {
   const resourcePath = AppEnv.getLoadSettings().resourcePath;
@@ -84,12 +84,56 @@ describe('KeymapManager', function () {
     expect(manager.getBindingsForCommand('composer:focus-to')).toEqual(['mod+shift+t']);
   });
 
+  // Mousetrap names a key by its keyCode, so these press the physical keys: the = key (+ when
+  // shifted, and the + key itself on many non-US layouts) and the numpad's + and -.
+  describe('zoom keys', function () {
+    const press = (keyCode: number, { shiftKey = false, withMod = true } = {}) => {
+      const mod = process.platform === 'darwin' ? { metaKey: true } : { ctrlKey: true };
+      const event = new KeyboardEvent('keydown', {
+        ...(withMod ? mod : {}),
+        shiftKey,
+        bubbles: true,
+      });
+      Object.defineProperty(event, 'which', { value: keyCode });
+      Object.defineProperty(event, 'keyCode', { value: keyCode });
+      document.body.dispatchEvent(event);
+    };
+
+    beforeEach(function () {
+      spyOn(AppEnv.commands, 'dispatch');
+      manager.loadKeymap(path.join(keymapsDir, 'base.json'), { layer: 'base' });
+    });
+
+    it('zooms in with mod and the = key, shifted or not, or the numpad +', function () {
+      press(187);
+      press(187, { shiftKey: true });
+      press(107);
+      const calls = (AppEnv.commands.dispatch as jasmine.Spy).argsForCall;
+      expect(calls.filter(([command]) => command === 'window:zoom-in').length).toBe(3);
+    });
+
+    it('zooms out with mod and the - key or the numpad -', function () {
+      press(189);
+      press(109);
+      const calls = (AppEnv.commands.dispatch as jasmine.Spy).argsForCall;
+      expect(calls.filter(([command]) => command === 'window:zoom-out').length).toBe(2);
+    });
+
+    it('does not zoom on + or - without mod', function () {
+      press(187, { shiftKey: true, withMod: false });
+      press(107, { withMod: false });
+      press(109, { withMod: false });
+      const calls = (AppEnv.commands.dispatch as jasmine.Spy).argsForCall;
+      expect(calls.filter(([command]) => command.startsWith('window:zoom'))).toEqual([]);
+    });
+  });
+
   describe('with a user keymap', function () {
     let configDirPath: string;
 
     beforeEach(function () {
       configDirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'keymap-spec-'));
-      spyOn(fs, 'watch');
+      spyOn(fs, 'watch').andReturn({ on: () => {} } as any);
       spyOn(AppEnv.config, 'observe').andCallFake((key, callback) => {
         callback('Gmail');
         return { dispose: () => {} };
@@ -115,6 +159,144 @@ describe('KeymapManager', function () {
     it('replaces the template keys of a command the user keymap lists', function () {
       const user = loadWithUserKeymap({ 'core:archive-item': ['y', 'mod+e'] });
       expect(user.getBindingsForCommand('core:archive-item')).toEqual(['y', 'mod+e']);
+    });
+
+    describe('with single-key shortcuts turned off', function () {
+      afterEach(function () {
+        AppEnv.config.set('core.keymapSingleKeys', true);
+      });
+
+      // Mousetrap binds a plain key to keypress, so that is the event pressed here.
+      const pressE = () => {
+        const event = new KeyboardEvent('keypress', { key: 'e' });
+        Object.defineProperty(event, 'target', { value: document.body });
+        trap.handleKey('e', [], event);
+      };
+
+      it('runs a plain key while they are on', function () {
+        spyOn(AppEnv.commands, 'dispatch');
+        loadWithUserKeymap({});
+        pressE();
+        expect(AppEnv.commands.dispatch).toHaveBeenCalledWith('core:archive-item');
+      });
+
+      it('runs no command from a key typed without Ctrl, Alt or Cmd, and keeps the rest', function () {
+        spyOn(AppEnv.commands, 'dispatch');
+        AppEnv.config.set('core.keymapSingleKeys', false);
+        const user = loadWithUserKeymap({});
+        expect(user.getActiveBindingsForAllCommands()['core:archive-item']).toEqual([]);
+        expect(user.getActiveBindingsForAllCommands()['application:new-message']).toEqual([
+          'mod+n',
+        ]);
+        expect(user.getBindingsForCommand('core:archive-item')).toEqual(['e']);
+        pressE();
+        expect(AppEnv.commands.dispatch).not.toHaveBeenCalledWith('core:archive-item');
+      });
+
+      it('takes effect as soon as the setting changes', function () {
+        const user = loadWithUserKeymap({});
+        expect(user.getActiveBindingsForAllCommands()['core:archive-item']).toEqual(['e']);
+        AppEnv.config.set('core.keymapSingleKeys', false);
+        expect(user.getActiveBindingsForAllCommands()['core:archive-item']).toEqual([]);
+      });
+    });
+
+    describe('when the file changes', function () {
+      const wait = (ms: number) => new Promise((resolve) => window.originalSetTimeout(resolve, ms));
+      const keymapWith = (key: string) => JSON.stringify({ 'core:archive-item': [key] });
+      let watchers: fs.FSWatcher[];
+      let keymapPath: string;
+
+      beforeEach(function () {
+        watchers = [];
+        keymapPath = path.join(configDirPath, 'keymap.json');
+        jasmine.unspy(fs, 'watch');
+        const watch = fs.watch;
+        spyOn(fs, 'watch').andCallFake((...args: Parameters<typeof watch>) => {
+          const watcher = watch(...args);
+          watchers.push(watcher);
+          return watcher;
+        });
+      });
+
+      afterEach(function () {
+        watchers.forEach((watcher) => watcher.close());
+      });
+
+      const loadAndWatch = async () => {
+        const user = loadWithUserKeymap({ 'core:archive-item': ['a'] });
+        // On macOS, changes in about the first 50ms of watching a folder can be missed.
+        await wait(300);
+        return user;
+      };
+      const archiveKeysOnceChanged = async (user: KeymapManager, key: string) => {
+        for (let i = 0; i < 30 && user.getBindingsForCommand('core:archive-item')[0] !== key; i++) {
+          await wait(50);
+        }
+        return user.getBindingsForCommand('core:archive-item');
+      };
+
+      it('keeps reloading it after an editor saves by replacing it', async function () {
+        const user = await loadAndWatch();
+        for (const key of ['b', 'c']) {
+          fs.writeFileSync(`${keymapPath}.tmp`, keymapWith(key));
+          fs.renameSync(`${keymapPath}.tmp`, keymapPath);
+          expect(await archiveKeysOnceChanged(user, key)).toEqual([key]);
+        }
+      });
+
+      it('reloads it when it is a link and the file it points to changes', async function () {
+        const realDir = fs.mkdtempSync(path.join(os.tmpdir(), 'keymap-linked-'));
+        const realPath = path.join(realDir, 'my-keys.json');
+        fs.writeFileSync(realPath, '{}');
+        fs.symlinkSync(realPath, keymapPath);
+        const user = await loadAndWatch();
+        fs.writeFileSync(realPath, keymapWith('b'));
+        expect(await archiveKeysOnceChanged(user, 'b')).toEqual(['b']);
+        fs.rmSync(realDir, { recursive: true, force: true });
+      });
+    });
+
+    it("still knows a command's keys from before the user keymap", function () {
+      const user = loadWithUserKeymap({ 'core:archive-item': ['y'] });
+      expect(user.getDefaultBindingsForCommand('core:archive-item')).toEqual(['e']);
+    });
+  });
+
+  describe('isCharacterKeyShortcut', function () {
+    it('is a key typed without Ctrl, Alt or Cmd, alone or in a sequence', function () {
+      for (const keys of ['e', 'shift+3', '#', 'g i', 'space', '+']) {
+        expect(isCharacterKeyShortcut(keys)).toBe(true);
+      }
+    });
+
+    it('is not a key with Ctrl, Alt or Cmd, nor a non-character key', function () {
+      for (const keys of [
+        'mod+e',
+        'ctrl+e',
+        'alt+e',
+        'command+e',
+        'mod++',
+        'g mod+i',
+        'enter',
+        'escape',
+        'f5',
+        'shift+up',
+      ]) {
+        expect(isCharacterKeyShortcut(keys)).toBe(false);
+      }
+    });
+  });
+
+  describe('MenuManager', function () {
+    it('shows only the keys that run commands now', function () {
+      const active = { 'core:archive-item': [] as string[] };
+      spyOn(AppEnv.keymaps, 'getActiveBindingsForAllCommands').andReturn(active);
+      // The spec runner already spies on sendToBrowserProcess for every spec.
+      spyOn(window, 'requestAnimationFrame').andCallFake((callback) => callback(0));
+      (AppEnv.menu as any).pendingUpdateOperation = false;
+      AppEnv.menu.update();
+      expect((AppEnv.menu.sendToBrowserProcess as jasmine.Spy).mostRecentCall.args[1]).toBe(active);
     });
   });
 });

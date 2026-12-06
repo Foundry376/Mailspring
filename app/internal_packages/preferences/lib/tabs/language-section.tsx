@@ -1,5 +1,6 @@
 import React from 'react';
 import { localized, getAvailableLanguages } from 'mailspring-exports';
+import { SettingsRow, TextSelect } from 'mailspring-component-kit';
 
 const LanguageSection = ({ config }: { config?: any; configSchema?: any }) => {
   const { automatic, current, verified, experimental } = getAvailableLanguages();
@@ -11,23 +12,25 @@ const LanguageSection = ({ config }: { config?: any; configSchema?: any }) => {
 
   const onChangeValue = (event: React.ChangeEvent<HTMLSelectElement>) => {
     config.set('core.intl.language', event.target.value);
-    event.target.blur();
   };
 
+  const label = localized('Interface Language');
   return (
-    <section>
-      <h6>{localized('Interface Language')}</h6>
-
-      <div className="item">
-        <label htmlFor="interface-language" className="sr-only">
-          {localized('Interface Language')}
-        </label>
-        <select
-          id="interface-language"
-          onChange={onChangeValue}
-          value={configValue}
-          style={{ marginLeft: 0, marginRight: 0 }}
-        >
+    <SettingsRow label={label}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        {relaunchRequired && (
+          <div
+            className="btn btn-small"
+            onClick={() => {
+              console.log('lang section relaunch');
+              require('@electron/remote').app.relaunch();
+              require('@electron/remote').app.quit();
+            }}
+          >
+            {localized('Relaunch')}
+          </div>
+        )}
+        <TextSelect aria-label={label} onChange={onChangeValue} value={configValue}>
           <option key="auto" value="">
             {localized('Automatic')} ({automatic.name})
           </option>
@@ -49,22 +52,9 @@ const LanguageSection = ({ config }: { config?: any; configSchema?: any }) => {
               {name}
             </option>
           ))}
-        </select>
-        {relaunchRequired && (
-          <div
-            className="btn btn-small"
-            style={{ marginLeft: 9, marginRight: 9 }}
-            onClick={() => {
-              console.log('lang section relaunch');
-              require('@electron/remote').app.relaunch();
-              require('@electron/remote').app.quit();
-            }}
-          >
-            {localized('Relaunch')}
-          </div>
-        )}
-      </div>
-    </section>
+        </TextSelect>
+      </span>
+    </SettingsRow>
   );
 };
 

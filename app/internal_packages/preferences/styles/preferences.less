@@ -3,7 +3,79 @@
 
 // Preferences Specific
 
+// `:where` gives this no specificity, so a page's own width always wins.
+:where(.preferences-content > .scroll-region-content > .scroll-region-content-inner > *) {
+  max-width: 800px;
+}
+
+// One class, so a theme's own `.preferences-sidebar` rule wins.
+.preferences-sidebar {
+  height: 100%;
+  overflow-y: auto;
+  // Centres the first row (27px) on the rail's first icon (32px).
+  padding-top: 2.5px;
+  background-color: @source-list-bg;
+
+  // No section has children, so rows keep no slot for the disclosure triangle.
+  .disclosure-triangle {
+    display: none;
+  }
+  .item {
+    padding-left: @padding-small-horizontal;
+  }
+  .icon img {
+    display: block;
+  }
+}
+
+.account-error-icon {
+  color: @color-error;
+}
+
+.account-offline-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: currentColor;
+  opacity: 0.6;
+}
+
+.account-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 6px;
+
+  & + .settings-group {
+    margin-top: 14px;
+  }
+}
+
+.account-header-label {
+  font-size: @font-size-large;
+  font-weight: @font-weight-semi-bold;
+  line-height: 1.3;
+}
+
+.account-header-email {
+  font-size: @font-size-small;
+  color: @text-color-very-subtle;
+}
+
+.account-problem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.account-remove {
+  margin-top: 28px;
+}
+
 .preferences-wrap {
+  // Holds focus to catch shortcuts, not as a control.
+  outline: none;
+
   input[type='checkbox'] {
     margin: 0 7px 0 0;
     position: relative;
@@ -12,7 +84,8 @@
   input[type='radio'] {
     margin: 0 7px 0 0;
   }
-  select {
+  // A TextSelect reads as text, in line with its row's label.
+  select:not(.text-select select) {
     margin: 4px 0 0 0;
   }
 
@@ -55,56 +128,6 @@
     }
   }
 
-  .container-preference-tabs {
-    width: 100%;
-    background-color: @source-list-bg;
-    border-bottom: 1px solid @border-color-divider;
-
-    .preferences-tabs {
-      display: flex;
-      flex-direction: row;
-      padding-top: 10px;
-      background-color: @source-list-bg;
-
-      .item {
-        cursor: default;
-        margin: 0 auto;
-        flex: 1.3;
-        min-width: 54px;
-        max-width: 120px;
-        text-align: center;
-        padding-top: 8px;
-
-        &:active {
-          img {
-            filter: brightness(40%);
-          }
-        }
-
-        &.active {
-          background: darken(@background-primary, 10%);
-          border-radius: @border-radius-large @border-radius-large 0 0;
-          box-shadow: @shadow-border;
-        }
-
-        .tab-icon {
-          display: block;
-          margin: auto;
-        }
-
-        .name {
-          padding: @padding-base-vertical * 1.5 @padding-base-horizontal * 0.3
-            @padding-large-vertical @padding-base-horizontal * 0.3;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          font-size: @font-size-small;
-          line-height: @font-size-small;
-        }
-      }
-    }
-  }
-
   .preferences-content {
     flex: 8;
     background-color: lighten(@background-secondary, 1%);
@@ -119,91 +142,149 @@
     }
   }
 
-  .container-general {
+  // A label over radio choices, each with its own note.
+  .settings-radio-set {
+    flex: 1;
+    padding-bottom: 7px;
+
+    [role='radiogroup'] {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    input[type='radio'] {
+      margin: 0;
+    }
+
+    // Lines up with the choice's text.
+    [role='radiogroup'] .settings-row-hint {
+      margin: 2px 0 0 21px;
+      padding: 0;
+    }
+  }
+
+  .container-account,
+  .container-general,
+  .container-notifications,
+  .container-mail,
+  .container-appearance {
     width: 100%;
     min-width: 430px;
-    max-width: 800px;
-    margin: 0 auto;
-
-    .local-data {
-      .btn {
-        margin: 4px 0 0 8px;
-        border: 1px solid @dropdown-default-border-color;
-        box-shadow: none;
-        border-radius: 5px;
-      }
-    }
   }
 
   .container-appearance {
-    width: 600px;
-    margin: 0 auto;
-
-    input[type='radio'] {
-      vertical-align: middle;
+    .appearance-restore {
+      margin-top: 28px;
     }
 
-    .appearance-scale-slider {
-      .ruler {
-        display: flex;
-        align-items: bottom;
-        .midpoint {
-          border-right: 1px solid @border-color-divider;
-          width: 1px;
-          flex-grow: 0;
-        }
-      }
+    // The label stays at the top, beside the pictures.
+    .settings-row-main:has(.appearance-mode-switch) {
+      align-items: flex-start;
     }
 
     .appearance-mode-switch {
-      max-width: 600px;
-      text-align: right;
+      display: flex;
+      gap: 14px;
+      padding: 9px 0;
+    }
 
-      .appearance-mode {
-        background-color: @background-off-primary;
-        border-radius: 10px;
-        border: 1px solid @background-tertiary;
-        text-align: center;
-        flex: 1;
-        padding: 25px;
-        padding-bottom: 9px;
-        margin-right: 10px;
-        margin-bottom: 7px;
-        margin-top: 0;
-        img {
-          background-color: @background-tertiary;
-        }
-        div {
-          margin-top: 15px;
-          text-transform: capitalize;
-          cursor: default;
-        }
-        &:last-child {
-          margin-right: 0;
-        }
-      }
-      .appearance-mode.active {
-        border: 1px solid @component-active-color;
-        color: @component-active-color;
-        img {
-          background-color: @component-active-color;
-        }
+    .appearance-mode-option {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: @font-size-smaller;
+      line-height: 16px;
+      color: fadeout(@text-color, 35%);
+      cursor: default;
+
+      &.active {
+        color: @text-color;
+        font-weight: @font-weight-semi-bold;
       }
     }
-  }
 
-  .container-general,
-  .container-keymaps {
-    .two-columns-flexbox {
+    // A ring 2px out from the drawn window.
+    .appearance-mode-frame {
+      padding: 2px;
+      border: 2px solid transparent;
+      border-radius: 9px;
+    }
+
+    .appearance-mode-option.active .appearance-mode-frame {
+      border-color: @component-active-color;
+    }
+
+    .appearance-mode-picture {
+      display: block;
+      width: 85px;
+      height: 58px;
+      overflow: hidden;
+
+      img {
+        display: block;
+        background-color: fadeout(@text-color, 60%);
+      }
+    }
+
+    .appearance-scale-slider {
+      flex: 1;
       display: flex;
+      flex-direction: column;
+      padding-bottom: 14px;
+
+      .ruler {
+        display: flex;
+        align-items: flex-end;
+      }
+
+      // Painted after the line, so the bar and its knob cover it.
+      .appearance-scale-track {
+        position: relative;
+
+        input[type='range'] {
+          position: relative;
+          display: block;
+          margin: 0;
+        }
+      }
+
+      // Where the knob's middle sits at 100%; the knob is 16px wide.
+      .appearance-scale-default {
+        position: absolute;
+        top: 50%;
+        left: calc(8px + (100% - 16px) * var(--at));
+        width: 1px;
+        height: 24px;
+        transform: translateY(-50%);
+        background: fadeout(@text-color, 75%);
+      }
+    }
+
+    .appearance-tray-style {
+      img {
+        width: 16px;
+        height: 16px;
+      }
+
+      // Past the tray icon too.
+      [role='radiogroup'] .settings-row-hint {
+        margin-left: 45px;
+      }
     }
   }
 
   .container-keymaps {
     width: 100%;
-    max-width: 800px;
+    max-width: 1100px;
     min-width: 430px;
-    margin: 0 auto;
 
     .col-left {
       text-align: right;
@@ -218,66 +299,265 @@
       }
     }
 
+    .shortcut-conflict-count {
+      margin-bottom: @padding-base-vertical;
+      color: @text-color;
+      &:before {
+        content: '⚠ ';
+        color: @color-warning;
+      }
+    }
+
+    .single-key-switch {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: @padding-base-vertical;
+      color: @text-color;
+    }
+    .single-key-switch-note {
+      margin: 2px 0 0 22px;
+      font-size: @font-size-small;
+      color: @text-color-very-subtle;
+    }
+
+    .shortcut-search {
+      align-items: center;
+      gap: 8px;
+      margin: @padding-base-vertical 0 @padding-large-vertical;
+      .shortcut-search-input {
+        flex: 0 1 340px;
+      }
+      .shortcut-recorder {
+        flex: 0 1 340px;
+        padding: 4px 10px;
+        font-family: @font-family-monospace;
+        color: @component-active-color;
+        background: @input-bg;
+        border-radius: 5px;
+        outline: 2px solid @component-active-color;
+      }
+      .shortcut-key-query {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        .shortcut-value {
+          padding: 1px 8px;
+          font-family: @font-family-monospace;
+          font-weight: @font-weight-semi-bold;
+          background: @input-bg;
+          border: 1px solid @input-border-color;
+          border-bottom-width: 2px;
+          border-radius: 5px;
+        }
+        .clear-key-query {
+          border: none;
+          background: none;
+          cursor: pointer;
+          color: @text-color-very-subtle;
+          &:hover {
+            color: @text-color;
+          }
+        }
+      }
+    }
+    .shortcut-no-matches {
+      padding: @padding-large-vertical 0;
+      color: @text-color-very-subtle;
+    }
+
+    // One column in a narrow window, two side by side once each can be 460px wide.
+    .shortcut-sections {
+      columns: 2 460px;
+      column-gap: 48px;
+      section {
+        break-inside: avoid;
+      }
+    }
+
     .shortcut-section-title {
       border-bottom: 1px solid @border-color-divider;
-      margin: @padding-large-vertical * 1.5 0;
+      margin: @padding-large-vertical * 1.5 0 @padding-base-vertical;
+      font-weight: @font-weight-semi-bold;
+      .clear-section {
+        font-weight: normal;
+        font-size: @font-size-small;
+      }
     }
 
     .shortcut {
-      padding: 3px 0;
-      color: @text-color-very-subtle;
-      .values {
-        font-family: @font-family-monospace;
-        font-weight: @font-weight-semi-bold;
-        color: @text-color;
-        display: inline-block;
-        padding-left: @padding-small-horizontal;
-        padding-right: @padding-small-horizontal;
-        cursor: text;
-
-        .shortcut-value {
-          .then {
-            font-size: 0.9em;
-            color: @text-color-very-subtle;
-          }
-          &:after {
-            content: ', ';
-          }
-          &:last-child:after {
-            content: '';
-          }
-        }
-      }
-
+      padding: 5px 8px;
+      align-items: center;
+      font-size: @font-size-base;
+      color: @text-color-subtle;
+      border-radius: @border-radius-base;
       &:hover {
-        .values {
-          background: @input-bg;
-          border-radius: @border-radius-base;
-          outline: 1px solid @input-border-color;
+        background: fade(@text-color, 4%);
+      }
+
+      .col-left {
+        flex: 0 0 38%;
+        margin-right: 16px;
+      }
+      .changed-dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        margin-right: 6px;
+        border-radius: 50%;
+        vertical-align: middle;
+        background: @component-active-color;
+      }
+      .col-right {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      .values {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        color: @text-color;
+
+        .shortcut-value .then {
+          font-family: @font-family;
+          font-size: 0.85em;
+          color: @text-color-very-subtle;
         }
       }
-      &.editing {
-        .values {
-          background: @input-bg;
-          color: @component-active-color;
 
-          border-radius: @border-radius-base;
-          outline: 1px solid @input-border-color;
+      // A keycap: the deeper bottom border reads as a key's raised edge.
+      .shortcut-chip {
+        display: inline-flex;
+        align-items: center;
+        white-space: nowrap;
+        padding: 1px 3px 1px 8px;
+        font-family: @font-family-monospace;
+        font-size: @font-size-small;
+        font-weight: @font-weight-semi-bold;
+        background: @input-bg;
+        border: 1px solid @input-border-color;
+        border-bottom-width: 2px;
+        border-radius: 5px;
+        .remove-shortcut {
+          border: none;
+          background: none;
+          padding: 0 4px;
+          margin-left: 2px;
+          font-size: 1.1em;
+          line-height: 1;
+          color: @text-color-very-subtle;
+          opacity: 0;
+          cursor: pointer;
+          &:hover,
+          &:focus {
+            opacity: 1;
+            color: @color-danger;
+          }
         }
+      }
+      &:hover .remove-shortcut {
+        opacity: 0.7;
+      }
+      .shortcut-chip.off {
+        opacity: 0.45;
+        text-decoration: line-through;
+      }
+      .shortcut-chip.conflict {
+        background: fade(@color-warning, 18%);
+        border-color: fade(@color-warning, 70%);
+      }
+      .shortcut-conflict {
+        flex-basis: 100%;
+        font-size: @font-size-small;
+        color: @text-color;
+        &:before {
+          content: '⚠ ';
+          color: @color-warning;
+        }
+        .shortcut-value {
+          font-family: @font-family-monospace;
+          font-weight: @font-weight-semi-bold;
+        }
+        a {
+          margin-left: @padding-small-horizontal;
+          white-space: nowrap;
+        }
+      }
+      .add-shortcut {
+        padding: 0 8px;
+        line-height: 1.6;
+        font-size: @font-size-small;
+        opacity: 0.6;
+      }
+      &:hover .add-shortcut,
+      .add-shortcut:focus {
+        opacity: 1;
+      }
+      .reset-shortcut {
+        font-size: @font-size-small;
+      }
+      .shortcut-recorder {
+        display: inline-block;
+        padding: 1px 8px;
+        font-family: @font-family-monospace;
+        font-size: @font-size-small;
+        color: @component-active-color;
+        background: @input-bg;
+        border-radius: 5px;
+        outline: 2px solid @component-active-color;
       }
     }
   }
 
-  .platform-note {
-    padding: @padding-base-vertical @padding-base-horizontal;
-    background: fade(@black, 4%);
-    border-left: 3px solid @color-info;
-    margin: @padding-base-vertical 0;
-    font-size: 0.95em;
-    &:before {
-      color: @color-info;
+  .container-ai {
+    // As tall above and below as a row's label.
+    .ai-local-model {
+      flex: 1;
+      margin: 7px 0;
+    }
+
+    .ai-model-name {
       font-weight: @font-weight-semi-bold;
-      content: 'NOTE: ';
+      margin-bottom: 6px;
+    }
+
+    .ai-backend-remote {
+      background: fade(#d29922, 18%);
+      color: darken(#d29922, 10%);
+    }
+
+    // Read as a warning, not in the description's smaller grey. As wide as the box under it.
+    .ai-remote-warning {
+      margin: 0 -@padding-small-horizontal;
+      color: @text-color;
+      font-size: @font-size-base;
+      padding: 10px 12px;
+      border-left: 3px solid #d29922;
+      border-radius: 4px;
+      background: fade(#d29922, 10%);
+      line-height: 1.45;
+    }
+
+    .ai-remote-warning,
+    .settings-row-hint {
+      .local-model-link {
+        display: inline;
+        margin: 0;
+        font-size: inherit;
+      }
+    }
+
+    .ai-openrouter-key input,
+    .ai-openrouter-model input {
+      min-width: 220px;
+    }
+
+    // Text fields fill their row, which would squeeze these until their text wraps.
+    .ai-openrouter-key .btn,
+    .ai-openrouter-model .text-select {
+      flex-shrink: 0;
     }
   }
 }
@@ -287,30 +567,11 @@ body.platform-win32 {
     .well {
       border-radius: 0;
     }
-    .container-appearance {
-      .appearance-mode {
-        border-radius: 0;
-      }
-    }
   }
 }
 
 @media (max-width: 680px) {
   .preferences-wrap {
-    .container-keymaps,
-    .container-general {
-      .two-columns-flexbox {
-        flex-direction: column;
-      }
-    }
-    .container-preference-tabs {
-      .preferences-tabs .item img.tab-icon {
-        margin-bottom: 10px;
-      }
-      .preferences-tabs .item .name {
-        display: none;
-      }
-    }
     .preferences-content > .scroll-region-content {
       padding-left: @padding-large-horizontal * 1;
       padding-right: @padding-large-horizontal * 1;

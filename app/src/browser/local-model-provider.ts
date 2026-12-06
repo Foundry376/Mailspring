@@ -4,7 +4,7 @@ import type { SystemModel } from './local-model';
 /**
  * The model backends behind the local AI service. Apple's on-device model is used where it's
  * available; the downloadable Qwen model everywhere else, or when the user picks it with
- * `core.views.localModelProvider = 'qwen'` (mostly so Mac developers can test what Windows and
+ * `core.ai.local.model = 'qwen'` (mostly so Mac developers can test what Windows and
  * Linux users get).
  *
  * Renderers build every prompt in Qwen's chat template (chatPrompt in
@@ -49,8 +49,9 @@ export function backendModelVersion(
   return id === 'apple-fm' ? `apple-fm@${system.osBuild || 'unknown'}` : qwenVersion;
 }
 
+// The user turn may lack its closing marker when the service truncated a long prompt.
 const CHAT =
-  /<\|im_start\|>system\n([\s\S]*?)<\|im_end\|>\n<\|im_start\|>user\n([\s\S]*?)<\|im_end\|>/;
+  /<\|im_start\|>system\n([\s\S]*?)<\|im_end\|>\n<\|im_start\|>user\n([\s\S]*?)(?:<\|im_end\|>|$)/;
 
 /** Splits a Qwen chat-template prompt into Apple's Instructions and prompt. */
 export function splitChatPrompt(prompt: string): { instructions: string; prompt: string } {

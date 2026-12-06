@@ -19,7 +19,7 @@ import {
   parse,
 } from './handlers';
 import { validateSchema } from './extract';
-import { Schema, compileJsonSchema, description, schemaHash } from '../extraction/prompt';
+import { Schema, compileJsonSchema, description, hint, schemaHash } from '../extraction/prompt';
 import { normalizeAnswer } from '../extraction/normalize';
 import { localAIForViews, modelStatusForViews } from '../local-model/view-status';
 
@@ -149,7 +149,7 @@ export function generatePrompt(opts: GenerateOpts) {
     ? `\n\nAnswer with these fields:\n${Object.keys(opts.schema)
         .map((f) => {
           const desc = description(opts.schema[f]);
-          return `- ${f}${desc ? `: ${clean(desc)}` : ''}`;
+          return `- ${f}: ${desc ? `${clean(desc)}; ` : ''}${hint(opts.schema[f])}`;
         })
         .join('\n')}`
     : '';
@@ -252,7 +252,11 @@ function track<P extends { status: string }>(
   host.jobs.set(jobId, job);
   const progress = (p: P) => {
     if (job.cancelled) return;
-    ctx.emit('ai.progress', { jobId, ...p, ...modelStatusForViews(LocalModelStore.status()) });
+    ctx.emit('ai.progress', {
+      jobId,
+      ...p,
+      ...modelStatusForViews(LocalModelStore.status()),
+    });
     if (p.status !== 'running') host.jobs.delete(jobId);
   };
   const fail = (err: Error) => {
@@ -279,6 +283,7 @@ export function generationHandlers(host: GenerationHost): { [method: string]: Ha
     'ai.summarize': async (ctx, params) => {
       const grant = host.grant();
       requirePermission(grant, 'mail.bodies');
+      requirePermission(grant, 'ai');
       const { jobId, ids, query } = parse(
         z.object({
           jobId: z.string().min(1),
@@ -300,6 +305,7 @@ export function generationHandlers(host: GenerationHost): { [method: string]: Ha
     'ai.generate': async (ctx, params) => {
       const grant = host.grant();
       requirePermission(grant, 'mail.bodies');
+      requirePermission(grant, 'ai');
       if (params && (params.task !== undefined || params.ids !== undefined)) {
         throw new ViewError(
           'invalid',

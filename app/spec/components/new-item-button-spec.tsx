@@ -68,4 +68,22 @@ describe('NewItemButton', function () {
     resize(labelled);
     expect(label().textContent).toBe('New Event');
   });
+
+  it("shows a caller's icon in place of the compose icon", function () {
+    ReactDOM.render(
+      <NewItemButton
+        label="New Contact"
+        onClick={() => {}}
+        icon={<svg className="new-person" />}
+      />,
+      host
+    );
+    const button = host.querySelector('button');
+    expect(button.querySelector('.new-person')).not.toBe(null);
+    expect(button.querySelectorAll('svg').length).toBe(1);
+
+    ReactDOM.render(<NewItemButton label="New Contact" onClick={() => {}} />, host);
+    expect(button.querySelector('.new-person')).toBe(null);
+    expect(button.querySelectorAll('svg').length).toBe(1);
+  });
 });

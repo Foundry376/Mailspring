@@ -128,7 +128,7 @@ describe('View consent', function () {
 
       writeView('spec-view', revision(['mail.bodies', 'calendar.write']));
       const declined = waitForConsent('spec-view', 10000);
-      declineView('spec-view');
+      declineView('spec-view', 'access');
       expect(await declined).toBe('declined');
     });
 

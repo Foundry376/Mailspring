@@ -27,7 +27,7 @@ import {
   occurrenceTimes,
   occurrenceEndUnix,
 } from './calendar-data-source';
-import { formatCalendarDate } from '../../../../src/calendar-date';
+import { calendarDateFromUnix, formatCalendarDate } from '../../../../src/calendar-date';
 import { showRecurringEventDialog } from './recurring-event-dialog';
 
 /**
@@ -65,13 +65,9 @@ export function myAttendeeEmail(occurrence: EventOccurrence): string | null {
   return null;
 }
 
-/** The answers a guest can give, in the order the menu and the event panel offer them. */
-export function rsvpActions(): [ICSParticipantStatus, string][] {
-  return [
-    ['ACCEPTED', localized('Yes')],
-    ['DECLINED', localized('No')],
-    ['TENTATIVE', localized('Maybe')],
-  ];
+/** Yes or No, after which the answer section and conflicts go; Maybe keeps them. */
+export function isAnsweredYesOrNo(status: string | null) {
+  return status === 'ACCEPTED' || status === 'DECLINED';
 }
 
 /** Our current participation status for this occurrence, if we're on the guest list. */
@@ -199,7 +195,7 @@ export function occurrenceRecurrenceId(occurrence: EventOccurrence): ICAL.Time |
   if (!occurrence.isRecurring && !occurrence.isException) return null;
   const originalStart = occurrenceSlot(occurrence);
   return occurrence.isAllDay
-    ? ICAL.Time.fromDateString(formatCalendarDate(occurrence.startDate))
+    ? ICAL.Time.fromDateString(formatCalendarDate(calendarDateFromUnix(originalStart)))
     : ICAL.Time.fromJSDate(new Date(originalStart * 1000), true);
 }
 

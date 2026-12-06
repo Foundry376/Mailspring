@@ -1,4 +1,4 @@
-import { LocalModelStore } from 'mailspring-exports';
+import { AIStore, LocalModelStore } from 'mailspring-exports';
 import type { LocalAIStatus, LocalModelStatus } from 'mailspring-exports';
 
 /** What `ai.extract` / `ai.summarize` / `ai.generate` report to Views about the model. */
@@ -8,6 +8,9 @@ export function modelStatusForViews(status: LocalModelStatus | null): {
   modelStatus: ModelStatusForViews;
   modelProgress?: number;
 } {
+  if (AIStore.isEnabled() && AIStore.backend().remote) {
+    return { modelStatus: AIStore.readiness() === 'ready' ? 'ready' : 'model_unavailable' };
+  }
   if (!status) return { modelStatus: 'model_unavailable' };
   const { state } = status;
   switch (state.kind) {
@@ -26,8 +29,7 @@ export function modelStatusForViews(status: LocalModelStatus | null): {
   }
 }
 
-/** A View asking for the model counts as using it, so the first ask starts the download. */
+/** Whether a View's prompts can run now. Asking never starts a download. */
 export function localAIForViews(): Promise<LocalAIStatus> {
-  LocalModelStore.prepare().catch(() => {});
   return LocalModelStore.availability();
 }

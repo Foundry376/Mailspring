@@ -131,4 +131,54 @@ describe('TemplateStore', function templateStore() {
       expect(saved.subject).toBe('');
     });
   });
+
+  describe('adding a template', () => {
+    it("won't write over one whose name differs only in case", () => {
+      (TemplateStore as any)._items = [TEMPLATE];
+      spyOn(TemplateStore, 'saveTemplate');
+      TemplateStore.saveNewTemplate('follow up', { subject: '', body: 'Hi' }, null);
+      expect((TemplateStore.saveTemplate as any).mostRecentCall.args[0]).toBe('follow up 1');
+    });
+
+    it('numbers past the names already taken', () => {
+      (TemplateStore as any)._items = [
+        { ...TEMPLATE, name: 'Untitled' },
+        { ...TEMPLATE, name: 'untitled 1' },
+      ];
+      spyOn(TemplateStore, 'saveTemplate');
+      TemplateStore.saveNewTemplate('Untitled', { subject: '', body: 'Hi' }, null);
+      expect((TemplateStore.saveTemplate as any).mostRecentCall.args[0]).toBe('Untitled 2');
+    });
+  });
+
+  describe('renaming a template', () => {
+    const template = (name: string) => ({
+      id: `${name}.html`,
+      name,
+      path: `/tmp/templates/${name}.html`,
+      subject: '',
+    });
+
+    beforeEach(() => {
+      (TemplateStore as any)._items = [template('Follow Up'), template('Weekly Update')];
+      spyOn(fs, 'rename').andCallFake((from, to, callback) => callback(null));
+      spyOn(TemplateStore as any, '_displayError');
+    });
+
+    it("won't replace another template's file", () => {
+      (TemplateStore as any)._onRenameTemplate('Follow Up', 'Weekly Update');
+      expect(fs.rename).not.toHaveBeenCalled();
+      expect((TemplateStore as any)._displayError).toHaveBeenCalled();
+    });
+
+    it("won't replace it when only the case differs", () => {
+      (TemplateStore as any)._onRenameTemplate('Follow Up', 'weekly update');
+      expect(fs.rename).not.toHaveBeenCalled();
+    });
+
+    it('changes the case of its own name', () => {
+      (TemplateStore as any)._onRenameTemplate('Follow Up', 'Follow up');
+      expect((fs.rename as any).mostRecentCall.args[1]).toMatch(/Follow up\.html$/);
+    });
+  });
 });

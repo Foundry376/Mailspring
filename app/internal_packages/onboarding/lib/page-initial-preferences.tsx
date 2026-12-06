@@ -2,7 +2,13 @@ import React from 'react';
 import path from 'path';
 import fs from 'fs';
 import { RetinaImg, Flexbox, ConfigPropContainer } from 'mailspring-component-kit';
-import { localized, AccountStore, IdentityStore, Account } from 'mailspring-exports';
+import {
+  localized,
+  AccountStore,
+  IdentityStore,
+  Account,
+  WorkspaceStore,
+} from 'mailspring-exports';
 import * as OnboardingActions from './onboarding-actions';
 import NewsletterSignup from './newsletter-signup';
 
@@ -66,19 +72,14 @@ class InitialPreferencesOptions extends React.Component<
     }
 
     const templateWithBasename = (name: string) => templates.find((t) => t.indexOf(name) === 0);
+    const { provider } = this.props.account;
 
-    if (this.props.account.provider === 'gmail') {
-      this.props.config.set('core.workspace.mode', 'list');
+    this.props.config.set('core.workspace.mode', WorkspaceStore.defaultLayoutModeFor(provider));
+    if (provider === 'gmail') {
       this.props.config.set('core.keymapTemplate', templateWithBasename('Gmail'));
-    } else if (
-      this.props.account.provider === 'eas' ||
-      this.props.account.provider === 'office365' ||
-      this.props.account.provider === 'outlook'
-    ) {
-      this.props.config.set('core.workspace.mode', 'split');
+    } else if (provider === 'eas' || provider === 'office365' || provider === 'outlook') {
       this.props.config.set('core.keymapTemplate', templateWithBasename('Outlook'));
     } else {
-      this.props.config.set('core.workspace.mode', 'split');
       if (process.platform === 'darwin') {
         this.props.config.set('core.keymapTemplate', templateWithBasename('Apple Mail'));
       } else {

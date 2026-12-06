@@ -55,8 +55,8 @@ export default class AccountErrorNotification extends React.Component<
     });
   };
 
-  _onOpenAccountPreferences = () => {
-    Actions.switchPreferencesTab('Accounts');
+  _onOpenAccountPreferences = (accountId: string) => {
+    Actions.switchPreferencesTab('Account', { accountId });
     Actions.openPreferences();
   };
 
@@ -89,7 +89,7 @@ export default class AccountErrorNotification extends React.Component<
         },
         {
           label: localized('Manage'),
-          fn: this._onOpenAccountPreferences,
+          fn: () => this._onOpenAccountPreferences(erroredAccounts[0].id),
         },
       ];
     } else {

@@ -1,9 +1,11 @@
 import {
   AccountStore,
   Actions,
+  DatabaseStore,
   ICSEventHelpers,
   CalendarUtils,
   SyncbackEventTask,
+  TaskQueue,
 } from 'mailspring-exports';
 import { Event as MailspringEvent } from '../src/flux/models/event';
 
@@ -18,6 +20,8 @@ import {
   modifyEventChange,
   modifyOccurrenceChange,
   modifySeriesChange,
+  ownRecurrenceId,
+  updateEventAlarm,
 } from '../internal_packages/main-calendar/lib/core/recurring-event-actions';
 
 // ---------------------------------------------------------------------------
@@ -393,9 +397,6 @@ SEQUENCE:1
 END:VEVENT
 END:VCALENDAR`;
 
-  // What shiftInlineExceptions returns (same as input when no exceptions present)
-  const SHIFTED_ICS_AFTER_EXCEPTIONS = SHIFTED_ICS;
-
   // Fake parsed event for CalendarUtils.parseICSString to return
   function makeFakeParsedEvent(startMs: number, endMs: number) {
     return {
@@ -412,7 +413,6 @@ END:VCALENDAR`;
 
   beforeEach(function () {
     spyOn(ICSEventHelpers, 'updateRecurringEventTimes').andCallFake(() => SHIFTED_ICS);
-    spyOn(ICSEventHelpers, 'shiftInlineExceptions').andCallFake((ics) => ics);
     spyOn(ICSEventHelpers, 'bumpEventSequence').andCallFake((ics: string) => ics);
     spyOn(CalendarUtils, 'parseICSString').andCallFake(() =>
       makeFakeParsedEvent(
@@ -452,40 +452,9 @@ END:VCALENDAR`;
       T_OCC2_START,
       T_NEW_START,
       T_NEW_END,
-      false
+      false,
+      undefined
     );
-  });
-
-  it('calls shiftInlineExceptions with the correct deltaMs when delta is non-zero', function () {
-    const event = makeEvent(RECURRING_ICS);
-    // delta = (T_NEW_START - T_OCC2_START) * 1000 = (8:00 - 6:00) = 2h = 7200000ms
-    const expectedDeltaMs = (T_NEW_START - T_OCC2_START) * 1000;
-
-    modifyAllOccurrences({
-      event,
-      originalOccurrenceStart: T_OCC2_START,
-      newStart: T_NEW_START,
-      newEnd: T_NEW_END,
-      isAllDay: false,
-    });
-
-    expect(ICSEventHelpers.shiftInlineExceptions).toHaveBeenCalledWith(
-      SHIFTED_ICS,
-      expectedDeltaMs
-    );
-  });
-
-  it('does NOT call shiftInlineExceptions when deltaMs is 0', function () {
-    const event = makeEvent(RECURRING_ICS);
-    modifyAllOccurrences({
-      event,
-      originalOccurrenceStart: T_OCC2_START,
-      newStart: T_OCC2_START, // same start → delta = 0
-      newEnd: T_OCC2_END,
-      isAllDay: false,
-    });
-
-    expect(ICSEventHelpers.shiftInlineExceptions).not.toHaveBeenCalled();
   });
 
   it('queues a SyncbackEventTask.forUpdating (not forCreating)', function () {
@@ -594,7 +563,6 @@ describe('modifyEventWithRecurringSupport', function () {
     spyOn(ICSEventHelpers, 'updateRecurringEventTimes').andCallFake(
       () => FAKE_MASTER_ICS_WITH_EXCEPTION
     );
-    spyOn(ICSEventHelpers, 'shiftInlineExceptions').andCallFake((ics) => ics);
     spyOn(ICSEventHelpers, 'bumpEventSequence').andCallFake((ics: string) => ics);
     spyOn(Actions, 'queueTask');
     spyOn(SyncbackEventTask, 'forUpdating').andCallFake((opts) => ({ _opts: opts }));
@@ -1039,6 +1007,25 @@ describe('changes to a series', function () {
     expect(startOf(moved)).toBe(unix('2026-03-09T17:00:00Z'));
     expect(moved.getFirstPropertyValue('sequence')).toBe(5);
   });
+
+  it('measures new times from where a moved occurrence sits, not from its slot', function () {
+    const event = makeEvent(SERIES_ICS);
+
+    // The occurrence moved to 17:00 is lengthened to two hours and the series with it.
+    modifySeriesChange(event, MOVED_SLOT, {
+      times: {
+        start: unix('2026-03-09T17:00:00Z'),
+        end: unix('2026-03-09T19:00:00Z'),
+        isAllDay: false,
+      },
+      edits: [],
+    });
+
+    const series = master(event.ics);
+    expect(startOf(series)).toBe(unix('2026-03-02T15:00:00Z'));
+    expect(event.recurrenceEnd).toBe(unix('2026-03-02T17:00:00Z'));
+    expect(startOf(at(event.ics, MOVED_SLOT))).toBe(unix('2026-03-09T17:00:00Z'));
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -1154,5 +1141,84 @@ describe('a change to the guest list', function () {
     expect(sequence(series)).toBe(2);
     expect(guests(moved)).toEqual(['mailto:you@example.com', 'mailto:alex@example.com']);
     expect(sequence(moved)).toBe(6);
+  });
+});
+
+describe('updateEventAlarm', function () {
+  let queued: any[];
+  beforeEach(function () {
+    queued = [];
+    spyOn(Actions, 'queueTask').andCallFake((task) => queued.push(task));
+    spyOn(SyncbackEventTask, 'forUpdating').andCallFake((opts) => opts);
+    spyOn(TaskQueue, 'waitForPerformLocal').andReturn(Promise.resolve());
+  });
+
+  const written = async (ics: string, trigger: string | null) => {
+    spyOn(DatabaseStore, 'find').andReturn(Promise.resolve(makeEvent(ics)));
+    await updateEventAlarm({ id: 'event-id-1', isException: false } as any, 0, trigger);
+    return queued[0].event.ics as string;
+  };
+  const veventsOf = (ics: string) => ics.split('BEGIN:VEVENT').slice(1);
+
+  it('sets the reminder on the series and its moved occurrence, keeping each SEQUENCE', async function () {
+    const ics = await written(FAKE_MASTER_ICS_WITH_EXCEPTION, '-PT1H');
+    for (const vevent of veventsOf(ics)) {
+      expect(vevent).toContain('TRIGGER:-PT1H');
+    }
+    expect(veventsOf(ics).map((v) => /^SEQUENCE:(\d+)/m.exec(v)[1])).toEqual(['0', '1']);
+  });
+
+  it('removes the reminder for none', async function () {
+    const reminded = SIMPLE_ICS.replace(
+      'END:VEVENT',
+      'BEGIN:VALARM\nACTION:DISPLAY\nTRIGGER:-PT10M\nEND:VALARM\nEND:VEVENT'
+    );
+    const ics = await written(reminded, null);
+    expect(ICSEventHelpers.getAlarmTriggers(ics)).toEqual([]);
+    expect(ics).toContain('SEQUENCE:0');
+  });
+});
+
+describe('ownRecurrenceId', function () {
+  it("names a timed series' occurrence moved into the all-day row by its slot", function () {
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Test//Test//EN',
+      'BEGIN:VEVENT',
+      'UID:weekly@test',
+      'DTSTART:20260106T150000Z',
+      'DTEND:20260106T160000Z',
+      'RRULE:FREQ=WEEKLY;COUNT=4',
+      'SUMMARY:Sync',
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:Sync',
+      'TRIGGER:-PT30M',
+      'END:VALARM',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:weekly@test',
+      'RECURRENCE-ID:20260113T150000Z',
+      'DTSTART;VALUE=DATE:20260113',
+      'DTEND;VALUE=DATE:20260114',
+      'SUMMARY:Sync',
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:Sync',
+      'TRIGGER:-PT2H',
+      'END:VALARM',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const moved = {
+      id: 'event-id-1-e1',
+      isException: true,
+      isAllDay: true,
+      recurrenceIdStart: Date.UTC(2026, 0, 13, 15) / 1000,
+    } as any;
+
+    const rid = ownRecurrenceId(moved, makeEvent(ics));
+    expect(ICSEventHelpers.getAlarmTriggers(ics, rid)).toEqual(['-PT2H']);
   });
 });

@@ -98,7 +98,8 @@ body.is-blurred {
       background: none;
       box-shadow: 0 0.5px 0 @btn-border-color, 0 -0.5px 0 @btn-border-color,
         0.5px 0 0 @btn-border-color, -0.5px 0 0 @btn-border-color;
-      img {
+      img,
+      &.item-compose svg {
         opacity: 0.5;
       }
     }
@@ -150,6 +151,19 @@ body.is-blurred {
 
   .item-compose {
     order: 101;
+    svg {
+      color: fade(@text-color-heading, 80%);
+      vertical-align: middle;
+    }
+    &:active svg {
+      color: fade(@text-color-heading, 90%);
+    }
+  }
+
+  // Items carry the gap on their left, so a column ends flush and the next column's first item
+  // makes the one gap between them. Only the window's edge needs its own.
+  .sheet-toolbar-container > [role='toolbar']:last-child > .item-container {
+    padding-right: @toolbar-gap;
   }
 
   .item-container {
@@ -195,7 +209,7 @@ body.is-blurred {
 
   .btn-toolbar {
     margin-top: 5px;
-    margin-left: @spacing-three-quarters;
+    margin-left: @toolbar-gap;
     margin-right: 0;
     flex-shrink: 0;
     line-height: 1.75em;
@@ -209,9 +223,6 @@ body.is-blurred {
     img.content-mask {
       background-color: fade(@text-color-heading, 90%);
     }
-  }
-  .btn-toolbar:only-of-type {
-    margin-right: 6px;
   }
 
   .btn-ghost,
@@ -236,7 +247,7 @@ body.is-blurred {
 
   .button-group {
     display: flex;
-    margin-left: @spacing-three-quarters;
+    margin-left: @toolbar-gap;
     .btn.btn-toolbar {
       margin-left: 0;
       margin-right: 0;
@@ -414,7 +425,8 @@ body.is-blurred {
         position: absolute;
         inset: 0;
         background-repeat: no-repeat;
-        background-size: 14px 14px;
+        // Fills the button, so a theme that resizes it keeps the glyph centered.
+        background-size: 100% 100%;
         opacity: 0;
       }
       &:active {
@@ -515,11 +527,17 @@ body.is-blurred {
       }
     }
 
-    .btn-ghost,
     .btn-bare {
       height: @toolbar-btn-height-darwin;
       min-width: @toolbar-btn-height-darwin;
       margin-top: ((@toolbar-height-darwin - @toolbar-btn-height-darwin) / 2);
+    }
+    // A ghost's fill shows, so it keeps to the 24px the event panel's icon buttons hover in.
+    .btn-ghost {
+      height: 24px;
+      min-width: 24px;
+      margin-top: ((@toolbar-height-darwin - 24px) / 2);
+      margin-right: ((@toolbar-btn-height-darwin - 24px) / 2); // the icon stays where 30px put it
     }
 
     .button-group {
@@ -574,6 +592,7 @@ body.platform-win32.window-type-default {
   .toolbar-menu-control {
     display: inherit;
     order: 10000 /*rtl: -10000 */;
+    margin-left: @toolbar-gap;
     .btn-toolbar {
       margin-left: 0;
       padding: 0 17px;

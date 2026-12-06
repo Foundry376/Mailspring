@@ -166,17 +166,17 @@ export class SendDraftTask extends Task {
 
     if (key === 'no-sent-folder') {
       errorMessage = localized(
-        'Your `Sent Mail` folder could not be automatically detected. Visit Preferences > Folders to choose a Sent folder and then try again.'
+        'Your `Sent Mail` folder could not be automatically detected. Visit Preferences > Accounts to choose a Sent folder and then try again.'
       );
       errorDetail = localized(
-        'In order to send mail through Mailspring, your email account must have a Sent Mail folder. You can specify a Sent folder manually by visiting Preferences > Folders and choosing a folder name from the dropdown menu.'
+        'In order to send mail through Mailspring, your email account must have a Sent Mail folder. You can specify a Sent folder manually by visiting Preferences > Accounts and choosing a folder name from the dropdown menu.'
       );
     } else if (key === 'no-trash-folder') {
       errorMessage = localized(
-        'Your `Trash` folder could not be automatically detected. Visit Preferences > Folders to choose a Trash folder and then try again.'
+        'Your `Trash` folder could not be automatically detected. Visit Preferences > Accounts to choose a Trash folder and then try again.'
       );
       errorDetail = localized(
-        'In order to send mail through Mailspring, your email account must have a Trash folder. You can specify a Trash folder manually by visiting Preferences > Folders and choosing a folder name from the dropdown menu.'
+        'In order to send mail through Mailspring, your email account must have a Trash folder. You can specify a Trash folder manually by visiting Preferences > Accounts and choosing a folder name from the dropdown menu.'
       );
     } else if (key === 'send-partially-failed') {
       const [smtpError, emails] = debuginfo.split(':::');

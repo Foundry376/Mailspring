@@ -6,11 +6,13 @@ import {
   CalendarUtils,
   DatabaseStore,
   Event,
+  ICSEventHelpers,
   TaskQueue,
   WorkspaceStore,
 } from 'mailspring-exports';
 import { MailspringCalendar } from '../internal_packages/main-calendar/lib/core/mailspring-calendar';
 import { EventPanel } from '../internal_packages/main-calendar/lib/core/event-panel';
+import { AlertSelector } from '../internal_packages/main-calendar/lib/core/alert-selector';
 import { TimedOccurrence } from '../internal_packages/main-calendar/lib/core/calendar-data-source';
 import { CalendarView } from '../internal_packages/main-calendar/lib/core/calendar-constants';
 import * as UnsentChangeDialog from '../internal_packages/main-calendar/lib/core/unsent-change-dialog';
@@ -218,9 +220,9 @@ describe('moving an event with guests', function () {
   it('holds arrow-key moves, each starting from the held time', async function () {
     const calendar = calendarWith([withGuests]);
 
-    calendar._onMoveSelectedEvent('down', false);
+    calendar._onMoveSelectedEvent('down');
     await settle();
-    calendar._onMoveSelectedEvent('down', false);
+    calendar._onMoveSelectedEvent('down');
     await settle();
 
     expect(queueTask).not.toHaveBeenCalled();
@@ -345,6 +347,26 @@ describe('leaving an event with a held change', function () {
     }
   });
 
+  it("still asks after the mail sidebar's panel, mounted before it, unmounts", function () {
+    const calendarSection = { id: 'SpecCalendar', root: true, supportedModes: ['list'] } as any;
+    const mailSection = { id: 'SpecMail', root: true, supportedModes: ['list'] } as any;
+    const saved = WorkspaceStore.sheetStack().slice();
+    spyOn(WorkspaceStore, 'trigger');
+    const removeSidebarGuard = WorkspaceStore.setSectionLeaveGuard(() => true);
+    WorkspaceStore._onSelectRootSheet(calendarSection);
+    mount(calendar);
+    removeSidebarGuard();
+    dialog.andReturn('keep-editing');
+    try {
+      WorkspaceStore._onSelectRootSheet(mailSection);
+      expect(dialog).toHaveBeenCalled();
+      expect(WorkspaceStore.rootSheet()).toBe(calendarSection);
+    } finally {
+      calendar.componentWillUnmount();
+      (WorkspaceStore as any)._sheetStack = saved;
+    }
+  });
+
   it('drops the change once its event is gone, without asking', async function () {
     find.andReturn(Promise.resolve(null));
     await calendar._refreshSelectedEvents();
@@ -407,6 +429,36 @@ describe('editing in the panel', function () {
 
     expect(queueTask.calls.length).toBe(1);
     expect(onUnsentChange).not.toHaveBeenCalled();
+  });
+
+  it('saves an alert change to an event with guests straight away, holding nothing', async function () {
+    const panel = panelFor(withGuests);
+    panel._editAlarm(0, '-PT1H');
+    await panel._saving;
+
+    expect(queueTask.calls.length).toBe(1);
+    expect(ICSEventHelpers.getAlarmTriggers(queueTask.calls[0].args[0].event.ics)).toEqual([
+      '-PT1H',
+    ]);
+    expect(onUnsentChange).not.toHaveBeenCalled();
+  });
+
+  it('edits the alert a row shows, though rows list the one that goes off first on top', function () {
+    const panel = panelFor(withoutGuests);
+    panel.state.alarms = ['-PT10M', '-P1D'];
+    spyOn(panel, '_editAlarm');
+    const selectors: any[] = [];
+    const collect = (node: any) => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) return node.forEach(collect);
+      if (node.type === AlertSelector) selectors.push(node);
+      collect(node.props && node.props.children);
+    };
+    collect(panel._renderAlerts());
+
+    expect(selectors[0].props.value).toBe('-P1D');
+    selectors[0].props.onChange('-P2D');
+    expect(panel._editAlarm).toHaveBeenCalledWith(1, '-P2D');
   });
 
   it('holds a title change to an event without guests once a guest is waiting to be added', async function () {
@@ -524,7 +576,7 @@ describe('editing in the panel', function () {
     });
 
     it('saves a title still being typed, as leaving the field would', function () {
-      const title = host.querySelector('input.event-panel-title') as HTMLInputElement;
+      const title = host.querySelector('.event-panel-title input') as HTMLInputElement;
       title.focus();
       panel._title.current.setState({ draft: 'Interview with Alex' });
       panel.commitEdits();
@@ -561,7 +613,7 @@ describe('editing in the panel', function () {
     });
 
     it('returns to the field last edited once a click has moved focus away', function () {
-      const title = host.querySelector('input.event-panel-title') as HTMLInputElement;
+      const title = host.querySelector('.event-panel-title input') as HTMLInputElement;
       title.focus();
       const clicked = document.createElement('div');
       clicked.tabIndex = -1;
@@ -786,7 +838,7 @@ describe('a repeating event', function () {
     );
     const calendar = calendarWith([]);
     await calendar._persistDragChange(droppedAt(first, START + HOUR));
-    calendar._onMoveSelectedEvent('down', false);
+    calendar._onMoveSelectedEvent('down');
     await settle();
 
     expect(recurringDialog).not.toHaveBeenCalled();

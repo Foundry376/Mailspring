@@ -9,7 +9,6 @@ import { InlineStyleTransformer, SanitizeTransformer } from 'mailspring-exports'
 import os from 'os';
 import path from 'path';
 import fs from 'fs';
-import { debounce } from 'underscore';
 
 import { KeyCommandsRegion } from '../key-commands-region';
 import ComposerEditorToolbar from './composer-editor-toolbar';
@@ -81,38 +80,19 @@ interface ComposerEditorProps {
   onChange: (change: { operations: Immutable.List<Operation>; value: Value }) => void;
   className?: string;
   readOnly?: boolean;
+  locked?: boolean;
   onBlur?: (e: React.FocusEvent) => void;
   onDrop?: (e: React.DragEvent) => void;
-  onFileReceived?: (path: string) => void;
+  onFileReceived?: (path: string | Promise<string>) => void;
   onUpdatedSlateEditor?: (editor: Editor | null) => void;
 }
 
-interface ComposerEditorState {
-  isTyping: boolean;
-}
-
-export class ComposerEditor extends React.Component<ComposerEditorProps, ComposerEditorState> {
+export class ComposerEditor extends React.Component<ComposerEditorProps> {
   // Public API
 
   _pluginKeyHandlers = {};
   _mounted = false;
   editor: Editor | null = null;
-  state: ComposerEditorState = { isTyping: false };
-
-  // True between compositionstart and compositionend (IME input, dead keys). The
-  // spellCheck attribute must not change while a composition is in progress:
-  // toggling it already caused swallowed keystrokes (#2578) and selection resets
-  // (#2644), and in the middle of a composition it can break the IME session.
-  // Keydowns during a composition never reach onKeyDown (Slate stops them), so
-  // without this flag the debounce below would re-enable spellcheck 800ms after
-  // the composition started, in the middle of it.
-  _isComposing = false;
-
-  _onDoneTyping = debounce(() => {
-    if (this._mounted && !this._isComposing) {
-      this.setState({ isTyping: false });
-    }
-  }, 800);
 
   constructor(props) {
     super(props);
@@ -188,68 +168,9 @@ export class ComposerEditor extends React.Component<ComposerEditorProps, Compose
   };
 
   onFocusIfBlurred = (_event: React.MouseEvent<HTMLDivElement>) => {
-    if (!this.props.value.selection.isFocused) {
+    if (!this.props.readOnly && !this.props.locked && !this.props.value.selection.isFocused) {
       this.focus();
     }
-  };
-
-  onKeyDown = (event, editor: Editor, next: () => void) => {
-    // When the user types, disable spellcheck to avoid performance issues.
-    // After they stop typing for 800ms, re-enable it.
-    //
-    // IMPORTANT: We use requestAnimationFrame to defer the setState call because
-    // changing the spellCheck attribute on a contenteditable element synchronously
-    // during a key event can cause Chromium to lose focus or interfere with event
-    // processing, resulting in "swallowed" keystrokes (especially Enter and Backspace).
-    // By deferring to the next frame, we ensure the key event is fully processed
-    // before React re-renders and changes the spellCheck attribute.
-    //
-    // Navigation keys (Home, End, arrow keys, etc.) do not produce text and do not
-    // benefit from disabling spellcheck. More importantly, toggling spellCheck on a
-    // contenteditable causes Chromium to reset the cursor/selection, which means the
-    // first Home/End press after 800ms of inactivity would be "eaten" by the spellCheck
-    // re-render. We skip the isTyping transition for these keys to avoid that.
-    const isNavigationKey = [
-      'Home',
-      'End',
-      'ArrowLeft',
-      'ArrowRight',
-      'ArrowUp',
-      'ArrowDown',
-      'PageUp',
-      'PageDown',
-    ].includes(event.key);
-
-    // Slate stops keydowns while it is composing, so reaching this point means no
-    // composition is in progress, even if compositionend was never fired.
-    this._isComposing = false;
-
-    // The keydown that starts a composition is followed by compositionstart in
-    // the same task, so the composition is already in progress when this frame
-    // callback runs. Skip the toggle in that case.
-    if (!isNavigationKey && !this.state.isTyping) {
-      requestAnimationFrame(() => {
-        if (this._mounted && !this.state.isTyping && !this._isComposing) {
-          this.setState({ isTyping: true });
-        }
-      });
-    }
-    if (!isNavigationKey) {
-      this._onDoneTyping();
-    }
-    return next();
-  };
-
-  onCompositionStart = (_event, _editor: Editor, next: () => void) => {
-    this._isComposing = true;
-    return next();
-  };
-
-  onCompositionEnd = (_event, _editor: Editor, next: () => void) => {
-    this._isComposing = false;
-    // Re-enable spellcheck 800ms after the composition ends, if no typing follows.
-    this._onDoneTyping();
-    return next();
   };
 
   onCopy = (event, editor: Editor, next: () => void) => {
@@ -279,6 +200,27 @@ export class ComposerEditor extends React.Component<ComposerEditorProps, Compose
 
     // Allow slate to attach it's own data, which it can use to paste nicely
     // if the paste target is the editor.
+    next();
+  };
+
+  // Slate reads its handlers once, when it mounts, so these check `locked` when they run.
+  unlessLocked =
+    <E extends { preventDefault: () => void }>(
+      handler: (event: E, editor: any, next: () => void) => void
+    ) =>
+    (event: E, editor: any, next: () => void) => {
+      if (this.props.locked) {
+        event.preventDefault();
+        return;
+      }
+      handler(event, editor, next);
+    };
+
+  onKeyDown = (event: React.KeyboardEvent, editor: any, next: () => void) => {
+    if (this.props.locked && isEditingKey(event)) {
+      event.preventDefault();
+      return;
+    }
     next();
   };
 
@@ -439,16 +381,17 @@ export class ComposerEditor extends React.Component<ComposerEditorProps, Compose
               if (!e.isPropagationStopped()) next();
             }}
             onDrop={(e: any, editor, next) => {
+              if (this.props.locked) return e.preventDefault();
               if (onDrop) onDrop(e as React.DragEvent<any>);
               if (!e.isPropagationStopped()) next();
             }}
-            onKeyDown={this.onKeyDown as any}
-            onCompositionStart={this.onCompositionStart as any}
-            onCompositionEnd={this.onCompositionEnd as any}
-            onCut={this.onCut as any}
+            onCut={this.unlessLocked(this.onCut) as any}
             onCopy={this.onCopy as any}
-            onPaste={this.onPaste as any}
-            spellCheck={!this.state.isTyping && AppEnv.config.get('core.composing.spellcheck')}
+            onPaste={this.unlessLocked(this.onPaste) as any}
+            onBeforeInput={this.unlessLocked((e, editor, next) => next())}
+            onSelect={this.unlessLocked((e, editor, next) => next())}
+            onKeyDown={this.onKeyDown}
+            spellCheck={AppEnv.config.get('core.composing.spellcheck')}
             plugins={plugins as any as Plugin[]}
             propsForPlugins={propsForPlugins}
           />
@@ -459,6 +402,16 @@ export class ComposerEditor extends React.Component<ComposerEditorProps, Compose
 }
 
 // Helpers
+
+// A locked editor (a draft whose Send is waiting for attachments) keeps focus and its
+// selection but refuses input that would change it. Slate's readOnly can't serve: it removes
+// contenteditable, which sends focus to the page, where plain keys reach mail shortcuts, and an
+// inline image inserted into a read-only editor fails to render. Refusing onSelect keeps the
+// selection where a pending image will be inserted, wherever the user clicks meanwhile.
+function isEditingKey(event: React.KeyboardEvent) {
+  if (['Backspace', 'Delete', 'Enter', 'Tab'].includes(event.key)) return true;
+  return event.metaKey || event.ctrlKey ? /^[zyxvbiu]$/i.test(event.key) : event.key.length === 1;
+}
 
 // Excel, Numbers and LibreOffice Calc put both an HTML table and a rendered image of
 // the selection on the clipboard; the table is what the user wants. Chrome's "Copy Image"
@@ -497,7 +450,12 @@ export function shouldAttachPastedFile(clipboardData: DataTransfer) {
   return hasFileItem && !clipboardHasRichText(clipboardData);
 }
 
-export function handleFilePasted(event: ClipboardEvent, onFileReceived: (path: string) => void) {
+// A pasted blob arrives as a promise for its temp file rather than a path, so the attachment add
+// is queued (and a send waits for it) from the moment of the paste, not once the write finishes.
+export function handleFilePasted(
+  event: ClipboardEvent,
+  onFileReceived: (path: string | Promise<string>) => void
+) {
   // See https://github.com/Foundry376/Mailspring/pull/2104 - if you right-click + Copy Image in Chrome,
   // the image file is item 1, not item 0. Every file item is attached so that copying several
   // files in Finder / Explorer / a Linux file manager pastes all of them.
@@ -515,21 +473,18 @@ export function handleFilePasted(event: ClipboardEvent, onFileReceived: (path: s
       continue;
     }
 
-    const ext = extensionForClipboardMimeType(item.type);
-
-    const reader = new FileReader();
-    reader.addEventListener('loadend', () => {
-      const buffer = Buffer.from(new Uint8Array(reader.result as any));
-      const tmpFolder = path.join(os.tmpdir(), `-mailspring-attachment-${crypto.randomUUID()}`);
-      const tmpPath = path.join(tmpFolder, `Pasted File${ext}`);
-      fs.mkdir(tmpFolder, () => {
-        fs.writeFile(tmpPath, buffer, () => {
-          onFileReceived(tmpPath);
-        });
-      });
-    });
-    reader.readAsArrayBuffer(blob);
+    const filename = `Pasted File${extensionForClipboardMimeType(item.type)}`;
+    onFileReceived(writeBlobToTempFile(blob, filename));
   }
 
   return fileItems.length > 0;
+}
+
+async function writeBlobToTempFile(blob: Blob, filename: string) {
+  const buffer = Buffer.from(await blob.arrayBuffer());
+  const tmpFolder = path.join(os.tmpdir(), `-mailspring-attachment-${crypto.randomUUID()}`);
+  const tmpPath = path.join(tmpFolder, filename);
+  await fs.promises.mkdir(tmpFolder, { recursive: true });
+  await fs.promises.writeFile(tmpPath, buffer);
+  return tmpPath;
 }

@@ -144,12 +144,23 @@ describe('editableFields', function () {
 
   it('gives the organizer every field', function () {
     expect(fields(ours)).toEqual(
-      ['allDay', 'invitees', 'location', 'notes', 'repeat', 'showAs', 'times', 'title'].sort()
+      [
+        'alert',
+        'allDay',
+        'invitees',
+        'location',
+        'notes',
+        'repeat',
+        'showAs',
+        'times',
+        'timezone',
+        'title',
+      ].sort()
     );
   });
 
-  it('gives a guest the time, as a proposal, and their own Show as', function () {
-    expect(fields(invitation)).toEqual(['showAs', 'times']);
+  it('gives a guest the time, as a proposal, and their own Show as and alert', function () {
+    expect(fields(invitation)).toEqual(['alert', 'showAs', 'times']);
   });
 
   it('gives nothing on a read-only calendar', function () {

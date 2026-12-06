@@ -4,6 +4,8 @@ import { Message } from '../models/message';
 import { Thread } from '../models/thread';
 import DatabaseStore from './database-store';
 import { TaskFactory } from '../tasks/task-factory';
+import { Task } from '../tasks/task';
+import { ChangeUnreadTask } from '../tasks/change-unread-task';
 import FocusedPerspectiveStore from './focused-perspective-store';
 import FocusedContentStore from './focused-content-store';
 import * as ExtensionRegistry from '../../registries/extension-registry';
@@ -22,6 +24,10 @@ class _MessageStore extends MailspringStore {
   _itemsExpanded: { [messageId: string]: 'explicit' | 'default' };
   _itemsLoading: boolean;
   _lastMarkedAsReadThreadId?: string;
+  _threadFocusedAutomatically = false;
+  // Threads the user marked unread. One stays unread when auto-advance opens it, and opening it
+  // yourself marks it read as usual.
+  _keptUnreadThreadIds = new Set<string>();
   _onFocusChangedTimer?: NodeJS.Timeout;
 
   constructor() {
@@ -112,6 +118,8 @@ class _MessageStore extends MailspringStore {
     this.listenTo(Actions.toggleAllMessagesExpanded, this._onToggleAllMessagesExpanded);
     this.listenTo(Actions.toggleHiddenMessages, this._onToggleHiddenMessages);
     this.listenTo(Actions.popoutThread, this._onPopoutThread);
+    this.listenTo(Actions.queueTask, this._onQueueTasks);
+    this.listenTo(Actions.queueTasks, this._onQueueTasks);
     return this.listenTo(Actions.focusThreadMainWindow, this._onFocusThreadMainWindow);
   }
 
@@ -190,9 +198,20 @@ class _MessageStore extends MailspringStore {
     }
 
     // if we already match the desired state, no need to trigger
-    if (this.threadId() === (focused || {}).id) return;
+    if (this.threadId() === (focused || {}).id) {
+      // The user chose the thread auto-advance opened, so treat it as opened by them.
+      if (
+        this._threadFocusedAutomatically &&
+        !FocusedContentStore.didFocusAutomatically('thread')
+      ) {
+        this._threadFocusedAutomatically = false;
+        this._markAsRead();
+      }
+      return;
+    }
 
     this._thread = focused;
+    this._threadFocusedAutomatically = FocusedContentStore.didFocusAutomatically('thread');
     this._items = [];
     this._itemsLoading = true;
     this._showingHiddenItems = false;
@@ -209,6 +228,21 @@ class _MessageStore extends MailspringStore {
     require('@electron/remote').getCurrentWindow().setTitle(title);
   }
 
+  _onQueueTasks(taskOrTasks: Task | Task[]) {
+    const tasks = Array.isArray(taskOrTasks) ? taskOrTasks : [taskOrTasks];
+    for (const task of tasks) {
+      if (!(task instanceof ChangeUnreadTask)) continue;
+      for (const threadId of task.threadIds || []) {
+        if (!task.unread) {
+          this._keptUnreadThreadIds.delete(threadId);
+        } else if (task.canBeUndone) {
+          // Changes the app makes by itself, like unsnoozing, can't be undone.
+          this._keptUnreadThreadIds.add(threadId);
+        }
+      }
+    }
+  }
+
   _markAsRead() {
     // Mark the thread as read if necessary. Make sure it's still the
     // current thread after the timeout.
@@ -218,6 +252,13 @@ class _MessageStore extends MailspringStore {
     // action.)
     if (!this._thread) return;
     if (this._lastMarkedAsReadThreadId === this._thread.id) return;
+    if (
+      this._thread.unread &&
+      this._threadFocusedAutomatically &&
+      this._keptUnreadThreadIds.has(this._thread.id)
+    ) {
+      return;
+    }
     this._lastMarkedAsReadThreadId = this._thread.id;
 
     if (this._thread.unread) {

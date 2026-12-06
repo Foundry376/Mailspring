@@ -4,7 +4,7 @@ import { reloadMountedView } from './hosts';
 import { ViewRevision, revisionOf, writeView } from './revisions';
 import { Diagnostic, ViewDiagnostics } from './diagnostics';
 import { captureViewPreview } from './preview';
-import { waitForConsent } from '../consent';
+import { ConsentOutcome, declaredGrants, waitForConsent } from '../consent';
 import { renderMockScreenshot } from '../mock/mock-render';
 import { regenerateStarterPosters } from '../home/starter-posters';
 
@@ -13,6 +13,24 @@ import { regenerateStarterPosters } from '../home/starter-posters';
 const CONSENT_TIMEOUT_MS = 10 * 60 * 1000;
 
 export { ViewRevision, Diagnostic, ViewDiagnostics, revisionOf };
+
+/**
+ * What the agent is told when a revision is held back. Keeping AI off means the View must be
+ * rebuilt without AI; declining the consent card may be about AI or other access.
+ */
+function consentMessage(consent: Exclude<ConsentOutcome, 'approved'>, usesAI: boolean) {
+  if (consent === 'ai-declined') {
+    return 'The user kept AI turned off, or stopped waiting for its model. A View that declares "ai" never runs without it. Build a version that works without AI: remove "ai" from the manifest\'s permissions and don\'t call ai.extract, ai.summarize or ai.generate.';
+  }
+  if (consent === 'declined') {
+    return usesAI
+      ? 'The user did not allow the access this revision asks for, which includes AI. If the View can work without AI, build it without "ai"; otherwise ask the user which access they are willing to allow.'
+      : 'The user did not allow the permissions or network hosts this revision asks for.';
+  }
+  return usesAI
+    ? 'The user has not yet allowed this revision, or AI is not ready for it yet (turned off, or its model still downloading).'
+    : 'The user has not yet allowed the permissions or network hosts this revision asks for.';
+}
 
 /** Brings a page View on screen. Sidebar Views show whenever a thread is open. */
 export function openView(viewId: string) {
@@ -45,25 +63,24 @@ export const ViewAuthoring = {
 
   /**
    * Applies a revision and resolves once it renders cleanly, fails, or times out. A revision
-   * that asks for access the user hasn't allowed waits for their answer first; declining
-   * fails the revision with a record the agent sees.
+   * that asks for access the user hasn't allowed waits for their answer first, and one that
+   * declares `ai` waits for AI to be ready for it too; declining either fails the revision with
+   * a record the agent sees.
    */
   async applyAndWait(viewId: string, revision: ViewRevision, { timeoutMs = 15000 } = {}) {
     const { revision: hash } = this.applyRevision(viewId, revision);
+    const usesAI = declaredGrants(revision.manifest).permissions.includes('ai');
     const consent = await waitForConsent(viewId, CONSENT_TIMEOUT_MS);
     if (consent !== 'approved') {
       ViewDiagnostics.add({
         viewId,
         revision: hash,
         kind: 'consent',
-        message:
-          consent === 'declined'
-            ? 'The user did not allow the permissions or network hosts this revision asks for.'
-            : 'The user has not yet allowed the permissions or network hosts this revision asks for.',
+        message: consentMessage(consent, usesAI),
       });
       return {
         revision: hash,
-        status: consent === 'declined' ? ('failed' as const) : ('timeout' as const),
+        status: consent === 'timeout' ? ('timeout' as const) : ('failed' as const),
         diagnostics: ViewDiagnostics.get(viewId, { revision: hash }),
       };
     }

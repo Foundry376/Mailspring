@@ -8,6 +8,7 @@ import { webFrame } from 'electron';
 import * as Actions from '../actions';
 import MailspringStore from 'mailspring-store';
 import { Disposable } from 'event-kit';
+import { IMenuItem } from '../../menu-helpers';
 
 let Sheet = {} as SheetSet;
 let Location = {};
@@ -50,6 +51,8 @@ export interface SheetDeclaration {
   sidebarComponent: any;
   /** The Back button's label on sheets pushed over this one; defaults to the mailbox name. */
   backTitle?: () => string;
+  /** A root sheet's menu, shown in place of Thread and View while it's the root. */
+  menu?: IMenuItem;
 
   Toolbar: SheetToolbarDeclaration;
   Header: { id: string };
@@ -71,6 +74,7 @@ class WorkspaceStore extends MailspringStore {
 
   private _preferredLayoutMode: string;
   private _hiddenLocations: { [locationId: string]: SheetLocations[''] };
+  private _threadFocused = false;
   private _sheetStack: SheetDeclaration[];
   private _stackChangeAnimates = true;
   private _shortcuts?: Disposable;
@@ -104,6 +108,7 @@ class WorkspaceStore extends MailspringStore {
 
     if (AppEnv.isMainWindow()) {
       this._rebuildShortcuts();
+      this.listen(() => AppEnv.menu.setSectionMenu(this.rootSheet().menu || null));
     }
   }
 
@@ -201,6 +206,8 @@ class WorkspaceStore extends MailspringStore {
 
   _onSetFocus = ({ collection, item }) => {
     if (collection === 'thread') {
+      const changed = !!item !== this._threadFocused;
+      this._threadFocused = !!item;
       if (this.layoutMode() === 'list') {
         if (item && this.topSheet() !== Sheet.Thread) {
           this.pushSheet(Sheet.Thread);
@@ -208,6 +215,8 @@ class WorkspaceStore extends MailspringStore {
         if (!item && this.topSheet() === Sheet.Thread) {
           this.popSheet();
         }
+      } else if (changed) {
+        this.trigger(this);
       }
     }
 
@@ -267,6 +276,11 @@ class WorkspaceStore extends MailspringStore {
   Accessing Data
   */
 
+  /** The layout setup starts the first account on: Gmail as a single list, like Gmail's own. */
+  defaultLayoutModeFor(provider: string) {
+    return provider === 'gmail' ? 'list' : 'split';
+  }
+
   // Returns a {String}: The current layout mode. Either `split` or `list`
   //
   layoutMode() {
@@ -297,13 +311,23 @@ class WorkspaceStore extends MailspringStore {
     return this._sheetStack[0];
   }
 
-  /** Asked before another section is shown; returning false keeps the current one. */
-  setSectionLeaveGuard(guard: (() => boolean) | null) {
+  /**
+   * Asked before another section is shown; returning false keeps the current one. The returned
+   * function removes it, unless another section's guard has replaced it since.
+   */
+  setSectionLeaveGuard(guard: () => boolean) {
     this._sectionLeaveGuard = guard;
+    return () => {
+      if (this._sectionLeaveGuard === guard) this._sectionLeaveGuard = null;
+    };
+  }
+
+  mayLeaveSection() {
+    return this._sectionLeaveGuard?.() !== false;
   }
 
   _mayLeaveSectionFor(sheet: SheetDeclaration) {
-    return sheet === this.rootSheet() || this._sectionLeaveGuard?.() !== false;
+    return sheet === this.rootSheet() || this.mayLeaveSection();
   }
 
   // Public: Returns an {Array<Sheet>} The stack of sheets
@@ -326,12 +350,24 @@ class WorkspaceStore extends MailspringStore {
   }
 
   // Public: Returns a {Boolean} indicating whether the location provided is hidden.
-  // You should provide one of the WorkspaceStore.Location constant values.
+  // You should provide one of the WorkspaceStore.Location constant values. The split layouts
+  // also hide the thread sidebar while no thread is open.
   isLocationHidden(loc: { id: string } | null) {
     if (!loc) {
       return false;
     }
+    if (
+      loc === this.Location.MessageListSidebar &&
+      !this._threadFocused &&
+      this.layoutMode() !== 'list'
+    ) {
+      return true;
+    }
     return this._hiddenLocations[loc.id] != null;
+  }
+
+  isThreadFocused() {
+    return this._threadFocused;
   }
 
   /*
@@ -368,6 +404,7 @@ class WorkspaceStore extends MailspringStore {
       root: options.root,
       sidebarComponent: options.sidebarComponent,
       backTitle: options.backTitle,
+      menu: options.menu,
 
       Toolbar: {
         Left: { id: `Sheet:${id}:Toolbar:Left` },

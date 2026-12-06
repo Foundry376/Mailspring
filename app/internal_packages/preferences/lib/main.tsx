@@ -13,6 +13,7 @@ import {
 import { NavRailItem } from 'mailspring-component-kit';
 
 import PreferencesRoot from './preferences-root';
+import { PreferencesSidebar } from './preferences-sidebar';
 
 // Names the Mailspring ID, or the first account while signed out of it.
 function whoMenuItems(): Electron.MenuItemConstructorOptions[] {
@@ -43,10 +44,7 @@ const settingsMenuTemplate = (): Electron.MenuItemConstructorOptions[] => [
   },
   {
     label: `${localized('Manage Accounts')}...`,
-    click: () => {
-      Actions.switchPreferencesTab('Accounts');
-      Actions.openPreferences();
-    },
+    click: () => PreferencesUIStore.manageAccounts(),
   },
 ];
 
@@ -71,10 +69,9 @@ export function activate() {
   );
   PreferencesUIStore.registerPreferencesTab(
     new PreferencesUIStore.TabItem({
-      tabId: 'Accounts',
-      displayName: localized('Accounts'),
-      componentClassFn: () => require('./tabs/preferences-accounts').default,
-      order: 2,
+      tabId: 'Account',
+      displayName: localized('Account'),
+      componentClassFn: () => require('./tabs/preferences-account').default,
     })
   );
   PreferencesUIStore.registerPreferencesTab(
@@ -82,7 +79,7 @@ export function activate() {
       tabId: 'Subscription',
       displayName: localized('Subscription'),
       componentClassFn: () => require('./tabs/preferences-identity').default,
-      order: 3,
+      order: 9,
     })
   );
   PreferencesUIStore.registerPreferencesTab(
@@ -90,6 +87,22 @@ export function activate() {
       tabId: 'Appearance',
       displayName: localized('Appearance'),
       componentClassFn: () => require('./tabs/preferences-appearance').default,
+      order: 2,
+    })
+  );
+  PreferencesUIStore.registerPreferencesTab(
+    new PreferencesUIStore.TabItem({
+      tabId: 'Notifications',
+      displayName: localized('Notifications'),
+      componentClassFn: () => require('./tabs/preferences-notifications').default,
+      order: 3,
+    })
+  );
+  PreferencesUIStore.registerPreferencesTab(
+    new PreferencesUIStore.TabItem({
+      tabId: 'Mail',
+      displayName: localized('Mail'),
+      componentClassFn: () => require('./tabs/preferences-mail').default,
       order: 4,
     })
   );
@@ -98,7 +111,7 @@ export function activate() {
       tabId: 'Shortcuts',
       displayName: localized('Shortcuts'),
       componentClassFn: () => require('./tabs/preferences-keymaps').default,
-      order: 5,
+      order: 8,
     })
   );
   PreferencesUIStore.registerPreferencesTab(
@@ -106,7 +119,15 @@ export function activate() {
       tabId: 'Mail Rules',
       displayName: localized('Mail Rules'),
       componentClassFn: () => require('./tabs/preferences-mail-rules').default,
-      order: 6,
+      order: 7,
+    })
+  );
+  PreferencesUIStore.registerPreferencesTab(
+    new PreferencesUIStore.TabItem({
+      tabId: 'AI',
+      displayName: localized('AI'),
+      componentClassFn: () => require('./tabs/preferences-ai').default,
+      order: 10,
     })
   );
 
@@ -114,12 +135,15 @@ export function activate() {
     'Preferences',
     { root: true },
     {
-      list: ['Preferences'],
-      split: ['Preferences'],
-      splitVertical: ['Preferences'],
+      list: ['PreferencesSidebar', 'Preferences'],
+      split: ['PreferencesSidebar', 'Preferences'],
+      splitVertical: ['PreferencesSidebar', 'Preferences'],
     }
   );
 
+  ComponentRegistry.register(PreferencesSidebar, {
+    location: WorkspaceStore.Location.PreferencesSidebar,
+  });
   ComponentRegistry.register(PreferencesRoot, {
     location: WorkspaceStore.Location.Preferences,
   });

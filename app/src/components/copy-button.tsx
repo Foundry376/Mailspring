@@ -1,6 +1,6 @@
 import React from 'react';
 import { localized } from 'mailspring-exports';
-import { RetinaImg } from './retina-img';
+import * as SVGIcons from './svg-icons';
 
 interface CopyButtonProps {
   /* The text to place on the clipboard, or a function returning it. */
@@ -58,10 +58,7 @@ export default function CopyButton({
       title={title || localized('Copy to clipboard')}
     >
       <span className="copy-button-icon">
-        <RetinaImg
-          name={copied ? 'tagging-checkmark.png' : 'icon-copytoclipboard.png'}
-          mode={RetinaImg.Mode.ContentIsMask}
-        />
+        {copied ? <SVGIcons.Check /> : <SVGIcons.Copy size={14} />}
       </span>
     </button>
   );

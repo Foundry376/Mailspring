@@ -1,16 +1,18 @@
 /* eslint quote-props: 0 */
-import { SignatureStore } from 'mailspring-exports';
+import { Actions, SignatureStore } from 'mailspring-exports';
 
 let SIGNATURES = {
   '1': {
     id: '1',
     title: 'one',
     body: 'first test signature!',
+    data: { title: '', templateName: '' },
   },
   '2': {
     id: '2',
     title: 'two',
     body: 'Here is my second sig!',
+    data: { title: '', templateName: '' },
   },
 };
 
@@ -28,7 +30,6 @@ describe('SignatureStore', function signatureStore() {
       AppEnv.config.set(`signatures`, SignatureStore.signatures);
     });
     spyOn(SignatureStore, 'signatureForEmail').andCallFake((email) => SIGNATURES[DEFAULTS[email]]);
-    spyOn(SignatureStore, 'selectedSignature').andCallFake(() => SIGNATURES['1']);
     SignatureStore.activate();
   });
 
@@ -50,14 +51,20 @@ describe('SignatureStore', function signatureStore() {
       });
     });
     it('should remove the signature from our list of signatures', () => {
-      const toRemove = SIGNATURES[SignatureStore.selectedSignatureId];
-      SignatureStore._onRemoveSignature(toRemove);
+      SignatureStore._onRemoveSignature(SIGNATURES['1']);
       expect(SIGNATURES['1']).toEqual(undefined);
     });
-    it('should reset selectedSignatureId to a different signature', () => {
-      const toRemove = SIGNATURES[SignatureStore.selectedSignatureId];
-      SignatureStore._onRemoveSignature(toRemove);
-      expect(SignatureStore.selectedSignatureId).not.toEqual('1');
+  });
+
+  describe('setDefaultSignature', () => {
+    it("saves the address's signature and keeps the others'", () => {
+      spyOn(AppEnv.config, 'set');
+      SignatureStore.defaultSignatures = { 'one@nylas.com': '1' };
+      Actions.setDefaultSignature('two@nylas.com', '2');
+      expect(AppEnv.config.set).toHaveBeenCalledWith('defaultSignatures', {
+        'one@nylas.com': '1',
+        'two@nylas.com': '2',
+      });
     });
   });
 });

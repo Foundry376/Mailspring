@@ -1,8 +1,9 @@
 import React from 'react';
 import { ipcRenderer } from 'electron';
-import { localized } from 'mailspring-exports';
+import { AIStore, LocalModelStore, localized } from 'mailspring-exports';
+import { EnableAIPrompt } from 'mailspring-component-kit';
 import { ViewBridge } from './view-bridge';
-import { registerHost } from './authoring/hosts';
+import { registerHost, setHostCard } from './authoring/hosts';
 import { ViewDiagnostics, isFailure, reportFromGuest } from './authoring/diagnostics';
 import {
   ApiCompatibility,
@@ -12,9 +13,11 @@ import {
 } from './api-version';
 import { ViewRegistryEvents, ViewsChange, allViews } from './view-registry';
 import {
+  AIBlock,
   CONSENTED_PERMISSIONS,
   ConsentEvents,
   ViewGrants,
+  aiBlockFor,
   approveView,
   declaredGrants,
   declineView,
@@ -52,13 +55,29 @@ interface ViewHostState {
   compat: { result: ApiCompatibility; version: string };
   issues: number;
   hovering: boolean;
-  /** What the View asks for that the user hasn't allowed; the View doesn't load until they do. */
-  consent: { pending: ViewGrants; widening: boolean; declined: boolean } | null;
+  /**
+   * Why the View can't load yet: access the user hasn't allowed (`pending`), or, once they
+   * have, AI it needs that isn't ready (`aiBlock`). The View doesn't load until both clear.
+   */
+  consent: Consent | null;
+}
+
+interface Consent {
+  pending: ViewGrants | null;
+  aiBlock: AIBlock | null;
+  widening: boolean;
+  declined: boolean;
 }
 
 // Plain-language consent copy. Every View can read message envelopes without consent, so the
 // card lists that first to show what a View sees before it asks for anything.
-export function permissionCopy(permission: string) {
+export function permissionCopy(permission: string, { granted = true } = {}) {
+  if (permission === 'ai') {
+    if (!granted) return localized('Use AI');
+    return AIStore.willRunRemotely()
+      ? localized('Send the mail and events it can read to OpenRouter for AI')
+      : localized('Use AI on this computer on the mail and events it can read');
+  }
   return {
     'mail.bodies': localized('View the full text of your messages'),
     'mail.modify': localized('Label, move or archive your mail'),
@@ -94,6 +113,7 @@ export class ViewHost extends React.Component<ViewHostProps, ViewHostState> {
   _guestId: number = null;
   _visible = true;
   _killedByWatchdog = false;
+  _unlistenAI: () => void;
 
   state: ViewHostState = {
     status: 'running',
@@ -133,24 +153,56 @@ export class ViewHost extends React.Component<ViewHostProps, ViewHostState> {
     this._visibilityObserver.observe(this._container);
     ViewRegistryEvents.on('changed', this._onViewsChanged);
     ConsentEvents.on('changed', this._onConsentChanged);
+    const unlisteners = [
+      AIStore.listen(this._onAIChanged),
+      LocalModelStore.listen(this._onAIChanged),
+    ];
+    this._unlistenAI = () => unlisteners.forEach((u) => u());
     this._mount();
   }
 
-  get awaitingConsent() {
-    return !!this.state.consent;
-  }
-
-  _readConsent() {
+  _readConsent(): Consent | null {
     if (this.props.mock) return null;
     const view = allViews().find((v) => v.id === this.props.viewId);
-    const pending = view && unapprovedGrants(view);
-    return pending ? { pending, widening: hasApproval(view.id), declined: false } : null;
+    if (!view) return null;
+    const pending = unapprovedGrants(view);
+    const aiBlock = pending ? null : aiBlockFor(view);
+    if (!pending && !aiBlock) return null;
+    return { pending, aiBlock, widening: hasApproval(view.id), declined: false };
+  }
+
+  /**
+   * After the user answers or AI changes: load the View once nothing blocks it, or update the
+   * card (Allow on a View that uses AI moves it on to the model's progress).
+   */
+  _refreshConsent() {
+    const next = this._readConsent();
+    const current = this.state.consent;
+    if (!next) {
+      if (current) {
+        this._unmount();
+        this._mount();
+      }
+      return;
+    }
+    if (!current) {
+      // AI was turned off, or switched to OpenRouter, under a running View that uses it.
+      this._unmount();
+      this._mount();
+      return;
+    }
+    const sameStage = !current.pending === !next.pending && current.aiBlock === next.aiBlock;
+    this.setState({ consent: { ...next, declined: sameStage && current.declined } });
   }
 
   _onConsentChanged = (viewId: string) => {
-    if (viewId !== this.props.viewId || !this.state.consent || this._readConsent()) return;
-    this._unmount();
-    this._mount();
+    if (viewId === this.props.viewId && this.state.consent) this._refreshConsent();
+  };
+
+  _onAIChanged = () => {
+    const view = allViews().find((v) => v.id === this.props.viewId);
+    if (this.props.mock || !view || !declaredGrants(view.json).permissions.includes('ai')) return;
+    this._refreshConsent();
   };
 
   /** Reads the View's declared API version from its manifest on disk. */
@@ -196,9 +248,20 @@ export class ViewHost extends React.Component<ViewHostProps, ViewHostState> {
 
   componentDidUpdate(prevProps: ViewHostProps) {
     if (prevProps.viewId !== this.props.viewId) {
+      setHostCard(prevProps.viewId, false);
       this._unmount();
       this._mount();
     }
+    if (!this.props.mock) setHostCard(this.props.viewId, this._showsCard());
+  }
+
+  /**
+   * A card the user must answer covers the View: consent, or turning AI on. Not while the
+   * local model's state is still being checked; that shows nothing for a moment.
+   */
+  _showsCard() {
+    const { consent } = this.state;
+    return !!consent && consent.aiBlock !== 'checking';
   }
 
   componentWillUnmount() {
@@ -208,6 +271,8 @@ export class ViewHost extends React.Component<ViewHostProps, ViewHostState> {
     ipcRenderer.removeListener(WATCHDOG_KILL_CHANNEL, this._onWatchdogKill);
     ViewRegistryEvents.removeListener('changed', this._onViewsChanged);
     ConsentEvents.removeListener('changed', this._onConsentChanged);
+    if (!this.props.mock) setHostCard(this.props.viewId, false);
+    this._unlistenAI();
     this._unmount();
   }
 
@@ -410,18 +475,50 @@ export class ViewHost extends React.Component<ViewHostProps, ViewHostState> {
     );
   }
 
+  _renderAIBlock(consent: Consent) {
+    if (consent.aiBlock === 'checking') return null;
+    const view = allViews().find((v) => v.id === this.props.viewId);
+    const name = view ? view.name : this.props.viewId;
+    return (
+      <EnableAIPrompt
+        required
+        returnHint={this.props.placement === 'page'}
+        reason={localized('“%@” uses AI and doesn’t work without it.', name)}
+        onNotNow={() => this._onDecline('ai')}
+        layout={({ title, body, actions, footer }) => (
+          <div className="view-host-cover view-host-consent">
+            <div className="view-host-cover-title">{title}</div>
+            <div className="view-host-consent-box">{body}</div>
+            {consent.declined && (
+              <div className="view-host-cover-detail">
+                {localized('The View stays closed until AI is on and ready.')}
+              </div>
+            )}
+            <div className="view-host-cover-actions">{actions}</div>
+            {footer}
+          </div>
+        )}
+      />
+    );
+  }
+
+  /** For a View that uses AI while it's off, Allow also turns AI on. */
   _onAllow = () => {
+    const { consent } = this.state;
+    const pendingAI = consent && consent.pending && consent.pending.permissions.includes('ai');
+    if (pendingAI && !AIStore.isEnabled()) AIStore.turnOn();
     approveView(this.props.viewId);
   };
 
-  _onDecline = () => {
+  _onDecline = (what: 'access' | 'ai') => {
     if (this.state.consent) this.setState({ consent: { ...this.state.consent, declined: true } });
-    declineView(this.props.viewId);
+    declineView(this.props.viewId, what);
   };
 
   _renderConsentCard() {
     const { consent } = this.state;
     if (!consent) return null;
+    if (!consent.pending) return this._renderAIBlock(consent);
     const view = allViews().find((v) => v.id === this.props.viewId);
     const name = view ? view.name : this.props.viewId;
     const { permissions, network } = consent.pending;
@@ -457,10 +554,11 @@ export class ViewHost extends React.Component<ViewHostProps, ViewHostState> {
           </div>
           <ul className="view-host-consent-list view-host-consent-withheld">
             {withheld.map((p) => (
-              <li key={p}>{permissionCopy(p)}</li>
+              <li key={p}>{permissionCopy(p, { granted: false })}</li>
             ))}
             <li>
-              {declared.network.length
+              {declared.network.length ||
+              (declared.permissions.includes('ai') && AIStore.willRunRemotely())
                 ? localized('Connect to any other website')
                 : localized('Connect to the internet or send your mail anywhere')}
             </li>
@@ -473,12 +571,14 @@ export class ViewHost extends React.Component<ViewHostProps, ViewHostState> {
         )}
         <div className="view-host-cover-actions">
           {!consent.declined && (
-            <button className="btn" onClick={this._onDecline}>
+            <button className="btn" onClick={() => this._onDecline('access')}>
               {localized('Don’t Allow')}
             </button>
           )}
           <button className="btn btn-emphasis" onClick={this._onAllow}>
-            {localized('Allow')}
+            {permissions.includes('ai') && !AIStore.isEnabled()
+              ? localized('Turn On AI and Allow')
+              : localized('Allow')}
           </button>
         </div>
       </div>
