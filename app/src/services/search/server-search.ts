@@ -67,16 +67,18 @@ function runNext(accountId: string) {
     // is not running; a search is silent about it and skips the account.
     search.client = runningSyncProcess(accountId);
     if (search.client) {
+      // Set before sending: a process that has exited ends its searches while being sent one,
+      // and removing the search then clears its deadline.
+      search.deadline = setTimeout(
+        () => stop(search, { accountId, status: 'timedout' }),
+        SERVER_SEARCH_DEADLINE_MS
+      );
       AppEnv.mailsyncBridge.sendMessageToAccount(accountId, {
         type: 'search-remote',
         searchId: search.searchId,
         fetchLimit: REMOTE_SEARCH_FETCH_LIMIT,
         ...search.request,
       });
-      search.deadline = setTimeout(
-        () => stop(search, { accountId, status: 'timedout' }),
-        SERVER_SEARCH_DEADLINE_MS
-      );
     } else {
       remove(search);
       search.end({ accountId, status: 'skipped' });

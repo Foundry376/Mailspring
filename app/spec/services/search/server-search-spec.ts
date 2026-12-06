@@ -115,6 +115,38 @@ describe('searchMailServers', function () {
     expect(sent.length).toBe(3);
   });
 
+  it("ignores a timed-out search's late done while its successor runs", async function () {
+    const first = search(['a1']);
+    const second = search(['a1']);
+    const hung = lastSearchId('a1');
+    advanceClock(2 * 60 * 1000);
+    expect(await first.done).toEqual([{ accountId: 'a1', status: 'timedout' }]);
+    const successor = lastSearchId('a1');
+    expect(successor).not.toBe(hung);
+    serverSends({ id: hung, done: true, error: 'superseded' });
+    expect(await isDone(second)).toBe(false);
+    expect(sentSearches('a1')).toEqual([hung, successor]);
+    serverSends({ id: successor, done: true });
+    expect(await second.done).toEqual([
+      { accountId: 'a1', status: 'done', error: undefined, errors: undefined },
+    ]);
+  });
+
+  it('ends a search once when its sync process exits while it is sent', async function () {
+    // Writing to a process that has exited emits its exit there and then.
+    const bridge = AppEnv.mailsyncBridge as any;
+    const send = bridge.sendMessageToAccount;
+    bridge.sendMessageToAccount = (accountId, packet) => {
+      send(accountId, packet);
+      if (packet.type === 'search-remote') Actions.mailsyncProcessExited(clients[accountId]);
+    };
+    const s = search(['a1']);
+    expect(await s.done).toEqual([{ accountId: 'a1', status: 'exited' }]);
+    advanceClock(2 * 60 * 1000);
+    expect(await s.done).toEqual([{ accountId: 'a1', status: 'exited' }]);
+    expect(sent.map((x) => x.packet.type)).toEqual(['search-remote']);
+  });
+
   it('counts a superseded search as done', async function () {
     const s = search(['a1']);
     serverSends({ id: lastSearchId('a1'), done: true, error: 'superseded' });

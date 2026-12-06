@@ -7,6 +7,7 @@ import {
   sqlString,
   wholeAddress,
 } from '../message-address-sql';
+import { searchesTrashOrSpam } from '../search/trash-and-spam';
 
 /**
  * A JSON mail filter, compiled straight to SQL on the host. It is the structured alternative
@@ -188,30 +189,56 @@ const ROLES = [
   'snoozed',
 ];
 
-/** Category ids for a role ("inbox"), a category id, or a folder/label name. */
-function categoryIdsFor(value: string, ctx: CompileContext): string[] {
-  const excluded = ctx.excludedCategoryIds || [];
-  const categories = ctx.accountIds
+const categoriesOf = (accountIds: string[]) =>
+  accountIds
     .map((id) => AccountStore.accountForId(id))
     .filter(Boolean)
-    .flatMap((a) => CategoryStore.categories(a))
-    .filter((c) => !excluded.includes(c.id));
+    .flatMap((a) => CategoryStore.categories(a));
+
+/** The categories an `in` value names: by role ("inbox"), by id, or by folder/label name. */
+function categoriesNamed(value: string, categories: ReturnType<typeof categoriesOf>) {
   const lower = value.toLowerCase();
-  if (ROLES.includes(lower)) {
-    return categories.filter((c) => c.role === lower).map((c) => c.id);
-  }
+  if (ROLES.includes(lower)) return categories.filter((c) => c.role === lower);
   const byId = categories.filter((c) => c.id === value);
-  if (byId.length) return byId.map((c) => c.id);
-  const byName = categories.filter(
+  if (byId.length) return byId;
+  return categories.filter(
     (c) =>
       (c.displayName || c.name || '').toLowerCase() === lower ||
       (c.path || '').toLowerCase() === lower
   );
-  if (byName.length) return byName.map((c) => c.id);
+}
+
+/** Category ids for a role ("inbox"), a category id, or a folder/label name. */
+function categoryIdsFor(value: string, ctx: CompileContext): string[] {
+  const excluded = ctx.excludedCategoryIds || [];
+  const categories = categoriesOf(ctx.accountIds).filter((c) => !excluded.includes(c.id));
+  const ids = categoriesNamed(value, categories).map((c) => c.id);
+  if (ids.length || ROLES.includes(value.toLowerCase())) return ids;
   throw new FilterError(
     'invalid',
     `"in": no folder or label "${value}"; use a role (${ROLES.join(', ')}), an id, or a name`
   );
+}
+
+/**
+ * Whether `filter` names trash or spam: an `in` by role or by a folder whose role is trash or
+ * spam, or a `search` that names them. Folder names resolve within `accountIds`.
+ */
+export function filterNamesTrashOrSpam(filter: Filter, accountIds: string[]): boolean {
+  const trashOrSpam = (role: string) => role === 'trash' || role === 'spam';
+  const visit = (f: any): boolean => {
+    const [key] = Object.keys(f);
+    const value = f[key];
+    if (key === 'and' || key === 'or') return value.some(visit);
+    if (key === 'not') return visit(value);
+    if (key === 'search') return searchesTrashOrSpam(value);
+    if (key !== 'in') return false;
+    return list(value).some((v) => {
+      if (ROLES.includes(v.toLowerCase())) return trashOrSpam(v.toLowerCase());
+      return categoriesNamed(v, categoriesOf(accountIds)).some((c) => trashOrSpam(c.role));
+    });
+  };
+  return visit(filter);
 }
 
 // ── Compilation ─────────────────────────────────────────────────────────────

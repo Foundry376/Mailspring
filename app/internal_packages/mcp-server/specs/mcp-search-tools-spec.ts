@@ -17,6 +17,7 @@ const gmail = new Account({ id: 'a1', provider: 'gmail', emailAddress: 'me@gmail
 const imap = new Account({ id: 'a2', provider: 'imap', emailAddress: 'me@example.com' });
 const inbox = new Folder({ id: 'f-inbox', accountId: 'a1', role: 'inbox', path: 'INBOX' });
 const secret = new Folder({ id: 'f-secret', accountId: 'a1', path: 'Secret' });
+const deleted = new Folder({ id: 'f-deleted', accountId: 'a1', role: 'trash', path: 'Deleted' });
 const OLD = new Thread({
   id: 't-old',
   accountId: 'a1',
@@ -73,7 +74,7 @@ describe('MCP search_mail', function () {
     } as any;
     spyOn(AccountStore, 'accounts').andReturn([gmail, imap]);
     spyOn(AccountStore, 'accountForId').andCallFake((id) => ({ a1: gmail, a2: imap })[id]);
-    spyOn(CategoryStore, 'categories').andReturn([inbox, secret]);
+    spyOn(CategoryStore, 'categories').andReturn([inbox, secret, deleted]);
     spyOn(CategoryStore, 'byId').andCallFake((accountId, id) =>
       [inbox, secret].find((c) => c.id === id)
     );
@@ -133,6 +134,23 @@ describe('MCP search_mail', function () {
         SearchQueryParser.parse('(pineapple) NOT (in:trash OR in:spam)'),
         SearchQueryParser.parse('in:trash pineapple'),
       ]);
+    });
+  });
+
+  it('keeps trash and spam in when the `filter` names them, by role or by folder', function () {
+    waitsForPromise(async () => {
+      const args = { query: 'pineapple', accountId: 'a1' };
+      await search(this.client, { ...args, filter: { in: 'trash' } });
+      await search(this.client, { ...args, filter: { or: [{ in: 'Deleted' }, { unread: true }] } });
+      await search(this.client, { ...args, filter: { search: 'in:spam' } });
+      await search(this.client, { ...args, filter: { in: 'inbox' } });
+      expect(searched).toEqual([
+        SearchQueryParser.parse('pineapple'),
+        SearchQueryParser.parse('pineapple'),
+        SearchQueryParser.parse('pineapple'),
+        SearchQueryParser.parse('(pineapple) NOT (in:trash OR in:spam)'),
+      ]);
+      expect(sent.filter((s) => s.packet.type === 'search-remote').length).toBe(4);
     });
   });
 
