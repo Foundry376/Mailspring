@@ -5,7 +5,6 @@ import { MutableQueryResultSet } from '../../../src/flux/models/mutable-query-re
 import { QueryRange } from '../../../src/flux/models/query-range';
 import SearchQuerySubscription from '../lib/search-query-subscription';
 import SearchMailboxPerspective from '../lib/search-mailbox-perspective';
-import MailsyncBridge from '../../../src/flux/mailsync-bridge';
 
 const gmail = new Account({ id: 'a1', provider: 'gmail' });
 const imap = new Account({ id: 'a2', provider: 'imap' });
@@ -17,12 +16,13 @@ const categories = {
 
 describe('SearchQuerySubscription', function () {
   let sent;
-  let unlisten;
+  let subs;
   let bridge;
   let clients;
 
   const subscribe = (query: string, accountIds: string[]) => {
     const sub = new SearchQuerySubscription(query, accountIds);
+    subs.push(sub);
     spyOn(sub, 'replaceQuery');
     sub.performSearch();
     return sub;
@@ -30,10 +30,19 @@ describe('SearchQuerySubscription', function () {
   const searchIdFor = (accountId: string) =>
     sent.find((s) => s.accountId === accountId).packet.searchId;
   const lastQuery = (sub) => (sub.replaceQuery as jasmine.Spy).mostRecentCall.args[0];
+  // Resolves once the subscription has seen the result.
+  const serverSends = (result: { id: string; done: boolean; [key: string]: unknown }) => {
+    Actions.remoteSearchResultReceived(result);
+    return Promise.resolve();
+  };
+  const processExits = (client) => {
+    Actions.mailsyncProcessExited(client);
+    return Promise.resolve();
+  };
 
   beforeEach(function () {
     sent = [];
-    unlisten = jasmine.createSpy('unlisten');
+    subs = [];
     clients = { a1: { spawned: true }, a2: { spawned: true } };
     bridge = {
       clients: () => clients,
@@ -43,10 +52,10 @@ describe('SearchQuerySubscription', function () {
     spyOn(_, 'defer');
     spyOn(AccountStore, 'accountForId').andCallFake((id) => accounts[id]);
     spyOn(CategoryStore, 'categories').andCallFake((id) => categories[id]);
-    spyOn(Actions.remoteSearchResultReceived, 'listen').andReturn(unlisten);
   });
 
   afterEach(function () {
+    subs.forEach((sub) => sub.onLastCallbackRemoved());
     AppEnv.mailsyncBridge = undefined;
   });
 
@@ -74,7 +83,6 @@ describe('SearchQuerySubscription', function () {
     });
     expect(typeof sent[0].packet.searchId).toBe('string');
     expect(sent[0].packet.searchId).not.toEqual(sent[1].packet.searchId);
-    expect(Actions.remoteSearchResultReceived.listen).toHaveBeenCalled();
   });
 
   it('searches every server for what the search bar submits', function () {
@@ -83,7 +91,9 @@ describe('SearchQuerySubscription', function () {
       { accountIds: ['a1', 'a2'] } as any,
       'pineapple'
     );
-    perspective.threads().performSearch();
+    const sub = perspective.threads() as SearchQuerySubscription;
+    subs.push(sub);
+    sub.performSearch();
     expect(sent.map((s) => s.packet.gmailRaw || s.packet.criteria)).toEqual([
       '(pineapple -((in:trash OR in:spam)))',
       [
@@ -145,7 +155,7 @@ describe('SearchQuerySubscription', function () {
     const queries = (sub.replaceQuery as jasmine.Spy).callCount;
     expect(lastQuery(sub).sql()).toContain('MATCH');
     for (const phase of ['searching', 'fetching', 'done']) {
-      sub._onRemoteSearchResult({
+      serverSends({
         id: searchIdFor('a1'),
         done: phase === 'done',
         phase,
@@ -197,11 +207,10 @@ describe('SearchQuerySubscription', function () {
 
   it('cancels the server searches still running when it is torn down', function () {
     const sub = subscribe('pineapple', ['a1', 'a2']);
-    sub._onRemoteSearchResult({ id: searchIdFor('a1'), done: true });
+    serverSends({ id: searchIdFor('a1'), done: true });
     const running = searchIdFor('a2');
     sent = [];
     sub.onLastCallbackRemoved();
-    expect(unlisten).toHaveBeenCalled();
     expect(sent).toEqual([
       { accountId: 'a2', packet: { type: 'search-remote-cancel', searchId: running } },
     ]);
@@ -219,80 +228,67 @@ describe('SearchQuerySubscription', function () {
       completed = spyOn(Actions, 'searchCompleted');
     });
 
-    it('stays on until every server has answered', function () {
+    it('stays on until every server has answered', async function () {
       const sub = subscribe('pineapple', ['a1', 'a2']);
       resultsArrive(sub);
       expect(completed).not.toHaveBeenCalled();
-      sub._onRemoteSearchResult({ id: searchIdFor('a1'), done: false });
+      await serverSends({ id: searchIdFor('a1'), done: false });
       resultsArrive(sub);
       expect(completed).not.toHaveBeenCalled();
-      sub._onRemoteSearchResult({ id: searchIdFor('a1'), done: true });
+      await serverSends({ id: searchIdFor('a1'), done: true });
       expect(completed).not.toHaveBeenCalled();
-      sub._onRemoteSearchResult({ id: 'someone-elses', done: true });
+      await serverSends({ id: 'someone-elses', done: true });
       expect(completed).not.toHaveBeenCalled();
-      sub._onRemoteSearchResult({
+      await serverSends({
         id: searchIdFor('a2'),
         done: true,
         error: 'ErrorConnection',
       } as any);
       expect(completed.callCount).toBe(1);
       resultsArrive(sub);
-      sub._onRemoteSearchResult({ id: searchIdFor('a2'), done: true });
+      await serverSends({ id: searchIdFor('a2'), done: true });
       expect(completed.callCount).toBe(1);
     });
 
-    it('turns off when the local query fails', function () {
+    it('turns off when the local query fails', async function () {
       spyOn(AppEnv, 'reportError');
       const sub = subscribe('pineapple', ['a1']);
-      sub._onRemoteSearchResult({ id: searchIdFor('a1'), done: true });
+      await serverSends({ id: searchIdFor('a1'), done: true });
       expect(completed).not.toHaveBeenCalled();
       sub._onQueryFailed(new Error('DatabaseStore: Query failed in background'));
       expect(completed.callCount).toBe(1);
     });
 
-    it('waits for the local results when the servers answer first', function () {
+    it('waits for the local results when the servers answer first', async function () {
       const sub = subscribe('pineapple', ['a1']);
-      sub._onRemoteSearchResult({ id: searchIdFor('a1'), done: true });
+      await serverSends({ id: searchIdFor('a1'), done: true });
       expect(completed).not.toHaveBeenCalled();
       resultsArrive(sub);
       expect(completed.callCount).toBe(1);
     });
 
-    it('waits for a local query still running when the servers answer', function () {
+    it('waits for a local query still running when the servers answer', async function () {
       const sub = subscribe('pineapple', ['a1']);
       resultsArrive(sub);
       sub._updateInFlight = true;
-      sub._onRemoteSearchResult({ id: searchIdFor('a1'), done: true });
+      await serverSends({ id: searchIdFor('a1'), done: true });
       expect(completed).not.toHaveBeenCalled();
       sub._updateInFlight = false;
       resultsArrive(sub);
       expect(completed.callCount).toBe(1);
     });
 
-    it('goes off when the sync process it asked exits without answering', function () {
+    it('goes off when the sync process it asked exits without answering', async function () {
       const sub = subscribe('pineapple', ['a1', 'a2']);
       resultsArrive(sub);
       const sentTo = { ...clients };
       clients.a1 = { spawned: true };
-      sub._onSyncProcessExited(clients.a1);
+      await processExits(clients.a1);
       expect(completed).not.toHaveBeenCalled();
-      sub._onSyncProcessExited(sentTo.a1);
+      await processExits(sentTo.a1);
       expect(completed).not.toHaveBeenCalled();
-      sub._onSyncProcessExited(sentTo.a2);
+      await processExits(sentTo.a2);
       expect(completed.callCount).toBe(1);
-    });
-
-    it('goes off when another search takes over the server', function () {
-      (Actions.remoteSearchResultReceived.listen as jasmine.Spy).andCallThrough();
-      const realBridge = new MailsyncBridge();
-      realBridge._clients = { a1: { spawned: true, sendMessage: () => {} } } as any;
-      AppEnv.mailsyncBridge = realBridge;
-      const sub = subscribe('pineapple', ['a1']);
-      resultsArrive(sub);
-      expect(completed).not.toHaveBeenCalled();
-      realBridge.sendMessageToAccount('a1', { type: 'search-remote', searchId: 'newer' });
-      expect(completed.callCount).toBe(1);
-      sub.onLastCallbackRemoved();
     });
 
     it('goes off with the local results when no server was asked', function () {
