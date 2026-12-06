@@ -6,6 +6,7 @@ import {
   Actions,
   QuotedHTMLTransformer,
   RegExpUtils,
+  Utils,
 } from 'mailspring-exports';
 
 import MailspringStore from 'mailspring-store';
@@ -224,13 +225,11 @@ class TemplateStore extends MailspringStore {
       return;
     }
 
-    let number = 1;
-    let resolvedName = name;
-    const sameName = (t: TemplateItem) => t.name === resolvedName;
-    while (this._items.find(sameName)) {
-      resolvedName = `${name} ${number}`;
-      number += 1;
-    }
+    // Case doesn't count, as on macOS, where "weekly" would be written over "Weekly".
+    const resolvedName = Utils.uniqueName(
+      name,
+      this._items.map((t) => t.name)
+    );
     this.saveTemplate(resolvedName, template, callback);
     this.trigger(this);
   }

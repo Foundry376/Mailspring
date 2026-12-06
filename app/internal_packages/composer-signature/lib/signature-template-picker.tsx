@@ -1,38 +1,50 @@
 import React from 'react';
+import classnames from 'classnames';
 import { localized } from 'mailspring-exports';
+import { RovingTabIndexToolbar } from 'mailspring-component-kit';
 import Templates from './templates';
 
+const StyleTile = ({
+  label,
+  active,
+  onClick,
+  children,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) => {
+  const choose = () => !active && onClick();
+  return (
+    <div
+      className={classnames('signature-style', { active })}
+      role="button"
+      tabIndex={-1}
+      aria-pressed={active}
+      aria-label={label}
+      onClick={choose}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          choose();
+        }
+      }}
+    >
+      <span className="signature-style-frame">
+        <span className="signature-style-picture">{children}</span>
+      </span>
+    </div>
+  );
+};
+
+/** A tile for each template, drawn with the signature's details, then Raw HTML. */
 export default class SignatureTemplatePicker extends React.Component<{
   resolvedData: any;
   onChange: (e: { target: { id: string; value: string } }) => void;
 }> {
-  _el: HTMLElement;
-
-  _onClickItem = (event: React.MouseEvent<HTMLDivElement>) => {
-    const value = event.currentTarget.dataset.value;
+  _choose(value: string) {
     this.props.onChange({ target: { id: 'templateName', value } });
-  };
-
-  componentDidMount() {
-    this.ensureSelectionVisible();
-  }
-
-  componentDidUpdate() {
-    this.ensureSelectionVisible();
-  }
-
-  ensureSelectionVisible() {
-    const item = this._el.querySelector('.active') as HTMLElement;
-    if (item) {
-      const left = item.offsetLeft - 5;
-      const right = item.offsetLeft + item.clientWidth + 5;
-
-      if (left < this._el.scrollLeft) {
-        this._el.scrollLeft = left;
-      } else if (right > this._el.scrollLeft + this._el.clientWidth) {
-        this._el.scrollLeft = right - this._el.clientWidth;
-      }
-    }
   }
 
   render() {
@@ -48,27 +60,26 @@ export default class SignatureTemplatePicker extends React.Component<{
       };
     }
     return (
-      <div ref={(el) => (this._el = el)} className="signature-template-picker">
+      <RovingTabIndexToolbar label={localized('Style')} className="signature-styles">
         {Templates.map((t, idx) => (
-          <div
-            key={idx}
-            data-value={t.name}
-            className={`option ${t.name === resolvedData.templateName && 'active'}`}
-            onClick={this._onClickItem}
+          <StyleTile
+            key={t.name}
+            label={localized('Style %@', idx + 1)}
+            active={t.name === resolvedData.templateName}
+            onClick={() => this._choose(t.name)}
           >
-            <div className="centered">
-              <div className="preview">{t(resolvedData)}</div>
-            </div>
-          </div>
+            <span className="signature-style-drawing">{t(resolvedData)}</span>
+          </StyleTile>
         ))}
-        <div
-          data-value={null}
-          className={`option ${!resolvedData.templateName && 'active'}`}
-          onClick={this._onClickItem}
+        {/* Raw HTML is saved as no template. */}
+        <StyleTile
+          label={localized('Raw HTML')}
+          active={!resolvedData.templateName}
+          onClick={() => this._choose('')}
         >
-          <div className="centered">{localized('Raw HTML')}</div>
-        </div>
-      </div>
+          {localized('Raw HTML')}
+        </StyleTile>
+      </RovingTabIndexToolbar>
     );
   }
 }

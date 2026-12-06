@@ -1,41 +1,121 @@
 import React from 'react';
-import { webUtils } from 'electron';
+import classnames from 'classnames';
 import { localized, MailspringAPIRequest, IdentityStore, Utils } from 'mailspring-exports';
-import { LoadingSpinner, DropZone } from 'mailspring-component-kit';
+import { LoadingSpinner, SettingsRow, TextSelect } from 'mailspring-component-kit';
+import { ResolveSignatureData } from './constants';
 
 const MAX_IMAGE_RES = 250;
 
-export default class SignaturePhotoPicker extends React.Component<
-  {
-    id: string;
-    data: any;
-    resolvedURL: string;
-    onChange: (e: { target: { value: string; id?: string } }) => void;
-  },
-  {
-    isDropping?: boolean;
-    isUploading?: boolean;
-  }
-> {
-  _isMounted: boolean;
+// How long typing in Email Address or Website pauses before their pictures are looked up.
+const LOOKUP_DELAY = 500;
 
-  constructor(props) {
-    super(props);
-    this.state = {
-      isUploading: false,
-      isDropping: false,
-    };
-  }
+type Source = '' | 'gravatar' | 'company' | 'uploaded' | 'url';
+
+// `photoURL` holds 'gravatar' or 'company', 'custom' while an Image URL is still empty, or the
+// picture's own URL.
+const sourceOf = (photoURL: string): Source => {
+  if (!photoURL) return '';
+  if (photoURL === 'gravatar' || photoURL === 'company') return photoURL;
+  return photoURL.includes('getmailspring.com') ? 'uploaded' : 'url';
+};
+
+// Gravatar answers 404 instead of its generic picture when asked to, and the logo service
+// answers 404 for a domain it has no logo for. An image load isn't held back by CORS.
+const pictureExists = (url: string) =>
+  new Promise<boolean>((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(true);
+    img.onerror = () => resolve(false);
+    img.src = url;
+  });
+
+const lookupURLs = (data: Record<string, string>) => ({
+  gravatar: data.email
+    ? `${ResolveSignatureData({ email: data.email, photoURL: 'gravatar' }).photoURL}&d=404`
+    : null,
+  company:
+    data.email || data.websiteURL
+      ? ResolveSignatureData({ ...data, photoURL: 'company' }).photoURL
+      : null,
+});
+
+interface SignaturePhotoPickerProps {
+  id: string;
+  data: any;
+  resolvedURL: string;
+  onChange: (e: { target: { value: string; id: string } }) => void;
+}
+
+interface SignaturePhotoPickerState {
+  isUploading: boolean;
+  gravatarExists: boolean;
+  companyExists: boolean;
+}
+
+/** The Picture row, and the URL row under it when the picture is an Image URL. */
+export default class SignaturePhotoPicker extends React.Component<
+  SignaturePhotoPickerProps,
+  SignaturePhotoPickerState
+> {
+  state: SignaturePhotoPickerState = {
+    isUploading: false,
+    gravatarExists: false,
+    companyExists: false,
+  };
+
+  _isMounted: boolean;
+  _lookupTimer: ReturnType<typeof setTimeout>;
+  _lookup = 0;
 
   componentDidMount() {
     this._isMounted = true;
+    this._lookUpPictures();
+  }
+
+  componentDidUpdate(prevProps: SignaturePhotoPickerProps) {
+    const before = lookupURLs(prevProps.data);
+    const after = lookupURLs(this.props.data);
+    if (before.gravatar !== after.gravatar || before.company !== after.company) {
+      clearTimeout(this._lookupTimer);
+      this._lookupTimer = setTimeout(this._lookUpPictures, LOOKUP_DELAY);
+    }
   }
 
   componentWillUnmount() {
     this._isMounted = false;
+    clearTimeout(this._lookupTimer);
   }
 
-  _onChooseImage = (event: React.MouseEvent) => {
+  _lookUpPictures = async () => {
+    const lookup = ++this._lookup;
+    const { gravatar, company } = lookupURLs(this.props.data);
+    const [gravatarExists, companyExists] = await Promise.all([
+      gravatar ? pictureExists(gravatar) : false,
+      company ? pictureExists(company) : false,
+    ]);
+    if (this._isMounted && lookup === this._lookup) {
+      this.setState({ gravatarExists, companyExists });
+    }
+  };
+
+  _setPhotoURL(value: string) {
+    this.props.onChange({ target: { id: 'photoURL', value } });
+  }
+
+  _onSelect = (event: React.ChangeEvent<HTMLSelectElement>) => {
+    const { value } = event.target;
+    if (value === 'gravatar' || value === 'company') {
+      this._setPhotoURL(value);
+    } else if (value === 'upload') {
+      this._onChooseImage();
+    } else if (value === 'url') {
+      this._setPhotoURL('custom');
+    } else if (value === 'remove') {
+      this._setPhotoURL('');
+    }
+  };
+
+  _onChooseImage = () => {
     AppEnv.showOpenDialog(
       {
         title: localized('Choose an image'),
@@ -140,95 +220,71 @@ export default class SignaturePhotoPicker extends React.Component<
     if (!this._isMounted) return;
     this.setState({ isUploading: false });
 
-    this.props.onChange({
-      target: { value: `${link}?t=${Date.now()}&msw=${width}&msh=${height}`, id: 'photoURL' },
-    });
+    this._setPhotoURL(`${link}?t=${Date.now()}&msw=${width}&msh=${height}`);
   };
 
   render() {
     const { data, resolvedURL } = this.props;
-    const { isDropping, isUploading } = this.state;
-
-    let source = data.photoURL || '';
-    if (!['gravatar', 'company', ''].includes(source)) {
-      source = 'custom';
-    }
-
-    // we don't display the <input> for data URLs because they can be
-    // long and the UI becomes slow.
-    const isMailspringURL = resolvedURL && resolvedURL.includes('getmailspring.com');
-    const isUploadEnabled = IdentityStore.identity() !== null;
-
-    const dropNote =
-      resolvedURL && resolvedURL !== ''
-        ? localized('Click to replace')
-        : localized('Click to upload');
-
-    const emptyPlaceholderURL =
-      ' data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFoAAABaCAMAAAAPdrEwAAAAWlBMVEUAAACZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmb09q6AAAAHXRSTlMA5joH1zxJ+yUtA6pxM5hkFrVPRkDvV7+3toqIfkj9t0gAAADfSURBVFjD7dXLbsMgEIXhAZOAMfie9Hre/zXrRqVS7cgbz6KJziexmcUvhJBGiIiIiIjoGZg9cgj2HE2n+bw2zdN5TsfTtWxVy6mPp62s5RfX9GLV0lGK3gFo9NKhqcrohIWp1B6kQ1tGwQNwMSul4wB0ZZaAy6jyIOWm3pZhHoOopT+xcL38UktHh29D1E9PHjfvt7+SNdMtflxlNHiLeunelLRpPYBOL33FX5egln7FyqCVDh5rnVL6Axu+1khnadyGaTXStVT3aKyCZE/32AT847W7Q4iIiIiI6PF9AVm2Jjrl81jZAAAAAElFTkSuQmCC';
+    const { isUploading, gravatarExists, companyExists } = this.state;
+    const source = sourceOf(data.photoURL);
+    const canUpload = IdentityStore.identity() !== null;
 
     return (
-      <div className="field photo-picker">
-        <label htmlFor="photoURL">Picture</label>
-        <div style={{ display: 'flex' }}>
-          {isUploadEnabled && (
-            <div>
-              <DropZone
-                onClick={this._onChooseImage}
-                onDragStateChange={({ isDropping }) => this.setState({ isDropping })}
-                onDrop={(e) =>
-                  this._onChooseImageFilePath(webUtils.getPathForFile(e.dataTransfer.files[0]))
-                }
-                shouldAcceptDrop={(e) => (e as any).dataTransfer.types.includes('Files')}
-                style={{
-                  backgroundImage: !isUploading && `url(${resolvedURL || emptyPlaceholderURL})`,
-                }}
-                className={`photo-well ${isDropping && 'dropping'}`}
-              >
-                {isUploading && <LoadingSpinner />}
-              </DropZone>
-            </div>
-          )}
-          <div className="photo-options">
-            <select
-              id="photoURL"
-              tabIndex={-1}
-              value={source || ''}
-              onChange={this.props.onChange}
-              style={{ display: 'block' }}
+      <>
+        <SettingsRow label={localized('Picture')}>
+          <span className="signature-picture">
+            {isUploading ? (
+              <span className="signature-picture-thumb">
+                <LoadingSpinner />
+              </span>
+            ) : (
+              resolvedURL && <img className="signature-picture-thumb" src={resolvedURL} alt="" />
+            )}
+            <TextSelect
+              aria-label={localized('Picture')}
+              className={classnames({ 'signature-picture-none': !source })}
+              value={source}
+              onChange={this._onSelect}
             >
-              <option value="">{localized('None')}</option>
-              <option value="gravatar">{localized('Gravatar Profile Photo')}</option>
-              <option value="company">{localized('Company / Domain Logo')}</option>
-              <option disabled>──────────</option>
-              <option value="custom">{localized('Custom Image…')}</option>
-            </select>
-            {source === 'custom' &&
-              (isMailspringURL ? (
-                <a
-                  className="btn"
-                  onClick={() => this.props.onChange({ target: { value: '', id: 'photoURL' } })}
-                >
-                  {localized('Remove')}
-                </a>
-              ) : (
-                <>
-                  <label htmlFor="photoURL" className="sr-only">
-                    {localized('Photo URL')}
-                  </label>
-                  <input
-                    type="url"
-                    id="photoURL"
-                    placeholder="http://"
-                    value={data.photoURL === 'custom' ? '' : data.photoURL}
-                    onChange={this.props.onChange}
-                  />
-                </>
-              ))}
-          </div>
-        </div>
-        {isUploadEnabled && <div className="drop-note">{dropNote}</div>}
-      </div>
+              {!source && (
+                <option value="" disabled>
+                  {localized('Choose Picture')}
+                </option>
+              )}
+              {(gravatarExists || source === 'gravatar') && (
+                <option value="gravatar">{localized('Gravatar Profile Photo')}</option>
+              )}
+              {(companyExists || source === 'company') && (
+                <option value="company">{localized('Company / Domain Logo')}</option>
+              )}
+              {source === 'uploaded' && (
+                <option value="uploaded">{localized('Uploaded Image')}</option>
+              )}
+              {canUpload && (
+                <option value="upload">
+                  {source === 'uploaded'
+                    ? localized('Replace Image...')
+                    : localized('Upload Image...')}
+                </option>
+              )}
+              <option value="url">{localized('Image URL')}</option>
+              {source && <option value="remove">{localized('Remove Picture')}</option>}
+            </TextSelect>
+          </span>
+        </SettingsRow>
+        {source === 'url' && (
+          <SettingsRow label={localized('URL')}>
+            {/* Emptying it keeps Image URL chosen, so the field stays while you retype. */}
+            <input
+              className="text-field"
+              aria-label={localized('Image URL')}
+              placeholder="https://"
+              value={data.photoURL === 'custom' ? '' : data.photoURL}
+              onChange={(e) => this._setPhotoURL(e.target.value || 'custom')}
+            />
+          </SettingsRow>
+        )}
+      </>
     );
   }
 }

@@ -16,22 +16,39 @@ const PRESETS = [
   { color: '#9c5912', name: localized('Brown') },
 ];
 
-interface AccountColorPickerProps {
+let pickerCount = 0;
+
+// A color input only shows `#rrggbb`, and a signature's Theme Color was once typed text, so it
+// can be a name like "purple" or a short hex.
+const asHex = (color: string) => {
+  const context = document.createElement('canvas').getContext('2d');
+  context.fillStyle = color;
+  return context.fillStyle as string;
+};
+
+interface ColorPickerProps {
+  /** Names the set of choices for screen readers. */
+  label: string;
   color: string;
   onSave: (color: string) => void;
+  /** Off leaves only None and the system's picker. */
+  presets?: boolean;
 }
 
-interface AccountColorPickerState {
+interface ColorPickerState {
   picked: string | null;
 }
 
-export class AccountColorPicker extends React.Component<
-  AccountColorPickerProps,
-  AccountColorPickerState
-> {
-  static displayName = 'AccountColorPicker';
+/** None, the preset colors, and any other color from the system's picker. */
+export class ColorPicker extends React.Component<ColorPickerProps, ColorPickerState> {
+  static displayName = 'ColorPicker';
 
-  state: AccountColorPickerState = { picked: null };
+  static defaultProps = { presets: true };
+
+  state: ColorPickerState = { picked: null };
+
+  // Each picker's choices are their own radio group.
+  _name = `color-picker-${++pickerCount}`;
 
   componentWillUnmount() {
     this._savePicked();
@@ -58,7 +75,7 @@ export class AccountColorPicker extends React.Component<
       <input
         key={color}
         type="radio"
-        name="account-color"
+        name={this._name}
         className={classnames({ 'no-color': !color })}
         style={color ? { backgroundColor: color } : undefined}
         title={name}
@@ -70,24 +87,23 @@ export class AccountColorPicker extends React.Component<
   }
 
   render() {
+    const { presets } = this.props;
     const color = this.state.picked ?? this.props.color;
-    const isCustom = !!color && !PRESETS.some((preset) => preset.color === color);
+    const isCustom = !!color && !(presets && PRESETS.some((preset) => preset.color === color));
 
     return (
-      <div
-        className="account-color-picker"
-        role="radiogroup"
-        aria-label={localized('Account Color')}
-      >
+      <div className="settings-color-picker" role="radiogroup" aria-label={this.props.label}>
         {this._renderOption('', localized('None'))}
-        {PRESETS.map((preset) => this._renderOption(preset.color, preset.name))}
+        {presets && PRESETS.map((preset) => this._renderOption(preset.color, preset.name))}
         <input
           type="color"
           className={classnames({ chosen: isCustom })}
           title={localized('Custom')}
           aria-label={localized('Custom')}
-          // Picking the color it already shows does nothing, and it shows black if left empty.
-          value={color || BLUE}
+          // Picking the color it already shows does nothing, so choosing a custom color saves the
+          // one it starts on at once. It shows black if left empty.
+          value={color ? asHex(color) : BLUE}
+          onClick={() => !color && this._onSelect(BLUE)}
           onChange={(e) => this.setState({ picked: e.target.value })}
           onBlur={this._onPickerBlur}
         />

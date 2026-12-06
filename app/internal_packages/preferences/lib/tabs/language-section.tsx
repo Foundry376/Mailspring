@@ -12,7 +12,6 @@ const LanguageSection = ({ config }: { config?: any; configSchema?: any }) => {
 
   const onChangeValue = (event: React.ChangeEvent<HTMLSelectElement>) => {
     config.set('core.intl.language', event.target.value);
-    event.target.blur();
   };
 
   const label = localized('Interface Language');

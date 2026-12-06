@@ -12,8 +12,8 @@ type AccessLevel = 'read-only' | 'read-write' | 'read-write-send';
 export type AccessCategory = 'read' | 'write' | 'send';
 
 // Ordered from least to most privileged: each level grants every category up to its own.
-// Sending is the one tier of its own because it is the only action that leaves the mailbox
-// and can't be undone; drafting and organizing stay local and reversible.
+// The top tier holds the actions that can't be undone: sending mail, which leaves the mailbox,
+// and deleting a calendar event. Drafting, organizing and editing events stay reversible.
 const ACCESS_LEVELS: AccessLevel[] = ['read-only', 'read-write', 'read-write-send'];
 
 export const ACCESS_LEVEL_NAMES: { [L in AccessLevel]: string } = {

@@ -776,24 +776,49 @@ export function occurrenceForRecurrenceId(
   events: Event[],
   recurrenceIdStart: number
 ): EventOccurrence | undefined {
-  const unix = (time: ICALTime) => time.toJSDate().getTime() / 1000;
   const master = events.find((e) => !e.recurrenceId) || events[0];
-  let start = recurrenceIdStart;
-  try {
-    for (const vevent of CalendarUtils.parseICSString(master.ics).root.getAllSubcomponents(
-      'vevent'
-    )) {
-      const rid = vevent.getFirstPropertyValue('recurrence-id') as ICALTime | null;
-      if (rid && unix(rid) === recurrenceIdStart) {
-        start = unix(vevent.getFirstPropertyValue('dtstart') as ICALTime);
-      }
-    }
-  } catch (err) {
-    // No rows, or a calendar object that won't parse. occurrencesForEvents handles both.
-  }
+  const start =
+    inlineExceptions(master).find((e) => e.slot === recurrenceIdStart)?.start ?? recurrenceIdStart;
   return occurrencesForEvents(events, { startUnix: start, endUnix: start + 86400 }).find(
     (o) => occurrenceSlot(o) === recurrenceIdStart
   );
+}
+
+/** The moved occurrences a series' own calendar object holds: each one's slot and its start. */
+function inlineExceptions(master: Event | undefined): { slot: number; start: number }[] {
+  const unix = (time: ICALTime) => time.toJSDate().getTime() / 1000;
+  try {
+    return CalendarUtils.parseICSString(master.ics)
+      .root.getAllSubcomponents('vevent')
+      .flatMap((vevent) => {
+        const rid = vevent.getFirstPropertyValue('recurrence-id') as ICALTime | null;
+        const dtstart = vevent.getFirstPropertyValue('dtstart') as ICALTime;
+        return rid ? [{ slot: unix(rid), start: unix(dtstart) }] : [];
+      });
+  } catch (err) {
+    // No rows, or a calendar object that won't parse. occurrencesForEvents handles both.
+    return [];
+  }
+}
+
+/**
+ * The occurrence of `row` an occurrence id names. An occurrence moved in from a later slot is
+ * reached only from that slot, since the expander stops at the first regular occurrence past
+ * the range.
+ */
+export function occurrenceForId(row: Event, id: string): EventOccurrence | undefined {
+  const { start } = CalendarUtils.parseOccurrenceId(id);
+  if (start === null || row.isRecurrenceException()) {
+    // A one-off event, or an exception stored as its own row, has one occurrence.
+    const all = occurrencesForEvents([row], {
+      startUnix: row.recurrenceStart - 86400,
+      endUnix: row.recurrenceEnd + 86400,
+    });
+    return all.length === 1 ? all[0] : undefined;
+  }
+  const near = occurrencesForEvents([row], { startUnix: start - 86400, endUnix: start + 86400 });
+  const moved = inlineExceptions(row).find((e) => e.start === start);
+  return near.find((o) => o.id === id) ?? (moved && occurrenceForRecurrenceId([row], moved.slot));
 }
 
 /**

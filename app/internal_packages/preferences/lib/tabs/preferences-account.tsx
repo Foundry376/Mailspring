@@ -4,10 +4,11 @@ import classnames from 'classnames';
 import React, { Component } from 'react';
 import { ipcRenderer } from 'electron';
 import {
+  ColorPicker,
   ListensToFluxStore,
   SettingsGroup,
+  SettingsRemoveButton,
   SettingsRow,
-  SVGIcons,
   TextField,
   TextSelect,
 } from 'mailspring-component-kit';
@@ -24,9 +25,9 @@ import {
 import { developerToolsAvailable } from '../../../../src/developer-tools';
 import { AccountIcon } from '../account-icon';
 import { accountStatus } from '../account-status';
-import { AccountColorPicker } from './account-color-picker';
 import { confirm } from './confirm';
 import { FolderMappingSection } from './folder-mapping-section';
+import { SignaturesSection } from './signatures-section';
 
 interface PreferencesAccountProps {
   account: Account;
@@ -139,12 +140,10 @@ export class PreferencesAccount extends Component<
   _onDefaultAliasSelected = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const defaultAlias = event.target.value === 'None' ? null : event.target.value;
     this._saveChanges({ defaultAlias });
-    event.target.blur();
   };
 
   _onAutoaddressTypeSelected = (event: React.ChangeEvent<HTMLSelectElement>) => {
     this._onAccountAutoaddressUpdated({ type: event.target.value as 'cc' | 'bcc' });
-    event.target.blur();
   };
 
   _onReconnect = async () => {
@@ -357,14 +356,10 @@ export class PreferencesAccount extends Component<
         onSave={(newAlias) => this._onAccountAliasUpdated(newAlias, alias, idx)}
         saveOnUnmount
       />
-      <button
-        className="btn-ghost account-alias-remove"
-        title={localized('Remove %@', alias)}
-        aria-label={localized('Remove %@', alias)}
+      <SettingsRemoveButton
+        label={localized('Remove %@', alias)}
         onClick={() => this._onAccountAliasRemoved(alias, idx)}
-      >
-        <SVGIcons.Remove />
-      </button>
+      />
     </SettingsRow>
   );
 
@@ -408,13 +403,35 @@ export class PreferencesAccount extends Component<
               saveOnUnmount
             />
           </SettingsRow>
+          <SettingsRow label={localized('Default Address')}>
+            {aliases.length > 0 ? (
+              <TextSelect
+                aria-label={localized('Default Address')}
+                value={account.defaultAlias || 'None'}
+                onChange={this._onDefaultAliasSelected}
+              >
+                <option value="None">{`${name} <${emailAddress}>`}</option>
+                {aliases.map((alias, idx) => (
+                  <option key={`alias-${idx}`} value={alias}>
+                    {alias}
+                  </option>
+                ))}
+              </TextSelect>
+            ) : (
+              <span className="settings-row-value" dir="auto">{`${name} <${emailAddress}>`}</span>
+            )}
+          </SettingsRow>
           <SettingsRow label={localized('Account Color')}>
-            <AccountColorPicker color={account.color} onSave={this._onSetColor} />
+            <ColorPicker
+              label={localized('Account Color')}
+              color={account.color}
+              onSave={this._onSetColor}
+            />
           </SettingsRow>
         </SettingsGroup>
         <SettingsGroup
           heading={localized('Aliases')}
-          footnote={localized(
+          description={localized(
             'You may need to configure aliases with your mail provider (Outlook, Gmail) before using them.'
           )}
         >
@@ -428,23 +445,8 @@ export class PreferencesAccount extends Component<
               saveOnUnmount
             />
           </SettingsRow>
-          {aliases.length > 0 && (
-            <SettingsRow label={localized('Default for new messages')}>
-              <TextSelect
-                aria-label={localized('Default for new messages')}
-                value={account.defaultAlias || 'None'}
-                onChange={this._onDefaultAliasSelected}
-              >
-                <option value="None">{`${name} <${emailAddress}>`}</option>
-                {aliases.map((alias, idx) => (
-                  <option key={`alias-${idx}`} value={alias}>
-                    {alias}
-                  </option>
-                ))}
-              </TextSelect>
-            </SettingsRow>
-          )}
         </SettingsGroup>
+        <SignaturesSection account={account} />
         <SettingsGroup heading={localized('Automatic CC / BCC')}>
           <SettingsRow label={localized('When composing, automatically')}>
             <TextSelect

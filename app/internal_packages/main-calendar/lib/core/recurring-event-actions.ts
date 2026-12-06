@@ -295,7 +295,11 @@ export function modifySeriesChange(
 
   if (change.times) {
     const { start, end, isAllDay, timezone } = change.times;
-    ics = ICSEventHelpers.updateRecurringEventTimes(ics, slot, start, end, isAllDay, timezone);
+    // New times are read where the occurrence sits now: measured from its slot, a moved
+    // occurrence would carry the whole series along by its own move as well.
+    const current = occurrenceForRecurrenceId([master], slot);
+    const from = current ? occurrenceStartUnix(current) : slot;
+    ics = ICSEventHelpers.updateRecurringEventTimes(ics, from, start, end, isAllDay, timezone);
   }
   master.ics = ICSEventHelpers.bumpEventSequence(ics);
 
@@ -474,6 +478,17 @@ interface DeleteTarget {
   master: Event;
 }
 
+/** The series `row` belongs to: the row itself unless it's an exception stored as its own row. */
+export async function seriesMaster(row: Event): Promise<Event | null> {
+  if (!row.isRecurrenceException()) return row;
+  return DatabaseStore.findBy<Event>(Event, {
+    accountId: row.accountId,
+    calendarId: row.calendarId,
+    icsuid: row.icsuid,
+    recurrenceId: '',
+  });
+}
+
 async function deleteTarget(occurrence: EventOccurrence): Promise<DeleteTarget | null> {
   const eventId = CalendarUtils.parseOccurrenceId(occurrence.id).eventId;
   const event = await DatabaseStore.find<Event>(Event, eventId);
@@ -483,14 +498,7 @@ async function deleteTarget(occurrence: EventOccurrence): Promise<DeleteTarget |
   }
   // A moved occurrence is cancelled on its master; see removeInlineException for why its row
   // must never be destroyed on its own.
-  const master = event.isRecurrenceException()
-    ? await DatabaseStore.findBy<Event>(Event, {
-        accountId: event.accountId,
-        calendarId: event.calendarId,
-        icsuid: event.icsuid,
-        recurrenceId: '',
-      })
-    : event;
+  const master = await seriesMaster(event);
   if (!master) {
     showOccurrenceNotFoundError();
     return null;
@@ -559,7 +567,7 @@ export async function deleteEvents(occurrences: EventOccurrence[], skipped = 0) 
     }
     for (const group of byMaster.values()) {
       if (isSeries(group[0])) {
-        deleteOccurrences(group[0].master, group);
+        if (!deleteOccurrences(group[0].master, group)) showOccurrenceNotFoundError();
       } else {
         await deleteEntireEvent(group[0]);
       }
@@ -573,7 +581,14 @@ export async function deleteEvents(occurrences: EventOccurrence[], skipped = 0) 
   }
 }
 
-function deleteOccurrences(masterEvent: Event, targets: DeleteTarget[]) {
+/**
+ * Cancels occurrences of one series on its master and queues one syncback task. Null, with
+ * nothing queued, when an occurrence can't be found in the series.
+ */
+export function deleteOccurrences(
+  masterEvent: Event,
+  targets: Pick<DeleteTarget, 'occurrence' | 'event'>[]
+): SyncbackEventTask | null {
   const undoData = captureEventSnapshot(masterEvent);
   let ics = masterEvent.ics;
   for (const { occurrence, event } of targets) {
@@ -593,20 +608,19 @@ function deleteOccurrences(masterEvent: Event, targets: DeleteTarget[]) {
     if (updated === ics) {
       // The row and its master disagree about which occurrence this is. Both live in one
       // resource, so a DELETE would take the series; refuse rather than guess.
-      showOccurrenceNotFoundError();
-      return;
+      return null;
     }
     ics = updated;
   }
 
   masterEvent.ics = ICSEventHelpers.bumpEventSequence(ics);
-  Actions.queueTask(
-    SyncbackEventTask.forUpdating({
-      event: masterEvent,
-      undoData,
-      description: localized('Delete occurrence'),
-    })
-  );
+  const task = SyncbackEventTask.forUpdating({
+    event: masterEvent,
+    undoData,
+    description: localized('Delete occurrence'),
+  });
+  Actions.queueTask(task);
+  return task;
 }
 
 /** On Google a guest's DELETE tells the organizer nothing, but a declined copy does. */

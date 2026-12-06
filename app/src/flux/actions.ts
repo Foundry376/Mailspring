@@ -249,6 +249,9 @@ export const setCursorPosition = create('setCursorPosition', ActionScopeWindow);
   ```
   Actions.setFocus(collection: 'thread', item: <Thread>)
   ```
+
+  Pass `automatic: true` when the app moves the focus itself rather than the user choosing
+  the item. See {FocusedContentStore::didFocusAutomatically}.
   */
 export const setFocus = create('setFocus', ActionScopeWindow);
 
@@ -570,8 +573,7 @@ export const previousSearchResult = create('previousSearchResult', ActionScopeWi
 // Actions for the signature preferences and shared with the composer
 export const upsertSignature = create('upsertSignature', ActionScopeWindow);
 export const removeSignature = create('removeSignature', ActionScopeWindow);
-export const selectSignature = create('selectSignature', ActionScopeWindow);
-export const toggleAccount = create('toggleAccount', ActionScopeWindow);
+export const setDefaultSignature = create('setDefaultSignature', ActionScopeWindow);
 
 export const expandSyncState = create('expandSyncState', ActionScopeWindow);
 

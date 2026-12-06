@@ -70,6 +70,29 @@
   padding: 7px 0;
 }
 
+// Text that can't be changed in this row. Takes only the space the label leaves.
+.settings-row-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: end;
+  color: fadeout(@text-color, 35%);
+}
+
+.settings-row-remove {
+  width: 18px;
+  height: 18px;
+  color: @text-color-very-subtle;
+  visibility: hidden;
+
+  .settings-row:hover &,
+  .settings-row:focus-within & {
+    visibility: visible;
+  }
+}
+
 // Right under the label, with the label's space below it instead.
 .settings-row-hint {
   margin-top: -7px;
