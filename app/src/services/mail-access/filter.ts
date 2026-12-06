@@ -222,20 +222,26 @@ function categoryIdsFor(value: string, ctx: CompileContext): string[] {
 
 /**
  * Whether `filter` names trash or spam: an `in` by role or by a folder whose role is trash or
- * spam, or a `search` that names them. Folder names resolve within `accountIds`.
+ * spam, or a `search` that names them. Folder names resolve as compilation resolves them.
  */
-export function filterNamesTrashOrSpam(filter: Filter, accountIds: string[]): boolean {
+export function filterNamesTrashOrSpam(
+  filter: Filter,
+  ctx: Pick<CompileContext, 'accountIds' | 'excludedCategoryIds'>
+): boolean {
+  const excluded = ctx.excludedCategoryIds || [];
+  const categories = categoriesOf(ctx.accountIds).filter((c) => !excluded.includes(c.id));
   const trashOrSpam = (role: string) => role === 'trash' || role === 'spam';
   const visit = (f: any): boolean => {
     const [key] = Object.keys(f);
     const value = f[key];
     if (key === 'and' || key === 'or') return value.some(visit);
-    if (key === 'not') return visit(value);
+    // Leaving trash out is not asking for it.
+    if (key === 'not') return false;
     if (key === 'search') return searchesTrashOrSpam(value);
     if (key !== 'in') return false;
     return list(value).some((v) => {
       if (ROLES.includes(v.toLowerCase())) return trashOrSpam(v.toLowerCase());
-      return categoriesNamed(v, categoriesOf(accountIds)).some((c) => trashOrSpam(c.role));
+      return categoriesNamed(v, categories).some((c) => trashOrSpam(c.role));
     });
   };
   return visit(filter);

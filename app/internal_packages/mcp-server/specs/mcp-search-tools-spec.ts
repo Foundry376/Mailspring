@@ -144,13 +144,19 @@ describe('MCP search_mail', function () {
       await search(this.client, { ...args, filter: { or: [{ in: 'Deleted' }, { unread: true }] } });
       await search(this.client, { ...args, filter: { search: 'in:spam' } });
       await search(this.client, { ...args, filter: { in: 'inbox' } });
+      await search(this.client, { ...args, filter: { not: { in: 'trash' } } });
       expect(searched).toEqual([
         SearchQueryParser.parse('pineapple'),
         SearchQueryParser.parse('pineapple'),
         SearchQueryParser.parse('pineapple'),
         SearchQueryParser.parse('(pineapple) NOT (in:trash OR in:spam)'),
+        SearchQueryParser.parse('(pineapple) NOT (in:trash OR in:spam)'),
       ]);
-      expect(sent.filter((s) => s.packet.type === 'search-remote').length).toBe(4);
+      const remote = sent.filter((s) => s.packet.type === 'search-remote');
+      expect(remote.length).toBe(5);
+      // The server request carries only the query, so the server leaves trash and spam out
+      // unless the query names them; the tool description says so.
+      expect(remote[0].packet.gmailRaw).toEqual('pineapple');
     });
   });
 
