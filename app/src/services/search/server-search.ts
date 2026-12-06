@@ -8,11 +8,18 @@ type SyncProcess = ReturnType<typeof AppEnv.mailsyncBridge.clients>[string];
 // find most of them stored already, and many searches span recent mail.
 const REMOTE_SEARCH_FETCH_LIMIT = 500;
 
+// How long an account's server search may run before it ends as 'timedout', so one the engine
+// never answers can't hold up the account's queue and the search bar's indicator for good. A
+// search matches (10 s or more on Yahoo, live 2026-10-25) and then downloads up to 500 bodies in
+// batches of up to 20 MB; two minutes leaves room for that on a slow connection.
+const SERVER_SEARCH_DEADLINE_MS = 2 * 60 * 1000;
+
 export interface ServerSearchResult {
   accountId: string;
   // 'skipped': not sent, as the account's sync process isn't running or its server can't run
-  // the query. 'exited': the sync process stopped before the server finished.
-  status: 'done' | 'skipped' | 'exited';
+  // the query. 'exited': the sync process stopped before the server finished. 'timedout': the
+  // server had not finished within SERVER_SEARCH_DEADLINE_MS.
+  status: 'done' | 'skipped' | 'exited' | 'timedout';
   // Set when the server search failed, or ended early ('superseded').
   error?: string;
   // Folders the server could not search.
@@ -22,9 +29,8 @@ export interface ServerSearchResult {
 export interface ServerSearch {
   // Resolves once every account's server is done, its sync process has exited, or the search
   // was cancelled.
+  // One result per account that ended; none for one that was cancelled.
   done: Promise<ServerSearchResult[]>;
-  // One per account that has ended so far; none for one that was cancelled.
-  results: ServerSearchResult[];
   // Ends the searches still waiting or running.
   cancel: () => void;
 }
@@ -35,6 +41,7 @@ interface QueuedSearch {
   request: RemoteSearchRequest;
   // The sync process the search was sent to, once it has been.
   client?: SyncProcess;
+  deadline?: ReturnType<typeof setTimeout>;
   end: (result: ServerSearchResult | null) => void;
 }
 
@@ -44,9 +51,11 @@ interface QueuedSearch {
 const queues = new Map<string, QueuedSearch[]>();
 let unlisteners: (() => void)[] = [];
 
+// A process resetting the account's cache does not search.
 function runningSyncProcess(accountId: string): SyncProcess | null {
-  const client = AppEnv.mailsyncBridge && AppEnv.mailsyncBridge.clients()[accountId];
-  return client && client.spawned ? client : null;
+  const bridge = AppEnv.mailsyncBridge;
+  const client = bridge && bridge.clients()[accountId];
+  return client && client.spawned && !bridge.isResettingCache(accountId) ? client : null;
 }
 
 // Sends the account's first search, if it is waiting. One that can't be sent ends.
@@ -64,6 +73,10 @@ function runNext(accountId: string) {
         fetchLimit: REMOTE_SEARCH_FETCH_LIMIT,
         ...search.request,
       });
+      search.deadline = setTimeout(
+        () => stop(search, { accountId, status: 'timedout' }),
+        SERVER_SEARCH_DEADLINE_MS
+      );
     } else {
       remove(search);
       search.end({ accountId, status: 'skipped' });
@@ -72,6 +85,7 @@ function runNext(accountId: string) {
 }
 
 function remove(search: QueuedSearch) {
+  clearTimeout(search.deadline);
   const queue = queues.get(search.accountId) || [];
   const index = queue.indexOf(search);
   if (index !== -1) queue.splice(index, 1);
@@ -107,12 +121,14 @@ const onExit = (client: SyncProcess) => {
   }
 };
 
-function cancel(search: QueuedSearch) {
-  const wasRunning = !!search.client;
+// Ends a search before its server is done: `result` is null for one its caller cancelled.
+function stop(search: QueuedSearch, result: ServerSearchResult | null) {
+  const sentTo = search.client;
   remove(search);
-  search.end(null);
-  if (!wasRunning) return;
-  if (runningSyncProcess(search.accountId)) {
+  search.end(result);
+  if (!sentTo) return;
+  // Only the process the search was sent to is running it, not one that replaced it since.
+  if (runningSyncProcess(search.accountId) === sentTo) {
     AppEnv.mailsyncBridge.sendMessageToAccount(search.accountId, {
       type: 'search-remote-cancel',
       searchId: search.searchId,
@@ -176,7 +192,6 @@ export function searchMailServers(query: QueryExpression, accountIds: string[]):
 
   return {
     done,
-    results,
-    cancel: () => [...mine].forEach(cancel),
+    cancel: () => [...mine].forEach((search) => stop(search, null)),
   };
 }

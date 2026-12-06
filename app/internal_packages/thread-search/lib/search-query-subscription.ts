@@ -19,6 +19,9 @@ class SearchQuerySubscription extends MutableQuerySubscription<Thread> {
   _parsedQuery = null;
   // The server searches not yet done
   _serverSearch: ServerSearch = null;
+  // Set once the last view stops listening. A search that ends later must not start a server
+  // search, update the results or turn off the indicator of the search that replaced it.
+  _tornDown = false;
 
   constructor(searchQuery: string, accountIds: string[]) {
     super(null, { emitResultSet: true });
@@ -33,6 +36,7 @@ class SearchQuerySubscription extends MutableQuerySubscription<Thread> {
   };
 
   performSearch() {
+    if (this._tornDown) return;
     this._searching = true;
     let parsedQuery = null;
     try {
@@ -83,6 +87,7 @@ class SearchQuerySubscription extends MutableQuerySubscription<Thread> {
   }
 
   _createResultAndTrigger() {
+    if (this._tornDown) return;
     super._createResultAndTrigger();
     this._haveLocalResults = true;
     this._completeWhenAnswered();
@@ -100,6 +105,7 @@ class SearchQuerySubscription extends MutableQuerySubscription<Thread> {
   // 2026-10-25), and the threads of the last bodies it stores run the query again just before
   // it reports done.
   _completeWhenAnswered() {
+    if (this._tornDown) return;
     if (this._searching && this._haveLocalResults && !this._updateInFlight && !this._serverSearch) {
       this._searching = false;
       Actions.searchCompleted();
@@ -134,6 +140,7 @@ class SearchQuerySubscription extends MutableQuerySubscription<Thread> {
   }
 
   onLastCallbackRemoved() {
+    this._tornDown = true;
     this._connections.forEach((conn) => conn.end());
     this._extDisposables.forEach((disposable) => disposable.dispose());
     if (this._serverSearch) {

@@ -46,6 +46,7 @@ describe('SearchQuerySubscription', function () {
     clients = { a1: { spawned: true }, a2: { spawned: true } };
     bridge = {
       clients: () => clients,
+      isResettingCache: () => false,
       sendMessageToAccount: (accountId, packet) => sent.push({ accountId, packet }),
     };
     AppEnv.mailsyncBridge = bridge as any;
@@ -219,6 +220,15 @@ describe('SearchQuerySubscription', function () {
     expect(sent).toEqual([]);
   });
 
+  it('starts nothing when torn down before its deferred start', function () {
+    const sub = new SearchQuerySubscription('pineapple', ['a1']);
+    spyOn(sub, 'replaceQuery');
+    sub.onLastCallbackRemoved();
+    sub.performSearch();
+    expect(sub.replaceQuery).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
+  });
+
   describe('searching indicator', function () {
     const resultsArrive = (sub) => sub._createResultAndTrigger();
     let completed: jasmine.Spy;
@@ -289,6 +299,24 @@ describe('SearchQuerySubscription', function () {
       expect(completed).not.toHaveBeenCalled();
       await processExits(sentTo.a2);
       expect(completed.callCount).toBe(1);
+    });
+
+    it('goes off when a server has not answered by the deadline', async function () {
+      const sub = subscribe('pineapple', ['a1']);
+      resultsArrive(sub);
+      advanceClock(2 * 60 * 1000);
+      await Promise.resolve();
+      expect(completed.callCount).toBe(1);
+    });
+
+    it('stays as it is for local results that arrive after teardown', async function () {
+      spyOn(AppEnv, 'reportError');
+      const sub = subscribe('pineapple', ['a1']);
+      await serverSends({ id: searchIdFor('a1'), done: true });
+      sub.onLastCallbackRemoved();
+      resultsArrive(sub);
+      sub._onQueryFailed(new Error('late'));
+      expect(completed).not.toHaveBeenCalled();
     });
 
     it('goes off with the local results when no server was asked', function () {

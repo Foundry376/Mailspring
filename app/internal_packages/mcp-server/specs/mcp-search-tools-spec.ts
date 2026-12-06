@@ -8,6 +8,7 @@ import {
   CategoryStore,
   DatabaseStore,
   Folder,
+  SearchQueryParser,
   Thread,
 } from 'mailspring-exports';
 import { registerTools, clearAuditLog } from '../lib/mcp-tools';
@@ -30,12 +31,18 @@ describe('MCP search_mail', function () {
   let sent: { accountId: string; packet: any }[];
   let answer: (accountId: string, searchId: string) => object | null;
   let clients;
+  // The parsed query each stored-mail query ran.
+  let searched: any[];
 
   const fakeQuery = () => {
     const q: any = {};
-    for (const m of ['where', 'structuredSearch', 'search', 'order', 'offset', 'limit']) {
+    for (const m of ['where', 'search', 'order', 'offset', 'limit']) {
       q[m] = () => q;
     }
+    q.structuredSearch = (ast) => {
+      searched.push(ast);
+      return q;
+    };
     q.background = () => q;
     q.then = (next) => {
       events.push('query');
@@ -47,10 +54,12 @@ describe('MCP search_mail', function () {
   beforeEach(function () {
     events = [];
     sent = [];
+    searched = [];
     answer = (accountId, searchId) => ({ id: searchId, accountId, done: true });
     clients = { a1: { spawned: true }, a2: { spawned: true } };
     AppEnv.mailsyncBridge = {
       clients: () => clients,
+      isResettingCache: () => false,
       sendMessageToAccount: (accountId, packet) => {
         sent.push({ accountId, packet });
         events.push(`${packet.type} ${accountId}`);
@@ -107,14 +116,23 @@ describe('MCP search_mail', function () {
         'done a2',
         'query',
       ]);
-      expect(sent[0].packet).toEqual({
-        type: 'search-remote',
-        searchId: sent[0].packet.searchId,
-        fetchLimit: 500,
-        gmailRaw: 'pineapple',
-      });
       expect(idsOf(result)).toEqual(['t-old']);
       expect(result.content.length).toBe(1);
+    });
+  });
+
+  it('leaves out trash and spam unless the query names them, as the search bar does', function () {
+    waitsForPromise(async () => {
+      await search(this.client, { query: 'pineapple', accountId: 'a1' });
+      await search(this.client, { query: 'in:trash pineapple', accountId: 'a1' });
+      expect(sent.map((s) => s.packet.gmailRaw)).toEqual([
+        '(pineapple -((in:trash OR in:spam)))',
+        '(in:trash pineapple)',
+      ]);
+      expect(searched).toEqual([
+        SearchQueryParser.parse('(pineapple) NOT (in:trash OR in:spam)'),
+        SearchQueryParser.parse('in:trash pineapple'),
+      ]);
     });
   });
 

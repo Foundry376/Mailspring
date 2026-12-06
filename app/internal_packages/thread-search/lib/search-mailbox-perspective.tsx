@@ -7,6 +7,10 @@ import {
   Actions,
 } from 'mailspring-exports';
 import SearchQuerySubscription from './search-query-subscription';
+import {
+  excludingTrashAndSpam,
+  searchesTrashOrSpam,
+} from '../../../src/services/search/trash-and-spam';
 
 class SearchMailboxPerspective extends MailboxPerspective {
   searchQuery: string;
@@ -54,7 +58,7 @@ class SearchMailboxPerspective extends MailboxPerspective {
   }
 
   isSearchingTrash() {
-    return /in: ?['"]?(trash|spam)/gi.test(this.searchQuery);
+    return searchesTrashOrSpam(this.searchQuery);
   }
 
   isEqual(other) {
@@ -64,13 +68,8 @@ class SearchMailboxPerspective extends MailboxPerspective {
   threads() {
     // If your query doesn't explicitly ask for results in trash or in spam, we exclude
     // them to increase the quality of results, and a button in the empty state (above)
-    // allows you to switch to showing trash results.
-    let finalQuery = this.searchQuery.trim();
-    if (!this.isSearchingTrash()) {
-      finalQuery = `(${finalQuery}) NOT (in:trash OR in:spam)`;
-    }
-
-    return new SearchQuerySubscription(finalQuery, this.accountIds);
+    // allows you to switch to showing trash results. MCP's search_mail does the same.
+    return new SearchQuerySubscription(excludingTrashAndSpam(this.searchQuery), this.accountIds);
   }
 
   canReceiveThreadsFromAccountIds() {

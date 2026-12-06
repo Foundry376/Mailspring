@@ -14,6 +14,7 @@ const accounts = { a1: gmail, a2: imap };
 describe('searchMailServers', function () {
   let sent: { accountId: string; packet: any }[];
   let clients;
+  let resetting: string[];
   let searches: ServerSearch[];
 
   const search = (accountIds: string[], query = 'pineapple') => {
@@ -39,8 +40,10 @@ describe('searchMailServers', function () {
     sent = [];
     searches = [];
     clients = { a1: { spawned: true }, a2: { spawned: true } };
+    resetting = [];
     AppEnv.mailsyncBridge = {
       clients: () => clients,
+      isResettingCache: (accountId) => resetting.includes(accountId),
       sendMessageToAccount: (accountId, packet) => sent.push({ accountId, packet }),
     } as any;
     spyOn(AccountStore, 'accountForId').andCallFake((id) => accounts[id]);
@@ -82,6 +85,34 @@ describe('searchMailServers', function () {
       ['a2', 'skipped'],
       ['unknown', 'skipped'],
     ]);
+  });
+
+  it('skips an account whose cache is being reset', async function () {
+    resetting = ['a1'];
+    const s = search(['a1']);
+    expect(sent).toEqual([]);
+    expect(await s.done).toEqual([{ accountId: 'a1', status: 'skipped' }]);
+  });
+
+  it('ends a search its server has not answered by the deadline, and starts the next', async function () {
+    const first = search(['a1']);
+    const second = search(['a1']);
+    const hung = lastSearchId('a1');
+    advanceClock(2 * 60 * 1000 - 1);
+    expect(await isDone(first)).toBe(false);
+    advanceClock(1);
+    expect(await first.done).toEqual([{ accountId: 'a1', status: 'timedout' }]);
+    expect(sent.map((s) => s.packet.type)).toEqual([
+      'search-remote',
+      'search-remote-cancel',
+      'search-remote',
+    ]);
+    expect(sent[1].packet.searchId).toBe(hung);
+    serverSends({ id: lastSearchId('a1'), done: true });
+    expect(await isDone(second)).toBe(true);
+    // A search that finished in time is not ended again.
+    advanceClock(2 * 60 * 1000);
+    expect(sent.length).toBe(3);
   });
 
   it('counts a superseded search as done', async function () {
@@ -139,6 +170,13 @@ describe('searchMailServers', function () {
       // The engine reports the cancelled search done too; that ends only it.
       serverSends({ id: running, done: true, error: 'superseded' });
       expect(await isDone(second)).toBe(false);
+    });
+
+    it('tells only the process it sent a search to that it is cancelled', async function () {
+      const s = search(['a1']);
+      clients.a1 = { spawned: true };
+      s.cancel();
+      expect(sent.map((x) => x.packet.type)).toEqual(['search-remote']);
     });
 
     it('drops a waiting search without telling the server', async function () {
