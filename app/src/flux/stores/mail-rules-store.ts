@@ -18,7 +18,7 @@ import {
   ActionTemplatesForAccount,
   ConditionTemplatesForAccount,
 } from '../../mail-rules-templates';
-import { Template } from '../../components/scenario-editor-models';
+import { invalidReasonFor } from '../../components/scenario-editor-models';
 import { DatabaseChangeRecord } from 'mailspring-exports';
 
 const RulesJSONKey = 'MailRules-V2';
@@ -112,24 +112,16 @@ class MailRulesStore extends MailspringStore {
     const account = AccountStore.accountForId(rule.accountId);
     const conditionTemplates = ConditionTemplatesForAccount(account);
     const actionTemplates = ActionTemplatesForAccount(account);
-    const templateFor = (templates: Template[], { templateKey }: { templateKey: string }) =>
-      templates.find((t) => t.key === templateKey);
 
-    const broken = rule.conditions.some((c) => {
-      const template = templateFor(conditionTemplates, c);
-      return !!template?.invalidReason(c) && !template.isMissingValue(c);
-    });
-    const missing = rule.conditions.filter((c) =>
-      templateFor(conditionTemplates, c)?.isMissingValue(c)
-    ).length;
+    const reasons = rule.conditions.map((c) => invalidReasonFor(c, conditionTemplates));
+    const broken = reasons.some((r) => r && !r.missing);
+    const missing = reasons.filter((r) => r?.missing).length;
     // An empty condition never matches, which "any" survives while another one has a value.
     const unmatchable =
       rule.conditionMode === ConditionMode.Any ? missing === rule.conditions.length : missing > 0;
 
     return (
-      broken ||
-      unmatchable ||
-      rule.actions.some((a) => !!templateFor(actionTemplates, a)?.invalidReason(a))
+      broken || unmatchable || rule.actions.some((a) => !!invalidReasonFor(a, actionTemplates))
     );
   }
 

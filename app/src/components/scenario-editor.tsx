@@ -1,5 +1,5 @@
 import React from 'react';
-import { Comparator, Template } from './scenario-editor-models';
+import { Comparator, Template, invalidReasonFor } from './scenario-editor-models';
 import ScenarioEditorRow from './scenario-editor-row';
 import { SettingsAddRow } from './settings-group';
 
@@ -22,10 +22,10 @@ export function valueWarnings(
   templates: Template[],
   quietRows: ReadonlySet<number>
 ) {
-  return instances.map((instance, idx) => {
-    const template = templates.find((t) => t.key === instance.templateKey);
-    return (!quietRows.has(idx) && template?.invalidReason(instance)?.message) || null;
-  });
+  return instances.map(
+    (instance, idx) =>
+      (!quietRows.has(idx) && invalidReasonFor(instance, templates)?.message) || null
+  );
 }
 type ScenarioEditorState = {
   collapsed: boolean;

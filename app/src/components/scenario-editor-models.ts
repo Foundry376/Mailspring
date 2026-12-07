@@ -205,12 +205,15 @@ export class Template {
     return this.type !== Types.None && !instance.value;
   }
 
-  /** What's wrong with an instance's value, or null if it can be used: it's missing, or its
-   * comparator can't use it, such as a broken pattern. */
-  invalidReason(instance: { comparatorKey?: string; value?: any }): { message: string } | null {
-    if (this.isMissingValue(instance)) return { message: this.emptyHint };
+  /** Why an instance's value can't work, or null if it can: it's missing, or its comparator
+   * can't use it, such as a broken pattern. */
+  invalidReason(instance: {
+    comparatorKey?: string;
+    value?: any;
+  }): { message: string; missing: boolean } | null {
+    if (this.isMissingValue(instance)) return { message: this.emptyHint, missing: true };
     const message = this.comparators[instance.comparatorKey]?.checkValue?.(instance.value);
-    return message ? { message } : null;
+    return message ? { message, missing: false } : null;
   }
 
   coerceInstance(instance: { templateKey: string; comparatorKey: string; value: any }) {
@@ -233,4 +236,12 @@ export class Template {
       desired: instance.value,
     });
   }
+}
+
+/** The `invalidReason` of an instance's own template among `templates`. */
+export function invalidReasonFor(
+  instance: { templateKey: string; comparatorKey?: string; value?: any },
+  templates: Template[]
+) {
+  return templates.find((t) => t.key === instance.templateKey)?.invalidReason(instance);
 }
