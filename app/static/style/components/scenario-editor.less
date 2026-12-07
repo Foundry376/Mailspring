@@ -1,0 +1,22 @@
+@import 'ui-variables';
+
+.scenario-editor-fields {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  min-width: 0;
+  // As tall as a padded label, which a warning hint tucks under.
+  min-height: 36px;
+  // Holds focus after a menu choice, not as a control.
+  outline: none;
+
+  > .text-field {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.scenario-editor-value-label {
+  color: fadeout(@text-color, 35%);
+}

@@ -6,6 +6,7 @@ import type { AIBackendId } from 'mailspring-exports';
 import {
   LocalModelSettings,
   SettingsGroup,
+  SettingsNotice,
   SettingsRow,
   Switch,
   TextField,
@@ -288,7 +289,7 @@ function OpenRouterSection() {
     <SettingsGroup
       heading="OpenRouter"
       description={
-        <div className="ai-remote-warning">
+        <SettingsNotice type="warning">
           <strong>{localized('Your mail leaves this computer.')}</strong>{' '}
           {localized(
             'OpenRouter and the provider serving the model you choose receive the text of every message AI reads, so Mailspring can’t keep it private. Choose a model whose provider you trust, and consider OpenRouter’s privacy settings, which can exclude providers that keep or train on prompts.'
@@ -299,7 +300,7 @@ function OpenRouterSection() {
           >
             {localized('OpenRouter privacy settings')}
           </button>
-        </div>
+        </SettingsNotice>
       }
       footnote={remoteError && localized('The last request to OpenRouter failed: %@', remoteError)}
     >

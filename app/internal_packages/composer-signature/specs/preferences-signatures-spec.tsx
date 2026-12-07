@@ -37,7 +37,7 @@ describe('PreferencesSignatures', function () {
     Simulate.change(field);
     Simulate.blur(field);
   };
-  const deleteButton = () => host.querySelector('.signature-delete');
+  const deleteButton = () => host.querySelector('.settings-page-button');
   const saved = () => (Actions.upsertSignature as any).calls.map(({ args }) => args[0]);
   let menu: Array<{ label: string; click: () => void }>;
   const pickAddress = (email: string) => {

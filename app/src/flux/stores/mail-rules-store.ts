@@ -11,17 +11,24 @@ import { AccountStore } from '../stores/account-store';
 import MailRulesProcessor from '../../mail-rules-processor';
 import { localized } from '../../intl';
 
-import { Template } from '../../components/scenario-editor-models';
-import { ConditionMode, ConditionTemplates, ActionTemplates } from '../../mail-rules-templates';
+import {
+  ConditionMode,
+  ConditionTemplates,
+  ActionTemplates,
+  ActionTemplatesForAccount,
+  ConditionTemplatesForAccount,
+} from '../../mail-rules-templates';
+import { invalidReasonFor } from '../../components/scenario-editor-models';
 import { DatabaseChangeRecord } from 'mailspring-exports';
 
 const RulesJSONKey = 'MailRules-V2';
 const AutoSinceJSONKey = 'MailRules-Auto-Since';
 
-export interface MailRule extends Template {
+export interface MailRule {
   id: string;
   accountId: string;
   disabled?: boolean;
+  /** Why the app turned the rule off after it failed. Turning it back on clears it. */
   disabledReason?: string;
   name: string;
   conditions: [
@@ -91,12 +98,32 @@ class MailRulesStore extends MailspringStore {
     return this._rules;
   }
 
-  rulesForAccountId(accountId: string) {
-    return this._rules.filter((f) => f.accountId === accountId);
+  rulesWithErrors() {
+    return this._rules.filter((r) => !!r.disabledReason);
   }
 
-  disabledRules(accountId?: string) {
-    return this._rules.filter((f) => (!accountId || f.accountId === accountId) && f.disabled);
+  /** A rule that can't do anything doesn't run, whether or not it's turned on: one with a broken
+   * pattern, an action missing its value, or conditions too empty to ever match. */
+  isInvalid(rule: MailRule) {
+    const account = AccountStore.accountForId(rule.accountId);
+    const conditionTemplates = ConditionTemplatesForAccount(account);
+    const actionTemplates = ActionTemplatesForAccount(account);
+
+    const reasons = rule.conditions.map((c) => invalidReasonFor(c, conditionTemplates));
+    const broken = reasons.some((r) => r && !r.missing);
+    const missing = reasons.filter((r) => r?.missing).length;
+    // An empty condition never matches, which "any" survives while another one has a value.
+    const unmatchable =
+      rule.conditionMode === ConditionMode.Any ? missing === rule.conditions.length : missing > 0;
+
+    return (
+      broken || unmatchable || rule.actions.some((a) => !!invalidReasonFor(a, actionTemplates))
+    );
+  }
+
+  /** Turned on and able to do something. */
+  isActive(rule: MailRule) {
+    return !rule.disabled && !this.isInvalid(rule);
   }
 
   reprocessState() {
@@ -149,33 +176,40 @@ class MailRulesStore extends MailspringStore {
     this.trigger();
   };
 
+  /** Moves a rule to `newIdx` among its own account's rules, the only order rules run in. */
   _onReorderMailRule = (id: string, newIdx: number) => {
-    const currentIdx = this._rules.findIndex((r) => r.id === id);
-    if (currentIdx === -1) {
+    const rule = this._rules.find((r) => r.id === id);
+    if (!rule) {
       return;
     }
-    const rule = this._rules[currentIdx];
-    this._rules.splice(currentIdx, 1);
-    this._rules.splice(newIdx, 0, rule);
+    const accountRules = this._rules.filter((r) => r.accountId === rule.accountId && r !== rule);
+    accountRules.splice(newIdx, 0, rule);
+    this._rules = this._rules.map((r) =>
+      r.accountId === rule.accountId ? accountRules.shift() : r
+    );
     this._saveMailRules();
     this.trigger();
   };
 
-  _onAddMailRule = (properties: Partial<MailRule> & { accountId: string }) => {
-    const defaults = {
+  /** A rule as Add Rule starts it. */
+  defaultRule(accountId: string) {
+    return {
       id: Utils.generateTempId(),
+      accountId,
       name: localized('Untitled Rule'),
       conditionMode: ConditionMode.All,
       conditions: [ConditionTemplates[0].createDefaultInstance()],
       actions: [ActionTemplates[0].createDefaultInstance()],
       disabled: false,
-    };
+    } as MailRule;
+  }
 
+  _onAddMailRule = (properties: Partial<MailRule> & { accountId: string }) => {
     if (!properties.accountId) {
       throw new Error('AddMailRule: you must provide an account id.');
     }
 
-    this._rules.push(Object.assign(defaults, properties) as MailRule);
+    this._rules.push({ ...this.defaultRule(properties.accountId), ...properties });
     this._saveMailRules();
     this.trigger();
   };

@@ -4,7 +4,7 @@ import { Notification } from 'mailspring-component-kit';
 
 export default class DisabledMailRulesNotification extends React.Component<
   Record<string, unknown>,
-  { disabledRules: any[] }
+  { rulesWithErrors: any[] }
 > {
   static displayName = 'DisabledMailRulesNotification';
 
@@ -25,19 +25,17 @@ export default class DisabledMailRulesNotification extends React.Component<
 
   getStateFromStores() {
     return {
-      disabledRules: MailRulesStore.disabledRules(),
+      rulesWithErrors: MailRulesStore.rulesWithErrors(),
     };
   }
 
   _onOpenMailRulesPreferences = () => {
-    Actions.switchPreferencesTab('Mail Rules', {
-      accountId: this.state.disabledRules[0].accountId,
-    });
+    Actions.switchPreferencesTab('Mail Rules', { itemId: this.state.rulesWithErrors[0].id });
     Actions.openPreferences();
   };
 
   render() {
-    if (this.state.disabledRules.length === 0) {
+    if (this.state.rulesWithErrors.length === 0) {
       return <span />;
     }
     return (

@@ -29,7 +29,7 @@ export class PreferencesUIStoreTab {
 
 class _PreferencesUIStore extends MailspringStore {
   _tabs: PreferencesUIStoreTab[] = [];
-  _selection = {
+  _selection: { tabId: string; accountId: string; itemId?: string } = {
     tabId: null,
     accountId: null,
   };
@@ -58,6 +58,7 @@ class _PreferencesUIStore extends MailspringStore {
       ipcRenderer.on('open-preferences', this.openPreferences);
 
       this.listenTo(Actions.switchPreferencesTab, this.switchPreferencesTab);
+      this.listenTo(WorkspaceStore, this._onWorkspaceChanged);
     }
 
     AppEnv.commands.add(document.body, 'core:show-keybindings', () => {
@@ -88,10 +89,24 @@ class _PreferencesUIStore extends MailspringStore {
     Actions.openPreferences();
   };
 
-  switchPreferencesTab = (tabId: string, options: { accountId?: string } = {}) => {
+  /** `itemId` opens the tab on one of its items, such as a mail rule. Unlike the account, it's
+   * forgotten at the next switch or on leaving Preferences. */
+  switchPreferencesTab = (tabId: string, options: { accountId?: string; itemId?: string } = {}) => {
     // A new object, so a listener can compare it with the last one.
-    this._selection = { tabId, accountId: options.accountId || this._selection.accountId };
+    this._selection = {
+      tabId,
+      accountId: options.accountId || this._selection.accountId,
+      itemId: options.itemId,
+    };
     this.trigger();
+  };
+
+  // The notification sets the item, then opens Preferences in the same click, so WorkspaceStore
+  // next triggers with Preferences as the root sheet and the item survives.
+  _onWorkspaceChanged = () => {
+    if (this._selection.itemId && WorkspaceStore.rootSheet() !== WorkspaceStore.Sheet.Preferences) {
+      this._selection = { ...this._selection, itemId: undefined };
+    }
   };
 
   /*

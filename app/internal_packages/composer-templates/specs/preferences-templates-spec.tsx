@@ -71,17 +71,17 @@ describe('PreferencesTemplates', function () {
   it('deletes the open template once you confirm', function () {
     open('Weekly Update');
     answer = 'Delete';
-    Simulate.click(host.querySelector('.template-delete'));
+    Simulate.click(host.querySelector('.settings-page-button'));
     expect(Actions.deleteTemplate).toHaveBeenCalledWith('Weekly Update');
-    expect(host.querySelector('.template-delete')).toBe(null);
+    expect(host.querySelector('.settings-page-button')).toBe(null);
   });
 
   it('keeps the template when you cancel deleting it', function () {
     open('Weekly Update');
     answer = 'Cancel';
-    Simulate.click(host.querySelector('.template-delete'));
+    Simulate.click(host.querySelector('.settings-page-button'));
     expect(Actions.deleteTemplate).not.toHaveBeenCalled();
-    expect(host.querySelector('.template-delete')).not.toBe(null);
+    expect(host.querySelector('.settings-page-button')).not.toBe(null);
   });
 
   // The store renames the item in place once the file has moved.

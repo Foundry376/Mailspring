@@ -518,7 +518,7 @@ export class PreferencesAccount extends Component<
             </button>
           </SettingsRow>
         </SettingsGroup>
-        <button className="btn account-remove" onClick={this._onRemoveAccount}>
+        <button className="btn settings-page-button" onClick={this._onRemoveAccount}>
           {localized('Remove Account...')}
         </button>
       </div>

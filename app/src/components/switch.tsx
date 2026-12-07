@@ -13,6 +13,7 @@ type SwitchProps = {
   className?: string;
   label?: string;
   labelledBy?: string;
+  disabled?: boolean;
 };
 
 const Switch: React.SFC<SwitchProps> = (props) => {
@@ -20,17 +21,22 @@ const Switch: React.SFC<SwitchProps> = (props) => {
   if (props.checked) {
     classnames += ' active';
   }
+  if (props.disabled) {
+    classnames += ' disabled';
+  }
 
   return (
     <div
       className={classnames}
       role="switch"
       aria-checked={props.checked}
-      tabIndex={0}
+      aria-disabled={props.disabled}
+      tabIndex={props.disabled ? -1 : 0}
       aria-label={props.label}
       aria-labelledby={props.labelledBy}
-      onClick={props.onChange}
+      onClick={props.disabled ? undefined : props.onChange}
       onKeyDown={(e) => {
+        if (props.disabled) return;
         if (e.key === ' ' || e.key === 'Enter') {
           e.preventDefault();
           props.onChange(e);

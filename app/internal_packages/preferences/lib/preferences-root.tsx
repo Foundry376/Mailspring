@@ -91,7 +91,11 @@ class PreferencesRoot extends React.Component<{ tab: any; selection: any }> {
               }}
             >
               {tab ? (
-                <TabComponent key={selection.accountId} accountId={selection.accountId} />
+                <TabComponent
+                  key={selection.accountId}
+                  accountId={selection.accountId}
+                  itemId={selection.itemId}
+                />
               ) : null}
             </ConfigPropContainer>
           </ScrollRegion>

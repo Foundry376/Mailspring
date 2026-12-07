@@ -4,6 +4,7 @@ import {
   Actions,
   FocusedPerspectiveStore,
   MailboxPerspective,
+  WorkspaceStore,
 } from 'mailspring-exports';
 import {
   PreferencesUIStore,
@@ -43,17 +44,39 @@ describe('PreferencesUIStore', function () {
     ]);
   });
 
-  it('hands out a new selection for each change, keeping the account until given another', function () {
+  it('keeps the item while Preferences shows it, and forgets it once Preferences is left', function () {
+    const before = PreferencesUIStore.selection();
+    let rootSheet = WorkspaceStore.Sheet.Preferences;
+    spyOn(WorkspaceStore, 'rootSheet').andCallFake(() => rootSheet);
+    PreferencesUIStore.switchPreferencesTab('Mail Rules', { itemId: 'rule' });
+
+    PreferencesUIStore._onWorkspaceChanged();
+    expect(PreferencesUIStore.selection().itemId).toBe('rule');
+
+    rootSheet = { id: 'Threads' } as any;
+    PreferencesUIStore._onWorkspaceChanged();
+    expect(PreferencesUIStore.selection().itemId).toBeUndefined();
+    PreferencesUIStore._selection = before;
+  });
+
+  it('hands out a new selection for each change, keeping the account until given another but not the item', function () {
     const before = PreferencesUIStore.selection();
     PreferencesUIStore.switchPreferencesTab('Account', { accountId: 'a' });
     const first = PreferencesUIStore.selection();
     PreferencesUIStore.switchPreferencesTab('Account', { accountId: 'b' });
     const second = PreferencesUIStore.selection();
+    PreferencesUIStore.switchPreferencesTab('Mail Rules', { itemId: 'rule' });
+    const third = PreferencesUIStore.selection();
     PreferencesUIStore.switchPreferencesTab('General');
 
-    expect(first).toEqual({ tabId: 'Account', accountId: 'a' });
-    expect(second).toEqual({ tabId: 'Account', accountId: 'b' });
-    expect(PreferencesUIStore.selection()).toEqual({ tabId: 'General', accountId: 'b' });
+    expect(first).toEqual({ tabId: 'Account', accountId: 'a', itemId: undefined });
+    expect(second).toEqual({ tabId: 'Account', accountId: 'b', itemId: undefined });
+    expect(third).toEqual({ tabId: 'Mail Rules', accountId: 'b', itemId: 'rule' });
+    expect(PreferencesUIStore.selection()).toEqual({
+      tabId: 'General',
+      accountId: 'b',
+      itemId: undefined,
+    });
     PreferencesUIStore._selection = before;
   });
 
