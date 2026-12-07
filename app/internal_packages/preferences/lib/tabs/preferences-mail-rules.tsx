@@ -210,7 +210,7 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps, MailRuleEditor
                     message: (
                       <>
                         {errorReason}
-                        {localized('Fill in every condition and action to turn it on.')}
+                        {localized('Fix the conditions and actions below to turn it on.')}
                       </>
                     ),
                   }
