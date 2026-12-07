@@ -221,7 +221,8 @@ export default class ScenarioEditorRow extends React.Component<ScenarioEditorRow
         onBlur={this._onBlur}
         hint={warning && { type: 'warning', message: warning }}
       >
-        <span className="scenario-editor-fields">
+        {/* Takes the focus a menu choice leaves, so choosing doesn't count as leaving the row. */}
+        <span className="scenario-editor-fields" tabIndex={-1}>
           {this._renderTemplateSelect()}
           {this._renderComparator(template)}
           {template.valueLabel && (
