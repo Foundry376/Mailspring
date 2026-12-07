@@ -2,7 +2,7 @@ import { Utils, localized } from 'mailspring-exports';
 import React, { Component, CSSProperties } from 'react';
 import { DropZone } from './drop-zone';
 import { DisclosureTriangle } from './disclosure-triangle';
-import { InsertionPoint, indexAfterMove, insertionIndexAt } from './insertion-point';
+import { DraggableRows } from './draggable-rows';
 import { RetinaImg } from './retina-img';
 import OutlineViewItem from './outline-view-item';
 
@@ -51,7 +51,6 @@ interface OutlineViewProps {
 
 interface OutlineViewState {
   showCreateInput: boolean;
-  dropInsertionIndex: number;
 }
 
 /*
@@ -111,10 +110,8 @@ export class OutlineView extends Component<OutlineViewProps, OutlineViewState> {
 
   state = {
     showCreateInput: false,
-    dropInsertionIndex: -1,
   };
 
-  _draggedId: string | null = null;
   _clickingCreateButton: boolean;
   _expandTimeout?: ReturnType<typeof setTimeout>;
 
@@ -168,45 +165,11 @@ export class OutlineView extends Component<OutlineViewProps, OutlineViewState> {
     }
   };
 
-  _onRowDragStart = (event: React.DragEvent, item: IOutlineViewItem) => {
-    this._draggedId = item.id;
-    event.dataTransfer.setData('outline-view-item', item.id);
-    event.dataTransfer.effectAllowed = 'move';
-  };
-
-  _onRowDragOver = (event: React.DragEvent) => {
-    if (this._draggedId === null) return;
-    event.preventDefault();
-    const rows = Array.from(event.currentTarget.querySelectorAll(':scope > [draggable]'));
-    this._setDropInsertionIndex(insertionIndexAt(rows, event.clientY));
-  };
-
-  _onRowDragLeave = (event: React.DragEvent) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node)) {
-      this._setDropInsertionIndex(-1);
-    }
-  };
-
-  _onRowDrop = () => {
+  _onReorder = (id: string, endIdx: number) => {
     const { items, onReorderItem } = this.props;
-    const { dropInsertionIndex } = this.state;
-    const startIdx = items.findIndex((item) => item.id === this._draggedId);
-    if (startIdx === -1) return;
-    const endIdx = indexAfterMove(startIdx, dropInsertionIndex);
-    if (endIdx !== startIdx) onReorderItem(items[startIdx], startIdx, endIdx);
+    const startIdx = items.findIndex((item) => item.id === id);
+    onReorderItem(items[startIdx], startIdx, endIdx);
   };
-
-  // Also sent when the drag is cancelled.
-  _onRowDragEnd = () => {
-    this._draggedId = null;
-    this._setDropInsertionIndex(-1);
-  };
-
-  _setDropInsertionIndex(dropInsertionIndex: number) {
-    if (this.state.dropInsertionIndex !== dropInsertionIndex) {
-      this.setState({ dropInsertionIndex });
-    }
-  }
 
   // Renderers
 
@@ -312,23 +275,14 @@ export class OutlineView extends Component<OutlineViewProps, OutlineViewState> {
         sectionTitle={idx === 0 ? sectionTitle : undefined}
       />
     ));
-    return this.props.onReorderItem ? this._renderDraggable(rows) : rows;
-  }
-
-  _renderDraggable(rows: React.ReactElement[]) {
-    const draggable = rows.map((row, idx) => (
-      <div
-        key={row.key}
-        draggable
-        onDragStart={(event) => this._onRowDragStart(event, this.props.items[idx])}
-      >
-        {row}
-      </div>
-    ));
-    if (this.state.dropInsertionIndex !== -1) {
-      draggable.splice(this.state.dropInsertionIndex, 0, <InsertionPoint key="insertion-point" />);
-    }
-    return draggable;
+    if (!this.props.onReorderItem) return rows;
+    return (
+      <DraggableRows onReorder={this._onReorder}>
+        {rows.map((row) => (
+          <div key={row.key}>{row}</div>
+        ))}
+      </DraggableRows>
+    );
   }
 
   _onTreeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -435,19 +389,8 @@ export class OutlineView extends Component<OutlineViewProps, OutlineViewState> {
     }
 
     const showInput = allowCreate && this.state.showCreateInput;
-    const dragHandlers = this.props.onReorderItem && {
-      onDragOver: this._onRowDragOver,
-      onDragLeave: this._onRowDragLeave,
-      onDrop: this._onRowDrop,
-      onDragEnd: this._onRowDragEnd,
-    };
     return (
-      <div
-        role="tree"
-        aria-label={this.props.title}
-        onKeyDown={this._onTreeKeyDown}
-        {...dragHandlers}
-      >
+      <div role="tree" aria-label={this.props.title} onKeyDown={this._onTreeKeyDown}>
         {showInput ? this._renderCreateInput() : null}
         {this._renderItems(this.props.title || undefined)}
       </div>

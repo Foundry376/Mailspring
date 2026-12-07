@@ -87,19 +87,13 @@ interface SettingsButtonProps {
 type SettingsLinkRowProps = SettingsButtonProps & {
   tag?: React.ReactNode;
 } & Pick<
-    React.DOMAttributes<HTMLButtonElement>,
-    'onDragStart' | 'onDragOver' | 'onDragLeave' | 'onDrop' | 'onDragEnd'
+    React.HTMLAttributes<HTMLButtonElement>,
+    'draggable' | 'onDragStart' | 'onDragOver' | 'onDragLeave' | 'onDrop' | 'onDragEnd'
   >;
 
-/** A row that opens a page of its own, such as one template. Given `onDragStart`, it can be
- * dragged. */
-export const SettingsLinkRow = ({ label, tag, onClick, ...dragHandlers }: SettingsLinkRowProps) => (
-  <button
-    className="settings-row settings-link-row"
-    draggable={!!dragHandlers.onDragStart || undefined}
-    onClick={onClick}
-    {...dragHandlers}
-  >
+/** A row that opens a page of its own, such as one template. */
+export const SettingsLinkRow = ({ label, tag, onClick, ...dragProps }: SettingsLinkRowProps) => (
+  <button className="settings-row settings-link-row" onClick={onClick} {...dragProps}>
     <span className="settings-link-row-label" dir="auto">
       {label}
     </span>

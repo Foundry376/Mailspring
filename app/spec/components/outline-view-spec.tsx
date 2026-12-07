@@ -55,19 +55,19 @@ describe('OutlineView', () => {
       const { container, rerender } = render(
         <OutlineView items={items} onReorderItem={onReorderItem} />
       );
-      const tree = container.querySelector('[role="tree"]');
       const rows = () => Array.from(container.querySelectorAll('[draggable="true"]'));
       const startDrag = (idx: number) => Simulate.dragStart(rows()[idx], { dataTransfer } as any);
       const dragOver = (clientY: number) => {
         rows().forEach((row, idx) => {
           (row as any).getBoundingClientRect = () => ({ top: idx * rowHeight, height: rowHeight });
         });
-        Simulate.dragOver(tree, { clientY } as any);
+        Simulate.dragOver(rows()[0], { clientY } as any);
       };
+      const drop = () => Simulate.drop(rows()[0]);
       const line = () => container.querySelector('.insertion-point');
       const update = (next: typeof items) =>
         rerender(<OutlineView items={next} onReorderItem={onReorderItem} />);
-      return { items, container, tree, rows, onReorderItem, startDrag, dragOver, line, update };
+      return { items, container, rows, onReorderItem, startDrag, dragOver, drop, line, update };
     };
 
     [
@@ -77,30 +77,30 @@ describe('OutlineView', () => {
       { from: 2, clientY: 25, to: 1 },
     ].forEach(({ from, clientY, to }) => {
       it(`moves the row at ${from} to ${to} when dropped at ${clientY}px`, () => {
-        const { items, tree, onReorderItem, startDrag, dragOver } = renderRows();
+        const { items, onReorderItem, startDrag, dragOver, drop } = renderRows();
         startDrag(from);
         dragOver(clientY);
-        Simulate.drop(tree);
+        drop();
         expect(onReorderItem.calls.length).toBe(1);
         expect(onReorderItem).toHaveBeenCalledWith(items[from], from, to);
       });
     });
 
     it('moves nothing when a row is dropped on either side of where it was', () => {
-      const { tree, onReorderItem, startDrag, dragOver } = renderRows();
+      const { onReorderItem, startDrag, dragOver, drop } = renderRows();
       [25, 35].forEach((clientY) => {
         startDrag(1);
         dragOver(clientY);
-        Simulate.drop(tree);
+        drop();
       });
       expect(onReorderItem).not.toHaveBeenCalled();
     });
 
     it('ignores a drag that started elsewhere, or that was cancelled', () => {
-      const { tree, rows, onReorderItem, startDrag, dragOver, line } = renderRows();
+      const { rows, onReorderItem, startDrag, dragOver, drop, line } = renderRows();
       dragOver(35);
       expect(line()).toBe(null);
-      Simulate.drop(tree);
+      drop();
 
       startDrag(0);
       dragOver(35);
@@ -108,12 +108,12 @@ describe('OutlineView', () => {
       Simulate.dragEnd(rows()[0]);
       expect(line()).toBe(null);
       dragOver(35);
-      Simulate.drop(tree);
+      drop();
       expect(onReorderItem).not.toHaveBeenCalled();
     });
 
     it('moves the right row after rows that look the same trade places', () => {
-      const { items, container, tree, onReorderItem, startDrag, dragOver, update } = renderRows(
+      const { items, container, onReorderItem, startDrag, dragOver, drop, update } = renderRows(
         makeItems('Work', 'Work')
       );
       const [first, second] = items;
@@ -125,7 +125,7 @@ describe('OutlineView', () => {
 
       startDrag(0);
       dragOver(100);
-      Simulate.drop(tree);
+      drop();
       expect(onReorderItem).toHaveBeenCalledWith(second, 0, 1);
     });
 

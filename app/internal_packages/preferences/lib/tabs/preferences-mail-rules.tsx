@@ -12,9 +12,7 @@ import {
 } from 'mailspring-exports';
 
 import {
-  InsertionPoint,
-  indexAfterMove,
-  insertionIndexAt,
+  DraggableRows,
   LoadingSpinner,
   ScenarioEditor,
   valueWarnings,
@@ -51,77 +49,6 @@ const AccountName = ({ account }: { account: Account }) => (
     {account.label}
   </span>
 );
-
-interface RuleRowsProps {
-  rules: MailRule[];
-  onOpen: (id: string) => void;
-}
-
-/** One account's rules, in the order they run. */
-class RuleRows extends React.Component<RuleRowsProps, { dropIndex: number }> {
-  state = { dropIndex: -1 };
-
-  _draggedId: string | null = null;
-
-  _onDragStart = (event: React.DragEvent, id: string) => {
-    this._draggedId = id;
-    event.dataTransfer.setData('mail-rule', id);
-    event.dataTransfer.effectAllowed = 'move';
-  };
-
-  // Only this account's rules take the drop, so a rule can't move to another account.
-  _onDragOver = (event: React.DragEvent<HTMLElement>) => {
-    if (this._draggedId === null) return;
-    event.preventDefault();
-    const rows = Array.from(
-      event.currentTarget.parentElement.querySelectorAll(':scope > [draggable]')
-    );
-    this._setDropIndex(insertionIndexAt(rows, event.clientY));
-  };
-
-  _onDragLeave = (event: React.DragEvent<HTMLElement>) => {
-    if (!event.currentTarget.parentElement.contains(event.relatedTarget as Node)) {
-      this._setDropIndex(-1);
-    }
-  };
-
-  _onDrop = () => {
-    const startIdx = this.props.rules.findIndex((r) => r.id === this._draggedId);
-    const endIdx = indexAfterMove(startIdx, this.state.dropIndex);
-    if (startIdx !== -1 && endIdx !== startIdx) Actions.reorderMailRule(this._draggedId, endIdx);
-  };
-
-  // Also sent when the drag is cancelled.
-  _onDragEnd = () => {
-    this._draggedId = null;
-    this._setDropIndex(-1);
-  };
-
-  _setDropIndex(dropIndex: number) {
-    if (this.state.dropIndex !== dropIndex) this.setState({ dropIndex });
-  }
-
-  render() {
-    const movable = this.props.rules.length > 1;
-    const rows = this.props.rules.map((r) => (
-      <SettingsLinkRow
-        key={r.id}
-        label={r.name}
-        tag={<RuleTag rule={r} />}
-        onClick={() => this.props.onOpen(r.id)}
-        onDragStart={movable ? (e) => this._onDragStart(e, r.id) : undefined}
-        onDragOver={this._onDragOver}
-        onDragLeave={this._onDragLeave}
-        onDrop={this._onDrop}
-        onDragEnd={this._onDragEnd}
-      />
-    ));
-    if (this.state.dropIndex !== -1) {
-      rows.splice(this.state.dropIndex, 0, <InsertionPoint key="insertion-point" />);
-    }
-    return <>{rows}</>;
-  }
-}
 
 interface MailRuleEditorProps {
   rule: MailRule;
@@ -444,7 +371,16 @@ class PreferencesMailRules extends React.Component<{ itemId?: string }, Preferen
             heading={<AccountName account={a} />}
             headingAction={this._renderProcessInbox(a)}
           >
-            <RuleRows rules={this._rulesFor(a.id)} onOpen={(openId) => this.setState({ openId })} />
+            <DraggableRows onReorder={(id, newIndex) => Actions.reorderMailRule(id, newIndex)}>
+              {this._rulesFor(a.id).map((r) => (
+                <SettingsLinkRow
+                  key={r.id}
+                  label={r.name}
+                  tag={<RuleTag rule={r} />}
+                  onClick={() => this.setState({ openId: r.id })}
+                />
+              ))}
+            </DraggableRows>
             <SettingsAddRow label={localized('Add Rule')} onClick={() => this._onAdd(a)} />
           </SettingsGroup>
         ))}

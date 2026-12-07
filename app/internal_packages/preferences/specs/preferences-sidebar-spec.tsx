@@ -56,10 +56,9 @@ describe('PreferencesSidebar', function () {
     rows.forEach((row, idx) => {
       (row as any).getBoundingClientRect = () => ({ top: idx * 20, height: 20 });
     });
-    const tree = rows[0].parentElement;
     Simulate.dragStart(rows[0], { dataTransfer: { setData: () => {} } } as any);
-    Simulate.dragOver(tree, { clientY: 100 } as any);
-    Simulate.drop(tree);
+    Simulate.dragOver(rows[2], { clientY: 100 } as any);
+    Simulate.drop(rows[2]);
     expect(Actions.reorderAccount).toHaveBeenCalledWith('a', 2);
   });
 
