@@ -11,6 +11,9 @@ const rule = (id: string, accountId: string, name: string): MailRule => ({
   ...MailRulesStore.defaultRule(accountId),
   id,
   name,
+  conditions: [
+    { templateKey: 'from', comparatorKey: 'contains', value: 'news' },
+  ] as MailRule['conditions'],
 });
 
 describe('PreferencesMailRules', function () {
@@ -74,10 +77,14 @@ describe('PreferencesMailRules', function () {
         disabledReason: 'Error: The label could not be found.',
       },
     ];
-    spyOn(AccountStore, 'accounts').andReturn([
+    const accounts = [
       new Account({ id: 'personal', label: 'Personal', provider: 'imap' } as any),
       new Account({ id: 'work', label: 'Work', provider: 'imap' } as any),
-    ]);
+    ];
+    spyOn(AccountStore, 'accounts').andReturn(accounts);
+    spyOn(AccountStore, 'accountForId').andCallFake((id: string) =>
+      accounts.find((a) => a.id === id)
+    );
     spyOn(MailRulesStore, 'rules').andCallFake(() => rules);
     spyOn(MailRulesStore, 'reprocessState').andReturn({});
     spyOn(Actions, 'addMailRule').andCallFake((added: MailRule) => {
