@@ -32,6 +32,15 @@ export default class MetadataComposerToggleButton extends React.Component<
 > {
   static displayName = 'MetadataComposerToggleButton';
 
+  static configKey(pluginId: string) {
+    return `plugins.${pluginId}.defaultOn`;
+  }
+
+  // Also decides the default for drafts that never open a composer, such as those an MCP agent creates.
+  static isEnabledByDefault(pluginId: string) {
+    return AppEnv.config.get(MetadataComposerToggleButton.configKey(pluginId)) !== false;
+  }
+
   constructor(props) {
     super(props);
 
@@ -53,7 +62,7 @@ export default class MetadataComposerToggleButton extends React.Component<
   }
 
   _configKey() {
-    return `plugins.${this.props.pluginId}.defaultOn`;
+    return MetadataComposerToggleButton.configKey(this.props.pluginId);
   }
 
   _isEnabled() {
@@ -63,7 +72,7 @@ export default class MetadataComposerToggleButton extends React.Component<
   }
 
   _isEnabledByDefault() {
-    return AppEnv.config.get(this._configKey()) !== false;
+    return MetadataComposerToggleButton.isEnabledByDefault(this.props.pluginId);
   }
 
   async _setEnabled(enabled) {

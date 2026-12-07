@@ -7,7 +7,7 @@ import {
   MailspringAPIRequest,
 } from 'mailspring-exports';
 import { MetadataComposerToggleButton } from 'mailspring-component-kit';
-import { PLUGIN_ID, PLUGIN_NAME } from './open-tracking-constants';
+import { PLUGIN_ID, PLUGIN_NAME, ENABLED_METADATA } from './open-tracking-constants';
 
 type Props = { draft: Message; session: DraftEditingSession };
 
@@ -35,7 +35,7 @@ const OpenTrackingButtonInner: React.FC<Props> = ({ draft, session }) => {
       iconUrl="mailspring://open-tracking/assets/icon-composer-eye@2x.png"
       pluginId={PLUGIN_ID}
       pluginName={PLUGIN_NAME}
-      metadataEnabledValue={{ open_count: 0, open_data: [] }}
+      metadataEnabledValue={ENABLED_METADATA}
       errorMessage={errorMessage}
       draft={draft}
       session={session}

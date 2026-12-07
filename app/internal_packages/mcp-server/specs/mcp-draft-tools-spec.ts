@@ -9,14 +9,20 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
   Actions,
   AttachmentStore,
+  Contact,
   DatabaseStore,
   DraftFactory,
+  ExtensionRegistry,
+  FeatureUsageStore,
   InlineStyleTransformer,
   Message,
+  SendDraftTask,
   SyncbackDraftTask,
   TaskQueue,
 } from 'mailspring-exports';
 import { registerTools, clearAuditLog, getAuditLog } from '../lib/mcp-tools';
+import OpenTrackingComposerExtension from '../../open-tracking/lib/open-tracking-composer-extension';
+import LinkTrackingComposerExtension from '../../link-tracking/lib/link-tracking-composer-extension';
 
 const STYLE_BLOCK = '<style>p { color: red; }</style>';
 const INLINED_MARKER = '<!-- inlined -->';
@@ -487,6 +493,182 @@ describe('MCP draft tools', function () {
           expect(result.isError).toBe(true);
           expect(this.queued.length).toBe(0);
         });
+      });
+    });
+  });
+  describe('tracking', function () {
+    const TRACKING_IDS = ['open-tracking', 'link-tracking'];
+    const OPEN_ON = { open_count: 0, open_data: [] };
+    const LINK_ON = { tracked: true };
+
+    beforeEach(function () {
+      this.activePlugins = new Set(TRACKING_IDS);
+      this.usablePlugins = new Set(TRACKING_IDS);
+      spyOn(AppEnv.packages, 'isPackageActive').andCallFake((id) => this.activePlugins.has(id));
+      spyOn(FeatureUsageStore, 'isUsable').andCallFake((id) => this.usablePlugins.has(id));
+      spyOn(DraftFactory, 'createDraft').andCallFake(
+        async (fields: any) =>
+          new Message({ ...fields, accountId: TEST_ACCOUNT_ID, draft: true } as any)
+      );
+    });
+
+    afterEach(function () {
+      for (const id of TRACKING_IDS) AppEnv.config.unset(`plugins.${id}.defaultOn`);
+    });
+
+    const createDraft = (client: Client, args: Record<string, unknown> = {}) =>
+      client.callTool({
+        name: 'create_draft',
+        arguments: { to: [{ email: 'a@example.com' }], subject: 'Hi', body: '<p>Hi</p>', ...args },
+      });
+
+    const expectTracking = (result: any, draft: Message, opens: boolean, links: boolean) => {
+      expect(result.isError).toBeFalsy();
+      expect(JSON.parse(result.content[0].text).tracking).toEqual({ opens, links });
+      expect(draft.metadataForPluginId('open-tracking')).toEqual(opens ? OPEN_ON : null);
+      expect(draft.metadataForPluginId('link-tracking')).toEqual(links ? LINK_ON : null);
+    };
+
+    it("turns on open and link tracking when omitted, as the composer's defaults do", function () {
+      waitsForPromise(async () => {
+        const result = await createDraft(this.client);
+        expectTracking(result, queuedDraft(this.queued), true, true);
+      });
+    });
+
+    it('follows a default the user switched off in the composer', function () {
+      AppEnv.config.set('plugins.open-tracking.defaultOn', false);
+
+      waitsForPromise(async () => {
+        const result = await createDraft(this.client);
+        expectTracking(result, queuedDraft(this.queued), false, true);
+      });
+    });
+
+    it('lets trackOpens and trackLinks override the defaults either way', function () {
+      AppEnv.config.set('plugins.link-tracking.defaultOn', false);
+
+      waitsForPromise(async () => {
+        const result = await createDraft(this.client, { trackOpens: false, trackLinks: true });
+        expectTracking(result, queuedDraft(this.queued), false, true);
+      });
+    });
+
+    it("leaves tracking off when the user's plan has none left, even if asked for", function () {
+      this.usablePlugins.delete('open-tracking');
+
+      waitsForPromise(async () => {
+        const result = await createDraft(this.client, { trackOpens: true, trackLinks: true });
+        expectTracking(result, queuedDraft(this.queued), false, true);
+      });
+    });
+
+    it('leaves tracking off when its plugin is not running, as without a Mailspring ID', function () {
+      this.activePlugins.clear();
+
+      waitsForPromise(async () => {
+        const result = await createDraft(this.client, { trackOpens: true, trackLinks: true });
+        expectTracking(result, queuedDraft(this.queued), false, false);
+      });
+    });
+
+    it('leaves tracking off for plain-text drafts, which the composer offers none for', function () {
+      AppEnv.config.set('core.composing.html', false);
+
+      waitsForPromise(async () => {
+        const result = await createDraft(this.client, { trackOpens: true, trackLinks: true });
+        expectTracking(result, queuedDraft(this.queued), false, false);
+      });
+    });
+
+    it('applies to replies too', function () {
+      const thread = { id: 'thread-1', accountId: TEST_ACCOUNT_ID, categories: [] };
+      const message = new Message({
+        id: 'msg-1',
+        accountId: TEST_ACCOUNT_ID,
+        threadId: 'thread-1',
+      });
+      spyOn(DatabaseStore, 'find').andReturn(Promise.resolve(thread));
+      const messagesQuery: any = { include: () => messagesQuery, order: () => [message] };
+      spyOn(DatabaseStore, 'findAll').andReturn(messagesQuery);
+      spyOn(DraftFactory, 'createDraftForReply').andReturn(
+        Promise.resolve(
+          new Message({
+            accountId: TEST_ACCOUNT_ID,
+            threadId: 'thread-1',
+            draft: true,
+            plaintext: false,
+            body: '<blockquote>Original</blockquote>',
+          })
+        )
+      );
+
+      waitsForPromise(async () => {
+        const result = await this.client.callTool({
+          name: 'reply_to_thread',
+          arguments: { threadId: 'thread-1', body: '<p>Hi</p>', trackLinks: false },
+        });
+        expectTracking(result, queuedDraft(this.queued), true, false);
+      });
+    });
+  });
+
+  describe('send_draft', function () {
+    beforeEach(function () {
+      AppEnv.config.set('core.mcp.accessLevel', 'read-write-send');
+      ExtensionRegistry.Composer.register(OpenTrackingComposerExtension);
+      ExtensionRegistry.Composer.register(LinkTrackingComposerExtension);
+
+      this.draft = new Message({
+        accountId: TEST_ACCOUNT_ID,
+        headerMessageId: 'draft-1@mailspring',
+        draft: true,
+        plaintext: false,
+        to: [new Contact({ email: 'a@example.com' })],
+        body: '<p>See <a href="https://example.com/page">this</a></p>',
+      });
+      spyOn(DatabaseStore, 'findBy').andCallFake(() => ({
+        include: () => Promise.resolve(this.draft),
+      }));
+    });
+
+    afterEach(function () {
+      ExtensionRegistry.Composer.unregister(OpenTrackingComposerExtension);
+      ExtensionRegistry.Composer.unregister(LinkTrackingComposerExtension);
+    });
+
+    const sendDraft = (client: Client) =>
+      client.callTool({ name: 'send_draft', arguments: { headerMessageId: 'draft-1@mailspring' } });
+
+    const queuedSend = (queued: any[]): SendDraftTask => {
+      expect(queued.length).toBe(1);
+      expect(queued[0] instanceof SendDraftTask).toBe(true);
+      return queued[0];
+    };
+
+    it("runs the composer extensions' send transforms on a tracked draft", function () {
+      this.draft.directlyAttachMetadata('open-tracking', { open_count: 0, open_data: [] });
+      this.draft.directlyAttachMetadata('link-tracking', { tracked: true });
+
+      waitsForPromise(async () => {
+        const result: any = await sendDraft(this.client);
+        expect(result.isError).toBeFalsy();
+        const { perRecipientBodies } = queuedSend(this.queued);
+
+        const recipientBody = perRecipientBodies['a@example.com'];
+        expect(recipientBody).toMatch(/<img alt="" src="[^"]+\/o\/[\w-]+\.png">/);
+        expect(recipientBody).toContain('/link/draft-1@mailspring/0?redirect=');
+        expect(perRecipientBodies.self).toBe(this.draft.body);
+      });
+    });
+
+    it('sends an untracked draft unchanged', function () {
+      waitsForPromise(async () => {
+        const result: any = await sendDraft(this.client);
+        expect(result.isError).toBeFalsy();
+        const task = queuedSend(this.queued);
+        expect(task.perRecipientBodies).toBeUndefined();
+        expect(task.draft.body).toBe(this.draft.body);
       });
     });
   });
