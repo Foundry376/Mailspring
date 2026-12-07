@@ -7,7 +7,7 @@ import {
   DraftEditingSession,
 } from 'mailspring-exports';
 import { MetadataComposerToggleButton } from 'mailspring-component-kit';
-import { PLUGIN_ID, PLUGIN_NAME } from './link-tracking-constants';
+import { PLUGIN_ID, PLUGIN_NAME, ENABLED_METADATA } from './link-tracking-constants';
 
 type Props = { draft: Message; session: DraftEditingSession };
 
@@ -35,7 +35,7 @@ const LinkTrackingButtonInner: React.FC<Props> = ({ draft, session }) => {
       iconName="icon-composer-linktracking.png"
       pluginId={PLUGIN_ID}
       pluginName={PLUGIN_NAME}
-      metadataEnabledValue={{ tracked: true }}
+      metadataEnabledValue={ENABLED_METADATA}
       errorMessage={errorMessage}
       draft={draft}
       session={session}

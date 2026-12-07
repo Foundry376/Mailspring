@@ -15,6 +15,7 @@ import {
   Message,
   Contact,
   Event,
+  FeatureUsageStore,
   File,
   Folder,
   ICSEventHelpers,
@@ -37,6 +38,7 @@ import {
   imapUtf7,
   Utils,
 } from 'mailspring-exports';
+import { MetadataComposerToggleButton } from 'mailspring-component-kit';
 import {
   AccessCategory,
   checkAccessLevel,
@@ -70,6 +72,8 @@ import {
   occurrenceTimes,
 } from '../../main-calendar/lib/core/calendar-data-source';
 import { queueNewCalendarEvent } from '../../main-calendar/lib/core/calendar-helpers';
+import { ENABLED_METADATA as OPEN_TRACKING_ENABLED } from '../../open-tracking/lib/open-tracking-constants';
+import { ENABLED_METADATA as LINK_TRACKING_ENABLED } from '../../link-tracking/lib/link-tracking-constants';
 import {
   deleteOccurrences,
   EventPropertyEdit,
@@ -661,6 +665,46 @@ export function registerResources(server: McpServer) {
 // they are always displayed as text, and HTML-escaping would send entities literally.
 async function prepareAgentHTML(html: string) {
   return InlineStyleTransformer.run(SanitizeTransformer.runSync(html));
+}
+
+const TRACKING_USAGE =
+  "Open and link tracking follow the user's composer defaults unless trackOpens or trackLinks is given. The result's `tracking` says which were turned on.";
+
+const DRAFT_TRACKING_PARAMS = {
+  trackOpens: z
+    .boolean()
+    .optional()
+    .describe(
+      "Track when recipients open the message. Omit to use the user's default. Stays off for plain-text drafts and when the user's Mailspring plan has no open tracking left."
+    ),
+  trackLinks: z
+    .boolean()
+    .optional()
+    .describe(
+      "Track clicks on links in the message. Omit to use the user's default. Stays off for plain-text drafts and when the user's Mailspring plan has no link tracking left."
+    ),
+};
+
+type TrackingChoices = { trackOpens?: boolean; trackLinks?: boolean };
+
+// The composer's tracking toggles add this metadata when they mount, and an agent's draft never
+// opens a composer. Like the toggles, it follows the user's default unless told otherwise, and
+// only while the plugin is running (it needs a Mailspring ID) and the user's plan has quota left.
+// The toggles aren't shown on plain-text drafts. Sending inserts the pixel and rewrites links.
+function applyTrackingMetadata(draft: Message, { trackOpens, trackLinks }: TrackingChoices) {
+  const apply = (pluginId: string, requested: boolean | undefined, enabledValue: object) => {
+    const on =
+      (requested ?? MetadataComposerToggleButton.isEnabledByDefault(pluginId)) &&
+      !draft.plaintext &&
+      AppEnv.packages.isPackageActive(pluginId) &&
+      FeatureUsageStore.isUsable(pluginId);
+    if (on) draft.directlyAttachMetadata(pluginId, enabledValue);
+    return on;
+  };
+  return {
+    opens: apply(OPEN_TRACKING_ID, trackOpens, OPEN_TRACKING_ENABLED),
+    links: apply(LINK_TRACKING_ID, trackLinks, LINK_TRACKING_ENABLED),
+  };
 }
 
 export function registerTools(server: McpServer) {
@@ -1276,7 +1320,7 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'create_draft',
-    `Create a new email draft (does not send it). ${ATTACHMENTS_USAGE}`,
+    `Create a new email draft (does not send it). ${ATTACHMENTS_USAGE} ${TRACKING_USAGE}`,
     {
       to: z
         .array(z.object({ name: z.string().optional(), email: z.string() }))
@@ -1296,9 +1340,10 @@ export function registerTools(server: McpServer) {
         .optional()
         .describe('Account ID to send from (uses default if omitted)'),
       attachments: DRAFT_ATTACHMENTS_PARAM,
+      ...DRAFT_TRACKING_PARAMS,
     },
     'write',
-    async ({ to, cc, bcc, subject, body, accountId, attachments }) => {
+    async ({ to, cc, bcc, subject, body, accountId, attachments, trackOpens, trackLinks }) => {
       // createDraft falls back to the default account for an unknown id, which would send
       // from an account the agent didn't ask for.
       if (accountId && !AccountStore.accountForId(accountId)) {
@@ -1333,6 +1378,7 @@ export function registerTools(server: McpServer) {
         if (attachErr) return errorResult(attachErr);
       }
 
+      const tracking = applyTrackingMetadata(draft, { trackOpens, trackLinks });
       draft.pristine = false;
       const task = new SyncbackDraftTask({ draft });
       Actions.queueTask(task);
@@ -1343,6 +1389,7 @@ export function registerTools(server: McpServer) {
         accountId: draft.accountId,
         subject: draft.subject,
         files: draft.files.map(serializeFile),
+        tracking,
       });
     }
   );
@@ -1350,7 +1397,7 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'reply_to_thread',
-    `Create a reply draft to the latest message in a thread. ${ATTACHMENTS_USAGE}`,
+    `Create a reply draft to the latest message in a thread. ${ATTACHMENTS_USAGE} ${TRACKING_USAGE}`,
     {
       threadId: z.string().describe('Thread ID to reply to'),
       body: z.string().describe('Reply body (HTML)'),
@@ -1360,9 +1407,10 @@ export function registerTools(server: McpServer) {
         .default('reply')
         .describe('Reply type (default: reply)'),
       attachments: DRAFT_ATTACHMENTS_PARAM,
+      ...DRAFT_TRACKING_PARAMS,
     },
     'write',
-    async ({ threadId, body, type, attachments }) => {
+    async ({ threadId, body, type, attachments, trackOpens, trackLinks }) => {
       const thread = await DatabaseStore.find<Thread>(Thread, threadId);
       if (!thread || !isThreadAllowed(thread)) return errorResult(`Thread '${threadId}' not found`);
 
@@ -1386,6 +1434,7 @@ export function registerTools(server: McpServer) {
         if (attachErr) return errorResult(attachErr);
       }
 
+      const tracking = applyTrackingMetadata(draft, { trackOpens, trackLinks });
       const task = new SyncbackDraftTask({ draft });
       Actions.queueTask(task);
       await TaskQueue.waitForPerformLocal(task);
@@ -1395,6 +1444,7 @@ export function registerTools(server: McpServer) {
         accountId: draft.accountId,
         threadId: draft.threadId,
         files: draft.files.map(serializeFile),
+        tracking,
       });
     }
   );
@@ -1628,7 +1678,7 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'send_draft',
-    'Send an existing draft by its headerMessageId',
+    'Send an existing draft by its headerMessageId. Open and link tracking chosen when the draft was created are applied as it is sent.',
     { headerMessageId: z.string().describe('The headerMessageId of the draft to send') },
     'send',
     async ({ headerMessageId }) => {
