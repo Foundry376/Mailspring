@@ -7,13 +7,16 @@ import PreferencesMailRules from '../lib/tabs/preferences-mail-rules';
 
 type MailRule = ReturnType<typeof MailRulesStore.rules>[number];
 
-const rule = (id: string, accountId: string, name: string): MailRule => ({
+const rule = (
+  id: string,
+  accountId: string,
+  name: string,
+  { templateKey = 'from', value = 'news' } = {}
+): MailRule => ({
   ...MailRulesStore.defaultRule(accountId),
   id,
   name,
-  conditions: [
-    { templateKey: 'from', comparatorKey: 'contains', value: 'news' },
-  ] as MailRule['conditions'],
+  conditions: [{ templateKey, comparatorKey: 'contains', value }] as MailRule['conditions'],
 });
 
 describe('PreferencesMailRules', function () {
@@ -59,6 +62,10 @@ describe('PreferencesMailRules', function () {
   const toggleEnabled = () => Simulate.click(host.querySelector('[role="switch"]'));
   const deleteButton = () => host.querySelector('.settings-page-button');
   const added = (): MailRule[] => (Actions.addMailRule as any).calls.map(({ args }) => args[0]);
+  const addToStore = (...more: MailRule[]) => {
+    rules = [...rules, ...more];
+    MailRulesStore.trigger();
+  };
 
   beforeEach(function () {
     // The page scrolls its Preferences scroll region when a rule opens or closes.
@@ -87,10 +94,7 @@ describe('PreferencesMailRules', function () {
     );
     spyOn(MailRulesStore, 'rules').andCallFake(() => rules);
     spyOn(MailRulesStore, 'reprocessState').andReturn({});
-    spyOn(Actions, 'addMailRule').andCallFake((added: MailRule) => {
-      rules = [...rules, added];
-      MailRulesStore.trigger();
-    });
+    spyOn(Actions, 'addMailRule').andCallFake(addToStore);
     spyOn(Actions, 'updateMailRule');
     spyOn(Actions, 'deleteMailRule');
     spyOn(Actions, 'reorderMailRule');
@@ -209,6 +213,25 @@ describe('PreferencesMailRules', function () {
       answer = 'Cancel';
       processInbox(1);
       expect(Actions.startReprocessingMailRules).not.toHaveBeenCalled();
+    });
+
+    it('refuses while a rule that runs needs message bodies', function () {
+      spyOn(AppEnv, 'showErrorDialog');
+      addToStore(rule('old-mail', 'work', 'Old Mail', { templateKey: 'body' }));
+      answer = 'Process Inbox';
+      processInbox(1);
+      expect(AppEnv.showErrorDialog).toHaveBeenCalled();
+      expect(Actions.startReprocessingMailRules).not.toHaveBeenCalled();
+    });
+
+    it('ignores rules needing message bodies that are turned off or invalid', function () {
+      addToStore(
+        { ...rule('old-mail', 'work', 'Old Mail', { templateKey: 'body' }), disabled: true },
+        rule('drafts', 'work', 'Drafts', { templateKey: 'body', value: '' })
+      );
+      answer = 'Process Inbox';
+      processInbox(1);
+      expect(Actions.startReprocessingMailRules).toHaveBeenCalledWith('work');
     });
   });
 });
