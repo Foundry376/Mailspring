@@ -106,18 +106,30 @@ class MailRulesStore extends MailspringStore {
     return this._rules.filter((f) => f.disabled && f.disabledReason);
   }
 
-  /** A rule with a condition or action whose value can't work, such as one that's missing or a
-   * broken pattern, can't do anything, so it doesn't run, whether or not it's turned on. */
+  /** A rule that can't do anything doesn't run, whether or not it's turned on: one with a broken
+   * pattern, an action missing its value, or conditions too empty to ever match. */
   isInvalid(rule: MailRule) {
     const account = AccountStore.accountForId(rule.accountId);
-    const hasProblem =
-      (templates: Template[]) => (instance: { templateKey: string; value: string }) => {
-        const template = templates.find((t) => t.key === instance.templateKey);
-        return !!template?.valueProblem(instance);
-      };
+    const conditionTemplates = ConditionTemplatesForAccount(account);
+    const actionTemplates = ActionTemplatesForAccount(account);
+    const templateFor = (templates: Template[], { templateKey }: { templateKey: string }) =>
+      templates.find((t) => t.key === templateKey);
+
+    const broken = rule.conditions.some((c) => {
+      const template = templateFor(conditionTemplates, c);
+      return !!template?.valueProblem(c) && !template.isMissingValue(c);
+    });
+    const missing = rule.conditions.filter((c) =>
+      templateFor(conditionTemplates, c)?.isMissingValue(c)
+    ).length;
+    // An empty condition never matches, which "any" survives while another one has a value.
+    const unmatchable =
+      rule.conditionMode === ConditionMode.Any ? missing === rule.conditions.length : missing > 0;
+
     return (
-      rule.conditions.some(hasProblem(ConditionTemplatesForAccount(account))) ||
-      rule.actions.some(hasProblem(ActionTemplatesForAccount(account)))
+      broken ||
+      unmatchable ||
+      rule.actions.some((a) => !!templateFor(actionTemplates, a)?.valueProblem(a))
     );
   }
 

@@ -159,6 +159,23 @@ describe('MailRulesStore', function () {
       );
     });
 
+    // Rules saved before this check could keep a blank row, which "any" mode ran past.
+    it('keeps a rule valid while one condition has a value in "any" mode, but not in "all"', function () {
+      spyOn(AccountStore, 'accountForId').andReturn(new Account({ id: 'a', provider: 'imap' }));
+      const rule = (conditionMode: MailRule['conditionMode'], ...froms: string[]): MailRule => ({
+        ...MailRulesStore.defaultRule('a'),
+        conditionMode,
+        conditions: froms.map((value) => ({
+          templateKey: 'from',
+          comparatorKey: 'contains',
+          value,
+        })) as MailRule['conditions'],
+      });
+      expect(MailRulesStore.isInvalid(rule('any', 'news', ''))).toBe(false);
+      expect(MailRulesStore.isInvalid(rule('any', '', ''))).toBe(true);
+      expect(MailRulesStore.isInvalid(rule('all', 'news', ''))).toBe(true);
+    });
+
     it('moves a rule among its own account’s rules, leaving other accounts’ rules in place', function () {
       MailRulesStore._rules = [
         { ...MailRulesStore.defaultRule('a'), id: 'a1' },

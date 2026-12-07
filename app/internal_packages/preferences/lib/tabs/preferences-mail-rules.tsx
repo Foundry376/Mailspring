@@ -168,10 +168,12 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps, MailRuleEditor
     const conditionTemplates = ConditionTemplatesForAccount(account);
     const actionTemplates = ActionTemplatesForAccount(account);
     // Shows with the rows' own warnings, so the two read as one problem.
-    const rowsWarn = [
-      ...valueWarnings(rule.conditions, conditionTemplates, quietConditions),
-      ...valueWarnings(rule.actions, actionTemplates, quietActions),
-    ].some(Boolean);
+    const rowsWarn =
+      MailRulesStore.isInvalid(rule) &&
+      [
+        ...valueWarnings(rule.conditions, conditionTemplates, quietConditions),
+        ...valueWarnings(rule.actions, actionTemplates, quietActions),
+      ].some(Boolean);
     // The error as the processor recorded it, without its "Error: ".
     const errorReason = hasError(rule) && `${rule.disabledReason.replace(/^\w*Error: /, '')} `;
 
