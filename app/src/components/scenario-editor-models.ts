@@ -207,7 +207,7 @@ export class Template {
 
   /** What's wrong with an instance's value, or null if it can be used: it's missing, or its
    * comparator can't use it, such as a broken pattern. */
-  valueProblem(instance: { comparatorKey?: string; value?: any }): { message: string } | null {
+  invalidReason(instance: { comparatorKey?: string; value?: any }): { message: string } | null {
     if (this.isMissingValue(instance)) return { message: this.emptyHint };
     const message = this.comparators[instance.comparatorKey]?.checkValue?.(instance.value);
     return message ? { message } : null;

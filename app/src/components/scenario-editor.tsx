@@ -24,7 +24,7 @@ export function valueWarnings(
 ) {
   return instances.map((instance, idx) => {
     const template = templates.find((t) => t.key === instance.templateKey);
-    return (!quietRows.has(idx) && template?.valueProblem(instance)?.message) || null;
+    return (!quietRows.has(idx) && template?.invalidReason(instance)?.message) || null;
   });
 }
 type ScenarioEditorState = {

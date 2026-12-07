@@ -117,7 +117,7 @@ class MailRulesStore extends MailspringStore {
 
     const broken = rule.conditions.some((c) => {
       const template = templateFor(conditionTemplates, c);
-      return !!template?.valueProblem(c) && !template.isMissingValue(c);
+      return !!template?.invalidReason(c) && !template.isMissingValue(c);
     });
     const missing = rule.conditions.filter((c) =>
       templateFor(conditionTemplates, c)?.isMissingValue(c)
@@ -129,7 +129,7 @@ class MailRulesStore extends MailspringStore {
     return (
       broken ||
       unmatchable ||
-      rule.actions.some((a) => !!templateFor(actionTemplates, a)?.valueProblem(a))
+      rule.actions.some((a) => !!templateFor(actionTemplates, a)?.invalidReason(a))
     );
   }
 
