@@ -86,7 +86,18 @@ if (!tz) {
   console.error('DateUtils: TimeZone could not be determined. This should not happen!');
 }
 
-const yearRegex = / ?YY(YY)?/;
+/**
+ * The year in a moment long date format, with the words that only exist to carry it: "de YYYY" in
+ * Spanish and Portuguese, the 年/년 suffix in Chinese, Japanese and Korean, "г."/"р." in Russian,
+ * Belarusian and Ukrainian, the dot after the year in Hungarian, Latvian and Serbian, and "m." and
+ * "gada" in Lithuanian and Latvian. Removing the token alone leaves "年12月7日" or "7 de dic. de".
+ */
+const yearRegex = /( \[de\])? ?YY(YY)?(年|년|\.)?( [гр]\.| \[(m\.|gada)\])?/;
+
+/** A moment long date format with its year removed, for dates the reader knows the year of. */
+export function withoutYear(format: string): string {
+  return format.replace(yearRegex, '').trim();
+}
 
 const Hours = {
   Morning: 9,
@@ -262,10 +273,10 @@ const DateUtils = {
   // Localized format: ddd, MMM D, YYYY h:mmA
   DATE_FORMAT_LONG: 'llll',
 
-  DATE_FORMAT_LONG_NO_YEAR: moment.localeData().longDateFormat('llll').replace(yearRegex, ''),
+  DATE_FORMAT_LONG_NO_YEAR: withoutYear(moment.localeData().longDateFormat('llll')),
 
   // Localized format: MMM D, h:mmA
-  DATE_FORMAT_SHORT: moment.localeData().longDateFormat('lll').replace(yearRegex, ''),
+  DATE_FORMAT_SHORT: withoutYear(moment.localeData().longDateFormat('lll')),
 
   DATE_FORMAT_llll_NO_TIME: moment
     .localeData()
