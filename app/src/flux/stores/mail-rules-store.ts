@@ -98,10 +98,6 @@ class MailRulesStore extends MailspringStore {
     return this._rules;
   }
 
-  rulesForAccountId(accountId: string) {
-    return this._rules.filter((f) => f.accountId === accountId);
-  }
-
   rulesWithErrors() {
     return this._rules.filter((r) => !!r.disabledReason);
   }
