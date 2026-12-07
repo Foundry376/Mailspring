@@ -46,6 +46,7 @@ import {
   registerNotificationIPCHandlers,
 } from './notification-ipc';
 import WindowsTaskbarManager from './windows-taskbar-manager';
+import { dockAndTrayMenuItems } from './dock-and-tray-menu';
 import { resetThemeForRecovery } from './theme-recovery';
 
 // The options renderers may pass to `new-window`: what the popout composer (DraftStore) and
@@ -472,10 +473,23 @@ export default class Application extends EventEmitter {
       }
     });
 
-    // Unlike show-main-window (tray, Preferences), these also switch the main window's section.
+    this.on('application:new-event', () => {
+      this.ensureWindowsForTokenState();
+      this.windowManager.get(WindowManager.MAIN_WINDOW)?.sendMessage('new-event');
+    });
+
+    // Unlike show-main-window (Preferences), these also switch the main window's section.
     this.on('application:show-mail', () => {
       this.ensureWindowsForTokenState();
       this.windowManager.get(WindowManager.MAIN_WINDOW)?.sendMessage('show-mail');
+    });
+
+    // show-mail returns to the mailbox that was last showing; this one always opens the Inbox.
+    this.on('application:show-inbox', () => {
+      this.ensureWindowsForTokenState();
+      this.windowManager
+        .get(WindowManager.MAIN_WINDOW)
+        ?.sendMessage('command', 'navigation:go-to-inbox');
     });
 
     // `focusEvent` names an event to show; the menu item passes none.
@@ -642,16 +656,9 @@ export default class Application extends EventEmitter {
       }
     });
 
-    const dockMenu = Menu.buildFromTemplate([
-      {
-        label: localized('Compose New Message'),
-        click: () => global.application.emit('application:new-message'),
-      },
-    ]);
-
     app.whenReady().then(() => {
       if (process.platform === 'darwin') {
-        app.dock.setMenu(dockMenu);
+        app.dock.setMenu(Menu.buildFromTemplate(dockAndTrayMenuItems(this)));
       }
     });
 
