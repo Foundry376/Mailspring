@@ -294,6 +294,26 @@ function hourCycle(): Intl.DateTimeFormatOptions['hourCycle'] {
   return AppEnv.config.get('core.workspace.use24HourClock') ? 'h23' : undefined;
 }
 
+/** mediumTimeString and fullTimeString: the date in full and the time to the second. */
+function longDateTimeString(value: DateLike, weekday: boolean) {
+  const datetime = value instanceof Date ? value : toDate(value);
+  if (isNaN(datetime.getTime())) {
+    return '';
+  }
+  return cachedDateTimeFormat({
+    weekday: weekday ? 'long' : undefined,
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    // The defaults toLocaleTimeString adds. A 2-digit minute changes the pattern ICU picks: de's
+    // "09:05:07" becomes "9:05:07" and bg loses its "ч.".
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+    hourCycle: hourCycle(),
+  }).format(datetime);
+}
+
 const DateUtils = {
   /*
    * Moment format strings, kept for plugins: new code should call dateTimeString. Moment has no
@@ -326,6 +346,7 @@ const DateUtils = {
 
   timeZone: tz,
 
+  /** @deprecated moment's format, kept for plugins. Use dateTimeString or another method here. */
   format(momentDate, formatString?) {
     if (!momentDate) return null;
     return momentDate.format(formatString);
@@ -495,7 +516,8 @@ const DateUtils = {
   /**
    * The locale's time format (moment's LT), as a 24-hour clock when "Use 24-hour clock" is on:
    * the meridiem goes, with any suffix it carries (ne's "Aको"), and the hour becomes HH, as in
-   * getTimeFormat. Bracketed literals (gom-latn's "[vazta]") are kept.
+   * getTimeFormat. Bracketed literals (gom-latn's "[vazta]") are kept. A moment format rather than
+   * Intl because the time pickers parse what is typed with it too.
    */
   localeTimeFormat(): string {
     const lt = moment.localeData().longDateFormat('LT');
@@ -516,14 +538,21 @@ const DateUtils = {
     return DateUtils.localeTimeFormat().replace(/\s+([aA])$/, '$1');
   },
 
-  /** "Wed, Nov 11", with the year when it isn't this year. Reads the day's own wall date. */
-  dayString(day: Moment): string {
-    return new Date(day.year(), day.month(), day.date()).toLocaleDateString(navigator.language, {
+  /**
+   * "Wed, Nov 11", with the year when it isn't this year. Reads the day's own wall date, so a
+   * moment in an event's zone gives that zone's day. An invalid date gives "".
+   */
+  dayString(value: DateLike): string {
+    const day = moment.isMoment(value) ? value : moment(value);
+    if (!day.isValid()) {
+      return '';
+    }
+    return cachedDateTimeFormat({
       weekday: 'short',
       month: 'short',
       day: 'numeric',
       year: day.year() === moment().year() ? undefined : 'numeric',
-    });
+    }).format(new Date(day.year(), day.month(), day.date()));
   },
 
   /**
@@ -549,13 +578,8 @@ const DateUtils = {
   },
 
   /**
-   * Return a formatting string for displaying time
-   *
-   * @param {Date} opts - Object with different properties for customising output
-   * @return {String} The format string based on syntax used by Moment.js
-   *
-   * seconds, upperCase and timeZone are the supported extra options to the format string.
-   * Checks whether or not to use 24 hour time format.
+   * @deprecated A moment time format, kept for plugins: "h:mm a", with seconds, an uppercase
+   * meridiem or the zone as opts asks. It ignores the locale. Use localeTimeFormat, or Intl.
    */
   getTimeFormat(opts) {
     const use24HourClock = AppEnv.config.get('core.workspace.use24HourClock');
@@ -610,41 +634,16 @@ const DateUtils = {
   },
 
   /**
-   * Return a medium format date/time
-   *
-   * @param {Date} datetime - Timestamp
-   * @return {String} Formated date/time
+   * "October 24, 1982 at 10:45:00 PM": a message's date with its header expanded. An invalid date
+   * gives "".
    */
-  mediumTimeString(datetime: Date) {
-    return datetime.toLocaleTimeString(navigator.language, {
-      hourCycle: hourCycle(),
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      second: undefined,
-    });
+  mediumTimeString(value: DateLike) {
+    return longDateTimeString(value, false);
   },
 
-  /**
-   * Return a long format date/time
-   *
-   * @param {Date} datetime - Timestamp
-   * @return {String} Formated date/time
-   */
-  fullTimeString(datetime: Date) {
-    // ISSUE: this does drop ordinal. There is this:
-    // -> new Intl.PluralRules(LOCALE, { type: "ordinal" }).select(dateTime.getDay())
-    // which may work with the below regex, though localisation is required
-    // `(?<!\d)${dateTime.getDay()}(?!\d)` replace `$1${localise(ordinal)}`
-
-    return datetime.toLocaleTimeString(navigator.language, {
-      hourCycle: hourCycle(),
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      weekday: 'long',
-      second: undefined,
-    });
+  /** "Sunday, October 24, 1982 at 10:45:00 PM", for a timestamp's tooltip. An invalid date gives "". */
+  fullTimeString(value: DateLike) {
+    return longDateTimeString(value, true);
   },
 
   /** How long something lasts or took: "3d 4h", "2h 15m", "12m", "< 1m". */

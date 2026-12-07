@@ -44,9 +44,7 @@ class SnoozePopover extends Component<{
   }
 
   onSnooze(date: Moment, itemLabel: string) {
-    const utcDate = date.utc();
-    const formatted = DateUtils.format(utcDate);
-    SnoozeActions.snoozeThreads(this.props.threads, formatted, itemLabel);
+    SnoozeActions.snoozeThreads(this.props.threads, date.utc().format(), itemLabel);
     this.didSnooze = true;
     Actions.closePopover();
 
