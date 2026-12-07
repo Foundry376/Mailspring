@@ -64,6 +64,16 @@ function nodeLlamaCppBinariesToIgnore() {
   return new RegExp(`node_modules[/]+@node-llama-cpp[/]+(?!${keep}([/]|$))`);
 }
 
+/**
+ * better-sqlite3 ships an N-API binary for every platform it supports, and loads the one
+ * matching the running platform and arch. Ship only that one.
+ */
+function betterSqlitePrebuildsToIgnore() {
+  return new RegExp(
+    `node_modules[/]+better-sqlite3[/]+prebuilds[/]+(?!${platform}-${arch}\\.node$)`
+  );
+}
+
 const sourceGlobs = [
   'internal_packages/**/*.ts',
   'internal_packages/**/*.tsx',
@@ -351,6 +361,7 @@ function buildPackagerOptions() {
       /node_modules[/].*[/]coverage$/,
       /node_modules[/].*[/]benchmark$/,
       nodeLlamaCppBinariesToIgnore(),
+      betterSqlitePrebuildsToIgnore(),
     ],
     out: outputDir,
     overwrite: true,

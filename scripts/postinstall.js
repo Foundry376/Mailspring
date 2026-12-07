@@ -127,16 +127,35 @@ if (cacheElectronTarget !== npmElectronTarget) {
 
 async function sqliteMissingNanosleep() {
   return new Promise(resolve => {
-    const sqliteLibDir = path.join(appModulesPath, 'better-sqlite3', 'build', 'Release');
-    const staticLib = path.join(sqliteLibDir, 'sqlite3.a');
-    const sharedLib = path.join(sqliteLibDir, 'better_sqlite3.node');
-
-    // Check the static lib first (build-from-source), then the prebuilt .node binary
-    const target = fs.existsSync(staticLib) ? staticLib : sharedLib;
+    // better-sqlite3 loads a locally compiled binary when one exists, else its bundled prebuild.
+    const sqliteDir = path.join(appModulesPath, 'better-sqlite3');
+    const compiled = path.join(sqliteDir, 'build', 'Release', 'better_sqlite3.node');
+    const arch = npmEnvs.electron.npm_config_arch;
+    const prebuilt = path.join(sqliteDir, 'prebuilds', `${process.platform}-${arch}.node`);
+    const target = fs.existsSync(compiled) ? compiled : prebuilt;
     safeExec(`nm '${target}' | grep nanosleep`, { ignoreStderr: true }, (err, resp) => {
       resolve(resp === '');
     });
   });
+}
+
+// better-sqlite3 13 compiles a row constructor per statement with `Function`, which our
+// renderer CSP (no 'unsafe-eval') rejects, so every query in a window throws EvalError.
+// Fall back to the plain constructor it already uses for `__proto__` columns. The match is
+// exact so a better-sqlite3 update that changes this code fails the install for review.
+function patchBetterSqliteRowFactory() {
+  const file = path.join(appModulesPath, 'better-sqlite3', 'lib', 'database.js');
+  const original = 'return Function(`return (${parameters}) => ({${properties}})`)();';
+  const patched =
+    'try { return Function(`return (${parameters}) => ({${properties}})`)(); } ' +
+    'catch (err) { if (!(err instanceof EvalError)) throw err; }';
+  const source = fs.readFileSync(file, 'utf8');
+  if (source.includes(patched)) return;
+  if (!source.includes(original) || !source.includes("if (!keys.includes('__proto__')) {")) {
+    console.error(`better-sqlite3's rowFactory changed; review the CSP patch in postinstall.js`);
+    process.exit(1);
+  }
+  fs.writeFileSync(file, source.replace(original, patched));
 }
 
 async function run() {
@@ -148,6 +167,8 @@ async function run() {
 
   // run `npm ls` in ./app - detects missing peer dependencies, etc.
   await npm(`ls`, { cwd: './app', env: 'electron' });
+
+  patchBetterSqliteRowFactory();
 
   // if SQlite was not built with HAVE_NANOSLEEP, do not ship this build! We need nanosleep
   // support so that multiple processes can connect to the sqlite file at the same time.
