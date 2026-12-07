@@ -4,9 +4,9 @@ import ScenarioEditorRow from './scenario-editor-row';
 import { SettingsAddRow } from './settings-group';
 
 type ScenarioEditorProps = {
-  instances?: any[];
-  onChange?: (...args: any[]) => any;
-  templates?: any[];
+  instances: any[];
+  onChange: (...args: any[]) => any;
+  templates: Template[];
   /** The last row, which adds an instance, such as Add Condition. */
   addLabel: string;
   removeLabel: string;
@@ -27,9 +27,7 @@ export function valueWarnings(
       (!quietRows.has(idx) && invalidReasonFor(instance, templates)?.message) || null
   );
 }
-type ScenarioEditorState = {
-  collapsed: boolean;
-};
+
 /**
 The ScenarioEditor takes an array of ScenarioTemplate objects which define the
 scenario value space. Each ScenarioTemplate defines a `key` and it's valid
@@ -58,21 +56,11 @@ For example:
     }]
 */
 
-export default class ScenarioEditor extends React.Component<
-  ScenarioEditorProps,
-  ScenarioEditorState
-> {
+export default class ScenarioEditor extends React.Component<ScenarioEditorProps> {
   static displayName = 'ScenarioEditor';
 
   static Template = Template;
   static Comparator = Comparator;
-
-  constructor(props) {
-    super(props);
-    this.state = {
-      collapsed: true,
-    };
-  }
 
   _performChange(block) {
     const instances = JSON.parse(JSON.stringify(this.props.instances));
@@ -116,7 +104,7 @@ export default class ScenarioEditor extends React.Component<
 
   /** Rows for a `SettingsGroup`, ending in one that adds another. */
   render() {
-    const instances = this.props.instances || [];
+    const { instances } = this.props;
     const warnings = valueWarnings(instances, this.props.templates, this.props.quietRows);
     return (
       <>
