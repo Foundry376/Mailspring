@@ -2202,22 +2202,6 @@
     ],
     "enable_steps": []
   },
-  "goo.jp": {
-    "display_name": "goo メールアドバンス",
-    "display_short_name": "goo",
-    "imap_host": "",
-    "imap_port": "",
-    "imap_security": "SSL / TLS",
-    "imap_user_format": "email",
-    "smtp_host": "smtp.mail.goo.ne.jp",
-    "smtp_port": "587",
-    "smtp_security": "none",
-    "smtp_user_format": "email-without-domain",
-    "smtp_authentication": [
-      "password-cleartext"
-    ],
-    "enable_steps": []
-  },
   "google.com": {
     "alias": "googlemail.com"
   },
@@ -5416,16 +5400,6 @@
       "plain"
     ],
     "enable_steps": []
-  },
-  "serversp.us": {
-    "imap_host": "167.114.109.252",
-    "imap_port": "993",
-    "imap_security": "SSL / TLS",
-    "imap_user_format": "email",
-    "smtp_host": "167.114.109.252",
-    "smtp_port": "587",
-    "smtp_security": "STARTTLS",
-    "smtp_user_format": "email"
   },
   "seznam.cz": {
     "display_name": "Seznam",
