@@ -150,7 +150,6 @@ describe('PreferencesMailRules', function () {
     });
   });
 
-  // The failed-rules notification opens Preferences this way.
   it('opens on the rule Preferences was switched to', function () {
     ReactDOM.unmountComponentAtNode(host);
     ReactDOM.render(<PreferencesMailRules itemId="receipts" />, host);

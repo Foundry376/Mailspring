@@ -200,7 +200,6 @@ export class Template {
     };
   }
 
-  /** Whether an instance lacks the value this template takes, such as a condition's text. */
   isMissingValue(instance: { value?: any }) {
     return this.type !== Types.None && !instance.value;
   }

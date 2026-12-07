@@ -101,7 +101,6 @@ interface ScenarioEditorRowValue {
 
 interface ScenarioEditorRowProps {
   instance: ScenarioEditorRowValue;
-  /** Shown under the row with the warning icon. */
   warning?: string;
   removable: boolean;
   removeLabel: string;

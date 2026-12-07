@@ -36,8 +36,6 @@ const { ActionTemplatesForAccount, ConditionTemplatesForAccount } = MailRulesTem
 
 type MailRule = ReturnType<typeof MailRulesStore.rules>[number];
 
-/** Error for a rule the app turned off because it failed, Invalid for one missing a value, Off
- * for one you turned off. */
 const RuleTag = ({ rule }: { rule: MailRule }) =>
   rule.disabledReason ? (
     <span className="settings-tag mail-rule-error">{localized('Error')}</span>
@@ -59,7 +57,7 @@ interface RuleRowsProps {
   onOpen: (id: string) => void;
 }
 
-/** One account's rules, in the order they run. Drag a rule to move it. */
+/** One account's rules, in the order they run. */
 class RuleRows extends React.Component<RuleRowsProps, { dropIndex: number }> {
   state = { dropIndex: -1 };
 
@@ -273,9 +271,7 @@ interface PreferencesMailRulesState {
   accounts: Account[];
   rules: MailRule[];
   reprocessing: ReturnType<typeof MailRulesStore.reprocessState>;
-  /** The rule whose page is open; the list shows when there's none. */
   openId: string | null;
-  /** A new rule, saved by the first change on its page. */
   newRule: MailRule | null;
 }
 
