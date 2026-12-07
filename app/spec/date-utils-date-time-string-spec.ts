@@ -1,21 +1,15 @@
 import moment from 'moment';
 import DateUtils from '../src/date-utils';
 import { use24HourClock } from './fixtures/use-24-hour-clock';
+import { useLanguage, resetLanguage } from './fixtures/use-language';
 
 const thisYear = new Date().getFullYear();
 const decemberThisYear = new Date(thisYear, 11, 7, 15, 4);
 // A Monday, so the weekday is fixed.
 const december2020 = new Date(2020, 11, 7, 15, 4);
 
-/** The locale date-utils formats in, which it reads from navigator.language. */
-function useLanguage(language: string) {
-  Object.defineProperty(navigator, 'language', { value: language, configurable: true });
-}
-
 describe('DateUtils.dateTimeString', function () {
-  afterEach(() => {
-    delete (navigator as any).language;
-  });
+  afterEach(resetLanguage);
 
   it('leaves out the year when it is this year', function () {
     use24HourClock(false);
