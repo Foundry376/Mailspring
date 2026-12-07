@@ -191,7 +191,10 @@ export class SettingsListPage extends React.Component<SettingsListPageProps> {
     if (prevProps.open !== this.props.open) {
       const root = this._root.current;
       root.closest('.scroll-region-content').scrollTop = 0;
-      root.querySelector<HTMLElement>(this.props.isNew ? 'input' : 'button')?.focus();
+      const { open, isNew } = this.props;
+      // Back on the list, the first button can be a heading's, such as Process Entire Inbox.
+      const focusTarget = open ? (isNew ? 'input' : 'button') : 'button.settings-row';
+      root.querySelector<HTMLElement>(focusTarget)?.focus();
     }
   }
 
