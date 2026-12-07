@@ -33,14 +33,14 @@ const ActivityNavRailItem = () => (
         style={{ width: 20, height: 15, WebkitMaskSize: 'contain' }}
       />
     }
-    order={3}
+    order={4}
     command="application:show-activity"
     isActive={() => WorkspaceStore.rootSheet() === WorkspaceStore.Sheet.Activity}
   />
 );
 ActivityNavRailItem.displayName = 'ActivityNavRailItem';
 
-// Added by the plugin so it goes when the plugin is disabled. Spliced in after Calendar, since
+// Added by the plugin so it goes when the plugin is disabled. Spliced in after Contacts, since
 // AppEnv.menu.add appends to the end of the Window menu.
 const windowMenuItem = { label: localized('Activity'), command: 'application:show-activity' };
 
@@ -50,8 +50,8 @@ function windowMenu() {
 
 function addWindowMenuItem() {
   const items = windowMenu().submenu;
-  const calendarIdx = items.findIndex((item) => item.command === 'application:show-calendar');
-  items.splice(calendarIdx + 1, 0, windowMenuItem);
+  const contactsIdx = items.findIndex((item) => item.command === 'application:show-contacts');
+  items.splice(contactsIdx + 1, 0, windowMenuItem);
   AppEnv.menu.update();
 }
 
