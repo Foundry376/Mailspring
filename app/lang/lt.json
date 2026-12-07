@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "Viena ar daugiau jūsų pašto taisyklių buvo išjungta.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Viena ar daugiau jūsų pašto taisyklių reikalauja, kad pranešimų korpusai būtų tvarkomi. Šios taisyklės negali būti paleistos visoje jūsų pašto dėžutėje.",
   "Open": "Atverti",
+  "Open %@": "Atverti %@",
   "Open In Browser": "Atverti naršyklėje",
   "Open Link": "Atidaryti nuorodą",
   "Open Mailsync Logs": "Atidarykite Mailsync žurnalus",

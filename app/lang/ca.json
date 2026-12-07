@@ -441,6 +441,7 @@
   "One or more of your mail rules have been disabled.": "S'han desactivat una o més de les vostres regles de correu.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Una o més de les vostres regles de correu requereix que es processin els cossos de missatges. Aquestes regles no es poden executar a la vostra bústia completa.",
   "Open": "Obrir",
+  "Open %@": "Obre %@",
   "Open In Browser": "Obre en un navegador",
   "Open Link": "Obrir l’enllaç",
   "Open Mailsync Logs": "Obre els registres de correu electrònic",

@@ -1011,6 +1011,7 @@
   "Only used for some new accounts, such as ones on your own mail server. Not used for Gmail, Outlook or iCloud.": "自前のメールサーバーなど、一部の新規アカウントでのみ使用されます。Gmail、Outlook、iCloudでは使用されません。",
   "Only works in XDG-compliant desktop environments.": "XDG準拠のデスクトップ環境でのみ動作します。",
   "Open": "開く",
+  "Open %@": "%@を開く",
   "Open AI Settings": "AI設定を開く",
   "Open Chat": "チャットを開く",
   "Open In Browser": "ブラウザで開く",

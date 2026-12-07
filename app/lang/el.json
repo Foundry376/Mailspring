@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "Ένας ή περισσότεροι από τους κανόνες ηλεκτρονικού ταχυδρομείου σας έχουν απενεργοποιηθεί.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Ένας ή περισσότεροι από τους κανόνες αλληλογραφίας σας απαιτούν την επεξεργασία των μηνυμάτων. Αυτοί οι κανόνες δεν μπορούν να εκτελεστούν σε ολόκληρο το γραμματοκιβώτιό σας.",
   "Open": "Άνοιγμα",
+  "Open %@": "Άνοιγμα %@",
   "Open In Browser": "Άνοιγμα στον περιηγητή",
   "Open Link": "Άνοιγμα συνδέσμου",
   "Open Mailsync Logs": "Ανοίξτε το αρχείο καταγραφής Mailsync",

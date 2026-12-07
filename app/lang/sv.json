@@ -490,6 +490,7 @@
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "En eller flera av dina postregler kräver att meddelandekropparna behandlas. Dessa regler kan inte köras i hela din brevlåda.",
   "Only install plugins from sources you trust": "Installera endast insticksprogram från källor som du litar på",
   "Open": "Öppna",
+  "Open %@": "Öppna %@",
   "Open In Browser": "Öppna i webbläsare",
   "Open Link": "Öppna länk",
   "Open Mailsync Logs": "Öppna Mailsync Loggar",

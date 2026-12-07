@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "Ny iray na mihoatra amin'ny fitsipi-pandefasanao dia nesorina.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Ny iray na maromaro amin'ny fitsipika mailakao dia mitaky ny votoatin'ny hafatra apetraka. Ireo fitsipika ireo dia tsy azo hazonina ao amin'ny mailbox rehetra.",
   "Open": "Sokafy",
+  "Open %@": "Sokafy %@",
   "Open In Browser": "Sokafy ny navigateur",
   "Open Link": "Sokafy ny rohy",
   "Open Mailsync Logs": "Sokafy ny Logs amin'ny Mailsync",

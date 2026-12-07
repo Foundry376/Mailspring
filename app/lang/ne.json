@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "तपाईंको एक वा बढी नियमहरू असक्षम गरिएका छन्।",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "तपाईंको वा एक भन्दा बढि मेल नियमहरू सन्देशहरूको निकायहरु प्रसोधन गरिन्छ। यी नियमहरू तपाईंको सम्पूर्ण मेलबक्समा चल्दैन।",
   "Open": "खोल्नुहोस्",
+  "Open %@": "%@ खोल्नुहोस्",
   "Open In Browser": "ब्राउजरमा खाेल्नुहाेस्",
   "Open Link": "लिङ्क खोल्नुहोस्",
   "Open Mailsync Logs": "खुला Mailsync लगहरू",

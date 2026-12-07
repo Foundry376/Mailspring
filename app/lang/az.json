@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "Poçt qaydalarınızdan bir və ya daha çoxu aradan qaldırıldı.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Poçt qaydalarınızdan bir və ya daha çoxu mesajların işlənib hazırlanmasını tələb edir. Bu qaydalar bütün poçt qutunuzda işlədir.",
   "Open": "Aç",
+  "Open %@": "%@ aç",
   "Open In Browser": "Brauzerdə açın",
   "Open Link": "Link açın",
   "Open Mailsync Logs": "Mailsync jurnallarını açın",

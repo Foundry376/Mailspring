@@ -931,6 +931,7 @@
   "Only install plugins from sources you trust": "N’installez que des plug-ins provenant de sources de confiance",
   "Only the organizer can move \"%@\".": "Seul l’organisateur peut déplacer « %@ ».",
   "Open": "Ouvrir",
+  "Open %@": "Ouvrir %@",
   "Open Chat": "Ouvrir la conversation",
   "Open In Browser": "Ouvrir dans le navigateur",
   "Open It": "Ouvrir",

@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "Unu aŭ pli da retpoŝtaj reguloj estis malebligitaj.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Unu aŭ pli da retpoŝtaj reguloj postulas ke la korpoj de mesaĝoj estas procesitaj. Ĉi tiuj reguloj ne povas esti kuritaj en via tuta poŝtelefono.",
   "Open": "Malfermita",
+  "Open %@": "Malfermi %@",
   "Open In Browser": "Malferma En Retumilo",
   "Open Link": "Malferma ligilo",
   "Open Mailsync Logs": "Malfermaj Mailsync-Logoj",

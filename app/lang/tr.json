@@ -931,6 +931,7 @@
   "Only install plugins from sources you trust": "Yalnızca güvendiğiniz kaynaklardan eklenti yükleyin",
   "Only the organizer can move \"%@\".": "\"%@\" etkinliğini yalnızca organizatör taşıyabilir.",
   "Open": "Aç",
+  "Open %@": "Aç: %@",
   "Open Chat": "Sohbeti Aç",
   "Open In Browser": "Tarayıcıda Aç",
   "Open It": "Aç",

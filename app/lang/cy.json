@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "Mae un neu ragor o'ch rheolau post wedi bod yn anabl.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Mae un neu fwy o reolau eich post yn mynnu bod y cyrff o negeseuon yn cael eu prosesu. Ni ellir rhedeg y rheolau hyn ar eich blwch post cyfan.",
   "Open": "Agor",
+  "Open %@": "Agor %@",
   "Open In Browser": "Agor yn y Porwr",
   "Open Link": "Cyswllt Agored",
   "Open Mailsync Logs": "Cofnodion Agored Mailsync",

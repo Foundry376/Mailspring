@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "Kua monokia tetahi, neke atu ranei o nga ture miihini.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Kotahi, neke atu ranei o nga ture miihini e hiahia ana nga tinana o nga karere ki te tukatuka. Kaore e taea te whakahaere i enei ture i runga i to pouaka.",
   "Open": "Tuwhera",
+  "Open %@": "Whakatuwhera %@",
   "Open In Browser": "Whakatūwheratia i roto i te Pūtirotiro",
   "Open Link": "Hononga Tuwhera",
   "Open Mailsync Logs": "Whakatūwhera Mgsync Rēhita",

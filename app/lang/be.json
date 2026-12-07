@@ -441,6 +441,7 @@
   "One or more of your mail rules have been disabled.": "Адзін або некалькі паштовых правілаў былі адключаныя.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Адзін ці некалькі з вашых паштовых правілаў патрабуюць тэл паведамленняў, апрацоўваныя. Гэтыя правілы не могуць быць запушчаныя на ўвесь свой паштовую скрыню.",
   "Open": "Адчыніць",
+  "Open %@": "Адкрыць %@",
   "Open In Browser": "Адкрыць у азіральніку",
   "Open Link": "адкрыць спасылку",
   "Open Mailsync Logs": "Адкрыць Mailsync Журналы",

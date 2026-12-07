@@ -1028,6 +1028,7 @@
   "Only used for some new accounts, such as ones on your own mail server. Not used for Gmail, Outlook or iCloud.": "Only used for some new accounts, such as ones on your own mail server. Not used for Gmail, Outlook or iCloud.",
   "Only works in XDG-compliant desktop environments.": "Only works in XDG-compliant desktop environments.",
   "Open": "Open",
+  "Open %@": "Open %@",
   "Open AI Settings": "Open AI Settings",
   "Open Chat": "Open Chat",
   "Open In Browser": "Open In Browser",

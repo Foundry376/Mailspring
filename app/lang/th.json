@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "มีการปิดใช้งานกฎอีเมลของคุณอย่างน้อยหนึ่งกฎ",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "กฎของอีเมลอย่างน้อยหนึ่งข้อต้องการเนื้อความของข้อความที่กำลังประมวลผล กฎเหล่านี้ไม่สามารถใช้งานได้กับกล่องจดหมายทั้งหมดของคุณ",
   "Open": "เปิด",
+  "Open %@": "เปิด %@",
   "Open In Browser": "เปิดในเบราว์เซอร์",
   "Open Link": "เปิดลิงก์",
   "Open Mailsync Logs": "เปิดแฟ้มบันทึกของ Mailsync",

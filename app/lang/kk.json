@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "Пошта ережелерінің біреуі немесе бірнешеуі өшірілген.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Пошта ережелерінің біреуі немесе бірнешеуі өңделетін хабарлар органдарын қажет етеді. Бұл ережелер бүкіл пошта жәшігіңізде іске қосылмайды.",
   "Open": "Ашу",
+  "Open %@": "%@ ашу",
   "Open In Browser": "Браузерде ашу",
   "Open Link": "Сілтемені ашыңыз",
   "Open Mailsync Logs": "Mailsync журналдарын ашу",

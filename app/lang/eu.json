@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "Zure posta-arau bat edo gehiago desgaitu dira.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Zure posta-arau batek edo gehiagok mezuak prozesatzen dituzten mezuak eskatzen dituzte. Arau hauek ezin dira zure postontzian exekutatu.",
   "Open": "Ireki",
+  "Open %@": "Ireki %@",
   "Open In Browser": "Ireki nabigatzailean",
   "Open Link": "Esteka irekia",
   "Open Mailsync Logs": "Ireki posta-sinkronizazioaren erregistroak",

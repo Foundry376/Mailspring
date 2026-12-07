@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "Một hoặc nhiều quy tắc thư của bạn đã bị vô hiệu hóa.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Một hoặc nhiều quy tắc thư của bạn yêu cầu nội dung thư được xử lý. Các quy tắc này không thể chạy trên toàn bộ hộp thư của bạn.",
   "Open": "Mở",
+  "Open %@": "Mở %@",
   "Open In Browser": "Mở trong Trình Duyệt",
   "Open Link": "Mở liên kết",
   "Open Mailsync Logs": "Mở nhật ký Mailsync",

@@ -1,8 +1,17 @@
 import path from 'path';
-import { app, Tray, Menu, nativeImage, NativeImage, nativeTheme } from 'electron';
+import {
+  app,
+  Tray,
+  Menu,
+  MenuItemConstructorOptions,
+  nativeImage,
+  NativeImage,
+  nativeTheme,
+} from 'electron';
 import { localized } from '../intl';
 import { waitForStatusNotifierHost } from './sni-host';
 import Application from './application';
+import { dockAndTrayMenuItems } from './dock-and-tray-menu';
 
 // Windows remembers whether a tray icon is pinned to the taskbar or hidden in the
 // overflow flyout. Without a GUID it keys that choice by the executable's path, and
@@ -23,33 +32,19 @@ function _createTray(platform: string, icon: NativeImage) {
   return new Tray(icon);
 }
 
-function _getMenuTemplate(platform: string, application: Application) {
-  const template = [
-    {
-      label: localized('New Message'),
-      click: () => application.emit('application:new-message'),
-    },
+function _getMenuTemplate(application: Application): MenuItemConstructorOptions[] {
+  return [
+    ...dockAndTrayMenuItems(application),
+    { type: 'separator' },
     {
       label: localized('Preferences'),
       click: () => application.emit('application:open-preferences'),
-    },
-    {
-      type: 'separator',
     },
     {
       label: localized('Quit Mailspring'),
       click: () => application.emit('application:quit'),
     },
   ];
-
-  if (platform !== 'win32') {
-    template.unshift({
-      label: `${localized('Open')} ${localized('Inbox')}`,
-      click: () => application.emit('application:show-main-window'),
-    });
-  }
-
-  return template;
 }
 
 function _getTooltip(unreadString: string) {
@@ -138,9 +133,7 @@ class SystemTrayManager {
     this._tray = _createTray(this._platform, _getIcon(this._iconPath || this._defaultIconPath()));
     this._tray.setToolTip(_getTooltip(this._unreadString));
     this._tray.addListener('click', this._onClick);
-    this._tray.setContextMenu(
-      Menu.buildFromTemplate(_getMenuTemplate(this._platform, this._application) as any)
-    );
+    this._tray.setContextMenu(Menu.buildFromTemplate(_getMenuTemplate(this._application)));
   }
 
   _onClick = () => {

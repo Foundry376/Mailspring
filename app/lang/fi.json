@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "Yksi tai useampi postisi sääntöjä on poistettu käytöstä.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Yksi tai useampi postisi säännöt edellyttää, että viestien elimet käsitellään. Näitä sääntöjä ei voi käyttää koko postilaatikossasi.",
   "Open": "Avaa",
+  "Open %@": "Avaa %@",
   "Open In Browser": "Avaa selaimessa",
   "Open Link": "Avaa linkki",
   "Open Mailsync Logs": "Avaa Mailsync-lokit",

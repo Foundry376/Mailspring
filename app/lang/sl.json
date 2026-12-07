@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "Eno ali več vaših pravil za pošto je onemogočeno.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Eno ali več vaših pravil za pošto zahteva, da se telesa sporočil obdelujejo. Ta pravila ne morete izvajati v celotnem nabiralniku.",
   "Open": "Odpri",
+  "Open %@": "Odpri %@",
   "Open In Browser": "Odpri v brskalniku",
   "Open Link": "Odpri povezavo",
   "Open Mailsync Logs": "Odpri dnevnike mailsync",

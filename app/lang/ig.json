@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "Enwere nkwarụ ma ọ bụ karịa iwu gị.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Otu ma ọ bụ karịa nke iwu iwu gị chọrọ ka ozu nke ozi na-edozi. Iwu ndị a enweghị ike ịgafe na igbe ozi gị dum.",
   "Open": "Mepee",
+  "Open %@": "Mepee %@",
   "Open In Browser": "Mepee Na Nchọgharị",
   "Open Link": "Open Link",
   "Open Mailsync Logs": "Mepee Mailsync ederede",

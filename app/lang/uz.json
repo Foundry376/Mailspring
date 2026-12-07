@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "Pochta qoidalaringizdan biri yoki bir nechasi o'chirib qo'yildi.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Pochta qoidalaringizdan bir yoki bir nechtasi xabarlar jildlarini qayta ishlashni talab qiladi. Ushbu qoidalar butun pochtangizda ishlamaydi.",
   "Open": "Ochish",
+  "Open %@": "%@ ni ochish",
   "Open In Browser": "Brauzerda ochish",
   "Open Link": "Linkni oching",
   "Open Mailsync Logs": "Mailsync jurnallarini ochish",

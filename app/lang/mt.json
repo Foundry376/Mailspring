@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "Ġew diżattivati ​​waħda jew aktar mir-regoli tal-posta tiegħek.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Wieħed jew aktar mir-regoli tal-posta tiegħek jeħtieġ li l-korpi ta 'messaġġi jiġu pproċessati. Dawn ir-regoli ma jistgħux jitħaddmu fuq il-kaxxa tal-posta sħiħa tiegħek.",
   "Open": "Miftuħa",
+  "Open %@": "Iftaħ %@",
   "Open In Browser": "Miftuħ fil-Browser",
   "Open Link": "Link Miftuħ",
   "Open Mailsync Logs": "Tikketti Open Mailsync",

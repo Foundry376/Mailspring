@@ -440,6 +440,7 @@
   "One or more of your mail rules have been disabled.": "Melao e le 'ngoe kapa e meng ea hau ea poso e holofalitsoe.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Melao e le 'ngoe kapa e mengata ea hau ea poso e hloka hore melaetsa ea melaetsa e ntse e sebetsanoa. Melao ena ha e sebetse ho lebokose la hau la poso.",
   "Open": "Bula",
+  "Open %@": "Bula %@",
   "Open In Browser": "Bula ho Browser",
   "Open Link": "Bula Khokahanyo",
   "Open Mailsync Logs": "Bula Mailsync Logs",

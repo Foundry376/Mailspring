@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "تم تعطيل واحد أو أكثر من قواعد البريد الخاصة بك.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "يتطلب واحد أو أكثر من قواعد البريد الخاص بك جسد الرسائل التي تتم معالجتها. لا يمكن تشغيل هذه القواعد على صندوق البريد الخاص بك بأكمله.",
   "Open": "فتح",
+  "Open %@": "فتح %@",
   "Open In Browser": "افتح في المتصفح",
   "Open Link": "فتح الرابط",
   "Open Mailsync Logs": "فتح سجلات Mailsync",

@@ -931,6 +931,7 @@
   "Only install plugins from sources you trust": "Csak megbízható forrásból származó plugineket telepítsen",
   "Only the organizer can move \"%@\".": "Csak a szervező mozgathatja a(z) „%@” eseményt.",
   "Open": "Megnyitás",
+  "Open %@": "%@ megnyitása",
   "Open Chat": "Csevegés megnyitása",
   "Open In Browser": "Megnyitás böngészőben",
   "Open It": "Megnyitás",

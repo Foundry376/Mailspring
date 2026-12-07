@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "ច្បាប់អ៊ីមែលរបស់អ្នកមួយឬច្រើនត្រូវបានបិទ។",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "ក្បួនអ៊ីមែលរបស់អ្នកមួយឬច្រើនត្រូវការតួនាទីនៃសារកំពុងដំណើរការ។ វិន័យទាំងនេះមិនអាចដំណើរការលើប្រអប់សំបុត្រទាំងមូលរបស់អ្នកបានទេ។",
   "Open": "Բացել",
+  "Open %@": "បើក %@",
   "Open In Browser": "Բացել դիտարկիչում",
   "Open Link": "បើកតំណ",
   "Open Mailsync Logs": "បើកកំណត់ហេតុ Mailsync",

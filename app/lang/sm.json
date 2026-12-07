@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "E tasi pe sili atu foi o lau meli meli ua le atoatoa.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "E tasi poʻo le sili atu foi o lau meli meli e manaʻomia ai tino o feʻau o loʻo gaosia. O nei tulafono e le mafai ona taʻavale i luga o lau pusameli.",
   "Open": "Tatala",
+  "Open %@": "Tatala %@",
   "Open In Browser": "Tatala i le Initaneti",
   "Open Link": "Tatala avanoa",
   "Open Mailsync Logs": "Tatala Mailsync Lisi",

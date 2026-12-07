@@ -440,6 +440,7 @@
   "One or more of your mail rules have been disabled.": "Enye okanye eminye yemithetho yakho yeposi ikhutshaziwe.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Enye okanye ngaphezulu kwemithetho yakho yeposi kufuna ukuba imizimba yemilayezo iqhutywe. Le mithetho ayikwazi ukuqhutywa kwiibhokisi lakho leposi.",
   "Open": "Vula",
+  "Open %@": "Vula %@",
   "Open In Browser": "Vula kwiSiphequluli",
   "Open Link": "Vula isiqhagamshelo",
   "Open Mailsync Logs": "Vula ii-Mailsync Logs",

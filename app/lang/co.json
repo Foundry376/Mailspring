@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "Una o più di e vostre reguli di mail hè statu disattivatu.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Una o più di e vostre reguli di mail regule u corpu di messagi chì anu tramandatu. Queste règule ùn si pò esse ghjustu nantu à u vostru mailbox.",
   "Open": "Apre",
+  "Open %@": "Apre %@",
   "Open In Browser": "Apre in u navigatore",
   "Open Link": "Apre u ligame",
   "Open Mailsync Logs": "Apre i logs di Mailsync",

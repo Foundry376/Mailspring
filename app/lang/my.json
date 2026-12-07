@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "သင်၏မေးလ်စည်းမျဉ်းများတစ်ခုသို့မဟုတ်ထို့ထက်ပိုပိတ်ထားကြပြီ။",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "သင်၏မေးလ်စည်းမျဉ်းများတစ်ခုသို့မဟုတ်ထို့ထက်ပိုလုပ်ငန်းများ၌ခံရမက်ဆေ့ခ်ျ၏အလောင်းများကိုလိုအပ်သည်။ ဤစည်းမျဉ်းသည်သင်၏တစ်ခုလုံးကိုစာတိုက်ပုံးပေါ်ပြေးရနိုင်မှာမဟုတ်ဘူး။",
   "Open": "ဖွင့်",
+  "Open %@": "%@ ကိုဖွင့်ပါ",
   "Open In Browser": "Browser ကိုခုနှစ်မှာပွင့်လင်း",
   "Open Link": "ပွင့်လင်း Link ကို",
   "Open Mailsync Logs": "ပွင့်လင်း Mailsync မှတ်တမ်းများ",

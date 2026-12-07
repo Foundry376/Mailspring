@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "您的一个或多个邮件规则已被禁用。",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "您的一个或多个邮件规则要求处理邮件正文。无法在整个邮箱上运行这些规则。",
   "Open": "打开",
+  "Open %@": "打开%@",
   "Open In Browser": "在瀏覽器開啟",
   "Open Link": "打开链接",
   "Open Mailsync Logs": "打开Mailsync日志",

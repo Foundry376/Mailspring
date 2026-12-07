@@ -442,6 +442,7 @@
   "One or more of your mail rules have been disabled.": "Satu atau lebih banyak peraturan mel anda telah dilumpuhkan.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Satu atau lebih banyak peraturan mel anda memerlukan badan-badan mesej diproses. Peraturan ini tidak boleh disiarkan di seluruh peti mel anda.",
   "Open": "Buka",
+  "Open %@": "Buka %@",
   "Open In Browser": "Buka dalam Pelayar",
   "Open Link": "Buka Pautan",
   "Open Mailsync Logs": "Buka Log Mailsync",

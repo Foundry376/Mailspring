@@ -931,6 +931,7 @@
   "Only install plugins from sources you trust": "신뢰할 수 있는 출처의 플러그인만 설치하세요",
   "Only the organizer can move \"%@\".": "주최자만 \"%@\" 일정을 이동할 수 있습니다.",
   "Open": "열기",
+  "Open %@": "%@ 열기",
   "Open Chat": "채팅 열기",
   "Open In Browser": "브라우저로 열기",
   "Open It": "열기",
