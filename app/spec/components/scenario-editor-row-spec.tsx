@@ -17,8 +17,8 @@ describe('ScenarioEditorRow', function () {
         removeLabel="Remove Condition"
         onChange={onChange}
         onRemove={() => {}}
-        onEnter={() => {}}
-        onLeave={() => {}}
+        onFocusIn={() => {}}
+        onFocusOut={() => {}}
       />
     );
     fireEvent.change(container.querySelector('select'), { target: { value: templateKey } });

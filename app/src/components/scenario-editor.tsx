@@ -84,12 +84,12 @@ export default class ScenarioEditor extends React.Component<ScenarioEditorProps>
     this.props.onQuietRowsChange(new Set(this.props.quietRows).add(index));
   };
 
-  _onRowEntered = (idx: number) => {
+  _onRowFocusIn = (idx: number) => {
     if (this.props.quietRows.has(idx)) return;
     this.props.onQuietRowsChange(new Set(this.props.quietRows).add(idx));
   };
 
-  _onRowLeft = (idx: number) => {
+  _onRowFocusOut = (idx: number) => {
     if (!this.props.quietRows.has(idx)) return;
     const quietRows = new Set(this.props.quietRows);
     quietRows.delete(idx);
@@ -117,8 +117,8 @@ export default class ScenarioEditor extends React.Component<ScenarioEditorProps>
             removeLabel={this.props.removeLabel}
             templates={this.props.templates}
             onRemove={() => this._onRemoveRule(idx)}
-            onEnter={() => this._onRowEntered(idx)}
-            onLeave={() => this._onRowLeft(idx)}
+            onFocusIn={() => this._onRowFocusIn(idx)}
+            onFocusOut={() => this._onRowFocusOut(idx)}
             onChange={(updatedInstance) => this._onChangeRowValue(updatedInstance, idx)}
           />
         ))}

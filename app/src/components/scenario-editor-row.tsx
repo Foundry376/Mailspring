@@ -109,15 +109,15 @@ interface ScenarioEditorRowProps {
   onChange: (item: ScenarioEditorRowValue) => void;
   onRemove: () => void;
   /** Focus moved into the row, or between its own fields. */
-  onEnter: () => void;
+  onFocusIn: () => void;
   /** Focus left the row, not just moved between its own fields. */
-  onLeave: () => void;
+  onFocusOut: () => void;
 }
 export default class ScenarioEditorRow extends React.Component<ScenarioEditorRowProps> {
   static displayName = 'ScenarioEditorRow';
 
   _onBlur = (event: React.FocusEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node)) this.props.onLeave();
+    if (!event.currentTarget.contains(event.relatedTarget as Node)) this.props.onFocusOut();
   };
 
   _onChangeValue = (event: { target: { value: string; name?: string } }) => {
@@ -217,7 +217,7 @@ export default class ScenarioEditorRow extends React.Component<ScenarioEditorRow
     const { warning } = this.props;
     return (
       <SettingsRow
-        onFocus={this.props.onEnter}
+        onFocus={this.props.onFocusIn}
         onBlur={this._onBlur}
         hint={warning && { type: 'warning', message: warning }}
       >
