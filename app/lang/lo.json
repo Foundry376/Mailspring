@@ -442,7 +442,6 @@
   "One or more of your mail rules have been disabled.": "ຫນຶ່ງຫຼືຫຼາຍຂໍ້ກົດລະບຽບຂອງທ່ານຖືກປິດໃຊ້ງານ.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "ຫນຶ່ງຫຼືຫຼາຍຂໍ້ກົດຫມາຍຂອງທ່ານຮຽກຮ້ອງໃຫ້ຮ່າງກາຍຂອງຂໍ້ຄວາມຖືກດໍາເນີນການ. ກົດລະບຽບເຫຼົ່ານີ້ບໍ່ສາມາດໃຊ້ໃນກ່ອງຈົດຫມາຍທັງຫມົດຂອງທ່ານໄດ້.",
   "Open": "ເປີດ",
-  "Open %@": "ເປີດ %@",
   "Open In Browser": "ເປີດໃນເບົາເຊີ",
   "Open Link": "ເປີດລິ້ງ",
   "Open Mailsync Logs": "ເປີດ Mailsync ບັນທຶກ",

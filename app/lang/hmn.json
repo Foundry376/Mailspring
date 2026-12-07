@@ -442,7 +442,6 @@
   "One or more of your mail rules have been disabled.": "Ib los yog ntau tshaj ntawm koj cov cai hauv kev xa ntawv tuaj yeem tsis taus.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Ib los yog ntau tshaj ntawm koj cov kev cai xa email yuav tsum tau hais txog lub cev cov txheej txheem. Cov cai no tsis tuaj yeem khiav ntawm koj tus xa ntawv tag nrho.",
   "Open": "Qhib",
-  "Open %@": "Qhib %@",
   "Open In Browser": "Qhib hauv Browser",
   "Open Link": "Qhib Txuas",
   "Open Mailsync Logs": "Qhib Mailsync Logs",

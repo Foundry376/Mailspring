@@ -442,7 +442,6 @@
   "One or more of your mail rules have been disabled.": "Tha aon no barrachd de na riaghailtean puist agad air an ciorramachadh.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Feumaidh aon no barrachd de na riaghailtean puist agad na cuirp teachdaireachdan a bhith air an giullachd. Chan urrainn na riaghailtean seo a bhith air an ruith air do bhogsa puist air fad.",
   "Open": "Fosgail",
-  "Open %@": "Fosgail %@",
   "Open In Browser": "Fosgail sa bhrabhsair",
   "Open Link": "Ceangal Fosgailte",
   "Open Mailsync Logs": "Logaichean Fosgailte Mailsync",

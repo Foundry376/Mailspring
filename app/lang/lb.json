@@ -442,7 +442,6 @@
   "One or more of your mail rules have been disabled.": "Eent oder méi vun Äre Mailregelen sinn ofgeschalt ginn.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Een oder méi vun Äre Mailregelen erfuerdert d'Leeschtungen vun den Messagen déi veraarbecht ginn. Dës Regele kënnen net op Ärem gesamte Mailbox opgefouert ginn.",
   "Open": "Opmaachen",
-  "Open %@": "%@ opmaachen",
   "Open In Browser": "Am Browser opmaachen",
   "Open Link": "Link opmaachen",
   "Open Mailsync Logs": "Open Mailsync Logs",

@@ -440,7 +440,6 @@
   "One or more of your mail rules have been disabled.": "Yek an bêtir qaîdeyên nameya we hatine qedexekirin.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Yek an bêtir qanûnên nameya nameyan pêwîste ku bedena peyamên pêvajoy kirin. Ev qanûn nikarin li ser tevahiya posteyê bişînin.",
   "Open": "Vekirî",
-  "Open %@": "%@ veke",
   "Open In Browser": "Di gerokê de veke",
   "Open Link": "Girêdanê vekirî",
   "Open Mailsync Logs": "Têketinên Mailsync veke",

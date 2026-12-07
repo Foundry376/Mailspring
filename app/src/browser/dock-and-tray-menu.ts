@@ -14,10 +14,10 @@ export function dockAndTrayMenuItems(application: Application): MenuItemConstruc
   });
 
   return [
-    item(localized('Open %@', localized('Inbox')), 'application:show-inbox'),
-    item(localized('Open %@', localized('Calendar')), 'application:show-calendar'),
-    item(localized('Open %@', localized('Contacts')), 'application:show-contacts'),
-    item(localized('Open %@', localized('Activity')), 'application:show-activity'),
+    item(localized('Open Inbox'), 'application:show-inbox'),
+    item(localized('Open Calendar'), 'application:show-calendar'),
+    item(localized('Open Contacts'), 'application:show-contacts'),
+    item(localized('Open Activity'), 'application:show-activity'),
     { type: 'separator' },
     item(localized('New Message'), 'application:new-message'),
     item(localized('New Event'), 'application:new-event'),

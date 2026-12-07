@@ -442,7 +442,6 @@
   "One or more of your mail rules have been disabled.": "почта эрежелердин бири же бир нечеси өчүрүлдү.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "почта эрежелердин бири же бир нечеси иштелип билдирүүлөрдүн органдарын талап кылат. Бул эрежелер толугу менен кутусуна Нускасы мүмкүн эмес.",
   "Open": "ачык",
-  "Open %@": "%@ ачуу",
   "Open In Browser": "Браузерде ачуу",
   "Open Link": "Шилтемени ачуу",
   "Open Mailsync Logs": "Mailsync журналдарын ачуу",

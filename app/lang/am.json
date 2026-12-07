@@ -442,7 +442,6 @@
   "One or more of your mail rules have been disabled.": "አንድ ወይም ከዛ በላይ የእርስዎ የመልዕክት ደንቦች ተሰናክለዋል.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "አንድ ወይም ከዛ በላይ የእርስዎ የመልዕክት ደንቦች የመልዕክቶች አካል እንዲሰሩ ይጠይቃል. እነዚህ ደንቦች በመላው የመልዕክት ሳጥንዎ ውስጥ ሊተገበሩ አይችሉም.",
   "Open": "ክፈት",
-  "Open %@": "%@ ክፈት",
   "Open In Browser": "በአሳሽ ውስጥ ክፈት",
   "Open Link": "አገናኝ ክፈት",
   "Open Mailsync Logs": "Mailsync ምዝግብ ማስታወሻዎችን ክፈት",

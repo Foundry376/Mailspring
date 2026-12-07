@@ -442,7 +442,6 @@
   "One or more of your mail rules have been disabled.": "ನಿಮ್ಮ ಮೇಲ್ ನಿಯಮಗಳ ಒಂದು ಅಥವಾ ಹೆಚ್ಚು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "ನಿಮ್ಮ ಮೇಲ್ ನಿಯಮಗಳ ಒಂದು ಅಥವಾ ಹೆಚ್ಚಿನವು ಸಂದೇಶಗಳ ದೇಹಗಳನ್ನು ಪ್ರಕ್ರಿಯೆಗೊಳಿಸಬೇಕಾಗುತ್ತದೆ. ನಿಮ್ಮ ಸಂಪೂರ್ಣ ಮೇಲ್ಬಾಕ್ಸ್ನಲ್ಲಿ ಈ ನಿಯಮಗಳನ್ನು ಚಲಾಯಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.",
   "Open": "ತೆರೆಯಿರಿ",
-  "Open %@": "%@ ತೆರೆಯಿರಿ",
   "Open In Browser": "ಬ್ರೌಸರ್ ತೆರೆಯಿರಿ",
   "Open Link": "ಲಿಂಕ್ ತೆರೆಯಿರಿ",
   "Open Mailsync Logs": "ಓಪನ್ Mailsync ದಾಖಲೆಗಳು",

@@ -17,6 +17,11 @@ export function openQuickEventWhenShown() {
   }
 }
 
+/** Drops a request that is still waiting for the calendar to show. */
+export function cancelQuickEventWhenShown() {
+  openWhenMounted = false;
+}
+
 export class QuickEventButton extends React.Component<Record<string, unknown>> {
   static displayName = 'QuickEventButton';
 

@@ -442,7 +442,6 @@
   "One or more of your mail rules have been disabled.": "Tá ceann amháin nó níos mó de na rialacha ríomhphoist faoi mhíchumas.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Éilíonn ceann amháin nó níos mó de na rialacha ríomhphoist go bhfuil comhlachtaí teachtaireachtaí á bpróiseáil. Ní féidir na rialacha seo a reáchtáil ar do bhosca poist ar fad.",
   "Open": "Oscail",
-  "Open %@": "Oscail %@",
   "Open In Browser": "Oscail i mBrabhsálaí",
   "Open Link": "Nasc Oscailte",
   "Open Mailsync Logs": "Logáil Oscailte Mailsync",

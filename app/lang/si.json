@@ -442,7 +442,6 @@
   "One or more of your mail rules have been disabled.": "ඔබගේ ඊමේල් නීති එකක් හෝ වැඩි ගණනක් අක්රිය කර ඇත.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "ඔබගේ ඊමේල් නීති එකක් හෝ වැඩි ගණනක් පණිවිඩ ක්රියාවලියේදී ක්රියාකරයි. මෙම රීති ඔබගේ මුළු තැපැල් පෙට්ටියේම ක්රියාත්මක කළ නොහැක.",
   "Open": "විවෘත කරන්න",
-  "Open %@": "%@ විවෘත කරන්න",
   "Open In Browser": "බ්රව්සරය තුළ විවෘත කරන්න",
   "Open Link": "විවෘත ලින්ක්",
   "Open Mailsync Logs": "Mailsync ලොග් විවෘත කරන්න",

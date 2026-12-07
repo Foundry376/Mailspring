@@ -442,7 +442,6 @@
   "One or more of your mail rules have been disabled.": "Таны имэйлийн нэг буюу хэд хэдэн дүрмийг идэвхгүй болгосон байна.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Нэг буюу хэд хэдэн имэйлийн дүрмүүд боловсруулсан мессежүүдийн биеийг шаарддаг. Эдгээр дүрмүүд таны бүх мэйл хайрцагт ажиллах боломжгүй.",
   "Open": "Нээ",
-  "Open %@": "%@ нээх",
   "Open In Browser": "Хөтөч дээр нээх",
   "Open Link": "Нээлттэй холбоос",
   "Open Mailsync Logs": "Нээлттэй Mailsync Logs",

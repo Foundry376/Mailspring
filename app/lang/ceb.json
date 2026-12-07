@@ -442,7 +442,6 @@
   "One or more of your mail rules have been disabled.": "Ang usa o kapin pa sa imong mga lagda sa koreo gibabagan.",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Usa o labaw pa sa mga balaod sa imong sulat nagkinahanglan sa mga lawas sa mga mensahe nga giproseso. Kini nga mga kalagdaan dili mahitabo sa imong tibuok nga mailbox.",
   "Open": "Bukas",
-  "Open %@": "Ablihi ang %@",
   "Open In Browser": "Buksan Sa Browser",
   "Open Link": "Bukas nga Link",
   "Open Mailsync Logs": "Mga Bukas nga Mailsync",

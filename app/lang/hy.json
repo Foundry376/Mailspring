@@ -440,7 +440,6 @@
   "One or more of your mail rules have been disabled.": "Ձեր փոստի կանոններից մեկի կամ մի քանիսը անջատված են:",
   "One or more of your mail rules requires the bodies of messages being processed. These rules can't be run on your entire mailbox.": "Ձեր փոստի կանոններից մեկից կամ մի քանիսը պահանջում են հաղորդագրություն ուղարկվող մարմինները: Այս կանոնները չեն կարող գործարկվել ձեր ամբողջ փոստարկղում:",
   "Open": "Բացել",
-  "Open %@": "Բացել %@",
   "Open In Browser": "Բացել դիտարկիչում",
   "Open Link": "Բացեք կապը",
   "Open Mailsync Logs": "Բացեք Mailsync- ի տեղեկամատյանները",

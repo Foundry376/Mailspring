@@ -2,7 +2,11 @@ import React from 'react';
 import { ipcRenderer } from 'electron';
 import { Actions, WorkspaceStore, ComponentRegistry, localized } from 'mailspring-exports';
 import { NavRailItem } from 'mailspring-component-kit';
-import { QuickEventButton, openQuickEventWhenShown } from './quick-event-button';
+import {
+  QuickEventButton,
+  openQuickEventWhenShown,
+  cancelQuickEventWhenShown,
+} from './quick-event-button';
 import { MailspringCalendar } from './core/mailspring-calendar';
 import { CalendarSidebar } from './core/calendar-sidebar';
 import { CalendarHeader } from './core/calendar-header';
@@ -83,9 +87,14 @@ async function onShowCalendar(_event: Electron.IpcRendererEvent, focus?: EventRe
 
 // Sent by the main process for application:new-event, from the Dock or tray menu.
 function onNewEvent() {
+  // Requested first: the calendar's toolbar mounts while the sheet switches.
   openQuickEventWhenShown();
   if (WorkspaceStore.rootSheet() !== WorkspaceStore.Sheet.Calendar) {
     Actions.selectRootSheet(WorkspaceStore.Sheet.Calendar);
+  }
+  // The section being left can refuse, e.g. a contact with unsaved changes the user keeps editing.
+  if (WorkspaceStore.rootSheet() !== WorkspaceStore.Sheet.Calendar) {
+    cancelQuickEventWhenShown();
   }
 }
 
