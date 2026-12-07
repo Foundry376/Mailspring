@@ -1257,6 +1257,7 @@
   "Reverted to the earlier version. Your next message starts a fresh chat with this code.": "Reverted to the earlier version. Your next message starts a fresh chat with this code.",
   "Rich contact profiles": "Rich contact profiles",
   "Rules only apply to the selected account.": "Rules only apply to the selected account.",
+  "Rules run on new mail as it arrives.": "Rules run on new mail as it arrives.",
   "Rules run on new mail as it arrives. %@ applies them to existing mail, which can take a long time and slow Mailspring down while it runs.": "Rules run on new mail as it arrives. %@ applies them to existing mail, which can take a long time and slow Mailspring down while it runs.",
   "Run with Debug Flags": "Run with Debug Flags",
   "Running": "Running",

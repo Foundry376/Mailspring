@@ -377,6 +377,10 @@ class PreferencesMailRules extends React.Component<{ itemId?: string }, Preferen
     if (confirmed) Actions.startReprocessingMailRules(account.id);
   };
 
+  _canProcessInbox(account: Account) {
+    return !!this.state.reprocessing[account.id] || this._rulesFor(account.id).some(runs);
+  }
+
   _renderProcessInbox(account: Account) {
     const processing = this.state.reprocessing[account.id];
     if (processing) {
@@ -393,7 +397,7 @@ class PreferencesMailRules extends React.Component<{ itemId?: string }, Preferen
         </span>
       );
     }
-    if (!this._rulesFor(account.id).some(runs)) return null;
+    if (!this._canProcessInbox(account)) return null;
     return (
       <button className="btn" onClick={() => this._onProcessInbox(account)}>
         {localized('Process Entire Inbox')}
@@ -427,12 +431,16 @@ class PreferencesMailRules extends React.Component<{ itemId?: string }, Preferen
         deleteLabel={localized('Delete Rule...')}
         onDelete={this._isUnsaved() ? undefined : this._onDelete}
       >
-        <SettingsNotice type="warning">
-          {localizedReactFragment(
-            'Rules run on new mail as it arrives. %@ applies them to existing mail, which can take a long time and slow Mailspring down while it runs.',
-            <strong>{localized('Process Entire Inbox')}</strong>
-          )}
-        </SettingsNotice>
+        {accounts.some((a) => this._canProcessInbox(a)) ? (
+          <SettingsNotice type="warning">
+            {localizedReactFragment(
+              'Rules run on new mail as it arrives. %@ applies them to existing mail, which can take a long time and slow Mailspring down while it runs.',
+              <strong>{localized('Process Entire Inbox')}</strong>
+            )}
+          </SettingsNotice>
+        ) : (
+          <SettingsNotice>{localized('Rules run on new mail as it arrives.')}</SettingsNotice>
+        )}
         {accounts.map((a) => (
           <SettingsGroup
             key={a.id}
