@@ -42,6 +42,38 @@ function cachedDateTimeFormat(opts: Intl.DateTimeFormatOptions) {
 }
 
 /**
+ * What callers handed moment() before they formatted with Intl. Plugin metadata says Date but
+ * holds an ISO string until it round-trips through the database (snooze writes one), so
+ * these are parsed with moment's rules, not the Date constructor's.
+ */
+export type DateLike = Date | Moment | string | number;
+
+function toDate(value: DateLike): Date {
+  return moment(value).toDate();
+}
+
+const intlDateWordsByLanguage = new Map<string, boolean>();
+
+/**
+ * Whether Intl can write dates in a language. Electron's ICU data has only Chromium's UI
+ * languages: 25 of ours (eu, gl, is, mn, ne, …) come out in English, and az, bs, kk, pa and uz
+ * are "supported" without month names, which print as "M12". Measured in Electron 45.
+ */
+function intlHasDateWords(language: string) {
+  let has = intlDateWordsByLanguage.get(language);
+  if (has === undefined) {
+    const month = new Intl.DateTimeFormat(language, { month: 'short' })
+      .formatToParts(new Date(2020, 11, 1))
+      .find((part) => part.type === 'month');
+    has =
+      Intl.DateTimeFormat.supportedLocalesOf([language]).length > 0 &&
+      !/^M\d+$/.test(month ? month.value : '');
+    intlDateWordsByLanguage.set(language, has);
+  }
+  return has;
+}
+
+/**
  * The current IANA name of a zone: America/Indiana/Indianapolis for America/Indianapolis,
  * Asia/Kolkata for Asia/Calcutta. The machine reports whatever name its zone is configured under,
  * and every TZID this app writes for local time uses it. SabreDAV 4.7 (Baikal 0.10.1, measured
@@ -270,20 +302,29 @@ function expandDateLikeString(dateLikeString: string) {
 }
 
 const DateUtils = {
-  // Localized format: ddd, MMM D, YYYY h:mmA
+  /*
+   * Moment format strings, kept for plugins: new code should call dateTimeString. Moment has no
+   * format without the year, so these cut it out of lll and llll, which leaves stray words behind
+   * in locales withoutYear doesn't know, and they ignore "Use 24-hour clock".
+   */
+
+  /** @deprecated Moment's llll: "Mon, Dec 7, 2026 3:04 PM". Use dateTimeString. */
   DATE_FORMAT_LONG: 'llll',
 
+  /** @deprecated "Mon, Dec 7 3:04 PM". Use dateTimeString(date, { weekday: true }). */
   DATE_FORMAT_LONG_NO_YEAR: withoutYear(moment.localeData().longDateFormat('llll')),
 
-  // Localized format: MMM D, h:mmA
+  /** @deprecated "Dec 7, 3:04 PM". Use dateTimeString. */
   DATE_FORMAT_SHORT: withoutYear(moment.localeData().longDateFormat('lll')),
 
+  /** @deprecated Removes only a 12-hour time, so most 24-hour locales keep theirs. */
   DATE_FORMAT_llll_NO_TIME: moment
     .localeData()
     .longDateFormat('llll')
     .replace(/h:mm/, '')
     .replace(' A', ''),
 
+  /** @deprecated Removes only a 12-hour time, so most 24-hour locales keep theirs. */
   DATE_FORMAT_LLLL_NO_TIME: moment
     .localeData()
     .longDateFormat('LLLL')
@@ -490,6 +531,34 @@ const DateUtils = {
       day: 'numeric',
       year: day.year() === moment().year() ? undefined : 'numeric',
     });
+  },
+
+  /**
+   * "Dec 7, 3:04 PM", or "Mon, Dec 7, 3:04 PM" with weekday, for when something is scheduled:
+   * a snooze, send later or reminder. The year appears when it isn't this year. Formats in the
+   * host's zone. The clock is the locale's unless "Use 24-hour clock" is on, as in
+   * localeTimeFormat. An invalid date gives "", since Intl throws on one and this runs in render.
+   * Languages Intl can't write keep moment's lll or llll, with the year cut out as before.
+   */
+  dateTimeString(value: DateLike, { weekday = false }: { weekday?: boolean } = {}): string {
+    const date = toDate(value);
+    if (isNaN(date.getTime())) {
+      return '';
+    }
+    const thisYear = date.getFullYear() === new Date().getFullYear();
+    if (!intlHasDateWords(navigator.language)) {
+      const format = moment.localeData().longDateFormat(weekday ? 'llll' : 'lll');
+      return moment(date).format(thisYear ? withoutYear(format) : format);
+    }
+    return cachedDateTimeFormat({
+      weekday: weekday ? 'short' : undefined,
+      year: thisYear ? undefined : 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hourCycle: AppEnv.config.get('core.workspace.use24HourClock') ? 'h23' : undefined,
+    }).format(date);
   },
 
   /**

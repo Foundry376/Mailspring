@@ -18,7 +18,7 @@ describe('DatePickerPopover', function sendLaterPopover() {
   afterEach(cleanup);
 
   beforeEach(() => {
-    spyOn(DateUtils, 'format').andReturn('formatted');
+    spyOn(DateUtils, 'dateTimeString').andReturn('formatted');
   });
 
   describe('selectDate', () => {

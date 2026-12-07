@@ -1,5 +1,4 @@
 import React from 'react';
-import moment from 'moment';
 import { RetinaImg } from 'mailspring-component-kit';
 import { localized, DateUtils, Thread, Message } from 'mailspring-exports';
 
@@ -58,7 +57,7 @@ export function ScheduledReminderThreadHeader({
     <div className="send-reminders-header">
       <RetinaImg name="ic-timestamp-reminder.png" mode={RetinaImg.Mode.ContentIsMask} />
       <span className="reminder-date">
-        {` ${moment(metadata.expiration).format(DateUtils.DATE_FORMAT_LONG_NO_YEAR)}`}
+        {` ${DateUtils.dateTimeString(metadata.expiration, { weekday: true })}`}
       </span>
       <span className="clear-reminder" onClick={onClearReminder}>
         {localized('Cancel')}

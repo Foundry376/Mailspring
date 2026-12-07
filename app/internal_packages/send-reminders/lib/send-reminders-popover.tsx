@@ -1,5 +1,4 @@
 import React from 'react';
-import moment from 'moment';
 import { localized, DateUtils } from 'mailspring-exports';
 import { DatePickerPopover } from 'mailspring-component-kit';
 
@@ -30,7 +29,7 @@ function SendRemindersPopover(props: {
           <span>
             {localized('This thread will come back to the top of your inbox if nobody replies by:')}
             <span className="reminder-date">
-              {` ${moment(reminderDate).format(DateUtils.DATE_FORMAT_LONG_NO_YEAR)}`}
+              {` ${DateUtils.dateTimeString(reminderDate, { weekday: true })}`}
             </span>
           </span>
         </div>
