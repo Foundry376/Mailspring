@@ -9,7 +9,7 @@ export function confirm({
   message: string;
   detail?: string;
   action: string;
-  /** 'warning' shows the caution icon, for an action that's hard to undo. */
+  /** 'warning' shows a caution icon in place of the app's. */
   type?: 'info' | 'warning';
 }) {
   const chosen = require('@electron/remote').dialog.showMessageBoxSync(AppEnv.getCurrentWindow(), {
