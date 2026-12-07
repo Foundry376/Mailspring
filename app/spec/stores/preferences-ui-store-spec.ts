@@ -4,6 +4,7 @@ import {
   Actions,
   FocusedPerspectiveStore,
   MailboxPerspective,
+  WorkspaceStore,
 } from 'mailspring-exports';
 import {
   PreferencesUIStore,
@@ -41,6 +42,21 @@ describe('PreferencesUIStore', function () {
       'Signatures',
       'Folders',
     ]);
+  });
+
+  it('keeps the item while Preferences shows it, and forgets it once Preferences is left', function () {
+    const before = PreferencesUIStore.selection();
+    let rootSheet = WorkspaceStore.Sheet.Preferences;
+    spyOn(WorkspaceStore, 'rootSheet').andCallFake(() => rootSheet);
+    PreferencesUIStore.switchPreferencesTab('Mail Rules', { itemId: 'rule' });
+
+    PreferencesUIStore._onWorkspaceChanged();
+    expect(PreferencesUIStore.selection().itemId).toBe('rule');
+
+    rootSheet = { id: 'Threads' } as any;
+    PreferencesUIStore._onWorkspaceChanged();
+    expect(PreferencesUIStore.selection().itemId).toBeUndefined();
+    PreferencesUIStore._selection = before;
   });
 
   it('hands out a new selection for each change, keeping the account until given another but not the item', function () {
