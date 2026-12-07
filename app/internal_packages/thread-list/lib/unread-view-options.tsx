@@ -3,7 +3,7 @@ import { Actions, ReactDOM, localized, FocusedPerspectiveStore } from 'mailsprin
 import { SVGIcons } from 'mailspring-component-kit';
 import { RELEASE_ON_NEXT_KEY } from '../../../src/flux/models/unread-query-subscription';
 
-// The Unread view setting lives next to the view as well as in Preferences > General:
+// The Unread view setting lives next to the view as well as in Preferences > Mail:
 // people only care about it while working through Unread, so that is where they look.
 class UnreadViewOptionsPopover extends React.Component<
   Record<string, unknown>,
