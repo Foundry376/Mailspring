@@ -211,7 +211,7 @@
   "Answer": "回答",
   "Answered": "回答済み",
   "Answers are saved per model, so after you switch, the new model reads your mail again.": "回答はモデルごとに保存されるため、切り替えると新しいモデルがメールを読み直します。",
-  "Any": "すべて",
+  "Any": "いずれか",
   "Any OpenRouter model id that supports structured outputs. Answers are saved per model, so after you switch, the new model reads your mail again.": "構造化出力に対応しているOpenRouterのモデルIDなら何でも使えます。回答はモデルごとに保存されるため、切り替えると新しいモデルがメールを読み直します。",
   "Anyone with the link can preview and install this View. The View will run on their email, not yours. Example emails you provided the agent are not shared.": "リンクを知っている人は誰でもこのViewをプレビューしてインストールできます。Viewは、あなたのメールではなく、その人のメールで実行されます。エージェントに提供したサンプルメールは共有されません。",
   "App Password": "アプリパスワード",
