@@ -36,14 +36,10 @@ const { ActionTemplatesForAccount, ConditionTemplatesForAccount } = MailRulesTem
 
 type MailRule = ReturnType<typeof MailRulesStore.rules>[number];
 
-const hasError = (rule: MailRule) => rule.disabled && !!rule.disabledReason;
-
-const runs = (rule: MailRule) => !rule.disabled && !MailRulesStore.isInvalid(rule);
-
 /** Error for a rule the app turned off because it failed, Invalid for one missing a value, Off
  * for one you turned off. */
 const RuleTag = ({ rule }: { rule: MailRule }) =>
-  hasError(rule) ? (
+  rule.disabledReason ? (
     <span className="settings-tag mail-rule-error">{localized('Error')}</span>
   ) : MailRulesStore.isInvalid(rule) ? (
     <span className="settings-tag mail-rule-invalid">{localized('Invalid')}</span>
@@ -177,7 +173,7 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps, MailRuleEditor
         ...valueWarnings(rule.actions, this._actionTemplates, quietActions),
       ].some(Boolean);
     // The error as the processor recorded it, without its "Error: ".
-    const errorReason = hasError(rule) && `${rule.disabledReason.replace(/^\w*Error: /, '')} `;
+    const errorReason = rule.disabledReason && `${rule.disabledReason.replace(/^\w*Error: /, '')} `;
 
     return (
       <>
@@ -200,7 +196,7 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps, MailRuleEditor
             label={
               <>
                 {localized('Enabled')}
-                {hasError(rule) && <RuleTag rule={rule} />}
+                {!!rule.disabledReason && <RuleTag rule={rule} />}
               </>
             }
             hint={
@@ -223,7 +219,7 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps, MailRuleEditor
             }
           >
             <Switch
-              checked={runs(rule)}
+              checked={MailRulesStore.isActive(rule)}
               disabled={MailRulesStore.isInvalid(rule)}
               onChange={this._onToggleEnabled}
               label={localized('Enabled')}
@@ -358,7 +354,9 @@ class PreferencesMailRules extends React.Component<{ itemId?: string }, Preferen
   // Only rules that run count, so a Body condition on a rule that's off doesn't stop it.
   _onProcessInbox = (account: Account) => {
     const needsMessageBodies = this._rulesFor(account.id).some(
-      (rule) => runs(rule) && rule.conditions.some((condition) => condition.templateKey === 'body')
+      (rule) =>
+        MailRulesStore.isActive(rule) &&
+        rule.conditions.some((condition) => condition.templateKey === 'body')
     );
     if (needsMessageBodies) {
       AppEnv.showErrorDialog(
@@ -378,7 +376,10 @@ class PreferencesMailRules extends React.Component<{ itemId?: string }, Preferen
   };
 
   _canProcessInbox(account: Account) {
-    return !!this.state.reprocessing[account.id] || this._rulesFor(account.id).some(runs);
+    return (
+      !!this.state.reprocessing[account.id] ||
+      this._rulesFor(account.id).some((r) => MailRulesStore.isActive(r))
+    );
   }
 
   _renderProcessInbox(account: Account) {

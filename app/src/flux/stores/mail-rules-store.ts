@@ -28,6 +28,7 @@ export interface MailRule {
   id: string;
   accountId: string;
   disabled?: boolean;
+  /** Why the app turned the rule off after it failed. Turning it back on clears it. */
   disabledReason?: string;
   name: string;
   conditions: [
@@ -101,9 +102,8 @@ class MailRulesStore extends MailspringStore {
     return this._rules.filter((f) => f.accountId === accountId);
   }
 
-  /** Rules the app turned off because they failed; a rule the user turned off has no reason. */
   rulesWithErrors() {
-    return this._rules.filter((f) => f.disabled && f.disabledReason);
+    return this._rules.filter((r) => !!r.disabledReason);
   }
 
   /** A rule that can't do anything doesn't run, whether or not it's turned on: one with a broken
@@ -131,6 +131,11 @@ class MailRulesStore extends MailspringStore {
       unmatchable ||
       rule.actions.some((a) => !!templateFor(actionTemplates, a)?.valueProblem(a))
     );
+  }
+
+  /** Turned on and able to do something. */
+  isActive(rule: MailRule) {
+    return !rule.disabled && !this.isInvalid(rule);
   }
 
   reprocessState() {
