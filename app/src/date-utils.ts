@@ -10,6 +10,12 @@ moment.locale(navigator.language);
 // A formatter fixes the host's zone when it's built (see calendar-date.ts), so the cache is
 // dropped when the host zone changes, e.g. a laptop waking in a new one. Reading offsets is
 // cheap enough to do on every lookup.
+//
+// navigator.language is always one of the locales Electron ships UI for (a Mac set to Basque
+// reports en-US), and Electron's ICU data writes dates in all of them. It has no data for many
+// languages Preferences offers, though: eu, gl, is or mn come out in English, and az, kk or uz
+// print months as "M12". Measured in Electron 45. Formatting in the interface language instead
+// would need a fallback for those.
 const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
 let dateTimeFormatsZone: string | null = null;
 
@@ -50,27 +56,6 @@ export type DateLike = Date | Moment | string | number;
 
 function toDate(value: DateLike): Date {
   return moment(value).toDate();
-}
-
-const intlDateWordsByLanguage = new Map<string, boolean>();
-
-/**
- * Whether Intl can write dates in a language. Electron's ICU data has only Chromium's UI
- * languages: 25 of ours (eu, gl, is, mn, ne, …) come out in English, and az, bs, kk, pa and uz
- * are "supported" without month names, which print as "M12". Measured in Electron 45.
- */
-function intlHasDateWords(language: string) {
-  let has = intlDateWordsByLanguage.get(language);
-  if (has === undefined) {
-    const month = new Intl.DateTimeFormat(language, { month: 'short' })
-      .formatToParts(new Date(2020, 11, 1))
-      .find((part) => part.type === 'month');
-    has =
-      Intl.DateTimeFormat.supportedLocalesOf([language]).length > 0 &&
-      !/^M\d+$/.test(month ? month.value : '');
-    intlDateWordsByLanguage.set(language, has);
-  }
-  return has;
 }
 
 /**
@@ -538,21 +523,15 @@ const DateUtils = {
    * a snooze, send later or reminder. The year appears when it isn't this year. Formats in the
    * host's zone. The clock is the locale's unless "Use 24-hour clock" is on, as in
    * localeTimeFormat. An invalid date gives "", since Intl throws on one and this runs in render.
-   * Languages Intl can't write keep moment's lll or llll, with the year cut out as before.
    */
   dateTimeString(value: DateLike, { weekday = false }: { weekday?: boolean } = {}): string {
     const date = toDate(value);
     if (isNaN(date.getTime())) {
       return '';
     }
-    const thisYear = date.getFullYear() === new Date().getFullYear();
-    if (!intlHasDateWords(navigator.language)) {
-      const format = moment.localeData().longDateFormat(weekday ? 'llll' : 'lll');
-      return moment(date).format(thisYear ? withoutYear(format) : format);
-    }
     return cachedDateTimeFormat({
       weekday: weekday ? 'short' : undefined,
-      year: thisYear ? undefined : 'numeric',
+      year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
       month: 'short',
       day: 'numeric',
       hour: 'numeric',

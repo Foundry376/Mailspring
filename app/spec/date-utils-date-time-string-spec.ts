@@ -1,27 +1,20 @@
 import moment from 'moment';
-import 'moment/locale/az';
-import 'moment/locale/gl';
 import DateUtils from '../src/date-utils';
 import { use24HourClock } from './fixtures/use-24-hour-clock';
-
-// Each moment/locale import above switches the global locale as it loads.
-moment.locale('en');
 
 const thisYear = new Date().getFullYear();
 const decemberThisYear = new Date(thisYear, 11, 7, 15, 4);
 // A Monday, so the weekday is fixed.
 const december2020 = new Date(2020, 11, 7, 15, 4);
 
-/** The interface language, which date-utils reads from navigator.language and moment's locale. */
+/** The locale date-utils formats in, which it reads from navigator.language. */
 function useLanguage(language: string) {
   Object.defineProperty(navigator, 'language', { value: language, configurable: true });
-  moment.locale(language);
 }
 
 describe('DateUtils.dateTimeString', function () {
   afterEach(() => {
     delete (navigator as any).language;
-    moment.locale('en');
   });
 
   it('leaves out the year when it is this year', function () {
@@ -64,18 +57,5 @@ describe('DateUtils.dateTimeString', function () {
     expect(DateUtils.dateTimeString(decemberThisYear)).toBe('7 дек., 15:04');
     useLanguage('pt-BR');
     expect(DateUtils.dateTimeString(decemberThisYear)).toBe('7 de dez., 15:04');
-  });
-
-  it("uses moment's format in a language Electron's ICU data doesn't have", function () {
-    useLanguage('gl');
-    expect(Intl.DateTimeFormat.supportedLocalesOf(['gl'])).toEqual([]);
-    expect(DateUtils.dateTimeString(decemberThisYear)).toBe('7 de dec. 15:04');
-    expect(DateUtils.dateTimeString(december2020)).toBe('7 de dec. de 2020 15:04');
-  });
-
-  it("uses moment's format in a language whose month names Electron's ICU data lacks", function () {
-    useLanguage('az');
-    expect(new Date(2020, 11, 1).toLocaleDateString('az', { month: 'short' })).toBe('M12');
-    expect(DateUtils.dateTimeString(decemberThisYear)).toBe('7 dek 15:04');
   });
 });
