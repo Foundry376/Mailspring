@@ -146,6 +146,10 @@ const allRows = (instances: unknown[], isNew: boolean) =>
   new Set(isNew ? instances.map((_, idx) => idx) : []);
 
 class MailRuleEditor extends React.Component<MailRuleEditorProps, MailRuleEditorState> {
+  // Built once: each label or folder menu queries its options again when given new templates.
+  _conditionTemplates = ConditionTemplatesForAccount(this.props.account);
+  _actionTemplates = ActionTemplatesForAccount(this.props.account);
+
   state: MailRuleEditorState = {
     quietConditions: allRows(this.props.rule.conditions, this.props.isNew),
     quietActions: allRows(this.props.rule.actions, this.props.isNew),
@@ -165,14 +169,12 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps, MailRuleEditor
   render() {
     const { rule, account, onChange } = this.props;
     const { quietConditions, quietActions } = this.state;
-    const conditionTemplates = ConditionTemplatesForAccount(account);
-    const actionTemplates = ActionTemplatesForAccount(account);
     // Shows with the rows' own warnings, so the two read as one problem.
     const rowsWarn =
       MailRulesStore.isInvalid(rule) &&
       [
-        ...valueWarnings(rule.conditions, conditionTemplates, quietConditions),
-        ...valueWarnings(rule.actions, actionTemplates, quietActions),
+        ...valueWarnings(rule.conditions, this._conditionTemplates, quietConditions),
+        ...valueWarnings(rule.actions, this._actionTemplates, quietActions),
       ].some(Boolean);
     // The error as the processor recorded it, without its "Error: ".
     const errorReason = hasError(rule) && `${rule.disabledReason.replace(/^\w*Error: /, '')} `;
@@ -247,7 +249,7 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps, MailRuleEditor
         >
           <ScenarioEditor
             instances={rule.conditions}
-            templates={conditionTemplates}
+            templates={this._conditionTemplates}
             onChange={(conditions) => onChange({ conditions })}
             addLabel={localized('Add Condition')}
             removeLabel={localized('Remove Condition')}
@@ -258,7 +260,7 @@ class MailRuleEditor extends React.Component<MailRuleEditorProps, MailRuleEditor
         <SettingsGroup heading={localized('Actions')}>
           <ScenarioEditor
             instances={rule.actions}
-            templates={actionTemplates}
+            templates={this._actionTemplates}
             onChange={(actions) => onChange({ actions })}
             addLabel={localized('Add Action')}
             removeLabel={localized('Remove Action')}
