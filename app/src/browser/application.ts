@@ -36,6 +36,7 @@ import moveToApplications from './move-to-applications';
 import { MailsyncProcess } from '../mailsync-process';
 import Config from '../config';
 import { registerQuickpreviewIPCHandlers } from './quickpreview-ipc';
+import { inlineStyles } from './inline-styles';
 import { registerLocalAIIPCHandlers } from './local-ai-service';
 import { registerViewSessionIPCHandlers } from './view-sessions';
 import { guardAuxiliaryWindowNavigation } from './auxiliary-window-guard';
@@ -719,18 +720,7 @@ export default class Application extends EventEmitter {
     });
 
     onFromMailspringWindows(ipcMain, 'inline-style-parse', (event, { html, key }) => {
-      const juice = require('juice');
-      let out = null;
-      try {
-        out = juice(html);
-      } catch (e) {
-        // If the juicer fails (because of malformed CSS or some other
-        // reason), then just return the body. We will still push it
-        // through the HTML sanitizer which will strip the style tags. Oh
-        // well.
-        out = html;
-      }
-      // win = BrowserWindow.fromWebContents(event.sender)
+      const out = inlineStyles(html);
       if (key) {
         event.sender.send('inline-styles-result', { html: out, key });
       } else {

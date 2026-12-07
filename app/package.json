@@ -34,7 +34,7 @@
     "jasmine-json": "~0.0",
     "jasmine-react-helpers": "^0.2",
     "jasmine-reporters": "1.x.x",
-    "juice": "^11.0.3",
+    "juice": "^12.2.8",
     "less-cache": "1.1.1",
     "lru-cache": "^10.4.3",
     "mammoth": "^1.12.3",
