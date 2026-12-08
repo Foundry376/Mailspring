@@ -409,6 +409,11 @@
       .shortcut-chip.off {
         opacity: 0.45;
       }
+      // The accent is a CSS variable at runtime, so it's mixed rather than faded like the amber.
+      .shortcut-chip.added {
+        background: color-mix(in srgb, @accent-primary 18%, transparent);
+        border-color: color-mix(in srgb, @accent-primary 70%, transparent);
+      }
       .shortcut-chip.conflict {
         background: fade(@color-warning, 18%);
         border-color: fade(@color-warning, 70%);

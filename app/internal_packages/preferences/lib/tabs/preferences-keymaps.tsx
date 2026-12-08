@@ -191,7 +191,8 @@ export default class PreferencesKeymaps extends React.Component<
 
   _renderBindingsSection = (
     section: { title: string; items: string[][] },
-    conflicts: Conflicts
+    conflicts: Conflicts,
+    added: { [command: string]: string[] }
   ) => {
     const items = this._visibleItems(section);
     if (items.length === 0) {
@@ -220,6 +221,7 @@ export default class PreferencesKeymaps extends React.Component<
               label={label}
               bindings={this.state.bindings[command]}
               customized={command in this.state.userKeymap}
+              added={added[command] || []}
               conflicts={Object.fromEntries(
                 Object.entries(conflicts[command] || {}).map(([binding, others]) => [
                   binding,
@@ -242,7 +244,7 @@ export default class PreferencesKeymaps extends React.Component<
       (count, command) => count + added[command].filter((b) => conflicts[command]?.[b]).length,
       0
     );
-    const renderSection = (section) => this._renderBindingsSection(section, conflicts);
+    const renderSection = (section) => this._renderBindingsSection(section, conflicts, added);
     const setLabel = localized('Default shortcut set');
     const singleKeysLabel = localized('Allow single-key shortcuts');
     const hasChanges = displayedKeybindings.some((section) =>

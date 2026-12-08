@@ -11,6 +11,8 @@ interface CommandKeybindingProps {
   command: string;
   /** Whether the user keymap sets this command's keys, so it can be reset to the template's. */
   customized: boolean;
+  /** The keys the user added to this command, beyond its default keys. */
+  added: string[];
   /** For each of this command's keys that another command also runs on, those commands' names. */
   conflicts: { [binding: string]: string[] };
   /** Whether keys without Ctrl, Alt or Cmd are turned off, so this row shows them as off. */
@@ -75,7 +77,7 @@ export default class CommandKeybinding extends React.Component<
 
   render() {
     const { recording } = this.state;
-    const { bindings, customized, conflicts } = this.props;
+    const { bindings, customized, added, conflicts } = this.props;
 
     let value: React.ReactChild | React.ReactChild[] = localized('None');
     if (bindings.length > 0) {
@@ -88,7 +90,7 @@ export default class CommandKeybinding extends React.Component<
           <span
             className={[
               'shortcut-chip',
-              conflicts[binding] && 'conflict',
+              conflicts[binding] ? 'conflict' : added.includes(binding) && 'added',
               this._isOff(binding) && 'off',
             ]
               .filter(Boolean)
