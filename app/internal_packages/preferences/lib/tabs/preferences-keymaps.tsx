@@ -328,11 +328,11 @@ export default class PreferencesKeymaps extends React.Component<
         </SettingsGroup>
         <section>
           {conflictCount > 0 && (
-            <div className="shortcut-conflict-count">
+            <SettingsNotice type="warning">
               {conflictCount === 1
                 ? localized('1 shortcut you added also runs another command.')
                 : localized('%@ shortcuts you added also run other commands.', conflictCount)}
-            </div>
+            </SettingsNotice>
           )}
           {this._renderSearch()}
           <div className="shortcut-sections">{displayedKeybindings.map(renderSection)}</div>

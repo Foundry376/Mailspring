@@ -171,7 +171,7 @@ describe('Shortcut conflicts on the Shortcuts page', function () {
 
     it('counts and explains a key added to Archive that Star has', function () {
       render({ 'core:archive-item': ['e', 's'] });
-      expect(host.querySelector('.shortcut-conflict-count').textContent).toBe(
+      expect(host.querySelector('.settings-notice-warning').textContent).toBe(
         '1 shortcut you added also runs another command.'
       );
       expect(row('Archive').querySelector('.shortcut-conflict').textContent).toContain(
@@ -220,7 +220,7 @@ describe('Shortcut conflicts on the Shortcuts page', function () {
     it('counts every added key that clashes, once, whichever command it clashes with', function () {
       all['core:reply'] = ['r', 'e'];
       render({ 'core:archive-item': ['e', 's'], 'core:reply': ['r', 'e'] });
-      expect(host.querySelector('.shortcut-conflict-count').textContent).toBe(
+      expect(host.querySelector('.settings-notice-warning').textContent).toBe(
         '2 shortcuts you added also run other commands.'
       );
     });
@@ -228,7 +228,7 @@ describe('Shortcut conflicts on the Shortcuts page', function () {
     it('says nothing about the defaults sharing a key, even on a changed command', function () {
       all['core:mark-as-unread'] = ['ctrl+u', 'shift+u'];
       render({ 'core:mark-as-unread': ['ctrl+u', 'shift+u'] });
-      expect(host.querySelector('.shortcut-conflict-count')).toBe(null);
+      expect(host.querySelector('.settings-notice-warning')).toBe(null);
       expect(host.querySelector('.shortcut-chip.conflict')).toBe(null);
     });
   });
