@@ -33,7 +33,7 @@ const LABELS: { [command: string]: string } = Object.fromEntries(
 );
 import { matchesQuery, runsOnKey } from './keymaps/shortcut-search';
 import { ShortcutRecorder } from './keymaps/shortcut-recorder';
-import { formatKeystrokes, renderKeystrokes } from './keymaps/keystrokes';
+import { renderKeystrokes } from './keymaps/keystrokes';
 import { Disposable } from 'event-kit';
 
 export default class PreferencesKeymaps extends React.Component<
@@ -51,6 +51,8 @@ export default class PreferencesKeymaps extends React.Component<
   static displayName = 'PreferencesKeymaps';
 
   _disposable?: Disposable;
+  /** The line's Find by key or Clear button, whichever is showing. */
+  _searchActionRef = React.createRef<HTMLButtonElement>();
 
   constructor(props) {
     super(props);
@@ -140,6 +142,23 @@ export default class PreferencesKeymaps extends React.Component<
     );
   }
 
+  // Focus stays in the search line, where Esc clears the key. On the page body, Esc would
+  // leave Preferences (core:pop-sheet).
+  _focusSearchAction = () => {
+    this._searchActionRef.current.focus();
+  };
+
+  _clearKeyQuery = () => {
+    this.setState({ keyQuery: null }, this._focusSearchAction);
+  };
+
+  _onSearchKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === 'Escape' && this.state.keyQuery) {
+      event.stopPropagation();
+      this._clearKeyQuery();
+    }
+  };
+
   _renderSearch() {
     const { query, keyQuery, findingKey } = this.state;
     let field: React.ReactNode;
@@ -147,21 +166,18 @@ export default class PreferencesKeymaps extends React.Component<
       field = (
         <ShortcutRecorder
           placeholder={localized('Press the keys to look up, Esc to cancel')}
-          onRecord={(key) => this.setState({ keyQuery: key, findingKey: false })}
-          onCancel={() => this.setState({ findingKey: false })}
+          onRecord={(key) =>
+            this.setState({ keyQuery: key, findingKey: false }, this._focusSearchAction)
+          }
+          onCancel={({ refocus }) =>
+            this.setState({ findingKey: false }, refocus ? this._focusSearchAction : undefined)
+          }
         />
       );
     } else if (keyQuery) {
       field = (
         <span className="shortcut-key-query">
           {localized('Runs on')} {renderKeystrokes(keyQuery, 0)}
-          <button
-            className="clear-key-query"
-            title={localized('Clear')}
-            onClick={() => this.setState({ keyQuery: null })}
-          >
-            ×
-          </button>
         </span>
       );
     } else {
@@ -176,15 +192,29 @@ export default class PreferencesKeymaps extends React.Component<
       );
     }
     return (
-      <Flexbox className="shortcut-search">
+      <Flexbox className="shortcut-search" onKeyDown={this._onSearchKeyDown}>
         {field}
-        <button
-          className="btn find-by-key"
-          disabled={findingKey}
-          onClick={() => this.setState({ findingKey: true, keyQuery: null, query: '' })}
-        >
-          {localized('Find by key')}
-        </button>
+        {findingKey ? (
+          <a className="cancel-find-by-key" onClick={() => this.setState({ findingKey: false })}>
+            {localized('Cancel')}
+          </a>
+        ) : keyQuery ? (
+          <button
+            className="btn-bare clear-key-query"
+            ref={this._searchActionRef}
+            onClick={this._clearKeyQuery}
+          >
+            {localized('Clear')}
+          </button>
+        ) : (
+          <button
+            className="btn find-by-key"
+            ref={this._searchActionRef}
+            onClick={() => this.setState({ findingKey: true, query: '' })}
+          >
+            {localized('Find by key')}
+          </button>
+        )}
       </Flexbox>
     );
   }
@@ -324,11 +354,7 @@ export default class PreferencesKeymaps extends React.Component<
           {this._renderSearch()}
           <div className="shortcut-sections">{displayedKeybindings.map(renderSection)}</div>
           {displayedKeybindings.every((section) => this._visibleItems(section).length === 0) && (
-            <div className="shortcut-no-matches">
-              {this.state.keyQuery
-                ? localized('Nothing runs on %@.', formatKeystrokes(this.state.keyQuery))
-                : localized('No shortcuts match.')}
-            </div>
+            <div className="shortcut-no-matches">{localized('No results')}</div>
           )}
         </section>
       </div>

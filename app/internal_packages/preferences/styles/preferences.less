@@ -278,39 +278,60 @@
     }
 
     // A line rather than a box, so it reads as part of the list below.
+    // The line runs under the whole row, Find by key included.
     .shortcut-search {
       align-items: center;
       gap: 12px;
       margin: 20px @padding-small-horizontal 0;
+      border-bottom: 1px solid fade(@text-color, 20%);
+      &:hover {
+        border-bottom-color: @accent-primary;
+      }
+      // Thickened outward so nothing moves. It marks focus for the whole line, in place of
+      // the app's focus ring.
+      &:focus-within {
+        border-bottom-color: @accent-primary;
+        box-shadow: 0 1px 0 @accent-primary;
+      }
+      :focus-visible {
+        outline: none;
+      }
       .shortcut-search-input {
         flex: 1;
         padding: 0;
         font-size: 18px;
-        line-height: 38px;
+        line-height: 34px;
         background: transparent;
         border: none;
-        border-bottom: 1px solid fade(@text-color, 20%);
         border-radius: 0;
         &:hover,
         &:focus {
           border: none;
-          border-bottom: 1px solid @accent-primary;
           box-shadow: none;
+          outline: none;
         }
       }
       .shortcut-recorder {
-        flex: 0 1 340px;
-        padding: 4px 10px;
-        font-family: @font-family-monospace;
-        color: @component-active-color;
-        background: @input-bg;
-        border-radius: 5px;
-        outline: 2px solid @component-active-color;
+        flex: 1;
+        font-size: 18px;
+        line-height: 34px;
+        color: @text-color-very-subtle;
+        outline: none;
+      }
+      .cancel-find-by-key,
+      .clear-key-query {
+        font-size: @font-size-small;
+        white-space: nowrap;
+      }
+      .clear-key-query {
+        color: @text-color-link;
       }
       .shortcut-key-query {
+        flex: 1;
         display: inline-flex;
         align-items: center;
         gap: 6px;
+        min-height: 34px;
         .shortcut-value {
           padding: 1px 8px;
           font-family: @font-family-monospace;
@@ -320,25 +341,21 @@
           border-bottom-width: 2px;
           border-radius: 5px;
         }
-        .clear-key-query {
-          border: none;
-          background: none;
-          cursor: pointer;
-          color: @text-color-very-subtle;
-          &:hover {
-            color: @text-color;
-          }
-        }
       }
     }
     .shortcut-no-matches {
-      padding: @padding-large-vertical 0;
+      margin-top: 16px;
+      padding: 0 @padding-small-horizontal;
       color: @text-color-very-subtle;
     }
 
     // The first heading is its group's first child, which takes its top margin away.
     .shortcut-sections {
       margin-top: 28px;
+      // No results: nothing to space from the search line.
+      &:empty {
+        margin-top: 0;
+      }
     }
 
     .shortcut {
