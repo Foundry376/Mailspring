@@ -124,14 +124,14 @@ export default class CommandKeybinding extends React.Component<
               <span className="changed-dot" title={localized('Changed from the default')} />
             )}
             <span className="shortcut-name">{this.props.label}</span>
+            {customized && !recording && (
+              <button className="btn-bare reset-shortcut" onClick={this._onReset}>
+                {localized('Reset')}
+              </button>
+            )}
           </div>
           <div className="settings-row-controls">
             <div className="values">{value}</div>
-            {customized && !recording && (
-              <a className="reset-shortcut" onClick={this._onReset}>
-                {localized('Reset')}
-              </a>
-            )}
             {recording ? (
               <ShortcutRecorder
                 placeholder={localized('Press a shortcut, Esc to cancel')}

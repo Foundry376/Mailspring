@@ -351,9 +351,10 @@
       }
       .settings-row-label {
         display: flex;
-        align-items: center;
+        align-items: baseline;
       }
       .changed-dot {
+        align-self: center;
         flex-shrink: 0;
         width: 7px;
         height: 7px;
@@ -431,8 +432,16 @@
       .add-shortcut:focus {
         opacity: 1;
       }
+      // Shown on hover, and on focus so it can be reached with Tab.
       .reset-shortcut {
+        margin-left: 8px;
         font-size: @font-size-small;
+        color: @text-color-link;
+        opacity: 0;
+      }
+      &:hover .reset-shortcut,
+      &:focus-within .reset-shortcut {
+        opacity: 1;
       }
       .shortcut-recorder {
         display: inline-block;
