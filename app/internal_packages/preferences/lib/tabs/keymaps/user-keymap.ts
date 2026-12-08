@@ -65,6 +65,11 @@ function showUnreadableKeymapDialog(isEmpty: boolean, err: Error): UnreadableKey
   return choices[chosen];
 }
 
+/** Deletes every custom shortcut, whether or not the file can be read. */
+export function resetUserKeymap() {
+  writeUserKeymap(AppEnv.keymaps.getUserKeymapPath(), {});
+}
+
 export function updateUserKeymap(change: (keymap: UserKeymap) => UserKeymap) {
   const keymapPath = AppEnv.keymaps.getUserKeymapPath();
   let text: string | undefined;
@@ -77,7 +82,7 @@ export function updateUserKeymap(change: (keymap: UserKeymap) => UserKeymap) {
     if (choice === 'edit') {
       require('@electron/remote').shell.showItemInFolder(keymapPath);
     } else if (choice === 'restore') {
-      writeUserKeymap(keymapPath, {});
+      resetUserKeymap();
     }
     return;
   }
