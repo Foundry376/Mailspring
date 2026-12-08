@@ -31,7 +31,8 @@ export const isCharacterKeyShortcut = (keystrokes: string) =>
 // template must restate every base keystroke it wants to keep (up/down
 // alongside j/k, enter alongside o, ...), and keymap-templates-spec fails if one
 // is dropped without being listed there as intentional. Package keymaps are
-// added on top so a template can't strip mod+enter from composer:send-message.
+// added on top so a template can't strip mod+enter from composer:send-message,
+// unless it lists the command with no keys, as the None template does.
 type KeymapLayer = 'base' | 'template' | 'package';
 const layerOrder: KeymapLayer[] = ['base', 'template', 'package'];
 
@@ -333,13 +334,17 @@ export default class KeymapManager {
     this._bindingsCache = {};
 
     const files = layerOrder.flatMap((layer) => this._files.filter((f) => f.layer() === layer));
+    const unboundByTemplate = new Set<string>();
     for (const file of files) {
       const fileBindings = file.bindings();
       for (const command of Object.keys(fileBindings)) {
         const keystrokesArray = fileBindings[command];
         if (file.layer() === 'template') {
           this._bindingsCache[command] = keystrokesArray.slice();
-        } else {
+          if (keystrokesArray.length === 0) {
+            unboundByTemplate.add(command);
+          }
+        } else if (!unboundByTemplate.has(command)) {
           this._bindingsCache[command] = (this._bindingsCache[command] || []).concat(
             keystrokesArray
           );

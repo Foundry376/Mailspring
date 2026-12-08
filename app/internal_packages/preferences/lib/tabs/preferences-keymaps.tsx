@@ -286,13 +286,16 @@ export default class PreferencesKeymaps extends React.Component<
               value={this.props.config.get('core.keymapTemplate')}
               onChange={(event) => this.props.config.set('core.keymapTemplate', event.target.value)}
             >
-              {this.state.templates.map((template) => (
-                <option key={template} value={template}>
-                  {template}
-                </option>
-              ))}
+              {this.state.templates
+                .filter((template) => template !== 'None')
+                .map((template) => (
+                  <option key={template} value={template}>
+                    {template}
+                  </option>
+                ))}
               {/* The keymap loads no set for an empty value, leaving Mailspring's own keys. */}
               <option value="">Mailspring</option>
+              <option value="None">{localized('None')}</option>
             </TextSelect>
           </SettingsRow>
           <SettingsRow
