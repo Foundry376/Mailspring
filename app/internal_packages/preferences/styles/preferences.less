@@ -361,10 +361,12 @@
       .values {
         display: flex;
         flex-wrap: wrap;
+        align-items: baseline;
         gap: 6px;
         color: @text-color;
 
-        .shortcut-value .then {
+        .shortcut-value .then,
+        > .or {
           font-family: @font-family;
           font-size: 0.85em;
           color: @text-color-very-subtle;

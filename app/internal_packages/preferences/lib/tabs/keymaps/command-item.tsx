@@ -111,32 +111,34 @@ export default class CommandKeybinding extends React.Component<
       // on Windows and Linux, so dedupe by what the user would actually press.
       const byKey = new Map(bindings.map((b) => [pressedKeys(b, process.platform), b]));
       value = [...byKey.values()].map((binding, idx) => (
-        <span
-          key={binding}
-          className={[
-            'shortcut-chip',
-            conflicts[binding] && 'conflict',
-            this._isOff(binding) && 'off',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          title={
-            this._isOff(binding)
-              ? localized('Off: single-key shortcuts are turned off')
-              : conflicts[binding]
-                ? localized('Also runs %@', conflicts[binding].map((o) => o.label).join(', '))
-                : undefined
-          }
-        >
-          {renderKeystrokes(binding, idx)}
-          <button
-            className="remove-shortcut"
-            title={localized('Remove')}
-            onClick={() => this._onRemove(binding)}
+        <React.Fragment key={binding}>
+          {idx > 0 && <span className="or">{localized('or')}</span>}
+          <span
+            className={[
+              'shortcut-chip',
+              conflicts[binding] && 'conflict',
+              this._isOff(binding) && 'off',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            title={
+              this._isOff(binding)
+                ? localized('Off: single-key shortcuts are turned off')
+                : conflicts[binding]
+                  ? localized('Also runs %@', conflicts[binding].map((o) => o.label).join(', '))
+                  : undefined
+            }
           >
-            ×
-          </button>
-        </span>
+            {renderKeystrokes(binding, idx)}
+            <button
+              className="remove-shortcut"
+              title={localized('Remove')}
+              onClick={() => this._onRemove(binding)}
+            >
+              ×
+            </button>
+          </span>
+        </React.Fragment>
       ));
     }
 
