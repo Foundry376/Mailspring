@@ -2,14 +2,23 @@ import React from 'react';
 import path from 'path';
 import fs from 'fs';
 
-import { Flexbox } from 'mailspring-component-kit';
-import { localized } from 'mailspring-exports';
+import {
+  Flexbox,
+  SettingsGroup,
+  SettingsNotice,
+  SettingsRow,
+  Switch,
+  TextSelect,
+} from 'mailspring-component-kit';
+import { localized, localizedReactFragment } from 'mailspring-exports';
 
 import displayedKeybindings from './keymaps/displayed-keybindings';
 import CommandItem from './keymaps/command-item';
+import { ResetRow } from './reset-row';
 import {
   readUserKeymap,
   updateUserKeymap,
+  resetUserKeymap,
   clearedKeymap,
   withoutBinding,
   addedBindings,
@@ -102,20 +111,6 @@ export default class PreferencesKeymaps extends React.Component<
     require('@electron/remote').shell.showItemInFolder(keymapsFile);
   }
 
-  _onDeleteUserKeymap() {
-    const chosen = require('@electron/remote').dialog.showMessageBoxSync({
-      type: 'info',
-      message: localized('Are you sure?'),
-      detail: localized('Delete your custom key bindings and reset to the template defaults?'),
-      buttons: [localized('Cancel'), localized('Reset')],
-    });
-
-    if (chosen === 1) {
-      const keymapsFile = AppEnv.keymaps.getUserKeymapPath();
-      fs.writeFileSync(keymapsFile, '{}');
-    }
-  }
-
   /** Keys the user added to each command they changed, which the conflict check is about. */
   _addedBindings(all: { [command: string]: string[] }) {
     const added: { [command: string]: string[] } = {};
@@ -145,20 +140,6 @@ export default class PreferencesKeymaps extends React.Component<
   _onClear(commands: string[]) {
     updateUserKeymap((keymap) => clearedKeymap(keymap, commands));
   }
-
-  _onClearAll = () => {
-    const chosen = require('@electron/remote').dialog.showMessageBoxSync({
-      type: 'info',
-      message: localized('Are you sure?'),
-      detail: localized(
-        'Remove every shortcut in this list? Add back the ones you want with +, or use Restore Defaults.'
-      ),
-      buttons: [localized('Cancel'), localized('Clear All')],
-    });
-    if (chosen === 1) {
-      this._onClear(displayedKeybindings.flatMap((section) => section.items.map(([c]) => c)));
-    }
-  };
 
   _isSearching() {
     return !!(this.state.query.trim() || this.state.keyQuery);
@@ -277,42 +258,72 @@ export default class PreferencesKeymaps extends React.Component<
       0
     );
     const renderSection = (section) => this._renderBindingsSection(section, conflicts, added);
+    const setLabel = localized('Default shortcut set');
+    const singleKeysLabel = localized('Allow single-key shortcuts');
+    const hasChanges = displayedKeybindings.some((section) =>
+      section.items.some(([command]) => command in this.state.userKeymap)
+    );
 
     return (
       <div className="container-keymaps">
-        <section>
-          <Flexbox className="container-dropdown">
-            <div>{localized('Shortcuts')}</div>
-            <div className="dropdown">
-              <select
-                style={{ margin: 0 }}
-                value={this.props.config.get('core.keymapTemplate')}
-                onChange={(event) =>
-                  this.props.config.set('core.keymapTemplate', event.target.value)
-                }
-              >
-                {this.state.templates.map((template) => {
-                  return (
-                    <option key={template} value={template}>
-                      {template}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-            <div style={{ flex: 1 }} />
-            <button className="btn" style={{ marginRight: 8 }} onClick={this._onClearAll}>
-              {localized('Clear All')}
-            </button>
-            <button className="btn" onClick={this._onDeleteUserKeymap}>
-              {localized('Restore Defaults')}
-            </button>
-          </Flexbox>
-          <p style={{ maxWidth: 600 }}>
-            {localized(
-              'You can choose a shortcut set to use keyboard shortcuts of familiar email clients. To add a shortcut, click + next to a command and press the keys.'
+        <SettingsNotice>
+          {localizedReactFragment(
+            'Pick a set of shortcuts to start from, then add keys with %@ or remove them with %@. For commands not listed here, or keys like Esc, %@.',
+            <strong>+ {localized('Add')}</strong>,
+            <strong>×</strong>,
+            <a onClick={this._onShowUserKeymaps}>{localized('edit the shortcuts file')}</a>
+          )}
+        </SettingsNotice>
+        <SettingsGroup>
+          <SettingsRow
+            label={setLabel}
+            hint={localized(
+              "Start from the shortcuts of an email client you're used to, just Mailspring's own, or none at all."
             )}
-          </p>
+          >
+            <TextSelect
+              aria-label={setLabel}
+              value={this.props.config.get('core.keymapTemplate')}
+              onChange={(event) => this.props.config.set('core.keymapTemplate', event.target.value)}
+            >
+              {this.state.templates.map((template) => (
+                <option key={template} value={template}>
+                  {template}
+                </option>
+              ))}
+              {/* The keymap loads no set for an empty value, leaving Mailspring's own keys. */}
+              <option value="">Mailspring</option>
+            </TextSelect>
+          </SettingsRow>
+          <SettingsRow
+            label={singleKeysLabel}
+            hint={localized(
+              "Shortcuts that are a single key, like E to archive, can be turned off so stray key presses don't run commands, for example, while dictating."
+            )}
+          >
+            <Switch
+              checked={!!this.props.config.get('core.keymapSingleKeys')}
+              onChange={() =>
+                this.props.config.set(
+                  'core.keymapSingleKeys',
+                  !this.props.config.get('core.keymapSingleKeys')
+                )
+              }
+              label={singleKeysLabel}
+            />
+          </SettingsRow>
+          {hasChanges && (
+            <ResetRow
+              label={localized('Custom shortcuts')}
+              hint={localized(
+                "Commands you've changed from the defaults, marked with a dot in the list below."
+              )}
+              message={localized('Reset custom shortcuts?')}
+              onReset={resetUserKeymap}
+            />
+          )}
+        </SettingsGroup>
+        <section>
           {conflictCount > 0 && (
             <div className="shortcut-conflict-count">
               {conflictCount === 1
@@ -320,19 +331,6 @@ export default class PreferencesKeymaps extends React.Component<
                 : localized('%@ shortcuts you added also run other commands.', conflictCount)}
             </div>
           )}
-          <label className="single-key-switch">
-            <input
-              type="checkbox"
-              checked={!!this.props.config.get('core.keymapSingleKeys')}
-              onChange={(e) => this.props.config.set('core.keymapSingleKeys', e.target.checked)}
-            />
-            {localized('Single-key shortcuts, like E to archive')}
-          </label>
-          <div className="single-key-switch-note">
-            {localized(
-              'Turn these off to keep keys pressed without Ctrl, Alt or Cmd from running commands, for example while dictating.'
-            )}
-          </div>
           {this._renderSearch()}
           <div className="shortcut-sections">{displayedKeybindings.map(renderSection)}</div>
           {displayedKeybindings.every((section) => this._visibleItems(section).length === 0) && (
@@ -342,17 +340,6 @@ export default class PreferencesKeymaps extends React.Component<
                 : localized('No shortcuts match.')}
             </div>
           )}
-        </section>
-        <section>
-          <h2>{localized('Customization')}</h2>
-          <p>
-            {localized(
-              'Add shortcuts above with +. For even more control, you can edit the shortcuts file directly below.'
-            )}
-          </p>
-          <button className="btn" onClick={this._onShowUserKeymaps}>
-            {localized('Edit custom shortcuts')}
-          </button>
         </section>
       </div>
     );

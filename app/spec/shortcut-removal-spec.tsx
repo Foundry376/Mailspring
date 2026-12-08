@@ -185,9 +185,7 @@ describe('Removing shortcuts on the Shortcuts page', function () {
       );
       ReactDOM.unmountComponentAtNode(host);
       ReactDOM.render(<PreferencesKeymaps config={config} />, host);
-      expect((host.querySelector('.single-key-switch input') as HTMLInputElement).checked).toBe(
-        false
-      );
+      expect(host.querySelector('[role=switch]').getAttribute('aria-checked')).toBe('false');
       const archive = [...host.querySelectorAll('.shortcut')].find(
         (r) => r.querySelector('.shortcut-name').textContent === 'Archive'
       );
@@ -197,9 +195,9 @@ describe('Removing shortcuts on the Shortcuts page', function () {
 
     it('turns single-key shortcuts off and on from its switch', function () {
       const set = spyOn(config, 'set');
-      const box = host.querySelector('.single-key-switch input') as HTMLInputElement;
-      expect(box.checked).toBe(true);
-      ReactTestUtils.Simulate.change(box, { target: { checked: false } } as any);
+      const toggle = host.querySelector('[role=switch]');
+      expect(toggle.getAttribute('aria-checked')).toBe('true');
+      ReactTestUtils.Simulate.click(toggle);
       expect(set).toHaveBeenCalledWith('core.keymapSingleKeys', false);
     });
 
@@ -226,22 +224,6 @@ describe('Removing shortcuts on the Shortcuts page', function () {
       ReactTestUtils.Simulate.click(host.querySelector('.clear-section'));
       expect(fs.readFileSync(keymapPath).toString()).toBe(unreadable);
       expect(showDialog).toHaveBeenCalled();
-    });
-
-    it('clears every command once Clear All is confirmed', function () {
-      const remote = require('@electron/remote');
-      spyOn(remote.dialog, 'showMessageBoxSync').andReturn(1);
-      ReactTestUtils.Simulate.click(host.querySelector('.container-dropdown .btn'));
-      for (const command of allCommands) {
-        expect(saved()[command]).toEqual([]);
-      }
-    });
-
-    it('clears nothing when Clear All is cancelled', function () {
-      const remote = require('@electron/remote');
-      spyOn(remote.dialog, 'showMessageBoxSync').andReturn(0);
-      ReactTestUtils.Simulate.click(host.querySelector('.container-dropdown .btn'));
-      expect(saved()).toEqual({ 'core:star-item': ['s'] });
     });
 
     it('offers Reset on the commands the user keymap sets, as the file changes', function () {

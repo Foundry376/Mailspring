@@ -130,12 +130,6 @@
     & > .scroll-region-content {
       padding: @padding-large-vertical * 3 @padding-large-horizontal * 3;
     }
-    .container-dropdown {
-      margin: 5px 0;
-      .dropdown {
-        padding-left: 10px;
-      }
-    }
   }
 
   // A label over radio choices, each with its own note.
@@ -170,7 +164,8 @@
   .container-general,
   .container-notifications,
   .container-mail,
-  .container-appearance {
+  .container-appearance,
+  .container-keymaps {
     width: 100%;
     min-width: 430px;
   }
@@ -274,9 +269,9 @@
   }
 
   .container-keymaps {
-    width: 100%;
-    max-width: 1100px;
-    min-width: 430px;
+    > .settings-notice {
+      margin-bottom: 20px;
+    }
 
     .col-left {
       text-align: right;
@@ -298,19 +293,6 @@
         content: '⚠ ';
         color: @color-warning;
       }
-    }
-
-    .single-key-switch {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: @padding-base-vertical;
-      color: @text-color;
-    }
-    .single-key-switch-note {
-      margin: 2px 0 0 22px;
-      font-size: @font-size-small;
-      color: @text-color-very-subtle;
     }
 
     .shortcut-search {
