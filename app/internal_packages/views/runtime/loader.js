@@ -20,8 +20,8 @@
   const placement = new URLSearchParams(window.location.hash.slice(1)).get('placement');
   document.documentElement.dataset.placement = placement || 'page';
 
-  // Theme: the host pushes a `Theme` (lib/theme-tokens.ts). Its colors become `--ms-<key>`
-  // variables, and the Tailwind block below exposes them as `ms-<key>` colors (`bg-ms-bg`,
+  // Theme: the host pushes a `Theme` (lib/theme-tokens.ts). Its colors and controls become
+  // `--ms-<key>` variables (controls back `.ms-button` and `.ms-card` in view.css), and the Tailwind block below exposes them as `ms-<key>` colors (`bg-ms-bg`,
   // `text-ms-muted`, …). `dark:` follows the Mailspring theme rather than the OS, because the
   // two disagree whenever the user picks a theme by hand.
   function applyTheme(theme) {
@@ -33,6 +33,9 @@
     theme.chart.forEach((color, idx) => root.style.setProperty(`--ms-chart-${idx + 1}`, color));
     root.style.setProperty('--ms-font-family', theme.font.family);
     root.style.setProperty('--ms-font-size', theme.font.size);
+    for (const [key, value] of Object.entries(theme.controls || {})) {
+      root.style.setProperty(`--ms-${key}`, value);
+    }
     root.dataset.theme = theme.mode;
     root.style.colorScheme = theme.mode;
   }

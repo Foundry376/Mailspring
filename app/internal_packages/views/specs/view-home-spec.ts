@@ -40,7 +40,7 @@ describe('Views home', function () {
   describe('starters', function () {
     it('ships the starters with descriptions, separate from dev examples', function () {
       const ids = listStarters().map((s) => s.id);
-      ['kanban', 'newsletters', 'packages', 'people', 'rides'].forEach((id) =>
+      ['hubspot', 'kanban', 'newsletters', 'packages', 'people', 'rides'].forEach((id) =>
         expect(ids).toContain(id)
       );
       expect(ids).not.toContain('api-smoke');
