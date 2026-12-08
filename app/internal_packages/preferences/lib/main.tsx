@@ -14,6 +14,18 @@ import { NavRailItem } from 'mailspring-component-kit';
 
 import PreferencesRoot from './preferences-root';
 import { PreferencesSidebar } from './preferences-sidebar';
+import { canReadUserKeymap } from './tabs/keymaps/user-keymap';
+
+let disposables: { dispose: () => void }[] = [];
+
+function reportShortcutsWarning() {
+  PreferencesUIStore.setTabWarning(
+    'Shortcuts',
+    canReadUserKeymap(AppEnv.keymaps.getUserKeymapPath())
+      ? null
+      : localized(`Mailspring can't read your shortcuts file`)
+  );
+}
 
 // Names the Mailspring ID, or the first account while signed out of it.
 function whoMenuItems(): Electron.MenuItemConstructorOptions[] {
@@ -148,10 +160,15 @@ export function activate() {
     location: WorkspaceStore.Location.Preferences,
   });
   ComponentRegistry.register(PreferencesNavRailItem, { role: 'NavRail:FooterItem' });
+
+  reportShortcutsWarning();
+  disposables = [AppEnv.keymaps.onDidReloadKeymap(reportShortcutsWarning)];
 }
 
 export function deactivate() {
   ComponentRegistry.unregister(PreferencesNavRailItem);
+  disposables.forEach((d) => d.dispose());
+  disposables = [];
 }
 
 export function serialize() {

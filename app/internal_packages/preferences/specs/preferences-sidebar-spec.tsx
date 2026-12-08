@@ -62,6 +62,14 @@ describe('PreferencesSidebar', function () {
     expect(Actions.reorderAccount).toHaveBeenCalledWith('a', 2);
   });
 
+  it('marks a tab while it has a warning, naming it', function () {
+    PreferencesUIStore.setTabWarning('General', 'Something is wrong');
+    const { container } = render(<PreferencesSidebar />);
+    expect(labels(container)[0]).toBe('General, Something is wrong');
+    PreferencesUIStore.setTabWarning('General', null);
+    expect(labels(container)[0]).toBe('General');
+  });
+
   it('names each kind of problem, an error ahead of being offline', function () {
     const certificateError: any = { error: '{"key":"ErrorCertificate"}' };
     accounts = [

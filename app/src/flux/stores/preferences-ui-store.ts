@@ -29,6 +29,7 @@ export class PreferencesUIStoreTab {
 
 class _PreferencesUIStore extends MailspringStore {
   _tabs: PreferencesUIStoreTab[] = [];
+  _tabWarnings: { [tabId: string]: string } = {};
   _selection: { tabId: string; accountId: string; itemId?: string } = {
     tabId: null,
     accountId: null,
@@ -74,6 +75,19 @@ class _PreferencesUIStore extends MailspringStore {
   selection() {
     return this._selection;
   }
+
+  /** What's wrong on each tab, which the sidebar marks beside it. */
+  tabWarnings() {
+    return this._tabWarnings;
+  }
+
+  /** `warning` names what's wrong on the tab, or is null once it's fixed. */
+  setTabWarning = (tabId: string, warning: string | null) => {
+    if ((this._tabWarnings[tabId] || null) === warning) return;
+    const { [tabId]: _previous, ...others } = this._tabWarnings;
+    this._tabWarnings = warning ? { ...others, [tabId]: warning } : others;
+    this.trigger();
+  };
 
   openPreferences = () => {
     ipcRenderer.send('command', 'application:show-main-window');
