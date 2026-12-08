@@ -4,8 +4,6 @@ import { localized, DateUtils, Actions, Thread } from 'mailspring-exports';
 import { RetinaImg, DateInput } from 'mailspring-component-kit';
 import * as SnoozeActions from './snooze-actions';
 
-const { DATE_FORMAT_LONG } = DateUtils;
-
 const SnoozeOptions = [
   [localized('Later Today'), localized('Tonight'), localized('Tomorrow')],
   [localized('This Weekend'), localized('Next Week'), localized('Next Month')],
@@ -96,11 +94,7 @@ class SnoozePopover extends Component<{
     return (
       <div className="snooze-popover" tabIndex={-1}>
         {rows}
-        <DateInput
-          className="snooze-input"
-          dateFormat={DATE_FORMAT_LONG}
-          onDateSubmitted={this.onSelectCustomDate}
-        />
+        <DateInput className="snooze-input" onDateSubmitted={this.onSelectCustomDate} />
       </div>
     );
   }

@@ -4,8 +4,6 @@ import DateInput from './date-input';
 import { Menu } from './menu';
 import { Moment } from 'moment';
 
-const { DATE_FORMAT_SHORT, DATE_FORMAT_LONG } = DateUtils;
-
 type DatePickerPopoverProps = {
   className?: string;
   footer?: React.ReactNode;
@@ -63,7 +61,7 @@ class DatePickerPopover extends Component<DatePickerPopoverProps> {
   renderMenuOption = (optionKey) => {
     const { dateOptions } = this.props;
     const date = dateOptions[optionKey]();
-    const formatted = DateUtils.format(date, DATE_FORMAT_SHORT);
+    const formatted = DateUtils.dateTimeString(date);
     return (
       <div className="date-picker-popover-option">
         {optionKey}
@@ -83,7 +81,6 @@ class DatePickerPopover extends Component<DatePickerPopoverProps> {
         }}
         key="custom-section"
         className="section date-input-section"
-        dateFormat={DATE_FORMAT_LONG}
         onDateSubmitted={this.onCustomDateSelected}
         onDateInterpreted={this.onCustomDateInterpreted}
       />,

@@ -1,5 +1,4 @@
 import React, { Component } from 'react';
-import moment from 'moment';
 import {
   localized,
   DateUtils,
@@ -11,8 +10,6 @@ import {
 } from 'mailspring-exports';
 import { RetinaImg } from 'mailspring-component-kit';
 import { PLUGIN_ID } from './send-later-constants';
-
-const { DATE_FORMAT_SHORT } = DateUtils;
 
 interface SendLaterStatusProps {
   draft: Message;
@@ -79,10 +76,7 @@ export default class SendLaterStatus extends Component<SendLaterStatusProps, Sen
 
     let label = null;
     if (expiration > new Date(Date.now() + 60 * 1000)) {
-      label = localized(
-        `Scheduled for %@`,
-        DateUtils.format(moment(expiration), DATE_FORMAT_SHORT)
-      );
+      label = localized(`Scheduled for %@`, DateUtils.dateTimeString(expiration));
     } else {
       label = localized(`Sending in a few seconds`) + '...';
       if (this.state.task) {

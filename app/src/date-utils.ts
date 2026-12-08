@@ -10,6 +10,12 @@ moment.locale(navigator.language);
 // A formatter fixes the host's zone when it's built (see calendar-date.ts), so the cache is
 // dropped when the host zone changes, e.g. a laptop waking in a new one. Reading offsets is
 // cheap enough to do on every lookup.
+//
+// navigator.language is always one of the locales Electron ships UI for (a Mac set to Basque
+// reports en-US), and Electron's ICU data writes dates in all of them. It has no data for many
+// languages Preferences offers, though: eu, gl, is or mn come out in English, and az, kk or uz
+// print months as "M12". Measured in Electron 45. Formatting in the interface language instead
+// would need a fallback for those.
 const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
 let dateTimeFormatsZone: string | null = null;
 
@@ -39,6 +45,17 @@ function cachedDateTimeFormat(opts: Intl.DateTimeFormatOptions) {
     dateTimeFormats.set(key, format);
   }
   return format;
+}
+
+/**
+ * What callers handed moment() before they formatted with Intl. Plugin metadata says Date but
+ * holds an ISO string until it round-trips through the database (snooze writes one), so
+ * these are parsed with moment's rules, not the Date constructor's.
+ */
+export type DateLike = Date | Moment | string | number;
+
+function toDate(value: DateLike): Date {
+  return moment(value).toDate();
 }
 
 /**
@@ -270,20 +287,29 @@ function expandDateLikeString(dateLikeString: string) {
 }
 
 const DateUtils = {
-  // Localized format: ddd, MMM D, YYYY h:mmA
+  /*
+   * Moment format strings, kept for plugins: new code should call dateTimeString. Moment has no
+   * format without the year, so these cut it out of lll and llll, which leaves stray words behind
+   * in locales withoutYear doesn't know, and they ignore "Use 24-hour clock".
+   */
+
+  /** @deprecated Moment's llll: "Mon, Dec 7, 2026 3:04 PM". Use dateTimeString. */
   DATE_FORMAT_LONG: 'llll',
 
+  /** @deprecated "Mon, Dec 7 3:04 PM". Use dateTimeString(date, { weekday: true }). */
   DATE_FORMAT_LONG_NO_YEAR: withoutYear(moment.localeData().longDateFormat('llll')),
 
-  // Localized format: MMM D, h:mmA
+  /** @deprecated "Dec 7, 3:04 PM". Use dateTimeString. */
   DATE_FORMAT_SHORT: withoutYear(moment.localeData().longDateFormat('lll')),
 
+  /** @deprecated Removes only a 12-hour time, so most 24-hour locales keep theirs. */
   DATE_FORMAT_llll_NO_TIME: moment
     .localeData()
     .longDateFormat('llll')
     .replace(/h:mm/, '')
     .replace(' A', ''),
 
+  /** @deprecated Removes only a 12-hour time, so most 24-hour locales keep theirs. */
   DATE_FORMAT_LLLL_NO_TIME: moment
     .localeData()
     .longDateFormat('LLLL')
@@ -490,6 +516,28 @@ const DateUtils = {
       day: 'numeric',
       year: day.year() === moment().year() ? undefined : 'numeric',
     });
+  },
+
+  /**
+   * "Dec 7, 3:04 PM", or "Mon, Dec 7, 3:04 PM" with weekday, for when something is scheduled:
+   * a snooze, send later or reminder. The year appears when it isn't this year. Formats in the
+   * host's zone. The clock is the locale's unless "Use 24-hour clock" is on, as in
+   * localeTimeFormat. An invalid date gives "", since Intl throws on one and this runs in render.
+   */
+  dateTimeString(value: DateLike, { weekday = false }: { weekday?: boolean } = {}): string {
+    const date = toDate(value);
+    if (isNaN(date.getTime())) {
+      return '';
+    }
+    return cachedDateTimeFormat({
+      weekday: weekday ? 'short' : undefined,
+      year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hourCycle: AppEnv.config.get('core.workspace.use24HourClock') ? 'h23' : undefined,
+    }).format(date);
   },
 
   /**
