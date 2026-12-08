@@ -290,12 +290,26 @@
       margin-top: 20px;
     }
 
+    // A line rather than a box, so it reads as part of the list below.
     .shortcut-search {
       align-items: center;
-      gap: 8px;
-      margin: @padding-base-vertical 0 @padding-large-vertical;
+      gap: 12px;
+      margin: 20px @padding-small-horizontal @padding-large-vertical;
       .shortcut-search-input {
-        flex: 0 1 340px;
+        flex: 1;
+        padding: 0;
+        font-size: 18px;
+        line-height: 38px;
+        background: transparent;
+        border: none;
+        border-bottom: 1px solid fade(@text-color, 20%);
+        border-radius: 0;
+        &:hover,
+        &:focus {
+          border: none;
+          border-bottom: 1px solid @accent-primary;
+          box-shadow: none;
+        }
       }
       .shortcut-recorder {
         flex: 0 1 340px;
