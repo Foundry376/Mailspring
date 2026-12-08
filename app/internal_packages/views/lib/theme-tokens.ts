@@ -82,33 +82,39 @@ const INPUT_PROPERTIES = [
   'box-shadow',
   'padding-left',
 ];
-const CONTROL_PROBES: { [control: string]: { html: string; properties: string[] } } = {
-  button: { html: '<div class="btn"></div>', properties: BUTTON_PROPERTIES },
-  'button-primary': { html: '<div class="btn btn-emphasis"></div>', properties: BUTTON_PROPERTIES },
-  input: { html: '<input type="text">', properties: INPUT_PROPERTIES },
-  card: { html: '<div class="sidebar-section"></div>', properties: CARD_PROPERTIES },
+// Each control is read from a hidden copy of the host's own markup, placed where a thread's
+// sidebar cards are, so themes that restyle buttons or cards there (ui-darkside scopes its
+// sidebar overrides under the Thread sheet's sidebar column) restyle the View's controls too.
+const PROBE_SCAFFOLD =
+  '<div class="sheet" data-id="Thread"><div class="column-MessageListSidebar">' +
+  '<div class="sidebar-section" data-control="card">' +
+  '<div class="btn" data-control="button"></div>' +
+  '<div class="btn btn-emphasis" data-control="button-primary"></div>' +
+  '<input type="text" data-control="input">' +
+  '</div></div></div>';
+const CONTROL_PROPERTIES: { [control: string]: string[] } = {
+  button: BUTTON_PROPERTIES,
+  'button-primary': BUTTON_PROPERTIES,
+  input: INPUT_PROPERTIES,
+  card: CARD_PROPERTIES,
 };
 
 function controlTokens(): ViewTheme['controls'] {
+  const scaffold = document.createElement('div');
+  scaffold.style.position = 'absolute';
+  scaffold.style.visibility = 'hidden';
+  scaffold.style.pointerEvents = 'none';
+  scaffold.innerHTML = PROBE_SCAFFOLD;
+  document.body.appendChild(scaffold);
   const controls: ViewTheme['controls'] = {};
-  for (const [control, { html, properties }] of Object.entries(CONTROL_PROBES)) {
-    const holder = document.createElement('div');
-    holder.innerHTML = html;
-    const el = holder.firstElementChild as HTMLElement;
-    el.style.position = 'absolute';
-    el.style.visibility = 'hidden';
-    document.body.appendChild(el);
+  for (const el of Array.from(scaffold.querySelectorAll<HTMLElement>('[data-control]'))) {
+    const { control } = el.dataset;
     const style = window.getComputedStyle(el);
-    for (const property of properties) {
+    for (const property of CONTROL_PROPERTIES[control]) {
       controls[`${control}-${property}`] = style.getPropertyValue(property);
     }
-    // The primary button's outer gradient edge is a ::before layer behind it (buttons.less).
-    const before = window.getComputedStyle(el, '::before');
-    if (before.content !== 'none') {
-      controls[`${control}-edge`] = before.getPropertyValue('background-image');
-    }
-    el.remove();
   }
+  scaffold.remove();
   return controls;
 }
 
@@ -168,7 +174,6 @@ export const LIGHT_THEME_TOKENS: ViewTheme = {
     'button-primary-font-weight': '500',
     'button-primary-height': '24.7344px',
     'button-primary-padding-left': '10.416px',
-    'button-primary-edge': 'linear-gradient(rgb(76, 162, 249) 0%, rgb(1, 92, 255) 100%)',
     'input-color': 'rgb(35, 31, 32)',
     'input-background-color': 'rgb(255, 255, 255)',
     'input-border-top-width': '1px',

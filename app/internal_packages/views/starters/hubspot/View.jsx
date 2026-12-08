@@ -118,10 +118,12 @@ const toContact = (type, contactId) => [
   },
 ];
 
-// Association lists hold every id; the newest records have the highest ids, and a batch read takes 100.
+// Association lists hold every id in no particular order. HubSpot ids increase over time, so
+// the 100 highest (a batch read's limit) are the newest.
 async function batchRead(type, ids) {
   if (!ids.length) return [];
-  const inputs = ids.slice(-100).map((id) => ({ id }));
+  const newest = [...ids].sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(-100);
+  const inputs = newest.map((id) => ({ id }));
   const res = await hubspot(`/crm/v3/objects/${type}/batch/read`, {
     method: 'POST',
     body: { properties: PROPS[type], inputs },
@@ -477,7 +479,8 @@ function QuickActions({ thread, messages, contact, onCreated, loggedIds }) {
   const [due, setDue] = useState(3);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const latest = messages[messages.length - 1];
+  // The thread's reply drafts are in its messages too, and must not be logged as sent mail.
+  const latest = messages.filter((m) => !m.draft).pop();
 
   const open = (next) => {
     setError(null);
@@ -566,7 +569,7 @@ function QuickActions({ thread, messages, contact, onCreated, loggedIds }) {
   return (
     <div className="space-y-2">
       <div className="flex gap-2">
-        {ACTIONS.map(({ id, icon: Icon, label }) => (
+        {ACTIONS.filter((a) => a.id !== 'email' || latest).map(({ id, icon: Icon, label }) => (
           <button
             key={id}
             onClick={() => open(id)}
@@ -707,13 +710,19 @@ function DealsCard({ account, section }) {
   const deals = section.value || [];
   const isClosed = (d) => !!account.dealStages[d.properties.dealstage]?.closed;
   const open = deals.filter((d) => !isClosed(d));
-  const total = open.reduce((sum, d) => sum + Number(d.properties.amount || 0), 0);
-  const currency = open[0]?.properties.deal_currency_code || account.currency;
+  const currencies = unique(open.map((d) => d.properties.deal_currency_code || account.currency));
+  // Amounts in different currencies don't add up to one total.
+  const total =
+    currencies.length === 1 &&
+    money(
+      open.reduce((sum, d) => sum + Number(d.properties.amount || 0), 0),
+      currencies[0]
+    );
   return (
     <Card
       icon={Briefcase}
       title="Deals"
-      aside={open.length > 0 && `${open.length} open · ${money(total, currency)}`}
+      aside={open.length > 0 && [`${open.length} open`, total].filter(Boolean).join(' · ')}
     >
       {section.error ? (
         <SectionError error={section.error} />
@@ -1027,6 +1036,8 @@ export default function HubSpotPanel() {
   const [error, setError] = useState(null);
   const [nonce, setNonce] = useState(0);
   const cache = useRef(new Map());
+  // Bumped by Refresh, so a load that started before it can't refill the cache with old data.
+  const generation = useRef(0);
   const loggedIds = useRef(new Set());
 
   const others = (selected?.thread.participants || []).filter((p) => !p.isMe);
@@ -1046,9 +1057,10 @@ export default function HubSpotPanel() {
     setError(null);
     setPerson(cache.current.get(email) || null);
     if (!cache.current.has(email)) {
+      const started = generation.current;
       loadPerson(account, email).then(
         (result) => {
-          cache.current.set(email, result);
+          if (started === generation.current) cache.current.set(email, result);
           if (live) setPerson(result);
         },
         (err) => live && setError(err)
@@ -1060,6 +1072,7 @@ export default function HubSpotPanel() {
   }, [account, email, nonce]);
 
   const reload = (all) => {
+    generation.current += 1;
     if (all) {
       cache.current.clear();
       setAccount(null);
@@ -1071,37 +1084,47 @@ export default function HubSpotPanel() {
     setNonce((n) => n + 1);
   };
 
+  const shownEmail = useRef(email);
+  shownEmail.current = email;
+
   // Writes update the cached record from HubSpot's response rather than reading it again:
-  // HubSpot's search index takes a few seconds to include new records.
-  const update = (fn) => {
-    const next = fn(cache.current.get(email));
-    cache.current.set(email, next);
-    setPerson(next);
+  // HubSpot's search index takes a few seconds to include new records. `forEmail` is the
+  // person the write was for, who may no longer be the one shown, or may have been dropped
+  // from the cache by a Refresh that already reads the new data.
+  const update = (forEmail, fn) => {
+    const prev = cache.current.get(forEmail);
+    if (!prev) return;
+    const next = fn(prev);
+    cache.current.set(forEmail, next);
+    if (shownEmail.current === forEmail) setPerson(next);
   };
 
   const onCreated = (type, record) =>
-    update((p) =>
+    update(email, (p) =>
       type === 'emails'
         ? { ...p, emails: [record, ...p.emails] }
         : { ...p, [type]: { value: [record, ...(p[type].value || [])] } }
     );
 
   const onUpdateProperty = async (name, value) => {
+    const path = `/crm/v3/objects/contacts/${person.contact.id}`;
+    const set = (v) => hubspot(path, { method: 'PATCH', body: { properties: { [name]: v } } });
     const current = person.contact.properties[name];
     const order = (v) => account.options[name].findIndex((o) => o.value === v);
     try {
-      // HubSpot only moves a lifecycle stage forward; going back means clearing it first.
+      // HubSpot only moves a lifecycle stage forward; going back means clearing it first. If
+      // the new value then fails, put the old one back rather than leave the stage empty.
+      let contact;
       if (name === 'lifecyclestage' && current && value && order(value) < order(current)) {
-        await hubspot(`/crm/v3/objects/contacts/${person.contact.id}`, {
-          method: 'PATCH',
-          body: { properties: { [name]: '' } },
+        await set('');
+        contact = await set(value).catch(async (err) => {
+          await set(current);
+          throw err;
         });
+      } else {
+        contact = await set(value);
       }
-      const contact = await hubspot(`/crm/v3/objects/contacts/${person.contact.id}`, {
-        method: 'PATCH',
-        body: { properties: { [name]: value } },
-      });
-      update((p) => ({
+      update(email, (p) => ({
         ...p,
         contact: { ...p.contact, properties: { ...p.contact.properties, ...contact.properties } },
       }));
@@ -1116,7 +1139,7 @@ export default function HubSpotPanel() {
         method: 'PATCH',
         body: { properties: { hs_task_status: 'COMPLETED' } },
       });
-      update((p) => ({
+      update(email, (p) => ({
         ...p,
         tasks: {
           value: p.tasks.value.map((t) =>

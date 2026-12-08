@@ -12,9 +12,7 @@ describe('Views theme tokens', function () {
   });
 
   it('pins the same control tokens for posters as the probe produces', function () {
-    // The primary button's ::before edge is present only where the theme draws one.
-    const probed = Object.keys(currentThemeTokens().controls).filter((k) => !k.endsWith('-edge'));
-    const pinned = Object.keys(LIGHT_THEME_TOKENS.controls).filter((k) => !k.endsWith('-edge'));
-    expect(pinned.sort()).toEqual(probed.sort());
+    const probed = Object.keys(currentThemeTokens().controls);
+    expect(Object.keys(LIGHT_THEME_TOKENS.controls).sort()).toEqual(probed.sort());
   });
 });

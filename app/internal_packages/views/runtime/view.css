@@ -196,14 +196,6 @@ html[data-placement='thread-sidebar'] {
     border-radius: var(--ms-button-primary-border-radius, 4px);
     box-shadow: var(--ms-button-primary-box-shadow, none);
   }
-  .ms-button-primary::before {
-    content: '';
-    position: absolute;
-    inset: -1px;
-    z-index: -1;
-    border-radius: calc(var(--ms-button-primary-border-radius, 4px) + 1px);
-    background-image: var(--ms-button-primary-edge, none);
-  }
   .ms-button:active:not(:disabled),
   .ms-button-primary:active:not(:disabled) {
     filter: brightness(0.92);
@@ -247,8 +239,6 @@ html[data-placement='thread-sidebar'] {
     border-radius: var(--ms-card-border-radius, 6px);
     box-shadow: var(--ms-card-box-shadow, none);
     padding: var(--ms-card-padding-top, 15px);
-    /* Keeps a primary button's ::before edge (z-index: -1) above the card's background. */
-    isolation: isolate;
   }
 }
 
