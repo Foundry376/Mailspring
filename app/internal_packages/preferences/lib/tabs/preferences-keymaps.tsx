@@ -20,7 +20,6 @@ import {
   updateUserKeymap,
   resetUserKeymap,
   clearedKeymap,
-  withoutBinding,
   addedBindings,
   findConflicts,
   Conflicts,
@@ -124,19 +123,6 @@ export default class PreferencesKeymaps extends React.Component<
     return added;
   }
 
-  _onRemoveFrom = (commands: string[], binding: string) => {
-    updateUserKeymap((keymap) => {
-      for (const command of commands) {
-        keymap[command] = withoutBinding(
-          AppEnv.keymaps.getBindingsForCommand(command),
-          binding,
-          process.platform
-        );
-      }
-      return keymap;
-    });
-  };
-
   _onClear(commands: string[]) {
     updateUserKeymap((keymap) => clearedKeymap(keymap, commands));
   }
@@ -205,8 +191,7 @@ export default class PreferencesKeymaps extends React.Component<
 
   _renderBindingsSection = (
     section: { title: string; items: string[][] },
-    conflicts: Conflicts,
-    added: { [command: string]: string[] }
+    conflicts: Conflicts
   ) => {
     const items = this._visibleItems(section);
     if (items.length === 0) {
@@ -235,14 +220,12 @@ export default class PreferencesKeymaps extends React.Component<
               label={label}
               bindings={this.state.bindings[command]}
               customized={command in this.state.userKeymap}
-              added={added[command] || []}
               conflicts={Object.fromEntries(
                 Object.entries(conflicts[command] || {}).map(([binding, others]) => [
                   binding,
-                  others.map((other) => ({ command: other, label: LABELS[other] || other })),
+                  others.map((other) => LABELS[other] || other),
                 ])
               )}
-              onRemoveFrom={this._onRemoveFrom}
               singleKeysOff={!this.props.config.get('core.keymapSingleKeys')}
             />
           );
@@ -259,7 +242,7 @@ export default class PreferencesKeymaps extends React.Component<
       (count, command) => count + added[command].filter((b) => conflicts[command]?.[b]).length,
       0
     );
-    const renderSection = (section) => this._renderBindingsSection(section, conflicts, added);
+    const renderSection = (section) => this._renderBindingsSection(section, conflicts);
     const setLabel = localized('Default shortcut set');
     const singleKeysLabel = localized('Allow single-key shortcuts');
     const hasChanges = displayedKeybindings.some((section) =>

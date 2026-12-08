@@ -148,9 +148,7 @@ describe('Recording a shortcut on the Shortcuts page', function () {
         label="Archive"
         bindings={['e']}
         customized={false}
-        added={[]}
         conflicts={{}}
-        onRemoveFrom={() => {}}
         singleKeysOff={false}
       />,
       host

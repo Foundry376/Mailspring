@@ -73,9 +73,7 @@ describe('Removing shortcuts on the Shortcuts page', function () {
         label="Archive"
         bindings={bindings}
         customized={customized}
-        added={[]}
         conflicts={{}}
-        onRemoveFrom={() => {}}
         singleKeysOff={false}
       />,
       host
@@ -121,9 +119,7 @@ describe('Removing shortcuts on the Shortcuts page', function () {
           label="Reply"
           bindings={['r', 'mod+r']}
           customized={false}
-          added={[]}
           conflicts={{}}
-          onRemoveFrom={() => {}}
           singleKeysOff
         />,
         host
