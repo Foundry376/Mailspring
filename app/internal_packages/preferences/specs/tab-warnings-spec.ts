@@ -1,5 +1,5 @@
-import { MailRulesStore, PreferencesUIStore } from 'mailspring-exports';
-import { reportMailRulesWarning } from '../lib/tab-warnings';
+import { IdentityStore, MailRulesStore, PreferencesUIStore } from 'mailspring-exports';
+import { reportMailRulesWarning, reportSubscriptionWarning } from '../lib/tab-warnings';
 
 describe('reportMailRulesWarning', function () {
   afterEach(function () {
@@ -16,5 +16,26 @@ describe('reportMailRulesWarning', function () {
     rulesWithErrors = [];
     reportMailRulesWarning();
     expect(PreferencesUIStore.tabWarnings()['Mail Rules']).toBe(undefined);
+  });
+});
+
+describe('reportSubscriptionWarning', function () {
+  afterEach(function () {
+    PreferencesUIStore.setTabWarning('Subscription', null);
+  });
+
+  it('marks Subscription while the plan is downgraded for a failed payment', function () {
+    let identity: any = { stripePlan: 'Pro', stripePlanEffective: 'Basic' };
+    spyOn(IdentityStore, 'identity').andCallFake(() => identity);
+    reportSubscriptionWarning();
+    expect(PreferencesUIStore.tabWarnings()['Subscription']).toBe(
+      "We're having trouble billing your Mailspring subscription."
+    );
+    identity = { stripePlan: 'Pro', stripePlanEffective: 'Pro' };
+    reportSubscriptionWarning();
+    expect(PreferencesUIStore.tabWarnings()['Subscription']).toBe(undefined);
+    identity = null;
+    reportSubscriptionWarning();
+    expect(PreferencesUIStore.tabWarnings()['Subscription']).toBe(undefined);
   });
 });
