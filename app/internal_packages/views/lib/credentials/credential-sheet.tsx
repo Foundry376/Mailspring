@@ -159,7 +159,6 @@ export function requestCredential(viewId: string, credentialId: string): Promise
     Actions.openModal({
       component: <ConnectCredential viewId={viewId} credential={credential} onDone={done} />,
       width: 460,
-      height: 470,
     });
     // Escape or a click outside closes the modal without saving.
     closeListener = Actions.closeModal.listen(() => settle(false));
@@ -245,6 +244,5 @@ export function openManageCredentials(viewId: string) {
   Actions.openModal({
     component: <ManageCredentials viewId={viewId} />,
     width: 520,
-    height: 360,
   });
 }
