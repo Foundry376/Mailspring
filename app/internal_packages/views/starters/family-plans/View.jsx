@@ -207,7 +207,7 @@ function PlacePicker({ place, onChange }) {
         onChange={(e) => setQuery(e.target.value)}
         onBlur={() => !query && setEditing(false)}
         placeholder="Town or city"
-        className="h-6 w-36 rounded-md border border-ms-border bg-ms-bg px-2 text-xs text-ms-text outline-none focus:border-ms-accent"
+        className="ms-input h-6 w-36 text-xs"
       />
       {error && <span className="text-ms-danger">{error}</span>}
     </form>
@@ -456,7 +456,7 @@ export default function FamilyPlansView() {
                 setSelectedDay(null);
                 setCursor({ year: today.getFullYear(), month: today.getMonth() });
               }}
-              className="rounded-full border border-ms-border px-3 py-1 text-xs hover:border-ms-accent"
+              className="ms-button"
             >
               Today
             </button>
@@ -491,11 +491,8 @@ export default function FamilyPlansView() {
               )}
             </div>
             <div className="flex flex-col items-end gap-1">
-              <button
-                onClick={print}
-                className="flex items-center gap-2 rounded-full bg-ms-accent px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-90"
-              >
-                <Printer size={16} /> Print for the fridge
+              <button onClick={print} className="ms-button-primary">
+                <Printer size={14} /> Print for the fridge
               </button>
               {printError && <span className="text-ms-danger">{printError}</span>}
             </div>
