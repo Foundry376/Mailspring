@@ -1386,7 +1386,7 @@
   "Shared mailbox address": "Shared mailbox address",
   "Shared mailbox: %@": "Shared mailbox: %@",
   "Shortcuts": "Shortcuts",
-  "Shortcuts that are a single key, like E to archive, can be turned off so stray key presses don't run commands, for example, while dictating.": "Shortcuts that are a single key, like E to archive, can be turned off so stray key presses don't run commands, for example, while dictating.",
+  "Shortcuts that are a single letter, number or symbol, like E to archive, can be turned off so stray key presses don't run commands, for example, while dictating.": "Shortcuts that are a single letter, number or symbol, like E to archive, can be turned off so stray key presses don't run commands, for example, while dictating.",
   "Show All": "Show All",
   "Show Detail": "Show Detail",
   "Show Gmail-style important markers (Gmail Only)": "Show Gmail-style important markers (Gmail Only)",

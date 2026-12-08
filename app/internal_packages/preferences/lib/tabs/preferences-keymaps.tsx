@@ -303,7 +303,7 @@ export default class PreferencesKeymaps extends React.Component<
           <SettingsRow
             label={singleKeysLabel}
             hint={localized(
-              "Shortcuts that are a single key, like E to archive, can be turned off so stray key presses don't run commands, for example, while dictating."
+              "Shortcuts that are a single letter, number or symbol, like E to archive, can be turned off so stray key presses don't run commands, for example, while dictating."
             )}
           >
             <Switch
