@@ -36,7 +36,7 @@ export default class TimePicker extends React.Component<TimePickerProps, TimePic
     onChange: () => {},
   };
 
-  _gotoScrollStartOnUpdate = false;
+  _scrollToValueOnUpdate = false;
   // The text last emitted. Enter commits it and then moves focus, and the blur that follows comes
   // before the parent's batched update reaches props.value, so it would emit the same time again.
   _emittedText: string | null = null;
@@ -50,15 +50,15 @@ export default class TimePicker extends React.Component<TimePickerProps, TimePic
   }
 
   componentDidMount() {
-    this._fixTimeOptionScroll();
+    this._scrollToValue();
   }
 
   componentDidUpdate(prevProps: TimePickerProps) {
     if (prevProps.value !== this.props.value || prevProps.timeZone !== this.props.timeZone) {
       this.setState({ rawText: this._valToTimeString(this.props.value) });
     }
-    if (this._gotoScrollStartOnUpdate) {
-      this._fixTimeOptionScroll();
+    if (this._scrollToValueOnUpdate) {
+      this._scrollToValue();
     }
   }
 
@@ -101,14 +101,14 @@ export default class TimePicker extends React.Component<TimePickerProps, TimePic
     if (this.props.relativeTo && newT.valueOf() <= this.props.relativeTo) {
       return;
     }
-    this._gotoScrollStartOnUpdate = true;
+    this._scrollToValueOnUpdate = true;
     this.setState({ optionsOpen: true });
     this.props.onChange(newT.valueOf());
   }
 
   _onFocus = () => {
     this.setState({ optionsOpen: true });
-    this._gotoScrollStartOnUpdate = true;
+    this._scrollToValueOnUpdate = true;
     const el = ReactDOM.findDOMNode(this.refs.input) as HTMLInputElement;
     el.setSelectionRange(0, el.value.length);
   };
@@ -202,13 +202,15 @@ export default class TimePicker extends React.Component<TimePickerProps, TimePic
     return false;
   }
 
-  _fixTimeOptionScroll() {
-    this._gotoScrollStartOnUpdate = false;
+  // Puts the option for the current time second in the list, so it sits just under the field
+  // with one earlier option above it to show the list scrolls both ways.
+  _scrollToValue() {
+    this._scrollToValueOnUpdate = false;
     const el = ReactDOM.findDOMNode(this) as HTMLElement;
-    const scrollTo = el.querySelector('.scroll-start') as HTMLElement;
+    const target = el.querySelector('.scroll-target') as HTMLElement;
     const scrollWrap = el.querySelector('.time-options');
-    if (scrollTo && scrollWrap) {
-      scrollWrap.scrollTop = scrollTo.offsetTop;
+    if (target && scrollWrap) {
+      scrollWrap.scrollTop = target.offsetTop - target.offsetHeight;
     }
   }
 
@@ -223,11 +225,9 @@ export default class TimePicker extends React.Component<TimePickerProps, TimePic
 
     const enteredMoment = this._moment(this.props.value);
 
-    const roundedMoment = enteredMoment.clone();
-    roundedMoment.ceil(...INTERVAL);
-
-    const firstVisibleMoment = roundedMoment.clone();
-    firstVisibleMoment.add(...INTERVAL);
+    // The selected option, or the next one when the time is between options.
+    const scrollTargetMoment = enteredMoment.clone();
+    scrollTargetMoment.ceil(...INTERVAL);
 
     let startVal = this._moment(this.props.value).startOf('day').valueOf();
     startVal = Math.max(startVal, this.props.relativeTo || 0);
@@ -246,7 +246,7 @@ export default class TimePicker extends React.Component<TimePickerProps, TimePic
       const className = classnames({
         option: true,
         selected: timeIter.isSame(enteredMoment),
-        'scroll-start': timeIter.isSame(firstVisibleMoment),
+        'scroll-target': timeIter.isSame(scrollTargetMoment),
       });
 
       let relTxt: React.ReactElement | null = null;
