@@ -349,13 +349,16 @@
         gap: 6px;
         padding: 5px 0;
       }
+      .settings-row-label {
+        display: flex;
+        align-items: center;
+      }
       .changed-dot {
-        display: inline-block;
+        flex-shrink: 0;
         width: 7px;
         height: 7px;
         margin-right: 6px;
         border-radius: 50%;
-        vertical-align: middle;
         background: @component-active-color;
       }
       .values {
