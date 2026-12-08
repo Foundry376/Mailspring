@@ -1,4 +1,5 @@
 import React from 'react';
+import moment from 'moment';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 
 import { DateUtils } from 'mailspring-exports';
@@ -12,7 +13,7 @@ describe('DateInput', function dateInput() {
       // fakeMoment satisfies both code paths that run during this test:
       //   1. onInputKeyDown calls futureDateFromString → passes result to onDateSubmitted
       //   2. React's controlled-input reconciliation detects the DOM value changed and
-      //      calls onInputChange, which calls nextDate.clone() and DateUtils.format(nextDate)
+      //      calls onInputChange, which calls nextDate.clone() and nextDate.format(dateFormat)
       const fakeMoment = { clone: () => fakeMoment, format: () => 'formatted' };
       spyOn(DateUtils, 'futureDateFromString').andReturn(fakeMoment);
 
@@ -34,22 +35,25 @@ describe('DateInput', function dateInput() {
   });
 
   describe('render', () => {
-    beforeEach(() => {
-      spyOn(DateUtils, 'format').andReturn('formatted');
-    });
+    const inputDate = moment(new Date(2026, 11, 7, 15, 4));
 
-    it('should render a date interpretation if a date has been inputted', () => {
-      const { container } = render(
-        <DateInput dateFormat="YYYY-MM-DD" initialTestState={{ inputDate: 'something!' }} />
-      );
+    it('shows the interpreted date with DateUtils.dateTimeString', () => {
+      spyOn(DateUtils, 'dateTimeString').andReturn('formatted');
+      const { container } = render(<DateInput initialTestState={{ inputDate }} />);
       const dateInterpretation = container.querySelector('.date-interpretation');
       expect(dateInterpretation.textContent).toEqual('formatted');
+      expect(DateUtils.dateTimeString).toHaveBeenCalledWith(inputDate, { weekday: true });
+    });
+
+    it("shows it in a plugin's moment format when one is given", () => {
+      const { container } = render(
+        <DateInput dateFormat="YYYY-MM-DD" initialTestState={{ inputDate }} />
+      );
+      expect(container.querySelector('.date-interpretation').textContent).toEqual('2026-12-07');
     });
 
     it('should not render a date interpretation if no input date available', () => {
-      const { container } = render(
-        <DateInput dateFormat="YYYY-MM-DD" initialTestState={{ inputDate: null }} />
-      );
+      const { container } = render(<DateInput initialTestState={{ inputDate: null }} />);
       // When inputDate is falsy the component renders an empty <span /> with no class.
       expect(container.querySelector('.date-interpretation')).toBe(null);
     });

@@ -9,20 +9,6 @@ import { ActivityEvent, eventCountLabel } from '../activity-events';
 import { configForPluginId, LINK_TRACKING_ID } from '../plugin-helpers';
 import { GroupBy } from './activity-feed-toolbar';
 
-function compactTimeString(date: Date) {
-  const opts: Intl.DateTimeFormatOptions = {
-    hourCycle: AppEnv.config.get('core.workspace.use24HourClock') ? 'h23' : 'h12',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  };
-  if (date.getFullYear() !== new Date().getFullYear()) {
-    opts.year = 'numeric';
-  }
-  return date.toLocaleString(navigator.language, opts);
-}
-
 function delayAfterSend(event: ActivityEvent) {
   return Math.max(0, event.timestamp - event.sentAt);
 }
@@ -123,7 +109,7 @@ function EventRow({ event, groupBy }: { event: ActivityEvent; groupBy: GroupBy }
   return (
     <tr className="event-row">
       <td className="time" title={DateUtils.fullTimeString(date)}>
-        {compactTimeString(date)}
+        {DateUtils.dateTimeString(date)}
         <span className="delay">
           {localized('%@ after sending', humanizeDelay(delayAfterSend(event)))}
         </span>
@@ -182,7 +168,7 @@ function GroupRow({
         </span>
         {groupBy === 'message' && (
           <span className="count">
-            {localized('sent %@', compactTimeString(new Date(first.sentAt * 1000)))}
+            {localized('sent %@', DateUtils.dateTimeString(new Date(first.sentAt * 1000)))}
           </span>
         )}
         <span className="count">{eventCountLabel(group.events.length)}</span>

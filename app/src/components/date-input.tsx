@@ -76,14 +76,15 @@ class DateInput extends Component<DateInputProps, DateInputState> {
       'nylas-date-input': true,
       [className]: className != null,
     });
-    const formatted = (
+    const dateInterpretation = inputDate ? (
       <span className="date-interpretation">
         {dateFormat
-          ? DateUtils.format(inputDate, dateFormat)
+          ? inputDate.format(dateFormat)
           : DateUtils.dateTimeString(inputDate, { weekday: true })}
       </span>
+    ) : (
+      <span />
     );
-    const dateInterpretation = inputDate ? formatted : <span />;
 
     return (
       <div className={classes}>
