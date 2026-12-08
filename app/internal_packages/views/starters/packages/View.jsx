@@ -388,7 +388,7 @@ export default function PackagesView() {
           <select
             value={months}
             onChange={(e) => setMonths(Number(e.target.value))}
-            className="ml-auto rounded-md border border-ms-border bg-ms-panel px-2 py-1 text-xs text-ms-text"
+            className="ms-input ml-auto w-auto text-xs"
           >
             <option value={1}>Last month</option>
             <option value={3}>Last 3 months</option>

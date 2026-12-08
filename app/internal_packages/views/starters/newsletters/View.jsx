@@ -426,7 +426,7 @@ export default function NewslettersView() {
                     </button>
                     <button
                       onClick={() => unsubscribe(p.sample.listUnsubscribe)}
-                      className="flex items-center gap-1 rounded border border-ms-border px-2 py-1 text-xs text-ms-danger hover:border-ms-danger"
+                      className="ms-button text-ms-danger"
                     >
                       <BellOff size={12} /> Unsubscribe
                     </button>
@@ -450,14 +450,14 @@ export default function NewslettersView() {
                   <button
                     disabled={!visibleUnread.length}
                     onClick={() => markRead(visibleUnread)}
-                    className="flex items-center gap-1 rounded border border-ms-border px-2 py-1 text-xs hover:border-ms-accent disabled:opacity-40"
+                    className="ms-button"
                   >
                     <CheckCheck size={12} /> Mark all as read
                   </button>
                   {filteredPub.sample.listUnsubscribe && (
                     <button
                       onClick={() => unsubscribe(filteredPub.sample.listUnsubscribe)}
-                      className="flex items-center gap-1 rounded border border-ms-border px-2 py-1 text-xs text-ms-danger hover:border-ms-danger"
+                      className="ms-button text-ms-danger"
                     >
                       <BellOff size={12} /> Unsubscribe
                     </button>
