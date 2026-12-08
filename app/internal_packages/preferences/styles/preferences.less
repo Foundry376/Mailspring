@@ -273,19 +273,6 @@
       margin-bottom: 20px;
     }
 
-    .col-left {
-      text-align: right;
-      flex: 1;
-      margin-right: 20px;
-    }
-    .col-right {
-      text-align: left;
-      flex: 1;
-      select {
-        width: 75%;
-      }
-    }
-
     > section > .settings-notice {
       margin-top: 20px;
     }
@@ -294,7 +281,7 @@
     .shortcut-search {
       align-items: center;
       gap: 12px;
-      margin: 20px @padding-small-horizontal @padding-large-vertical;
+      margin: 20px @padding-small-horizontal 0;
       .shortcut-search-input {
         flex: 1;
         padding: 0;
@@ -349,38 +336,22 @@
       color: @text-color-very-subtle;
     }
 
-    // One column in a narrow window, two side by side once each can be 460px wide.
+    // The first heading is its group's first child, which takes its top margin away.
     .shortcut-sections {
-      columns: 2 460px;
-      column-gap: 48px;
-      section {
-        break-inside: avoid;
-      }
+      margin-top: 28px;
     }
 
-    .shortcut-section-title {
-      border-bottom: 1px solid @border-color-divider;
-      margin: @padding-large-vertical * 1.5 0 @padding-base-vertical;
-      font-weight: @font-weight-semi-bold;
-      .clear-section {
-        font-weight: normal;
-        font-size: @font-size-small;
-      }
+    .clear-section {
+      font-size: @font-size-small;
     }
 
     .shortcut {
-      padding: 5px 8px;
-      align-items: center;
-      font-size: @font-size-base;
-      color: @text-color-subtle;
-      border-radius: @border-radius-base;
-      &:hover {
-        background: fade(@text-color, 4%);
-      }
-
-      .col-left {
-        flex: 0 0 38%;
-        margin-right: 16px;
+      .settings-row-controls {
+        flex-shrink: 1;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 6px;
+        padding: 5px 0;
       }
       .changed-dot {
         display: inline-block;
@@ -390,12 +361,6 @@
         border-radius: 50%;
         vertical-align: middle;
         background: @component-active-color;
-      }
-      .col-right {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 6px;
       }
       .values {
         display: flex;

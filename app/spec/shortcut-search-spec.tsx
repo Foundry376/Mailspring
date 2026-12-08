@@ -86,7 +86,9 @@ describe('Searching the Shortcuts page', function () {
       (r) => r.querySelector('.shortcut-name').textContent
     );
   const sectionTitles = () =>
-    [...host.querySelectorAll('.shortcut-section-title')].map((t) => t.firstChild.textContent);
+    [...host.querySelectorAll('.shortcut-sections .settings-group-heading')].map(
+      (t) => t.textContent
+    );
   const type = (text: string) => {
     const input = host.querySelector('.shortcut-search-input') as HTMLInputElement;
     ReactTestUtils.Simulate.change(input, { target: { value: text } } as any);

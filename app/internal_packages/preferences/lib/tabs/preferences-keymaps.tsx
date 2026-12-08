@@ -213,18 +213,20 @@ export default class PreferencesKeymaps extends React.Component<
       return null;
     }
     return (
-      <section key={`section-${section.title}`}>
-        <Flexbox className="shortcut-section-title">
-          <div style={{ flex: 1 }}>{section.title}</div>
-          {!this._isSearching() && (
+      <SettingsGroup
+        key={`section-${section.title}`}
+        heading={section.title}
+        headingAction={
+          !this._isSearching() && (
             <a
               className="clear-section"
               onClick={() => this._onClear(section.items.map(([command]) => command))}
             >
               {localized('Clear')}
             </a>
-          )}
-        </Flexbox>
+          )
+        }
+      >
         {items.map(([command, label]) => {
           return (
             <CommandItem
@@ -245,7 +247,7 @@ export default class PreferencesKeymaps extends React.Component<
             />
           );
         })}
-      </section>
+      </SettingsGroup>
     );
   };
 

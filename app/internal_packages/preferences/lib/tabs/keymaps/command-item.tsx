@@ -1,5 +1,4 @@
 import React from 'react';
-import { Flexbox } from 'mailspring-component-kit';
 import { localized } from 'mailspring-exports';
 
 import { updateUserKeymap, withBinding, withoutBinding, pressedKeys } from './user-keymap';
@@ -142,39 +141,41 @@ export default class CommandKeybinding extends React.Component<
     }
 
     return (
-      <Flexbox className={recording ? 'shortcut recording' : 'shortcut'}>
-        <div className="col-left">
-          {customized && (
-            <span className="changed-dot" title={localized('Changed from the default')} />
-          )}
-          <span className="shortcut-name">{this.props.label}</span>
+      <div className={recording ? 'settings-row shortcut recording' : 'settings-row shortcut'}>
+        <div className="settings-row-main">
+          <div className="settings-row-label">
+            {customized && (
+              <span className="changed-dot" title={localized('Changed from the default')} />
+            )}
+            <span className="shortcut-name">{this.props.label}</span>
+          </div>
+          <div className="settings-row-controls">
+            <div className="values">{value}</div>
+            {customized && !recording && (
+              <a className="reset-shortcut" onClick={this._onReset}>
+                {localized('Reset')}
+              </a>
+            )}
+            {recording ? (
+              <ShortcutRecorder
+                placeholder={localized('Press a shortcut, Esc to cancel')}
+                onRecord={this._onRecord}
+                onCancel={this._stopRecording}
+              />
+            ) : (
+              <button
+                className="btn btn-small add-shortcut"
+                ref={this._addButtonRef}
+                title={localized('Add a shortcut')}
+                onClick={this._onStartRecording}
+              >
+                + {localized('Add')}
+              </button>
+            )}
+          </div>
         </div>
-        <div className="col-right">
-          <div className="values">{value}</div>
-          {recording ? (
-            <ShortcutRecorder
-              placeholder={localized('Press a shortcut, Esc to cancel')}
-              onRecord={this._onRecord}
-              onCancel={this._stopRecording}
-            />
-          ) : (
-            <button
-              className="btn btn-small add-shortcut"
-              ref={this._addButtonRef}
-              title={localized('Add a shortcut')}
-              onClick={this._onStartRecording}
-            >
-              + {localized('Add')}
-            </button>
-          )}
-          {customized && !recording && (
-            <a className="reset-shortcut" onClick={this._onReset}>
-              {localized('Reset')}
-            </a>
-          )}
-          {added.filter((binding) => conflicts[binding]).map(this._renderConflict)}
-        </div>
-      </Flexbox>
+        {added.filter((binding) => conflicts[binding]).map(this._renderConflict)}
+      </div>
     );
   }
 }
