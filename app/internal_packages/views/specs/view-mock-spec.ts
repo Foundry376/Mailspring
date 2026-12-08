@@ -1,5 +1,6 @@
 import { expandMockData, resolveDateTokens } from '../lib/mock/mock-data';
 import { countMockMessages, findMessages, findThreads } from '../lib/mock/mock-query';
+import { MockSource } from '../lib/mock/mock-bridge';
 
 const query = (filter: any, extra: any = {}) => ({ filter, limit: 100, offset: 0, ...extra });
 
@@ -55,5 +56,30 @@ describe('Views mock data', function () {
       ['billing@acme.example', 1, false],
       ['sam@example.com', 1, true],
     ]);
+  });
+
+  it('connects every credential and answers its requests from the fetch entries', function () {
+    const withFetch = expandMockData({
+      threads: [],
+      fetch: [
+        { url: 'https://api.example.com/', json: { all: true } },
+        { url: 'https://api.example.com/people/', json: { name: 'Ana' } },
+      ],
+    });
+    const handlers = new MockSource('v-1', [], withFetch).handlers();
+    expect(handlers['credentials.status'](null, { credentialId: 'crm' })).toEqual({
+      connected: true,
+    });
+    const res = handlers['credentials.fetch'](null, {
+      credentialId: 'crm',
+      url: 'https://api.example.com/people/ana',
+      init: { method: 'POST', body: '{}' },
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('application/json');
+    expect(JSON.parse(res.body)).toEqual({ name: 'Ana' });
+    expect(() =>
+      handlers['credentials.fetch'](null, { credentialId: 'crm', url: 'https://other.example/' })
+    ).toThrow();
   });
 });

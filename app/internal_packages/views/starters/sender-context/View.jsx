@@ -141,7 +141,7 @@ export default function SenderContext() {
 
   return (
     // The host draws the sidebar chrome (a card, or the full panel), so the View adds none.
-    <div className="text-[13px] text-ms-text space-y-4">
+    <div className="text-[13px] text-ms-text space-y-4 px-2.5">
       <div>
         <div className="font-semibold truncate">{person?.name || email}</div>
         <div className="text-xs text-ms-muted truncate">{email}</div>

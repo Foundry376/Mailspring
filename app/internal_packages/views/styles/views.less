@@ -75,12 +75,13 @@
   }
 }
 
-// Panel mode draws no card; the inset lines the View's content up with the switcher above it.
+// Panel mode draws no card. The 5px inset matches the switcher above it and the cards on the
+// Participants panel, so a View's ms-cards line up with both.
 .sidebar-view-panel {
   position: relative;
   flex: 1;
   min-height: 0;
-  padding: 5px 15px 15px 15px;
+  padding: 5px;
 
   > .view-host {
     flex: 1;
