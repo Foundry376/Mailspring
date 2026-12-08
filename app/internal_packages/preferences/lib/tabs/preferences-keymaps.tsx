@@ -268,7 +268,7 @@ export default class PreferencesKeymaps extends React.Component<
       <div className="container-keymaps">
         <SettingsNotice>
           {localizedReactFragment(
-            'Pick a set of shortcuts to start from, then add keys with %@ or remove them with %@. For commands not listed here, or keys like Esc, %@.',
+            'Pick a default set of shortcuts to start from, then add keys with %@ or remove them with %@. For commands not listed here, or keys like Esc, %@.',
             <strong>+ {localized('Add')}</strong>,
             <strong>×</strong>,
             <a onClick={this._onShowUserKeymaps}>{localized('edit the shortcuts file')}</a>
