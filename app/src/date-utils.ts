@@ -286,6 +286,14 @@ function expandDateLikeString(dateLikeString: string) {
   return dateLikeString; // Return original string if no match
 }
 
+/**
+ * The 24-hour clock when "Use 24-hour clock" is on, and otherwise the locale's own clock, as in
+ * DateUtils.localeTimeFormat: turning the setting off doesn't mean a 12-hour clock in German.
+ */
+function hourCycle(): Intl.DateTimeFormatOptions['hourCycle'] {
+  return AppEnv.config.get('core.workspace.use24HourClock') ? 'h23' : undefined;
+}
+
 const DateUtils = {
   /*
    * Moment format strings, kept for plugins: new code should call dateTimeString. Moment has no
@@ -536,7 +544,7 @@ const DateUtils = {
       day: 'numeric',
       hour: 'numeric',
       minute: '2-digit',
-      hourCycle: AppEnv.config.get('core.workspace.use24HourClock') ? 'h23' : undefined,
+      hourCycle: hourCycle(),
     }).format(date);
   },
 
@@ -574,48 +582,31 @@ const DateUtils = {
   },
 
   /**
-   * Return a short format date/time
-   *
-   * @param {Date} datetime - Timestamp
-   * @return {String} Formated date/time
-   *
-   * The returned date/time format depends on how long ago the timestamp is.
+   * A timestamp for a list row, shorter the more recent it is: the time today, the weekday and
+   * time within five days, the month and day within a year, and the date with its year beyond
+   * that. An invalid date gives "", since Intl throws on one and this runs in render.
    */
-  shortTimeString(datetime: Date) {
+  shortTimeString(value: DateLike) {
+    const datetime = value instanceof Date ? value : toDate(value);
+    if (isNaN(datetime.getTime())) {
+      return '';
+    }
     const now = moment();
     const diff = now.diff(datetime, 'days', true);
     const isSameDay = now.isSame(datetime, 'days');
-    const opts: Intl.DateTimeFormatOptions = {
-      hourCycle: AppEnv.config.get('core.workspace.use24HourClock') ? 'h23' : 'h12',
-    };
-
+    let opts: Intl.DateTimeFormatOptions;
     if (diff <= 1 && isSameDay) {
-      // Time if less than 1 day old
-      opts.hour = 'numeric';
-      opts.minute = '2-digit';
+      opts = { hour: 'numeric', minute: '2-digit' };
     } else if (diff < 5 && !isSameDay) {
-      // Weekday with time if up to 2 days ago
-      //opts.month = 'short';
-      //opts.day = 'numeric';
-      opts.weekday = 'short';
-      opts.hour = 'numeric';
-      opts.minute = '2-digit';
+      opts = { weekday: 'short', hour: 'numeric', minute: '2-digit' };
+    } else if (diff < 365) {
+      opts = { month: 'short', day: 'numeric' };
     } else {
-      if (diff < 365) {
-        // Month and day up to 1 year old
-        opts.month = 'short';
-        opts.day = 'numeric';
-      } else {
-        // Month, day and year if over a year old
-        opts.year = 'numeric';
-        opts.month = 'short';
-        opts.day = 'numeric';
-      }
+      opts = { year: 'numeric', month: 'short', day: 'numeric' };
     }
-
-    // Every branch sets the fields it shows, so this matches toLocaleDateString and
+    // Every branch names the fields it shows, so this matches toLocaleDateString and
     // toLocaleTimeString, which only add default fields when none are given.
-    return cachedDateTimeFormat(opts).format(datetime);
+    return cachedDateTimeFormat({ ...opts, hourCycle: hourCycle() }).format(datetime);
   },
 
   /**
@@ -626,7 +617,7 @@ const DateUtils = {
    */
   mediumTimeString(datetime: Date) {
     return datetime.toLocaleTimeString(navigator.language, {
-      hourCycle: AppEnv.config.get('core.workspace.use24HourClock') ? 'h23' : 'h12',
+      hourCycle: hourCycle(),
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -647,7 +638,7 @@ const DateUtils = {
     // `(?<!\d)${dateTime.getDay()}(?!\d)` replace `$1${localise(ordinal)}`
 
     return datetime.toLocaleTimeString(navigator.language, {
-      hourCycle: AppEnv.config.get('core.workspace.use24HourClock') ? 'h23' : 'h12',
+      hourCycle: hourCycle(),
       year: 'numeric',
       month: 'long',
       day: 'numeric',
