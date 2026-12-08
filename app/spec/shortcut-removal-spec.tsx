@@ -234,5 +234,34 @@ describe('Removing shortcuts on the Shortcuts page', function () {
       reloadKeymaps();
       expect(resetsFor()).toEqual(['Archive']);
     });
+
+    it("warns while keymap.json can't be read, but not once it's blank", function () {
+      const cantRead = () =>
+        [...host.querySelectorAll('.settings-notice-warning')].some((notice) =>
+          notice.textContent.includes("Mailspring can't read your shortcuts file")
+        );
+      expect(cantRead()).toBe(false);
+      fs.writeFileSync(keymapPath, '{ not json');
+      reloadKeymaps();
+      expect(cantRead()).toBe(true);
+      fs.writeFileSync(keymapPath, ' \n');
+      reloadKeymaps();
+      expect(cantRead()).toBe(false);
+    });
+
+    it("resets a keymap.json it can't read from the warning, only once you confirm", function () {
+      const unreadable = '{ not json';
+      fs.writeFileSync(keymapPath, unreadable);
+      reloadKeymaps();
+      let answer = 'Cancel';
+      spyOn(require('@electron/remote').dialog, 'showMessageBoxSync').andCallFake(
+        (win, { buttons }) => buttons.indexOf(answer)
+      );
+      ReactTestUtils.Simulate.click(host.querySelector('.reset-unreadable-keymap'));
+      expect(fs.readFileSync(keymapPath).toString()).toBe(unreadable);
+      answer = 'Reset';
+      ReactTestUtils.Simulate.click(host.querySelector('.reset-unreadable-keymap'));
+      expect(JSON.parse(fs.readFileSync(keymapPath).toString())).toEqual({});
+    });
   });
 });

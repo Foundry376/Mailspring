@@ -15,8 +15,10 @@ import { localized, localizedReactFragment } from 'mailspring-exports';
 import displayedKeybindings from './keymaps/displayed-keybindings';
 import CommandItem from './keymaps/command-item';
 import { ResetRow } from './reset-row';
+import { confirm } from './confirm';
 import {
   readUserKeymap,
+  canReadUserKeymap,
   updateUserKeymap,
   resetUserKeymap,
   clearedKeymap,
@@ -42,6 +44,7 @@ export default class PreferencesKeymaps extends React.Component<
     templates: string[];
     bindings: { [command: string]: [] };
     userKeymap: UserKeymap;
+    keymapReadable: boolean;
     query: string;
     /** The key whose commands are listed, after Find by key. */
     keyQuery: string | null;
@@ -60,6 +63,7 @@ export default class PreferencesKeymaps extends React.Component<
       templates: [],
       bindings: this._getStateFromKeymaps(),
       userKeymap: readUserKeymap(AppEnv.keymaps.getUserKeymapPath()),
+      keymapReadable: canReadUserKeymap(AppEnv.keymaps.getUserKeymapPath()),
       query: '',
       keyQuery: null,
       findingKey: false,
@@ -72,6 +76,7 @@ export default class PreferencesKeymaps extends React.Component<
       this.setState({
         bindings: this._getStateFromKeymaps(),
         userKeymap: readUserKeymap(AppEnv.keymaps.getUserKeymapPath()),
+        keymapReadable: canReadUserKeymap(AppEnv.keymaps.getUserKeymapPath()),
       });
     });
   }
@@ -103,6 +108,13 @@ export default class PreferencesKeymaps extends React.Component<
       this.setState({ templates: templates });
     });
   }
+
+  // The Custom shortcuts row can't see the changes in an unreadable file, so the warning offers this.
+  _onResetUnreadableKeymap = () => {
+    if (confirm({ message: localized('Reset custom shortcuts?'), action: localized('Reset') })) {
+      resetUserKeymap();
+    }
+  };
 
   _onShowUserKeymaps() {
     const keymapsFile = AppEnv.keymaps.getUserKeymapPath();
@@ -283,14 +295,32 @@ export default class PreferencesKeymaps extends React.Component<
 
     return (
       <div className="container-keymaps">
-        <SettingsNotice>
-          {localizedReactFragment(
-            'Pick a default set of shortcuts to start from, then add keys with %@ or remove them with %@. For commands not listed here, or keys like Esc, %@.',
-            <strong>+ {localized('Add')}</strong>,
-            <strong>×</strong>,
-            <a onClick={this._onShowUserKeymaps}>{localized('edit the shortcuts file')}</a>
-          )}
-        </SettingsNotice>
+        {/* How to use the page doesn't help while changes to it can't be saved. */}
+        {this.state.keymapReadable ? (
+          <SettingsNotice>
+            {localizedReactFragment(
+              'Pick a default set of shortcuts to start from, then add keys with %@ or remove them with %@. For commands not listed here, or keys like Esc, %@.',
+              <strong>+ {localized('Add')}</strong>,
+              <strong>×</strong>,
+              <a onClick={this._onShowUserKeymaps}>{localized('edit the shortcuts file')}</a>
+            )}
+          </SettingsNotice>
+        ) : (
+          <SettingsNotice type="warning">
+            <strong>{localized(`Mailspring can't read your shortcuts file`)}</strong>
+            <div className="unreadable-keymap-fixes">
+              <button className="btn" onClick={this._onShowUserKeymaps}>
+                {localized('Edit the Shortcuts File')}
+              </button>
+              <button
+                className="btn reset-unreadable-keymap"
+                onClick={this._onResetUnreadableKeymap}
+              >
+                {localized('Reset Custom Shortcuts...')}
+              </button>
+            </div>
+          </SettingsNotice>
+        )}
         <SettingsGroup>
           <SettingsRow
             label={setLabel}
@@ -343,20 +373,23 @@ export default class PreferencesKeymaps extends React.Component<
             />
           )}
         </SettingsGroup>
-        <section>
-          {conflictCount > 0 && (
-            <SettingsNotice type="warning">
-              {conflictCount === 1
-                ? localized('1 shortcut you added also runs another command.')
-                : localized('%@ shortcuts you added also run other commands.', conflictCount)}
-            </SettingsNotice>
-          )}
-          {this._renderSearch()}
-          <div className="shortcut-sections">{displayedKeybindings.map(renderSection)}</div>
-          {displayedKeybindings.every((section) => this._visibleItems(section).length === 0) && (
-            <div className="shortcut-no-matches">{localized('No results')}</div>
-          )}
-        </section>
+        {/* Every change to the list would be refused until the file is fixed. */}
+        {this.state.keymapReadable && (
+          <section>
+            {conflictCount > 0 && (
+              <SettingsNotice type="warning">
+                {conflictCount === 1
+                  ? localized('1 shortcut you added also runs another command.')
+                  : localized('%@ shortcuts you added also run other commands.', conflictCount)}
+              </SettingsNotice>
+            )}
+            {this._renderSearch()}
+            <div className="shortcut-sections">{displayedKeybindings.map(renderSection)}</div>
+            {displayedKeybindings.every((section) => this._visibleItems(section).length === 0) && (
+              <div className="shortcut-no-matches">{localized('No results')}</div>
+            )}
+          </section>
+        )}
       </div>
     );
   }

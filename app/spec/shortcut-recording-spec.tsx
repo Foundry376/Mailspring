@@ -120,11 +120,11 @@ describe('updateUserKeymap', function () {
     expect(options.buttons).toEqual(['Edit custom shortcuts', 'Restore Defaults', 'Cancel']);
   });
 
-  it('offers only to restore the defaults when the file is empty or blank', function () {
-    updateAnswering(' \n', 'Restore Defaults');
-    expect(options.buttons).toEqual(['Restore Defaults', 'Cancel']);
-    expect(options.buttons[options.cancelId]).toBe('Cancel');
-    expect(fileText()).toBe('{}');
+  it('saves into a blank file as if there were no file', function () {
+    fs.writeFileSync(keymapPath, ' \n');
+    update();
+    expect(remote.dialog.showMessageBoxSync).not.toHaveBeenCalled();
+    expect(JSON.parse(fileText())).toEqual({ 'core:archive-item': ['e'] });
   });
 });
 
