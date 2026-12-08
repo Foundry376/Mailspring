@@ -55,9 +55,9 @@ describe('PreferencesMailRules', function () {
   };
   const processInbox = (accountIndex: number) =>
     Simulate.click(
-      [...host.querySelectorAll('button')].filter(
-        (el) => el.textContent === 'Process Entire Inbox'
-      )[accountIndex]
+      [...host.querySelectorAll('a')].filter((el) => el.textContent === 'Process Entire Inbox')[
+        accountIndex
+      ]
     );
   const toggleEnabled = () => Simulate.click(host.querySelector('[role="switch"]'));
   const deleteButton = () => host.querySelector('.settings-page-button');

@@ -312,21 +312,12 @@ class PreferencesMailRules extends React.Component<{ itemId?: string }, Preferen
         <span className="mail-rules-progress">
           <LoadingSpinner size={12} />
           {`${Number(processing.count).toLocaleString()} ${localized('processed')}`}
-          <button
-            className="btn btn-small"
-            onClick={() => Actions.stopReprocessingMailRules(account.id)}
-          >
-            {localized('Stop')}
-          </button>
+          <a onClick={() => Actions.stopReprocessingMailRules(account.id)}>{localized('Stop')}</a>
         </span>
       );
     }
     if (!this._canProcessInbox(account)) return null;
-    return (
-      <button className="btn" onClick={() => this._onProcessInbox(account)}>
-        {localized('Process Entire Inbox')}
-      </button>
-    );
+    return <a onClick={() => this._onProcessInbox(account)}>{localized('Process Entire Inbox')}</a>;
   }
 
   render() {
