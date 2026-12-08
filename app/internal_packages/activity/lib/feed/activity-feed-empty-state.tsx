@@ -40,11 +40,7 @@ export function ActivityFeedEmptyState({ hasTrackedMessages }: { hasTrackedMessa
             </span>
           )}
         </li>
-        <li>
-          {localized(
-            "Send! Opens and clicks will appear here and you'll receive notifications as they happen."
-          )}
-        </li>
+        <li>{localized('Send! Opens and clicks appear here in real time.')}</li>
       </ol>
       <div className="btn btn-emphasis" onClick={() => Actions.composeNewBlankDraft()}>
         {localized('Compose a message')}
