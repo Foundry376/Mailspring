@@ -6,12 +6,13 @@ import 'moment/locale/ne';
 import 'moment/locale/sw';
 import DateUtils from '../src/date-utils';
 import { use24HourClock } from './fixtures/use-24-hour-clock';
+import { useLanguage, resetLanguage } from './fixtures/use-language';
 
 // Each moment/locale import above switches the global locale as it loads.
 moment.locale('en');
 
 describe('DateUtils.localeTimeFormat', function () {
-  afterEach(() => moment.locale('en'));
+  afterEach(resetLanguage);
 
   it("is the locale's own format when Use 24-hour clock is off", function () {
     use24HourClock(false);
@@ -26,27 +27,27 @@ describe('DateUtils.localeTimeFormat', function () {
     });
 
     it('drops a leading meridiem', function () {
-      moment.locale('ko');
+      useLanguage('ko');
       expect(DateUtils.localeTimeFormat()).toBe('HH:mm');
     });
 
     it('drops the suffix a meridiem carries, and keeps the hour word', function () {
-      moment.locale('ne');
+      useLanguage('ne');
       expect(DateUtils.localeTimeFormat()).toBe('HH:mm बजे');
     });
 
     it('keeps a bracketed literal', function () {
-      moment.locale('gom-latn');
+      useLanguage('gom-latn');
       expect(DateUtils.localeTimeFormat()).toBe('HH:mm [vazta]');
     });
 
     it('turns a padded 12-hour hour into HH', function () {
-      moment.locale('sw');
+      useLanguage('sw');
       expect(DateUtils.localeTimeFormat()).toBe('HH:mm');
     });
 
     it('leaves a 24-hour locale as it is', function () {
-      moment.locale('de');
+      useLanguage('de');
       expect(DateUtils.localeTimeFormat()).toBe('HH:mm');
     });
   });

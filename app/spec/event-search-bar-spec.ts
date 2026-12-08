@@ -4,6 +4,7 @@ import moment from 'moment';
 import 'moment/locale/de';
 import { EventSearchBar } from '../internal_packages/main-calendar/lib/core/event-search-bar';
 import { timedOccurrence } from './fixtures/calendar-view-props';
+import { useLanguage, resetLanguage } from './fixtures/use-language';
 
 // The moment/locale import above switches the global locale as it loads.
 moment.locale('en');
@@ -17,12 +18,12 @@ describe('EventSearchBar results', function () {
     bar.state = { ...bar.state, suggestions: [planning], focused: true };
     return ReactDOMServer.renderToStaticMarkup(bar.render());
   };
-  afterEach(() => moment.locale('en'));
+  afterEach(resetLanguage);
 
   it("lists each result with its day and times in the locale's clock", function () {
-    moment.locale('en');
+    useLanguage('en');
     expect(render()).toContain('Tue, Mar 3 · 3\u2009–\u20094:30PM');
-    moment.locale('de');
+    useLanguage('de');
     expect(render()).toContain(
       `${moment('2026-03-03T15:00:00').format('ddd, MMM D')} · 15:00\u2009–\u200916:30`
     );

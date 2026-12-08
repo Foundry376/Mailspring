@@ -34,6 +34,7 @@ import {
   coveredDates,
   isTimed,
 } from '../internal_packages/main-calendar/lib/core/calendar-data-source';
+import { useLanguage, resetLanguage } from './fixtures/use-language';
 
 const HOUR = 60 * 60;
 
@@ -1043,17 +1044,17 @@ describe('canMoveEvent and the organizer', function () {
 
 describe('formatDragPreviewTime', function () {
   const at = (hour: number, minute: number) => new Date(2026, 8, 22, hour, minute).getTime() / 1000;
-  afterEach(() => moment.locale('en'));
+  afterEach(resetLanguage);
 
   it("shows the times of a timed event in the locale's clock", function () {
-    moment.locale('en');
+    useLanguage('en');
     expect(formatDragPreviewTime(at(15, 0), at(16, 30), false)).toBe('3\u2009–\u20094:30PM');
-    moment.locale('de');
+    useLanguage('de');
     expect(formatDragPreviewTime(at(15, 0), at(16, 30), false)).toBe('15:00\u2009–\u200916:30');
   });
 
   it('shows the day, or first and last days, of an all-day event', function () {
-    moment.locale('en');
+    useLanguage('en');
     const day = new Date(2026, 8, 22).getTime() / 1000;
     expect(formatDragPreviewTime(day, day + 86400, true)).toBe('Sep 22');
     expect(formatDragPreviewTime(day, day + 2 * 86400, true)).toBe('Sep 22 - Sep 23');

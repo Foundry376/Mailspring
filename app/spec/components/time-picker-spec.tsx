@@ -7,6 +7,7 @@ import { render, fireEvent, cleanup } from '@testing-library/react';
 
 import TimePicker from '../../src/components/time-picker';
 import { use24HourClock } from '../fixtures/use-24-hour-clock';
+import { useLanguage, resetLanguage } from '../fixtures/use-language';
 
 // Requiring a locale file makes it the current one, so put the suite back where it was.
 moment.locale('en');
@@ -232,8 +233,8 @@ describe('TimePicker', function timePicker() {
   // date-utils.ts runs moment.locale(navigator.language) at startup, so a German or Japanese
   // user's field renders and accepts 24-hour text.
   describe('in a 24-hour locale', () => {
-    beforeEach(() => moment.locale('de'));
-    afterEach(() => moment.locale('en'));
+    beforeEach(() => useLanguage('de'));
+    afterEach(resetLanguage);
 
     it('stays silent when the field is focused and blurred with no edit', () => {
       const { onChange, input } = renderPicker(MORNING_VALUE);
@@ -269,7 +270,7 @@ describe('TimePicker', function timePicker() {
   // A meridiem test would get both of these wrong: lb is 24-hour but its LT carries a
   // bracketed "Auer", and si is 12-hour with a lowercase marker.
   describe('picking the clock a locale uses', () => {
-    afterEach(() => moment.locale('en'));
+    afterEach(resetLanguage);
 
     const typeBareFive = () => {
       const { onChange, input } = renderPicker();
@@ -280,7 +281,7 @@ describe('TimePicker', function timePicker() {
     };
 
     it('accepts the words a locale writes around the time', () => {
-      moment.locale('lb');
+      useLanguage('lb');
       const { onChange, input } = renderPicker();
 
       fireEvent.focus(input);
@@ -291,10 +292,10 @@ describe('TimePicker', function timePicker() {
     });
 
     it('reads the hour token rather than the meridiem', () => {
-      moment.locale('lb');
+      useLanguage('lb');
       expect(typeBareFive()).toBe('05:00');
 
-      moment.locale('si');
+      useLanguage('si');
       expect(typeBareFive()).toBe('17:00');
     });
   });
