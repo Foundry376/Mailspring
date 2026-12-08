@@ -1,0 +1,31 @@
+{
+  "id": "hubspot",
+  "name": "HubSpot",
+  "apiVersion": "2026-10-20",
+  "description": "Your HubSpot CRM beside the conversation: the contact's deals, tasks, tickets and activity. Log emails, notes and follow-up tasks without leaving your inbox.",
+  "version": "1.0.0",
+  "placement": "thread-sidebar",
+  "sidebar": {
+    "mode": "panel",
+    "title": "HubSpot"
+  },
+  "permissions": [
+    "mail.bodies"
+  ],
+  "network": [
+    "api.hubapi.com"
+  ],
+  "credentials": [
+    {
+      "id": "hubspot",
+      "label": "HubSpot service key",
+      "hosts": [
+        "api.hubapi.com"
+      ],
+      "header": "Authorization",
+      "format": "Bearer {secret}",
+      "help": "In HubSpot, open Development › Keys › Service Keys and create a key with these scopes: crm.objects.contacts.read, crm.objects.contacts.write, crm.objects.companies.read, crm.objects.deals.read, crm.objects.owners.read and crm.objects.tickets.read. Then paste the key here.",
+      "helpUrl": "https://app.hubspot.com/l/service-keys"
+    }
+  ]
+}
