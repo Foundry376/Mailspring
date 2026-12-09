@@ -10,6 +10,7 @@ import {
   SVGIcons,
   CopyButton,
   SettingsGroup,
+  SettingsNotice,
   SettingsRow,
   TextField,
   TextSelect,
@@ -308,6 +309,13 @@ export default class PreferencesMcp extends React.Component<Record<string, never
 
     return (
       <div className="container-mcp">
+        {/* As the sidebar marks it: the error outlives turning the server off. */}
+        {enabled && error && (
+          <SettingsNotice type="warning">
+            <strong>{localized(`The MCP server couldn't start`)}</strong>
+            <div>{error}</div>
+          </SettingsNotice>
+        )}
         <SettingsGroup>
           <SettingsRow
             label={
@@ -325,7 +333,6 @@ export default class PreferencesMcp extends React.Component<Record<string, never
                 {localized(
                   'The MCP server lets AI assistants (like Claude Desktop) read and interact with your email.'
                 )}
-                {error && <div className="mcp-error">{error}</div>}
               </>
             }
           >

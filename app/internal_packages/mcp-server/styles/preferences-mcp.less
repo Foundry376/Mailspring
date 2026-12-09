@@ -18,9 +18,10 @@
       background: fadeout(@color-success, 80%);
       color: darken(@color-success, 10%);
     }
+    // Mail Rules' amber Invalid tag: on but not running is a problem.
     &.stopped {
-      background: fadeout(@text-color-subtle, 80%);
-      color: @text-color-subtle;
+      background: fade(@color-warning, 20%);
+      color: darken(@color-warning, 27%);
     }
   }
 

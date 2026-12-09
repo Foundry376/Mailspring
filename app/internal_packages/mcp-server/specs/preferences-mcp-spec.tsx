@@ -47,6 +47,21 @@ describe('PreferencesMcp', function () {
     expect(portField().value).toBe('2587');
   });
 
+  it("says at the top when the server couldn't start, only while it's on", function () {
+    const notice = () => host.querySelector('.settings-notice-warning');
+    const rerender = () => {
+      ReactDOM.unmountComponentAtNode(host);
+      ReactDOM.render(<PreferencesMcp />, host);
+    };
+    expect(notice()).toBe(null);
+    (McpServerManager.getError as jasmine.Spy).andReturn('Port 2587 is already in use.');
+    rerender();
+    expect(notice().textContent).toContain('Port 2587 is already in use.');
+    config['core.mcp.enabled'] = false;
+    rerender();
+    expect(notice()).toBe(null);
+  });
+
   it('keeps the old port when the new one is not a number', function () {
     typePort('port');
     expect(AppEnv.config.set).not.toHaveBeenCalledWith('core.mcp.port', jasmine.any(Number));
