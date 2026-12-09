@@ -69,6 +69,15 @@ describe('Views home grid', function () {
     expect(cardIds().length).toBe(ids.length);
   });
 
+  it("doesn't let a card or its image be dragged", function () {
+    const starterImage = card(`starter:${listStarters()[0].id}`).querySelector('img');
+    [card(cardIds()[0]), starterImage].forEach((el) => {
+      const event = new Event('dragstart', { bubbles: true, cancelable: true });
+      el.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    });
+  });
+
   it('selects a card on click and opens it on double-click, but not from its buttons', function () {
     const openView = spyOn(authoring, 'openView');
     const order = cardIds();

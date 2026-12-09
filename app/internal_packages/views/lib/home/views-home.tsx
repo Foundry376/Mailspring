@@ -280,6 +280,8 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
       'data-item-key': item.key,
       onMouseDown: (e: React.MouseEvent) => this._onCardMouseDown(item, e),
       onDoubleClick: (e: React.MouseEvent) => this._onCardDoubleClick(item, e),
+      // Thumbnails and posters are images, which Chromium drags by default; cards don't drag yet.
+      onDragStart: (e: React.DragEvent) => e.preventDefault(),
     };
   }
 
