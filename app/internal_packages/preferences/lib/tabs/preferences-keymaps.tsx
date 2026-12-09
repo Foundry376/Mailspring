@@ -133,6 +133,10 @@ export default class PreferencesKeymaps extends React.Component<
     updateUserKeymap((keymap) => clearedKeymap(keymap, commands));
   }
 
+  _onReset(commands: string[]) {
+    updateUserKeymap((keymap) => restoredKeymap(keymap, commands));
+  }
+
   _isSearching() {
     return !!(this.state.query.trim() || this.state.keyQuery);
   }
@@ -234,18 +238,23 @@ export default class PreferencesKeymaps extends React.Component<
     if (items.length === 0) {
       return null;
     }
+    const commands = section.items.map(([command]) => command);
     return (
       <SettingsGroup
         key={`section-${section.title}`}
         heading={section.title}
         headingAction={
           !this._isSearching() && (
-            <button
-              className="btn-bare clear-section"
-              onClick={() => this._onClear(section.items.map(([command]) => command))}
-            >
-              {localized('Clear')}
-            </button>
+            <span className="shortcut-section-actions">
+              {commands.some((command) => command in this.state.userKeymap) && (
+                <button className="btn-bare reset-section" onClick={() => this._onReset(commands)}>
+                  {localized('Reset')}
+                </button>
+              )}
+              <button className="btn-bare clear-section" onClick={() => this._onClear(commands)}>
+                {localized('Clear')}
+              </button>
+            </span>
           )
         }
       >
@@ -358,9 +367,7 @@ export default class PreferencesKeymaps extends React.Component<
                 "Commands you've changed from the defaults, marked with a dot in the list below."
               )}
               message={resetMessage}
-              onReset={() =>
-                updateUserKeymap((keymap) => restoredKeymap(keymap, Object.keys(LABELS)))
-              }
+              onReset={() => this._onReset(Object.keys(LABELS))}
             />
           )}
         </SettingsGroup>

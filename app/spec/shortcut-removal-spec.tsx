@@ -228,6 +228,20 @@ describe('Removing shortcuts on the Shortcuts page', function () {
       expect(saved()).toEqual(expected);
     });
 
+    it("resets one section's commands with that section's Reset, keeping the rest", function () {
+      const keymap = {
+        'core:star-item': ['s'],
+        [sectionCommands(0)[0]]: [],
+        'calendar:go-to-today': ['t'],
+      };
+      fs.writeFileSync(keymapPath, JSON.stringify(keymap));
+      reloadKeymaps();
+      const resetLinks = host.querySelectorAll('.reset-section');
+      expect(resetLinks.length).toBe(2);
+      ReactTestUtils.Simulate.click(resetLinks[0]);
+      expect(saved()).toEqual({ 'core:star-item': ['s'], 'calendar:go-to-today': ['t'] });
+    });
+
     it("leaves a keymap.json it can't read as it was when clearing, and says so", function () {
       const unreadable = '{ "core:star-item": ["s"] "core:reply": ["r"] }';
       fs.writeFileSync(keymapPath, unreadable);
