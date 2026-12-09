@@ -45,6 +45,10 @@ describe('LanguageToolBackend', () => {
         'SINCE_FOR',
         'EN_CONTRACTION_SPELLING',
         'LETS_LET',
+        'OLD_SPELLING_RULE',
+        'INF_VER_MOD_SPELLING_RULE',
+        'ZAHL_IM_WORT_SPELLING_RULE',
+        'IM_IHM_SPELLING_RULE',
       ];
       expect(ids.filter((id) => isDictionarySpellingRule(id))).toEqual([]);
     });

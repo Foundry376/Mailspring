@@ -73,7 +73,9 @@ export class UsageExceededError extends Error {
 // LanguageTool's dictionary spell checkers, one per language: MORFOLOGIK_RULE_EN_US, HUNSPELL_RULE
 // (Swedish, Danish), GERMAN_SPELLER_RULE, FR_SPELLING_RULE, … The composer's own spellchecker
 // already underlines unknown words, so these would only duplicate it.
-const DICTIONARY_SPELLING_RULE = /^(MORFOLOGIK_RULE_|HUNSPELL_)|_SPELLER_RULE$|_SPELLING_RULE$/;
+// FR_SPELLING_RULE is matched exactly: German grammar rules such as INF_VER_MOD_SPELLING_RULE and
+// OLD_SPELLING_RULE share its suffix.
+const DICTIONARY_SPELLING_RULE = /^(MORFOLOGIK_RULE_|HUNSPELL_)|_SPELLER_RULE$|^FR_SPELLING_RULE$/;
 
 /**
  * Whether a LanguageTool match only reports a word missing from the dictionary. Matching on
