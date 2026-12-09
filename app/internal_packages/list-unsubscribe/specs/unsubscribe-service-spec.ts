@@ -2,6 +2,7 @@ import {
   parseListUnsubscribeHeader,
   supportsOneClick,
   getBestUnsubscribeOption,
+  performOneClickUnsubscribe,
   UnsubscribeOption,
 } from '../lib/unsubscribe-service';
 
@@ -267,5 +268,35 @@ describe('getBestUnsubscribeOption', function () {
       const result = getBestUnsubscribeOption([mailtoOption, mailtoOption2], false);
       expect(result?.option).toBe(mailtoOption);
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// performOneClickUnsubscribe
+// ---------------------------------------------------------------------------
+
+describe('performOneClickUnsubscribe', function () {
+  it('gives up when the sender server never answers', async () => {
+    // A server that accepts the connection and then says nothing: fetch only settles
+    // if the caller passed a signal and it fires.
+    spyOn(window as any, 'fetch').andCallFake(
+      (_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal.reason));
+        })
+    );
+
+    const result = await performOneClickUnsubscribe('https://example.com/unsub', 50);
+
+    expect(result.success).toBe(false);
+    expect(result.error).toBe('The server did not respond in time');
+  });
+
+  it('still reports success for a 2xx answer', async () => {
+    spyOn(window as any, 'fetch').andReturn(Promise.resolve({ ok: true }));
+
+    const result = await performOneClickUnsubscribe('https://example.com/unsub', 50);
+
+    expect(result).toEqual({ success: true });
   });
 });
