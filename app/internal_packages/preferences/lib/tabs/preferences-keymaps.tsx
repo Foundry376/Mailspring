@@ -207,9 +207,12 @@ export default class PreferencesKeymaps extends React.Component<
       <Flexbox className="shortcut-search" onKeyDown={this._onSearchKeyDown}>
         {field}
         {findingKey ? (
-          <a className="cancel-find-by-key" onClick={() => this.setState({ findingKey: false })}>
+          <button
+            className="btn-bare cancel-find-by-key"
+            onClick={() => this.setState({ findingKey: false })}
+          >
             {localized('Cancel')}
-          </a>
+          </button>
         ) : keyQuery ? (
           <button
             className="btn-bare clear-key-query"
@@ -246,12 +249,12 @@ export default class PreferencesKeymaps extends React.Component<
         heading={section.title}
         headingAction={
           !this._isSearching() && (
-            <a
-              className="clear-section"
+            <button
+              className="btn-bare clear-section"
               onClick={() => this._onClear(section.items.map(([command]) => command))}
             >
               {localized('Clear')}
-            </a>
+            </button>
           )
         }
       >
