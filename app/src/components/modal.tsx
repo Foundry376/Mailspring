@@ -18,7 +18,8 @@ type ModalState = {
 class Modal extends React.Component<ModalProps, ModalState> {
   _mounted = false;
   _modalRef = React.createRef<HTMLDivElement>();
-  _previousFocus: Element | null = null;
+  // Read while rendering: by componentDidMount, an autoFocus child inside the modal already has focus.
+  _previousFocus: Element | null = document.activeElement;
 
   state = {
     offset: 0,
@@ -27,7 +28,6 @@ class Modal extends React.Component<ModalProps, ModalState> {
 
   componentDidMount() {
     this._mounted = true;
-    this._previousFocus = document.activeElement;
     this._focusImportantElement();
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {

@@ -50,6 +50,18 @@ describe('Modal', function () {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('gives focus back on close when a child took it with autoFocus', function () {
+    ReactDOM.render(
+      <Modal>
+        <input autoFocus />
+      </Modal>,
+      container
+    );
+    expect(document.activeElement).toBe(container.querySelector('input'));
+    ReactDOM.unmountComponentAtNode(container);
+    expect(document.activeElement).toBe(opener);
+  });
+
   it('leaves focus alone on close if something outside took it', function () {
     const other = document.createElement('input');
     document.body.appendChild(other);
