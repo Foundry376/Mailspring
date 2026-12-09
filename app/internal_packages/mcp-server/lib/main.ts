@@ -3,14 +3,12 @@ import McpServerManager from './mcp-server-manager';
 import { refreshMailspringClaudeDesktopEntryIfStale } from './claude-desktop-config';
 
 let preferencesTab: any = null;
-let warningDisposables: { dispose: () => void }[] = [];
+let unlistenWarning: (() => void) | null = null;
 
-// The error outlives turning the server off, so a server that's off never counts.
 export function reportMcpWarning() {
-  const failed = AppEnv.config.get('core.mcp.enabled') && McpServerManager.getError();
   PreferencesUIStore.setTabWarning(
     'MCP',
-    failed ? localized(`The MCP server couldn't start`) : null
+    McpServerManager.getError() ? localized(`The MCP server couldn't start`) : null
   );
 }
 
@@ -18,10 +16,7 @@ export function activate() {
   if (AppEnv.isMainWindow()) {
     McpServerManager.activate();
     reportMcpWarning();
-    warningDisposables = [
-      { dispose: McpServerManager.listen(reportMcpWarning) },
-      AppEnv.config.onDidChange('core.mcp.enabled', reportMcpWarning),
-    ];
+    unlistenWarning = McpServerManager.listen(reportMcpWarning);
     try {
       refreshMailspringClaudeDesktopEntryIfStale();
     } catch (err) {
@@ -39,8 +34,9 @@ export function activate() {
 }
 
 export function deactivate() {
-  warningDisposables.forEach((d) => d.dispose());
-  warningDisposables = [];
+  // Only the main window listens.
+  unlistenWarning?.();
+  unlistenWarning = null;
   McpServerManager.deactivate();
   if (preferencesTab) {
     PreferencesUIStore.unregisterPreferencesTab(preferencesTab.tabId);

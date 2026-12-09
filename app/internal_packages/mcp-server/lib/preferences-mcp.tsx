@@ -310,8 +310,7 @@ export default class PreferencesMcp extends React.Component<Record<string, never
 
     return (
       <div className="container-mcp">
-        {/* As the sidebar marks it: the error outlives turning the server off. */}
-        {enabled && error && (
+        {error && (
           <SettingsNotice type="warning">
             <strong>{localized(`The MCP server couldn't start`)}</strong>
             <div>{error}</div>
