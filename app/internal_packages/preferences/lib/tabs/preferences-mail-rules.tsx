@@ -347,6 +347,15 @@ class PreferencesMailRules extends React.Component<{ itemId?: string }, Preferen
         deleteLabel={localized('Delete Rule...')}
         onDelete={this._isUnsaved() ? undefined : this._onDelete}
       >
+        {/* The sidebar marks the tab for the same rules (MailRulesStore.rulesWithErrors). */}
+        {this.state.rules.some((r) => !!r.disabledReason) && (
+          <SettingsNotice type="warning">
+            <strong>{localized('One or more of your mail rules have been disabled.')}</strong>
+            <div>
+              {localized('Open a rule marked Error to see what went wrong, then turn it back on.')}
+            </div>
+          </SettingsNotice>
+        )}
         {accounts.some((a) => this._canProcessInbox(a)) ? (
           <SettingsNotice type="warning">
             {localizedReactFragment(
