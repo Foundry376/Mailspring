@@ -235,6 +235,23 @@ describe('Removing shortcuts on the Shortcuts page', function () {
       expect(resetsFor()).toEqual(['Archive']);
     });
 
+    it("resets only the page's commands from Custom shortcuts, keeping keys added by hand for others", function () {
+      const keymap = { 'core:star-item': ['s'], 'calendar:go-to-today': ['t'] };
+      fs.writeFileSync(keymapPath, JSON.stringify(keymap));
+      reloadKeymaps();
+      let answer = 'Cancel';
+      spyOn(require('@electron/remote').dialog, 'showMessageBoxSync').andCallFake(
+        (win, { buttons }) => buttons.indexOf(answer)
+      );
+      const resetButton = () =>
+        [...host.querySelectorAll('button')].find((b) => b.textContent === 'Reset...');
+      ReactTestUtils.Simulate.click(resetButton());
+      expect(saved()).toEqual(keymap);
+      answer = 'Reset';
+      ReactTestUtils.Simulate.click(resetButton());
+      expect(saved()).toEqual({ 'calendar:go-to-today': ['t'] });
+    });
+
     it("warns while keymap.json can't be read, but not once it's blank", function () {
       const cantRead = () =>
         [...host.querySelectorAll('.settings-notice-warning')].some((notice) =>

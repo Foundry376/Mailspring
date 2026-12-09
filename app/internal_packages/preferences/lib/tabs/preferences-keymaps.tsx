@@ -14,14 +14,14 @@ import { localized, localizedReactFragment } from 'mailspring-exports';
 
 import displayedKeybindings from './keymaps/displayed-keybindings';
 import CommandItem from './keymaps/command-item';
-import { ResetRow } from './reset-row';
-import { confirm } from './confirm';
+import { ResetRow, confirmReset } from './reset-row';
 import {
   readUserKeymap,
   canReadUserKeymap,
   updateUserKeymap,
   resetUserKeymap,
   clearedKeymap,
+  restoredKeymap,
   addedBindings,
   findConflicts,
   Conflicts,
@@ -108,13 +108,6 @@ export default class PreferencesKeymaps extends React.Component<
       this.setState({ templates: templates });
     });
   }
-
-  // The Custom shortcuts row can't see the changes in an unreadable file, so the warning offers this.
-  _onResetUnreadableKeymap = () => {
-    if (confirm({ message: localized('Reset custom shortcuts?'), action: localized('Reset') })) {
-      resetUserKeymap();
-    }
-  };
 
   _onShowUserKeymaps() {
     const keymapsFile = AppEnv.keymaps.getUserKeymapPath();
@@ -291,6 +284,7 @@ export default class PreferencesKeymaps extends React.Component<
     );
     const renderSection = (section) => this._renderBindingsSection(section, conflicts, added);
     const setLabel = localized('Default shortcut set');
+    const resetMessage = localized('Reset custom shortcuts?');
     const singleKeysLabel = localized('Allow single-key shortcuts');
     const hasChanges = displayedKeybindings.some((section) =>
       section.items.some(([command]) => command in this.state.userKeymap)
@@ -317,7 +311,7 @@ export default class PreferencesKeymaps extends React.Component<
               </button>
               <button
                 className="btn reset-unreadable-keymap"
-                onClick={this._onResetUnreadableKeymap}
+                onClick={() => confirmReset(resetMessage, resetUserKeymap)}
               >
                 {localized('Reset Custom Shortcuts...')}
               </button>
@@ -371,8 +365,10 @@ export default class PreferencesKeymaps extends React.Component<
               hint={localized(
                 "Commands you've changed from the defaults, marked with a dot in the list below."
               )}
-              message={localized('Reset custom shortcuts?')}
-              onReset={resetUserKeymap}
+              message={resetMessage}
+              onReset={() =>
+                updateUserKeymap((keymap) => restoredKeymap(keymap, Object.keys(LABELS)))
+              }
             />
           )}
         </SettingsGroup>

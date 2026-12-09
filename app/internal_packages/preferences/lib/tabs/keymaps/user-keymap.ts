@@ -153,6 +153,15 @@ export function clearedKeymap(keymap: UserKeymap, commands: string[]): UserKeyma
   return cleared;
 }
 
+/** The keymap without `commands`, so they take their set's keys again. */
+export function restoredKeymap(keymap: UserKeymap, commands: string[]): UserKeymap {
+  const restored = { ...keymap };
+  for (const command of commands) {
+    delete restored[command];
+  }
+  return restored;
+}
+
 /** The command's keys that its default keys don't already include. */
 export function addedBindings(bindings: string[], defaults: string[], platform: string): string[] {
   const defaultKeys = defaults.map((b) => pressedKeys(b, platform));
