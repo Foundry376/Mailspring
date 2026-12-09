@@ -50,7 +50,7 @@ type UnreadableKeymapChoice = 'edit' | 'restore' | 'cancel';
 function showUnreadableKeymapDialog(err: Error): UnreadableKeymapChoice {
   const choices: UnreadableKeymapChoice[] = ['edit', 'restore', 'cancel'];
   const labels = {
-    edit: localized('Edit custom shortcuts'),
+    edit: localized('Edit Custom Shortcuts'),
     restore: localized('Restore Defaults'),
     cancel: localized('Cancel'),
   };

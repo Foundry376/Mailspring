@@ -110,7 +110,7 @@ describe('updateUserKeymap', function () {
   });
 
   it('shows a broken file when you choose to edit it, and leaves it alone', function () {
-    updateAnswering(BROKEN_KEYMAP, 'Edit custom shortcuts');
+    updateAnswering(BROKEN_KEYMAP, 'Edit Custom Shortcuts');
     expect(remote.shell.showItemInFolder).toHaveBeenCalledWith(keymapPath);
     expect(fileText()).toBe(BROKEN_KEYMAP);
   });
@@ -128,14 +128,14 @@ describe('updateUserKeymap', function () {
 
   it('keeps Enter and Esc from deleting the shortcuts in a broken file', function () {
     updateAnswering(BROKEN_KEYMAP, 'Cancel');
-    expect(options.buttons[options.defaultId]).toBe('Edit custom shortcuts');
+    expect(options.buttons[options.defaultId]).toBe('Edit Custom Shortcuts');
     expect(options.buttons[options.cancelId]).toBe('Cancel');
   });
 
   it("doesn't take a file it can't open for an empty one", function () {
     fs.mkdirSync(keymapPath);
     update();
-    expect(options.buttons).toEqual(['Edit custom shortcuts', 'Restore Defaults', 'Cancel']);
+    expect(options.buttons).toEqual(['Edit Custom Shortcuts', 'Restore Defaults', 'Cancel']);
   });
 
   it('saves into a blank file as if there were no file', function () {

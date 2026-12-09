@@ -116,7 +116,7 @@ describe('Searching the Shortcuts page', function () {
 
   it('narrows the list to commands with a key that matches', function () {
     type(process.platform === 'darwin' ? 'cmd+shift+r' : 'ctrl+shift+r');
-    expect(rows()).toEqual(['Reply All']);
+    expect(rows()).toEqual(['Reply all']);
   });
 
   it('hides the Clear links while searching, so they never clear rows out of sight', function () {
@@ -130,7 +130,7 @@ describe('Searching the Shortcuts page', function () {
     expect(host.querySelectorAll('.clear-section').length).toBe(0);
   });
 
-  it('starts Find by key from a clean list, dropping typed text', function () {
+  it('starts Find by Key from a clean list, dropping typed text', function () {
     type('snooze');
     findByKey('s', 83);
     ReactTestUtils.Simulate.click(host.querySelector('.clear-key-query'));
@@ -151,7 +151,7 @@ describe('Searching the Shortcuts page', function () {
   it('finds a shortcut with two modifiers, whatever order the keymap writes them in', function () {
     const commandKey = process.platform === 'darwin' ? { metaKey: true } : { ctrlKey: true };
     findByKey('r', 82, { ...commandKey, shiftKey: true });
-    expect(rows()).toEqual(['Reply All']);
+    expect(rows()).toEqual(['Reply all']);
   });
 
   it('says so when nothing runs on the pressed key, and lists everything again once cleared', function () {
@@ -162,7 +162,7 @@ describe('Searching the Shortcuts page', function () {
     expect(host.querySelector('.shortcut-search-input')).not.toBe(null);
   });
 
-  it('goes back to the search box when Find by key is cancelled', function () {
+  it('goes back to the search box when Find by Key is cancelled', function () {
     ReactTestUtils.Simulate.click(host.querySelector('.find-by-key'));
     ReactTestUtils.Simulate.keyDown(host.querySelector('.shortcut-recorder'), {
       key: 'Escape',

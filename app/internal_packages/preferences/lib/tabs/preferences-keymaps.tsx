@@ -46,7 +46,7 @@ export default class PreferencesKeymaps extends React.Component<
     userKeymap: UserKeymap;
     keymapReadable: boolean;
     query: string;
-    /** The key whose commands are listed, after Find by key. */
+    /** The key whose commands are listed, after Find by Key. */
     keyQuery: string | null;
     findingKey: boolean;
   }
@@ -222,7 +222,7 @@ export default class PreferencesKeymaps extends React.Component<
             ref={this._searchActionRef}
             onClick={() => this.setState({ findingKey: true, query: '' })}
           >
-            {localized('Find by key')}
+            {localized('Find by Key')}
           </button>
         )}
       </Flexbox>
