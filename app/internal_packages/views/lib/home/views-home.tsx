@@ -44,6 +44,14 @@ interface ViewsHomeState {
 
 type MoveDirection = 'up' | 'down' | 'left' | 'right';
 
+// A card in the home's grids: one of the user's Views, a dev example, or a starter.
+interface HomeItem {
+  key: string;
+  name: string;
+  view?: ViewManifest;
+  starter?: Starter;
+}
+
 // Elements that act on Enter and Space themselves, so the grid leaves those keys to them.
 const ACTIVATES_ITSELF = 'button, a[href], input, select, textarea, [contenteditable]';
 
@@ -141,18 +149,29 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     };
   }
 
-  _selectableViews() {
+  // Every card, in the order the page draws them. Starters and Views have separate id spaces,
+  // so a starter's key is prefixed.
+  _items(): HomeItem[] {
     const { yours, examples } = this._orderedViews();
-    return [...yours, ...examples];
+    const viewItem = (view: ViewManifest): HomeItem => ({ key: view.id, name: view.name, view });
+    return [
+      ...yours.map(viewItem),
+      ...this.state.starters.map((starter) => ({
+        key: `starter:${starter.id}`,
+        name: starter.name,
+        starter,
+      })),
+      ...examples.map(viewItem),
+    ];
   }
 
-  _selectedView() {
-    return this._selectableViews().find((v) => v.id === this.state.selectedId) || null;
+  _selectedItem() {
+    return this._items().find((item) => item.key === this.state.selectedId) || null;
   }
 
-  _cardEl(viewId: string | null) {
-    if (!viewId || !this._contentEl) return null;
-    return this._contentEl.querySelector<HTMLElement>(`[data-view-id="${CSS.escape(viewId)}"]`);
+  _cardEl(key: string | null) {
+    if (!key || !this._contentEl) return null;
+    return this._contentEl.querySelector<HTMLElement>(`[data-item-key="${CSS.escape(key)}"]`);
   }
 
   _isOnTop() {
@@ -168,31 +187,31 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
 
   _onMove(direction: MoveDirection) {
     if (!this._isOnTop()) return;
-    const views = this._selectableViews();
-    const index = views.findIndex((v) => v.id === this.state.selectedId);
-    let nextId: string | null = null;
+    const items = this._items();
+    const index = items.findIndex((item) => item.key === this.state.selectedId);
+    let nextKey: string | null = null;
     if (index === -1) {
-      nextId = views.length ? views[0].id : null;
+      nextKey = items.length ? items[0].key : null;
     } else if (direction === 'left' || direction === 'right') {
-      const next = views[index + (direction === 'left' ? -1 : 1)];
-      nextId = next ? next.id : null;
+      const next = items[index + (direction === 'left' ? -1 : 1)];
+      nextKey = next ? next.key : null;
     } else {
-      nextId = this._idInNextRow(views[index].id, direction);
+      nextKey = this._keyInNextRow(items[index].key, direction);
     }
-    if (!nextId) return;
+    if (!nextKey) return;
     this._revealSelection = true;
-    this.setState({ selectedId: nextId });
+    this.setState({ selectedId: nextKey });
   }
 
   // The column count follows the window width, so the card above or below is found by
   // position: the nearest row in that direction, then the card in it closest horizontally.
-  _idInNextRow(fromId: string, direction: 'up' | 'down') {
-    const origin = this._cardEl(fromId);
+  _keyInNextRow(fromKey: string, direction: 'up' | 'down') {
+    const origin = this._cardEl(fromKey);
     if (!origin) return null;
     const from = origin.getBoundingClientRect();
     const fromCenter = from.left + from.width / 2;
-    const candidates = Array.from(this._contentEl.querySelectorAll<HTMLElement>('[data-view-id]'))
-      .map((el) => ({ id: el.dataset.viewId, rect: el.getBoundingClientRect() }))
+    const candidates = Array.from(this._contentEl.querySelectorAll<HTMLElement>('[data-item-key]'))
+      .map((el) => ({ key: el.dataset.itemKey, rect: el.getBoundingClientRect() }))
       .filter(({ rect }) =>
         direction === 'down' ? rect.top >= from.bottom : rect.bottom <= from.top
       );
@@ -202,12 +221,16 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     const distance = (rect: DOMRect) => Math.abs(rect.left + rect.width / 2 - fromCenter);
     const row = candidates.filter((c) => Math.abs(c.rect.top - rowTop) < 1);
     row.sort((a, b) => distance(a.rect) - distance(b.rect));
-    return row[0].id;
+    return row[0].key;
   }
 
-  // A View the agent hasn't built opens its chat; a sidebar View has nothing to open.
-  _openView(view: ViewManifest) {
-    if (!view.built) {
+  // A starter is added. A View the agent hasn't built opens its chat; a sidebar View has
+  // nothing to open.
+  _openItem(item: HomeItem) {
+    const { view, starter } = item;
+    if (starter) {
+      this._onAddStarter(starter);
+    } else if (!view.built) {
       openPanelForView(view.id).catch(showError);
     } else if (view.placement === 'page') {
       openView(view.id);
@@ -215,64 +238,73 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
   }
 
   _openSelected = () => {
-    const view = this._selectedView();
-    if (view) this._openView(view);
+    const item = this._selectedItem();
+    if (item) this._openItem(item);
   };
 
   // Like removing a thread, the selection moves to the next card, or the previous at the end.
   _removeSelected = () => {
-    const view = this._selectedView();
-    if (!view || view.source === 'example') return;
-    const views = this._selectableViews();
-    const index = views.indexOf(view);
-    const neighbor = views[index + 1] || views[index - 1];
-    if (removeView(view)) this.setState({ selectedId: neighbor ? neighbor.id : null });
+    const item = this._selectedItem();
+    if (!item || !item.view || item.view.source === 'example') return;
+    const items = this._items();
+    const index = items.findIndex((i) => i.key === item.key);
+    const neighbor = items[index + 1] || items[index - 1];
+    if (removeView(item.view)) this.setState({ selectedId: neighbor ? neighbor.key : null });
   };
 
-  _onCardMouseDown = (view: ViewManifest, event: React.MouseEvent) => {
+  _onCardMouseDown = (item: HomeItem, event: React.MouseEvent) => {
     // Keeps focus on the grid, so Enter after clicking Pin opens the View rather than re-pinning.
     if ((event.target as HTMLElement).closest('button')) event.preventDefault();
-    if (this.state.selectedId === view.id) {
-      this._cardEl(view.id)
+    if (this.state.selectedId === item.key) {
+      this._cardEl(item.key)
         ?.closest<HTMLElement>('[role="listbox"]')
         ?.focus({ preventScroll: true });
     } else {
-      this.setState({ selectedId: view.id });
+      this.setState({ selectedId: item.key });
     }
   };
 
-  _onCardDoubleClick = (view: ViewManifest, event: React.MouseEvent) => {
+  _onCardDoubleClick = (item: HomeItem, event: React.MouseEvent) => {
     if ((event.target as HTMLElement).closest('button')) return;
-    this._guard(() => this._openView(view));
+    this._guard(() => this._openItem(item));
   };
 
-  _cardProps(view: ViewManifest) {
-    const selected = view.id === this.state.selectedId;
+  _cardProps(item: HomeItem, className?: string) {
+    const selected = item.key === this.state.selectedId;
     return {
-      id: `views-home-item-${view.id}`,
-      className: classnames('views-home-card', 'selectable', { selected }),
+      id: `views-home-item-${item.key}`,
+      className: classnames('views-home-card', 'selectable', className, { selected }),
       role: 'option',
       'aria-selected': selected,
-      'aria-label': view.name,
-      'data-view-id': view.id,
-      onMouseDown: (e: React.MouseEvent) => this._onCardMouseDown(view, e),
-      onDoubleClick: (e: React.MouseEvent) => this._onCardDoubleClick(view, e),
+      'aria-label': item.name,
+      'data-item-key': item.key,
+      onMouseDown: (e: React.MouseEvent) => this._onCardMouseDown(item, e),
+      onDoubleClick: (e: React.MouseEvent) => this._onCardDoubleClick(item, e),
     };
   }
 
-  _renderGrid(views: ViewManifest[], label: string) {
+  _renderGrid(label: string, keys: string[], cards: React.ReactNode[]) {
     const { selectedId } = this.state;
-    const active = views.some((v) => v.id === selectedId);
     return (
       <div
         className="views-home-grid"
         role="listbox"
         aria-label={label}
         tabIndex={0}
-        aria-activedescendant={active ? `views-home-item-${selectedId}` : undefined}
+        aria-activedescendant={
+          keys.includes(selectedId) ? `views-home-item-${selectedId}` : undefined
+        }
       >
-        {views.map((v) => this._renderViewCard(v))}
+        {cards}
       </div>
+    );
+  }
+
+  _renderViewGrid(views: ViewManifest[], label: string) {
+    return this._renderGrid(
+      label,
+      views.map((v) => v.id),
+      views.map((v) => this._renderViewCard(v))
     );
   }
 
@@ -486,7 +518,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     const removable = view.source !== 'example';
     const pinned = isPinned(view.id);
     return (
-      <div key={view.id} {...this._cardProps(view)}>
+      <div key={view.id} {...this._cardProps({ key: view.id, name: view.name, view })}>
         {this._renderThumbnail(view)}
         <div className="views-home-card-body">
           <div className="views-home-card-header">
@@ -543,7 +575,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
   _renderUnbuiltCard(view: ViewManifest) {
     const openChat = () => openPanelForView(view.id).catch(showError);
     return (
-      <div key={view.id} {...this._cardProps(view)}>
+      <div key={view.id} {...this._cardProps({ key: view.id, name: view.name, view })}>
         {this._renderThumbnail(view)}
         <div className="views-home-card-body">
           <div className="views-home-card-header">
@@ -566,7 +598,13 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
 
   _renderStarterCard(starter: Starter) {
     return (
-      <div key={starter.id} className="views-home-card starter">
+      <div
+        key={starter.id}
+        {...this._cardProps(
+          { key: `starter:${starter.id}`, name: starter.name, starter },
+          'starter'
+        )}
+      >
         <div className={starter.poster ? 'views-home-thumb' : 'views-home-thumb empty'}>
           {starter.poster ? (
             <img alt="" src={`file://${starter.poster}`} />
@@ -624,7 +662,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
 
           <h2>{localized('Your Views')}</h2>
           {yours.length ? (
-            this._renderGrid(yours, localized('Your Views'))
+            this._renderViewGrid(yours, localized('Your Views'))
           ) : (
             <div className="views-home-empty">
               {localized('You have no Views yet. Create one, or start from a starter below.')}
@@ -634,16 +672,18 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
           {starters.length > 0 && (
             <>
               <h2>{localized('Starters')}</h2>
-              <div className="views-home-grid">
-                {starters.map((s) => this._renderStarterCard(s))}
-              </div>
+              {this._renderGrid(
+                localized('Starters'),
+                starters.map((s) => `starter:${s.id}`),
+                starters.map((s) => this._renderStarterCard(s))
+              )}
             </>
           )}
 
           {examples.length > 0 && (
             <>
               <h2>{localized('Developer Examples')}</h2>
-              {this._renderGrid(examples, localized('Developer Examples'))}
+              {this._renderViewGrid(examples, localized('Developer Examples'))}
             </>
           )}
         </KeyCommandsRegion>

@@ -20,13 +20,12 @@ describe('Views home grid', function () {
   let ids: string[];
 
   const cardIds = () =>
-    Array.from(container.querySelectorAll<HTMLElement>('[data-view-id]')).map(
-      (el) => el.dataset.viewId
+    Array.from(container.querySelectorAll<HTMLElement>('[data-item-key]:not(.starter)')).map(
+      (el) => el.dataset.itemKey
     );
   const selectedId = () =>
-    container.querySelector<HTMLElement>('.views-home-card.selected')?.dataset.viewId || null;
-  const card = (viewId: string) =>
-    container.querySelector<HTMLElement>(`[data-view-id="${viewId}"]`);
+    container.querySelector<HTMLElement>('.views-home-card.selected')?.dataset.itemKey || null;
+  const card = (key: string) => container.querySelector<HTMLElement>(`[data-item-key="${key}"]`);
   const command = (name: string) => AppEnv.commands.dispatch(name);
 
   beforeEach(function () {
@@ -103,6 +102,25 @@ describe('Views home grid', function () {
     expect(selectedId()).toBe(order[0]);
     command('core:pop-sheet');
     expect(selectedId()).toBe(null);
+  });
+
+  it('moves from the last row of Your Views into the starters and back', function () {
+    const order = cardIds();
+    Simulate.mouseDown(card(order[3]));
+    command('core:next-item');
+    expect(selectedId()).toBe(`starter:${listStarters()[0].id}`);
+    command('core:previous-item');
+    expect(selectedId()).toBe(order[3]);
+  });
+
+  it('adds a starter with Enter', function () {
+    const openView = spyOn(authoring, 'openView');
+    const starter = listStarters().find((s) => s.placement === 'page');
+    Simulate.mouseDown(card(`starter:${starter.id}`));
+    command('core:focus-item');
+    const added = allViews().filter((v) => v.json.starter?.id === starter.id);
+    expect(added.length).toBe(2);
+    expect(openView).toHaveBeenCalledWith(added.find((v) => !ids.includes(v.id)).id);
   });
 
   it('opens the selected View with Enter', function () {
