@@ -401,7 +401,8 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
   _renderUsage() {
     const usage = AgentSessionStore.accountUsage();
     const line = usage ? homeUsageLine(usage) : null;
-    return line ? <div className="views-home-usage">{line}</div> : null;
+    // Always rendered: usage arrives after the first paint, and its line is reserved so the page doesn't shift.
+    return <div className="views-home-usage">{line}</div>;
   }
 
   _renderCreate() {
