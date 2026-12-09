@@ -70,6 +70,20 @@ export class UsageExceededError extends Error {
   }
 }
 
+// LanguageTool's dictionary spell checkers, one per language: MORFOLOGIK_RULE_EN_US, HUNSPELL_RULE
+// (Swedish, Danish), GERMAN_SPELLER_RULE, FR_SPELLING_RULE, … The composer's own spellchecker
+// already underlines unknown words, so these would only duplicate it.
+const DICTIONARY_SPELLING_RULE = /^(MORFOLOGIK_RULE_|HUNSPELL_)|_SPELLER_RULE$|_SPELLING_RULE$/;
+
+/**
+ * Whether a LanguageTool match only reports a word missing from the dictionary. Matching on
+ * `issueType === 'misspelling'` instead is too broad: LanguageTool gives that type to grammar
+ * rules too, such as EN_A_VS_AN ("a honest man"), MODAL_OF ("could of"), YOUR_YOU_RE and IT_IS.
+ */
+export function isDictionarySpellingRule(ruleId: string): boolean {
+  return DICTIONARY_SPELLING_RULE.test(ruleId);
+}
+
 export interface GrammarCheckBackend {
   check(text: string, messageId: string, language?: string): Promise<GrammarError[]>;
   isAvailable(): boolean;
@@ -145,7 +159,7 @@ export class LanguageToolBackend implements GrammarCheckBackend {
       throw err;
     }
 
-    const filtered = data.matches.filter((match) => match.rule.issueType !== 'misspelling');
+    const filtered = data.matches.filter((match) => !isDictionarySpellingRule(match.rule.id));
 
     return filtered.map((match) => ({
       offset: match.offset,
