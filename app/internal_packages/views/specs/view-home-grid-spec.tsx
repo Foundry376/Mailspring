@@ -1,0 +1,141 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import React from 'react';
+import ReactDOM from 'react-dom';
+import { Simulate } from 'react-dom/test-utils';
+import { WorkspaceStore } from 'mailspring-exports';
+import { allViews } from '../lib/view-registry';
+import { setPinned } from '../lib/nav/pins';
+import { installStarter, listStarters } from '../lib/home/starters';
+import { AgentActions, AgentSessionStore } from '../lib/agent/store';
+import { ViewsHome } from '../lib/home/views-home';
+import * as authoring from '../lib/authoring';
+
+describe('Views home grid', function () {
+  let configDir: string;
+  let container: HTMLDivElement;
+  let style: HTMLStyleElement;
+  let topSheet: unknown;
+  let ids: string[];
+
+  const cardIds = () =>
+    Array.from(container.querySelectorAll<HTMLElement>('[data-view-id]')).map(
+      (el) => el.dataset.viewId
+    );
+  const selectedId = () =>
+    container.querySelector<HTMLElement>('.views-home-card.selected')?.dataset.viewId || null;
+  const card = (viewId: string) =>
+    container.querySelector<HTMLElement>(`[data-view-id="${viewId}"]`);
+  const command = (name: string) => AppEnv.commands.dispatch(name);
+
+  beforeEach(function () {
+    configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'views-home-grid-'));
+    spyOn(AppEnv, 'getConfigDirPath').andReturn(configDir);
+    spyOn(AppEnv, 'inDevMode').andReturn(false);
+    const config = {};
+    spyOn(AppEnv.config, 'get').andCallFake((key) => config[key]);
+    spyOn(AppEnv.config, 'set').andCallFake((key, value) => (config[key] = value));
+    AgentSessionStore.configure({});
+    spyOn(AgentActions, 'refreshUsage');
+    topSheet = WorkspaceStore.Sheet.Views;
+    spyOn(WorkspaceStore, 'topSheet').andCallFake(() => topSheet);
+
+    const pages = listStarters().filter((s) => s.placement === 'page');
+    ids = pages.slice(0, 5).map((s) => installStarter(s));
+
+    // Package stylesheets aren't loaded in specs; this is the grid's shape at one width.
+    style = document.createElement('style');
+    style.textContent =
+      '.views-home-grid { display: grid; grid-template-columns: repeat(3, 200px); }';
+    document.head.appendChild(style);
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    ReactDOM.render(<ViewsHome />, container);
+  });
+
+  afterEach(function () {
+    ReactDOM.unmountComponentAtNode(container);
+    container.remove();
+    style.remove();
+    fs.rmSync(configDir, { recursive: true, force: true });
+  });
+
+  it('lists pinned Views first, in the nav rail order', function () {
+    ReactDOM.unmountComponentAtNode(container);
+    setPinned(ids[3], true);
+    setPinned(ids[1], true);
+    ReactDOM.render(<ViewsHome />, container);
+    expect(cardIds().slice(0, 2)).toEqual([ids[3], ids[1]]);
+    expect(cardIds().length).toBe(ids.length);
+  });
+
+  it('selects a card on click and opens it on double-click, but not from its buttons', function () {
+    const openView = spyOn(authoring, 'openView');
+    const order = cardIds();
+    Simulate.mouseDown(card(order[1]));
+    expect(selectedId()).toBe(order[1]);
+
+    Simulate.doubleClick(card(order[1]).querySelector('.views-home-icon-btn'));
+    expect(openView).not.toHaveBeenCalled();
+    Simulate.doubleClick(card(order[1]).querySelector('.views-home-card-body'));
+    expect(openView).toHaveBeenCalledWith(order[1]);
+  });
+
+  it('moves through the grid with the arrow commands', function () {
+    const order = cardIds();
+    const grid = container.querySelector('.views-home-grid');
+    const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+    expect(columns).toBeGreaterThan(1);
+    expect(columns).toBeLessThan(order.length - 1);
+
+    command('core:next-item');
+    expect(selectedId()).toBe(order[0]);
+    command('core:move-right');
+    expect(selectedId()).toBe(order[1]);
+    command('core:next-item');
+    expect(selectedId()).toBe(order[1 + columns]);
+    command('core:move-left');
+    expect(selectedId()).toBe(order[columns]);
+    command('core:previous-item');
+    expect(selectedId()).toBe(order[0]);
+    command('core:previous-item');
+    expect(selectedId()).toBe(order[0]);
+    command('core:pop-sheet');
+    expect(selectedId()).toBe(null);
+  });
+
+  it('opens the selected View with Enter', function () {
+    const openView = spyOn(authoring, 'openView');
+    const order = cardIds();
+    Simulate.mouseDown(card(order[2]));
+    command('core:focus-item');
+    expect(openView).toHaveBeenCalledWith(order[2]);
+  });
+
+  it('asks before removing the selected View, then selects the next one', function () {
+    const dialog = require('@electron/remote').dialog;
+    const remote = require('@electron/remote');
+    spyOn(remote.session, 'fromPartition').andReturn({
+      clearStorageData: () => Promise.resolve(),
+      clearCache: () => Promise.resolve(),
+    });
+    spyOn(dialog, 'showMessageBoxSync').andReturn(0);
+    const order = cardIds();
+    Simulate.mouseDown(card(order[1]));
+    command('core:delete-item');
+    expect(dialog.showMessageBoxSync).toHaveBeenCalled();
+    expect(allViews().find((v) => v.id === order[1])).toBeUndefined();
+    expect(selectedId()).toBe(order[2]);
+  });
+
+  it('ignores the keys while a View is open over the home', function () {
+    const openView = spyOn(authoring, 'openView');
+    Simulate.mouseDown(card(cardIds()[0]));
+    topSheet = { id: 'ViewPage' };
+    command('core:move-right');
+    command('core:focus-item');
+    expect(selectedId()).toBe(cardIds()[0]);
+    expect(openView).not.toHaveBeenCalled();
+  });
+});

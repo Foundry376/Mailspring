@@ -2,11 +2,12 @@ import fs from 'fs';
 import { declaredCredentials } from '../credentials/store';
 import { openManageCredentials } from '../credentials/credential-sheet';
 import React from 'react';
+import ReactDOM from 'react-dom';
 import classnames from 'classnames';
-import { localized } from 'mailspring-exports';
-import { RetinaImg, ScrollRegion } from 'mailspring-component-kit';
+import { WorkspaceStore, localized } from 'mailspring-exports';
+import { KeyCommandsRegion, RetinaImg, SVGIcons, ScrollRegion } from 'mailspring-component-kit';
 import { ViewManifest, ViewRegistryEvents, allViews } from '../view-registry';
-import { isPinned, onPinsChanged, setPinned } from '../nav/pins';
+import { isPinned, onPinsChanged, pinnedViewIds, setPinned } from '../nav/pins';
 import { ViewBadgeEvents, badgeFor } from '../nav/badges';
 import { openView } from '../authoring';
 import { createUnbuiltView } from '../authoring/revisions';
@@ -38,7 +39,13 @@ interface ViewsHomeState {
   name: string;
   request: string;
   notice: string | null;
+  selectedId: string | null;
 }
+
+type MoveDirection = 'up' | 'down' | 'left' | 'right';
+
+// Elements that act on Enter and Space themselves, so the grid leaves those keys to them.
+const ACTIVATES_ITSELF = 'button, a[href], input, select, textarea, [contenteditable]';
 
 function thumbnailStamp(viewId: string) {
   try {
@@ -72,6 +79,23 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     name: '',
     request: '',
     notice: null,
+    selectedId: null,
+  };
+
+  _contentEl: HTMLElement | null = null;
+  _revealSelection = false;
+
+  // Global like MultiselectList's, so the arrow keys work before the grid is clicked. The home
+  // stays mounted under a View's sheet, so each handler first checks that the home is on top.
+  _keymapHandlers = {
+    'core:focus-item': () => this._onActivationKey(this._openSelected),
+    'core:delete-item': () => this._onActivationKey(this._removeSelected),
+    'core:remove-from-view': () => this._onActivationKey(this._removeSelected),
+    'core:previous-item': () => this._onMove('up'),
+    'core:next-item': () => this._onMove('down'),
+    'core:move-left': () => this._onMove('left'),
+    'core:move-right': () => this._onMove('right'),
+    'core:pop-sheet': () => this._isOnTop() && this.setState({ selectedId: null }),
   };
 
   componentDidMount() {
@@ -90,8 +114,166 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     AgentActions.refreshUsage();
   }
 
+  componentDidUpdate(prevProps: Record<string, never>, prevState: ViewsHomeState) {
+    if (this.state.selectedId === prevState.selectedId) return;
+    const card = this._cardEl(this.state.selectedId);
+    if (!card) return;
+    // Focus moves to the grid so aria-activedescendant is announced, as in MultiselectList.
+    const grid = card.closest<HTMLElement>('[role="listbox"]');
+    if (grid && !grid.contains(document.activeElement)) grid.focus({ preventScroll: true });
+    if (this._revealSelection) card.scrollIntoView({ block: 'nearest' });
+    this._revealSelection = false;
+  }
+
   componentWillUnmount() {
     this._unsubscribers.forEach((fn) => fn());
+  }
+
+  // Pinned Views lead, in the nav rail's order.
+  _orderedViews() {
+    const yours = this.state.views.filter((v) => v.source !== 'example');
+    const pinned = pinnedViewIds()
+      .map((id) => yours.find((v) => v.id === id && v.placement === 'page'))
+      .filter(Boolean);
+    return {
+      yours: [...pinned, ...yours.filter((v) => !pinned.includes(v))],
+      examples: this.state.views.filter((v) => v.source === 'example'),
+    };
+  }
+
+  _selectableViews() {
+    const { yours, examples } = this._orderedViews();
+    return [...yours, ...examples];
+  }
+
+  _selectedView() {
+    return this._selectableViews().find((v) => v.id === this.state.selectedId) || null;
+  }
+
+  _cardEl(viewId: string | null) {
+    if (!viewId || !this._contentEl) return null;
+    return this._contentEl.querySelector<HTMLElement>(`[data-view-id="${CSS.escape(viewId)}"]`);
+  }
+
+  _isOnTop() {
+    return WorkspaceStore.topSheet() === WorkspaceStore.Sheet.Views;
+  }
+
+  _onActivationKey(fn: () => void) {
+    if (!this._isOnTop()) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest(ACTIVATES_ITSELF)) return;
+    this._guard(fn);
+  }
+
+  _onMove(direction: MoveDirection) {
+    if (!this._isOnTop()) return;
+    const views = this._selectableViews();
+    const index = views.findIndex((v) => v.id === this.state.selectedId);
+    let nextId: string | null = null;
+    if (index === -1) {
+      nextId = views.length ? views[0].id : null;
+    } else if (direction === 'left' || direction === 'right') {
+      const next = views[index + (direction === 'left' ? -1 : 1)];
+      nextId = next ? next.id : null;
+    } else {
+      nextId = this._idInNextRow(views[index].id, direction);
+    }
+    if (!nextId) return;
+    this._revealSelection = true;
+    this.setState({ selectedId: nextId });
+  }
+
+  // The column count follows the window width, so the card above or below is found by
+  // position: the nearest row in that direction, then the card in it closest horizontally.
+  _idInNextRow(fromId: string, direction: 'up' | 'down') {
+    const origin = this._cardEl(fromId);
+    if (!origin) return null;
+    const from = origin.getBoundingClientRect();
+    const fromCenter = from.left + from.width / 2;
+    const candidates = Array.from(this._contentEl.querySelectorAll<HTMLElement>('[data-view-id]'))
+      .map((el) => ({ id: el.dataset.viewId, rect: el.getBoundingClientRect() }))
+      .filter(({ rect }) =>
+        direction === 'down' ? rect.top >= from.bottom : rect.bottom <= from.top
+      );
+    if (!candidates.length) return null;
+    const tops = candidates.map((c) => c.rect.top);
+    const rowTop = direction === 'down' ? Math.min(...tops) : Math.max(...tops);
+    const distance = (rect: DOMRect) => Math.abs(rect.left + rect.width / 2 - fromCenter);
+    const row = candidates.filter((c) => Math.abs(c.rect.top - rowTop) < 1);
+    row.sort((a, b) => distance(a.rect) - distance(b.rect));
+    return row[0].id;
+  }
+
+  // A View the agent hasn't built opens its chat; a sidebar View has nothing to open.
+  _openView(view: ViewManifest) {
+    if (!view.built) {
+      openPanelForView(view.id).catch(showError);
+    } else if (view.placement === 'page') {
+      openView(view.id);
+    }
+  }
+
+  _openSelected = () => {
+    const view = this._selectedView();
+    if (view) this._openView(view);
+  };
+
+  // Like removing a thread, the selection moves to the next card, or the previous at the end.
+  _removeSelected = () => {
+    const view = this._selectedView();
+    if (!view || view.source === 'example') return;
+    const views = this._selectableViews();
+    const index = views.indexOf(view);
+    const neighbor = views[index + 1] || views[index - 1];
+    if (removeView(view)) this.setState({ selectedId: neighbor ? neighbor.id : null });
+  };
+
+  _onCardMouseDown = (view: ViewManifest, event: React.MouseEvent) => {
+    // Keeps focus on the grid, so Enter after clicking Pin opens the View rather than re-pinning.
+    if ((event.target as HTMLElement).closest('button')) event.preventDefault();
+    if (this.state.selectedId === view.id) {
+      this._cardEl(view.id)
+        ?.closest<HTMLElement>('[role="listbox"]')
+        ?.focus({ preventScroll: true });
+    } else {
+      this.setState({ selectedId: view.id });
+    }
+  };
+
+  _onCardDoubleClick = (view: ViewManifest, event: React.MouseEvent) => {
+    if ((event.target as HTMLElement).closest('button')) return;
+    this._guard(() => this._openView(view));
+  };
+
+  _cardProps(view: ViewManifest) {
+    const selected = view.id === this.state.selectedId;
+    return {
+      id: `views-home-item-${view.id}`,
+      className: classnames('views-home-card', 'selectable', { selected }),
+      role: 'option',
+      'aria-selected': selected,
+      'aria-label': view.name,
+      'data-view-id': view.id,
+      onMouseDown: (e: React.MouseEvent) => this._onCardMouseDown(view, e),
+      onDoubleClick: (e: React.MouseEvent) => this._onCardDoubleClick(view, e),
+    };
+  }
+
+  _renderGrid(views: ViewManifest[], label: string) {
+    const { selectedId } = this.state;
+    const active = views.some((v) => v.id === selectedId);
+    return (
+      <div
+        className="views-home-grid"
+        role="listbox"
+        aria-label={label}
+        tabIndex={0}
+        aria-activedescendant={active ? `views-home-item-${selectedId}` : undefined}
+      >
+        {views.map((v) => this._renderViewCard(v))}
+      </div>
+    );
   }
 
   _load() {
@@ -147,6 +329,29 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     } catch (err) {
       showError(err);
     }
+  }
+
+  // Pin, Share and Remove use the mail toolbar's icons, so the card names only its main action.
+  _renderIconButton(label: string, icon: React.ReactNode, onClick: () => void, pressed?: boolean) {
+    return (
+      <button
+        className="btn views-home-icon-btn"
+        title={label}
+        aria-label={label}
+        aria-pressed={pressed}
+        onClick={onClick}
+      >
+        {icon}
+      </button>
+    );
+  }
+
+  _renderRemoveButton(view: ViewManifest) {
+    return this._renderIconButton(
+      localized('Remove'),
+      <RetinaImg name="toolbar-trash.png" mode={RetinaImg.Mode.ContentIsMask} aria-hidden="true" />,
+      () => this._guard(() => removeView(view))
+    );
   }
 
   _renderUsage() {
@@ -279,8 +484,9 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
   _renderViewCard(view: ViewManifest) {
     if (!view.built) return this._renderUnbuiltCard(view);
     const removable = view.source !== 'example';
+    const pinned = isPinned(view.id);
     return (
-      <div key={view.id} className="views-home-card">
+      <div key={view.id} {...this._cardProps(view)}>
         {this._renderThumbnail(view)}
         <div className="views-home-card-body">
           <div className="views-home-card-header">
@@ -303,26 +509,31 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
               {localized('Open')}
             </button>
           )}
-          {view.placement === 'page' && (
-            <button className="btn" onClick={() => setPinned(view.id, !isPinned(view.id))}>
-              {isPinned(view.id) ? localized('Unpin') : localized('Pin')}
-            </button>
-          )}
-          {canShare(view.id) && (
-            <button className="btn" onClick={() => openShareSheet(view.id)}>
-              {localized('Share')}
-            </button>
-          )}
           {declaredCredentials(view.id).length > 0 && (
             <button className="btn" onClick={() => openManageCredentials(view.id)}>
               {localized('Credentials')}
             </button>
           )}
-          {removable && (
-            <button className="btn" onClick={() => this._guard(() => removeView(view))}>
-              {localized('Remove')}
-            </button>
-          )}
+          <div className="views-home-card-icons">
+            {view.placement === 'page' &&
+              this._renderIconButton(
+                pinned ? localized('Unpin from navigation') : localized('Pin to navigation'),
+                <SVGIcons.Pin filled={pinned} />,
+                () => setPinned(view.id, !pinned),
+                pinned
+              )}
+            {canShare(view.id) &&
+              this._renderIconButton(
+                localized('Share'),
+                <RetinaImg
+                  name="ic-toolbar-native-share.png"
+                  mode={RetinaImg.Mode.ContentIsMask}
+                  aria-hidden="true"
+                />,
+                () => openShareSheet(view.id)
+              )}
+            {removable && this._renderRemoveButton(view)}
+          </div>
         </div>
       </div>
     );
@@ -332,7 +543,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
   _renderUnbuiltCard(view: ViewManifest) {
     const openChat = () => openPanelForView(view.id).catch(showError);
     return (
-      <div key={view.id} className="views-home-card">
+      <div key={view.id} {...this._cardProps(view)}>
         {this._renderThumbnail(view)}
         <div className="views-home-card-body">
           <div className="views-home-card-header">
@@ -347,9 +558,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
           <button className="btn" onClick={openChat}>
             {localized('Open Chat')}
           </button>
-          <button className="btn" onClick={() => this._guard(() => removeView(view))}>
-            {localized('Remove')}
-          </button>
+          <div className="views-home-card-icons">{this._renderRemoveButton(view)}</div>
         </div>
       </div>
     );
@@ -386,14 +595,19 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
   }
 
   render() {
-    const { views, starters, notice } = this.state;
-    const yours = views.filter((v) => v.source !== 'example');
-    const examples = views.filter((v) => v.source === 'example');
+    const { starters, notice } = this.state;
+    const { yours, examples } = this._orderedViews();
 
     return (
       <ScrollRegion className="views-home">
         <div className={`views-home-backdrop ${BACKDROP_VARIANT}`} aria-hidden="true" />
-        <div className="views-home-content">
+        <KeyCommandsRegion
+          className="views-home-content"
+          globalHandlers={this._keymapHandlers}
+          ref={(region) =>
+            (this._contentEl = region && (ReactDOM.findDOMNode(region) as HTMLElement))
+          }
+        >
           <div className="views-home-header">
             <h1>{localized('Views')}</h1>
             <ModelBadge />
@@ -410,9 +624,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
 
           <h2>{localized('Your Views')}</h2>
           {yours.length ? (
-            <div className={classnames('views-home-grid')}>
-              {yours.map((v) => this._renderViewCard(v))}
-            </div>
+            this._renderGrid(yours, localized('Your Views'))
           ) : (
             <div className="views-home-empty">
               {localized('You have no Views yet. Create one, or start from a starter below.')}
@@ -431,10 +643,10 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
           {examples.length > 0 && (
             <>
               <h2>{localized('Developer Examples')}</h2>
-              <div className="views-home-grid">{examples.map((v) => this._renderViewCard(v))}</div>
+              {this._renderGrid(examples, localized('Developer Examples'))}
             </>
           )}
-        </div>
+        </KeyCommandsRegion>
       </ScrollRegion>
     );
   }

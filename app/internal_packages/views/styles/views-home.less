@@ -216,6 +216,11 @@
     gap: 14px;
   }
 
+  // The selected card shows where the grid's keys act, so the grid draws no focus ring.
+  .views-home-grid[role='listbox']:focus-visible {
+    outline: none;
+  }
+
   .views-home-card {
     display: flex;
     flex-direction: column;
@@ -224,6 +229,14 @@
     border-radius: 8px;
     overflow: hidden;
     min-width: 0;
+
+    &.selectable {
+      user-select: none;
+    }
+    &.selected {
+      border-color: @accent-primary;
+      box-shadow: 0 0 0 1px @accent-primary;
+    }
   }
 
   .views-home-thumb {
@@ -319,6 +332,25 @@
 
     .btn {
       font-size: @font-size-small;
+    }
+  }
+
+  .views-home-card-icons {
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
+  }
+
+  .views-home-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 0.7em;
+    color: @btn-default-text-color;
+
+    svg {
+      width: 16px;
+      height: 16px;
     }
   }
 }
