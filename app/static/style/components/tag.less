@@ -1,0 +1,27 @@
+@import 'ui-variables';
+
+// One class each, so a theme's own rules win. Whatever holds a tag spaces it.
+.tag {
+  font-size: 0.85em;
+  font-weight: @font-weight-semi-bold;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: fadeout(@text-color, 92%);
+  color: fadeout(@text-color, 35%);
+}
+
+// Each text color is darkened until it reads on its own tint.
+.tag-success {
+  background: fade(@color-success, 20%);
+  color: darken(@color-success, 10%);
+}
+
+.tag-warning {
+  background: fade(@color-warning, 20%);
+  color: darken(@color-warning, 27%);
+}
+
+.tag-error {
+  background: fade(@color-error, 18%);
+  color: darken(@color-error, 10%);
+}

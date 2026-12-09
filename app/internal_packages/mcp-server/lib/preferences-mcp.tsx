@@ -12,6 +12,7 @@ import {
   SettingsGroup,
   SettingsNotice,
   SettingsRow,
+  Tag,
   TextField,
   TextSelect,
 } from 'mailspring-component-kit';
@@ -322,9 +323,9 @@ export default class PreferencesMcp extends React.Component<Record<string, never
               <>
                 {localized('Enable MCP Server')}
                 {enabled && (
-                  <span className={`settings-tag mcp-status ${running ? 'running' : 'stopped'}`}>
+                  <Tag type={running ? 'success' : 'warning'}>
                     {running ? localized('Running') : localized('Stopped')}
-                  </span>
+                  </Tag>
                 )}
               </>
             }

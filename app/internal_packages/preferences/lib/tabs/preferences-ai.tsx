@@ -9,6 +9,7 @@ import {
   SettingsNotice,
   SettingsRow,
   Switch,
+  Tag,
   TextField,
   TextSelect,
   setAIEnabled,
@@ -100,7 +101,7 @@ function AIChoice() {
         />
         <span>
           {title}
-          {remote && <span className="settings-tag ai-backend-remote">{localized('Remote')}</span>}
+          {remote && <Tag type="warning">{localized('Remote')}</Tag>}
         </span>
       </label>
       {detail && <div className="settings-row-hint">{detail}</div>}

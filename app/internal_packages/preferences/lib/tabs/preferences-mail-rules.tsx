@@ -25,6 +25,7 @@ import {
   Switch,
   TextField,
   TextSelect,
+  Tag,
 } from 'mailspring-component-kit';
 
 import { AccountIcon } from '../account-icon';
@@ -36,11 +37,11 @@ type MailRule = ReturnType<typeof MailRulesStore.rules>[number];
 
 const RuleTag = ({ rule }: { rule: MailRule }) =>
   rule.disabledReason ? (
-    <span className="settings-tag mail-rule-error">{localized('Error')}</span>
+    <Tag type="error">{localized('Error')}</Tag>
   ) : MailRulesStore.isInvalid(rule) ? (
-    <span className="settings-tag mail-rule-invalid">{localized('Invalid')}</span>
+    <Tag type="warning">{localized('Invalid')}</Tag>
   ) : rule.disabled ? (
-    <span className="settings-tag mail-rule-off">{localized('Off')}</span>
+    <Tag>{localized('Off')}</Tag>
   ) : null;
 
 const AccountName = ({ account }: { account: Account }) => (

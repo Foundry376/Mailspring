@@ -20,6 +20,7 @@ import {
   SettingsLinkRow,
   SettingsListPage,
   SettingsRow,
+  Tag,
   TextField,
 } from 'mailspring-component-kit';
 
@@ -161,9 +162,9 @@ class SignatureEditor extends React.Component<SignatureEditorProps> {
         <SettingsGroup>
           <SignatureTemplatePicker resolvedData={resolvedData} onChange={this._onDataFieldChange} />
           <div className="signature-preview">
-            <span className="settings-tag signature-preview-tag" aria-hidden="true">
+            <Tag type="warning" className="signature-preview-tag" aria-hidden="true">
               {localized('Preview')}
-            </span>
+            </Tag>
             <div dangerouslySetInnerHTML={{ __html: signature.body }} />
           </div>
         </SettingsGroup>

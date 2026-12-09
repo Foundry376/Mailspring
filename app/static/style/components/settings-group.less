@@ -232,9 +232,9 @@
   white-space: nowrap;
 }
 
-// The row's gap already sets it apart from the label.
-.settings-link-row > .settings-tag {
-  margin-left: 0;
+// A status after a row's label, such as MCP Server's Running.
+.settings-row-label > .tag {
+  margin-left: 8px;
 }
 
 .settings-add-row,
@@ -255,14 +255,4 @@
 
 .settings-page-button {
   margin-top: 28px;
-}
-
-// A short status after a row's label or a choice's name, on its baseline; its page gives the
-// colors.
-.settings-tag {
-  margin-left: 8px;
-  font-size: 0.85em;
-  font-weight: @font-weight-semi-bold;
-  padding: 1px 6px;
-  border-radius: 3px;
 }
