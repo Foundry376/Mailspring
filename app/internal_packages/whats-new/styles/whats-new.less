@@ -1,0 +1,360 @@
+@import 'ui-variables';
+
+@whats-new-tint: color-mix(in srgb, @accent-primary 10%, @background-primary);
+@whats-new-tint-strong: color-mix(in srgb, @accent-primary 22%, @background-primary);
+
+// Fills the modal so its own background replaces the modal's white one in dark themes. The
+// modal's close button is positioned, so it still draws above.
+.whats-new {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: @background-primary;
+  color: @text-color;
+
+  .whats-new-slide {
+    height: 100%;
+    animation: whats-new-in-forward 280ms ease-out;
+    &.back {
+      animation-name: whats-new-in-back;
+    }
+  }
+
+  .whats-new-page {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+  }
+
+  h1,
+  h2 {
+    margin: 0;
+    font-weight: @font-weight-semi-bold;
+    color: @text-color-heading;
+    letter-spacing: -0.01em;
+  }
+  p {
+    margin: 0;
+  }
+
+  // .btn draws its own focus ring; the page's other buttons need one too.
+  button:not(.btn):focus-visible {
+    outline: 2px solid @accent-primary;
+    outline-offset: 2px;
+  }
+}
+
+// The modal's own close image is drawn for white backgrounds and disappears on the tinted
+// header and in dark themes, so the page draws one that follows the theme.
+.modal:has(> .whats-new) > .modal-close {
+  display: none;
+}
+.whats-new-close {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: fade(@text-color, 9%);
+  cursor: default;
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 10px;
+    height: 1.5px;
+    border-radius: 1px;
+    background: @text-color-subtle;
+    transform: translate(-50%, -50%) rotate(45deg);
+  }
+  &::after {
+    transform: translate(-50%, -50%) rotate(-45deg);
+  }
+  &:hover {
+    background: fade(@text-color, 16%);
+  }
+}
+
+@keyframes whats-new-in-forward {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes whats-new-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whats-new .whats-new-slide {
+    animation: none;
+  }
+}
+
+// Welcome
+
+.whats-new-welcome {
+  padding: 0 48px 36px;
+  background: linear-gradient(to bottom, @whats-new-tint 0%, @background-primary 62%);
+
+  .whats-new-welcome-hero {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 14px;
+    padding-top: 24px;
+  }
+
+  .whats-new-app-icon {
+    width: 96px;
+    height: 96px;
+    margin-bottom: 6px;
+    filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.18));
+  }
+
+  h1 {
+    font-size: 30px;
+  }
+
+  .whats-new-lead {
+    max-width: 470px;
+    font-size: @font-size-large;
+    line-height: 1.5;
+    color: @text-color-subtle;
+  }
+
+  .whats-new-actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    .btn {
+      min-width: 150px;
+    }
+  }
+}
+
+.whats-new-teasers {
+  list-style: none;
+  margin: 0 0 32px;
+  padding: 0;
+  display: flex;
+  gap: 14px;
+  li {
+    flex: 1;
+    display: flex;
+  }
+}
+
+.whats-new-teaser {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid @border-color-primary;
+  border-radius: 10px;
+  background: @background-primary;
+  color: @text-color;
+  font-size: @font-size;
+  font-weight: @font-weight-semi-bold;
+  text-align: start;
+  cursor: default;
+  transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
+
+  &:hover {
+    border-color: color-mix(in srgb, @accent-primary 45%, @border-color-primary);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07);
+  }
+
+  .whats-new-teaser-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .whats-new-teaser-detail {
+    font-weight: normal;
+    font-size: @font-size-small;
+    color: @text-color-subtle;
+  }
+
+  .whats-new-teaser-icon {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    background: @whats-new-tint-strong;
+    img.content-mask {
+      background-color: @accent-primary;
+    }
+  }
+}
+
+// Feature pages
+
+.whats-new-media {
+  position: relative;
+  flex-shrink: 0;
+  height: 262px;
+  overflow: hidden;
+  background: linear-gradient(160deg, @whats-new-tint-strong 0%, @whats-new-tint 100%);
+  border-bottom: 1px solid @border-color-primary;
+
+  // The screenshot is a top crop that runs off the band's bottom edge, which keeps the left
+  // rail and the toolbar in frame.
+  img {
+    position: absolute;
+    top: 36px;
+    left: 50%;
+    width: 92%;
+    transform: translateX(-50%);
+    border-radius: 8px 8px 0 0;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 12px 32px rgba(0, 0, 0, 0.18);
+    -webkit-user-drag: none;
+    user-select: none;
+  }
+}
+
+.whats-new-copy {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 40px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  h2 {
+    font-size: 21px;
+  }
+  p {
+    color: @text-color-subtle;
+    line-height: 1.5;
+  }
+}
+
+.whats-new-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: @font-size-small;
+  font-weight: @font-weight-semi-bold;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: @accent-primary;
+  img.content-mask {
+    background-color: @accent-primary;
+  }
+}
+
+.whats-new-points {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  li {
+    position: relative;
+    padding-left: 20px;
+    line-height: 1.45;
+    &::before {
+      content: '';
+      position: absolute;
+      left: 3px;
+      top: 0.5em;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: @accent-primary;
+    }
+  }
+}
+
+.whats-new-footer {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px;
+  border-top: 1px solid @border-color-primary;
+
+  .whats-new-footer-buttons {
+    display: flex;
+    gap: 8px;
+    .btn {
+      min-width: 80px;
+    }
+  }
+}
+
+.whats-new-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: @text-color-link;
+  font-size: @font-size;
+  cursor: default;
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.whats-new-dots {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+}
+
+// The button is a larger hit target around the visible dot.
+.whats-new-dot {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  &::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: @text-color-very-subtle;
+    transition: background-color 150ms ease-out, transform 150ms ease-out;
+  }
+  &.active::after {
+    background: @accent-primary;
+    transform: scale(1.15);
+  }
+}

@@ -116,6 +116,7 @@ export function activate() {
 
   commands = AppEnv.commands.add(document.body, {
     'views:reload-view': reloadFocusedViews,
+    'views:show-home': () => ViewsNavStore.showHome(),
   });
 
   if (AppEnv.inDevMode()) {
