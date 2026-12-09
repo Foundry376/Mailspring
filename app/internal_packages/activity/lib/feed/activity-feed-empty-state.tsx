@@ -1,5 +1,5 @@
 import React from 'react';
-import { localized, Actions } from 'mailspring-exports';
+import { localized, localizedReactFragment, Actions } from 'mailspring-exports';
 import { RetinaImg } from 'mailspring-component-kit';
 
 const OPEN_ICON = 'mailspring://open-tracking/assets/icon-composer-eye@2x.png';
@@ -19,37 +19,28 @@ export function ActivityFeedEmptyState({ hasTrackedMessages }: { hasTrackedMessa
       </h3>
       <p className="lead">
         {hasTrackedMessages
-          ? localized(
-              'Your tracked messages will show up here as soon as a recipient opens one or clicks a link.'
-            )
+          ? localized('Tracked messages will appear when a recipient interacts.')
           : localized(
               'Read receipts and link tracking are on by default for the messages you compose. Every open, click, and reply on a tracked message shows up here.'
             )}
       </p>
       <ol className="steps">
+        <li>{localized('Compose a new message or reply.')}</li>
         <li>
-          <span className="step-text">{localized('Compose a new message or reply.')}</span>
+          {localizedReactFragment(
+            'Enable read receipts %@ and link tracking %@ in the composer.',
+            <span className="step-icon">
+              <RetinaImg url={OPEN_ICON} mode={RetinaImg.Mode.ContentIsMask} />
+            </span>,
+            <span className="step-icon">
+              <RetinaImg
+                name="icon-composer-linktracking.png"
+                mode={RetinaImg.Mode.ContentIsMask}
+              />
+            </span>
+          )}
         </li>
-        <li>
-          <span className="step-text">{localized('Check that the read receipts icon')}</span>
-          <span className="step-icon">
-            <RetinaImg url={OPEN_ICON} mode={RetinaImg.Mode.ContentIsMask} />
-          </span>
-          <span className="step-text">{localized('and the link tracking icon')}</span>
-          <span className="step-icon">
-            <RetinaImg name="icon-composer-linktracking.png" mode={RetinaImg.Mode.ContentIsMask} />
-          </span>
-          <span className="step-text">
-            {localized('in the composer toolbar are blue. Click either one to turn it on or off.')}
-          </span>
-        </li>
-        <li>
-          <span className="step-text">
-            {localized(
-              'Send it. Opens and clicks appear here, in the message itself, and as notifications.'
-            )}
-          </span>
-        </li>
+        <li>{localized('Send! Opens and clicks appear here in real time.')}</li>
       </ol>
       <div className="btn btn-emphasis" onClick={() => Actions.composeNewBlankDraft()}>
         {localized('Compose a message')}

@@ -1,10 +1,29 @@
 import _ from 'underscore';
 import MailspringStore from 'mailspring-store';
-import { MessageStore } from 'mailspring-exports';
+import { Message, MessageStore } from 'mailspring-exports';
+
+// Matches the "View it on GitHub" anchor in GitHub notification emails: https://regex101.com/r/aW8bI4/2
+const VIEW_ON_GITHUB_LINK_RE = /<a.*?href=['"](.*?)['"].*?view.*?it.*?on.*?github.*?\/a>/im;
+
+/**
+ * Each GitHub notification links to the comment or event that triggered it, so the newest
+ * message with a link opens the thread's latest activity. Earlier messages, including the
+ * one that opened the issue or pull request, are the fallback.
+ */
+export function findGitHubLink(messages: Message[]): string | null {
+  for (let idx = messages.length - 1; idx >= 0; idx--) {
+    const match = VIEW_ON_GITHUB_LINK_RE.exec(messages[idx].body || '');
+    if (match) {
+      // The href comes from raw HTML, where GitHub writes its query string separators as &amp;
+      return match[1].replace(/&amp;/g, '&');
+    }
+  }
+  return null;
+}
 
 class GithubStore extends MailspringStore {
   _link: string = null;
-  _lastItemIds: string[];
+  _lastItemKeys: string[];
 
   // It's very common practive for {MailspringStore}s to listen to other parts of N1.
   // Since Stores are singletons and constructed once on `require`, there is no
@@ -31,37 +50,17 @@ class GithubStore extends MailspringStore {
       return;
     }
 
-    const itemIds = MessageStore.items().map((i) => i.id);
-    if (itemIds.length === 0 || _.isEqual(itemIds, this._lastItemIds)) {
+    // Bodies that weren't synced yet arrive after the message list settles, so a body
+    // arriving has to recompute the link just like a new message does.
+    const items = MessageStore.items();
+    const itemKeys = items.map((i) => `${i.id}:${i.body ? 'body' : ''}`);
+    if (itemKeys.length === 0 || _.isEqual(itemKeys, this._lastItemKeys)) {
       return;
     }
 
-    this._lastItemIds = itemIds;
-    this._link = this._isRelevantThread() ? this._findGitHubLink() : null;
+    this._lastItemKeys = itemKeys;
+    this._link = this._isRelevantThread() ? findGitHubLink(items) : null;
     this.trigger();
-  }
-
-  _findGitHubLink() {
-    let msg = MessageStore.items()[0];
-    if (!msg.body) {
-      // The msg body may be null if it's collapsed. In that case, use the
-      // last message. This may be less relaiable since the last message
-      // might be a side-thread that doesn't contain the link in the quoted
-      // text.
-      msg = MessageStore.items().at(-1);
-    }
-
-    // Use a regex to parse the message body for GitHub URLs - this is a quick
-    // and dirty method to determine the GitHub object the email is about:
-    // https://regex101.com/r/aW8bI4/2
-    const re = /<a.*?href=['"](.*?)['"].*?view.*?it.*?on.*?github.*?\/a>/gim;
-    const firstMatch = re.exec(msg.body);
-    if (firstMatch) {
-      // [0] is the full match and [1] is the matching group
-      return firstMatch[1];
-    }
-
-    return null;
   }
 
   _isRelevantThread() {

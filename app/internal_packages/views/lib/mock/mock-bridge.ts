@@ -375,11 +375,22 @@ export class MockSource {
       'calendar.createEvent': () => ({ eventId: 'mock-event' }),
       'calendar.updateEvent': ok,
       'calendar.deleteEvent': ok,
-      'credentials.status': () => {
-        throw new ViewError('not_connected', 'Credentials are not available in mock data.');
-      },
-      'credentials.fetch': () => {
-        throw new ViewError('not_connected', 'Credentials are not available in mock data.');
+      // Every credential is connected, and its requests are answered from the same `fetch`
+      // entries as fetch(), so a poster shows the View's connected state.
+      'credentials.status': () => ({ connected: true }),
+      'credentials.fetch': (ctx, params) => {
+        const { url } = parse(z.object({ url: z.string() }).passthrough(), params);
+        const entry = this.fetchEntry(url);
+        return {
+          status: entry.status,
+          statusText: '',
+          url,
+          redirected: false,
+          redacted: false,
+          blockedRedirect: null,
+          headers: { 'content-type': entry.contentType },
+          body: entry.body,
+        };
       },
 
       'theme.get': () => this.theme || currentThemeTokens(),
@@ -405,13 +416,18 @@ export class MockSource {
       'mock.viewState': () => data.viewState,
       'mock.fetch': (ctx, params) => {
         const { url } = parse(z.object({ url: z.string(), method: z.string().optional() }), params);
-        const entry = data.fetch
-          .filter((f) => url.startsWith(f.url))
-          .sort((a, b) => b.url.length - a.url.length)[0];
-        if (!entry)
-          throw new ViewError('not_found', `mock-data.json has no fetch entry for ${url}`);
+        const entry = this.fetchEntry(url);
         return { status: entry.status, contentType: entry.contentType, body: entry.body };
       },
     };
+  }
+
+  /** The `fetch` entry with the longest URL that prefixes `url`. */
+  private fetchEntry(url: string) {
+    const entry = this.data.fetch
+      .filter((f) => url.startsWith(f.url))
+      .sort((a, b) => b.url.length - a.url.length)[0];
+    if (!entry) throw new ViewError('not_found', `mock-data.json has no fetch entry for ${url}`);
+    return entry;
   }
 }

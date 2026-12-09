@@ -23,6 +23,12 @@ export interface ViewTheme {
   };
   chart: string[];
   font: { family: string; size: string };
+  /**
+   * The host's own button and sidebar card styles, keyed by CSS variable name without the
+   * `--ms-` prefix (`button-background-color`, `card-padding`, …). They back the runtime's
+   * `.ms-button`, `.ms-button-primary` and `.ms-card` classes.
+   */
+  controls: { [variable: string]: string };
 }
 
 // Each entry is a `data-token` on a probe child; views.less assigns the matching LESS
@@ -40,6 +46,77 @@ const COLOR_PROBES: { [key in keyof ViewTheme['colors']]: string } = {
   link: 'link',
   heading: 'text-heading',
 };
+
+// Each control is read from a hidden element with the host's own classes, so themes that
+// restyle `.btn` or `.sidebar-section` restyle the View's controls too.
+const BUTTON_PROPERTIES = [
+  'color',
+  'background-color',
+  'background-image',
+  'border-top-width',
+  'border-top-style',
+  'border-top-color',
+  'border-radius',
+  'box-shadow',
+  'font-size',
+  'font-weight',
+  'height',
+  'padding-left',
+];
+const CARD_PROPERTIES = [
+  'background-color',
+  'border-top-width',
+  'border-top-style',
+  'border-top-color',
+  'border-radius',
+  'box-shadow',
+  'padding-top',
+];
+const INPUT_PROPERTIES = [
+  'color',
+  'background-color',
+  'border-top-width',
+  'border-top-style',
+  'border-top-color',
+  'border-radius',
+  'box-shadow',
+  'padding-left',
+];
+// Each control is read from a hidden copy of the host's own markup, placed where a thread's
+// sidebar cards are, so themes that restyle buttons or cards there (ui-darkside scopes its
+// sidebar overrides under the Thread sheet's sidebar column) restyle the View's controls too.
+const PROBE_SCAFFOLD =
+  '<div class="sheet" data-id="Thread"><div class="column-MessageListSidebar">' +
+  '<div class="sidebar-section" data-control="card">' +
+  '<div class="btn" data-control="button"></div>' +
+  '<div class="btn btn-emphasis" data-control="button-primary"></div>' +
+  '<input type="text" data-control="input">' +
+  '</div></div></div>';
+const CONTROL_PROPERTIES: { [control: string]: string[] } = {
+  button: BUTTON_PROPERTIES,
+  'button-primary': BUTTON_PROPERTIES,
+  input: INPUT_PROPERTIES,
+  card: CARD_PROPERTIES,
+};
+
+function controlTokens(): ViewTheme['controls'] {
+  const scaffold = document.createElement('div');
+  scaffold.style.position = 'absolute';
+  scaffold.style.visibility = 'hidden';
+  scaffold.style.pointerEvents = 'none';
+  scaffold.innerHTML = PROBE_SCAFFOLD;
+  document.body.appendChild(scaffold);
+  const controls: ViewTheme['controls'] = {};
+  for (const el of Array.from(scaffold.querySelectorAll<HTMLElement>('[data-control]'))) {
+    const { control } = el.dataset;
+    const style = window.getComputedStyle(el);
+    for (const property of CONTROL_PROPERTIES[control]) {
+      controls[`${control}-${property}`] = style.getPropertyValue(property);
+    }
+  }
+  scaffold.remove();
+  return controls;
+}
 
 // Categorical series colors, chosen to stay distinguishable from each other and legible on
 // the theme background. The dark set is lighter and less saturated for the dark surface.
@@ -70,6 +147,49 @@ export const LIGHT_THEME_TOKENS: ViewTheme = {
   },
   chart: CHART_COLORS.light,
   font: { family: '"Nylas-Pro", Helvetica, sans-serif', size: '14px' },
+  controls: {
+    'button-color': 'rgb(35, 31, 32)',
+    'button-background-color': 'rgb(255, 255, 255)',
+    'button-background-image': 'none',
+    'button-border-top-width': '0px',
+    'button-border-top-style': 'none',
+    'button-border-top-color': 'rgb(35, 31, 32)',
+    'button-border-radius': '3px',
+    'button-box-shadow':
+      'rgba(0, 0, 0, 0.15) 0px 0.5px 0px 0px, rgba(0, 0, 0, 0.15) 0px -0.5px 0px 0px, rgba(0, 0, 0, 0.15) 0.5px 0px 0px 0px, rgba(0, 0, 0, 0.15) -0.5px 0px 0px 0px, rgba(0, 0, 0, 0.15) 0px 0.5px 1px 0px',
+    'button-font-size': '13.02px',
+    'button-font-weight': '400',
+    'button-height': '24.7344px',
+    'button-padding-left': '10.416px',
+    'button-primary-color': 'rgb(255, 255, 255)',
+    'button-primary-background-color': 'rgba(0, 0, 0, 0)',
+    'button-primary-background-image':
+      'linear-gradient(rgb(107, 177, 249) 0%, rgb(10, 128, 255) 100%)',
+    'button-primary-border-top-width': '1px',
+    'button-primary-border-top-style': 'solid',
+    'button-primary-border-top-color': 'rgb(56, 120, 250)',
+    'button-primary-border-radius': '3px',
+    'button-primary-box-shadow': 'none',
+    'button-primary-font-size': '13.02px',
+    'button-primary-font-weight': '500',
+    'button-primary-height': '24.7344px',
+    'button-primary-padding-left': '10.416px',
+    'input-color': 'rgb(35, 31, 32)',
+    'input-background-color': 'rgb(255, 255, 255)',
+    'input-border-top-width': '1px',
+    'input-border-top-style': 'solid',
+    'input-border-top-color': 'rgba(230, 230, 230, 0.9)',
+    'input-border-radius': '3px',
+    'input-box-shadow': 'none',
+    'input-padding-left': '5px',
+    'card-background-color': 'rgb(255, 255, 255)',
+    'card-border-top-width': '1px',
+    'card-border-top-style': 'solid',
+    'card-border-top-color': 'rgb(230, 230, 230)',
+    'card-border-radius': '5px',
+    'card-box-shadow': 'none',
+    'card-padding-top': '15px',
+  },
 };
 
 // The theme is defined in LESS variables, which don't exist at runtime. views.less assigns
@@ -97,7 +217,7 @@ export function currentThemeTokens(): ViewTheme {
   probe.remove();
 
   const mode = isDarkColor(colors.bg) ? 'dark' : 'light';
-  return { mode, colors, chart: CHART_COLORS[mode], font };
+  return { mode, colors, chart: CHART_COLORS[mode], font, controls: controlTokens() };
 }
 
 /**

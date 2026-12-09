@@ -5,6 +5,7 @@
 // (the system accent), so it's mixed with color-mix() rather than LESS's fade().
 @views-grid-minor: fade(@text-color, 4%);
 @views-grid-major: fade(@text-color, 7%);
+@views-home-selection-inactive: fade(@text-color, 35%);
 
 .views-home-grid(@minor-color; @major-color; @minor; @major) {
   background-image:
@@ -142,6 +143,8 @@
     margin: 8px 2px 0;
     color: @text-color-very-subtle;
     font-size: 12px;
+    line-height: 16px;
+    min-height: 16px;
     font-variant-numeric: tabular-nums;
   }
 
@@ -216,6 +219,11 @@
     gap: 14px;
   }
 
+  // The selected card shows where the grid's keys act, so the grid draws no focus ring.
+  .views-home-grid[role='listbox']:focus-visible {
+    outline: none;
+  }
+
   .views-home-card {
     display: flex;
     flex-direction: column;
@@ -224,6 +232,22 @@
     border-radius: 8px;
     overflow: hidden;
     min-width: 0;
+
+    &.selectable {
+      user-select: none;
+      cursor: default;
+    }
+    // Gray while the grid's keys would do nothing: focus is elsewhere (a modal takes it) or the
+    // window is in the background.
+    &.selected {
+      border-color: @views-home-selection-inactive;
+      box-shadow: 0 0 0 1px @views-home-selection-inactive;
+    }
+  }
+
+  .views-home-items.focused .views-home-card.selected {
+    border-color: @accent-primary;
+    box-shadow: 0 0 0 1px @accent-primary;
   }
 
   .views-home-thumb {
@@ -319,6 +343,25 @@
 
     .btn {
       font-size: @font-size-small;
+    }
+  }
+
+  .views-home-card-icons {
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
+  }
+
+  .views-home-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 0.7em;
+    color: @btn-default-text-color;
+
+    svg {
+      width: 16px;
+      height: 16px;
     }
   }
 }

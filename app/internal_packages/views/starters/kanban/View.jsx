@@ -176,7 +176,7 @@ function AddPanel({ boardIds, onClose, overlay, onDragStart }) {
           setSearch(draft);
         }}
       >
-        <div className="flex items-center gap-2 rounded-md border border-ms-border bg-ms-bg px-2 py-1">
+        <div className="ms-input flex items-center gap-2 focus-within:border-ms-accent">
           <Search size={14} className="text-ms-muted" />
           <input
             value={draft}
@@ -224,7 +224,7 @@ function AddPanel({ boardIds, onClose, overlay, onDragStart }) {
               <button
                 disabled={onBoard}
                 onClick={() => moveTo(t, 'todo')}
-                className="flex shrink-0 items-center gap-1 rounded border border-ms-border px-1.5 py-0.5 text-xs text-ms-accent hover:border-ms-accent disabled:border-transparent disabled:text-ms-muted"
+                className="ms-button shrink-0 px-2 text-xs"
               >
                 {onBoard ? (
                   'On board'
@@ -283,7 +283,7 @@ export default function KanbanView() {
         {!adding && (
           <button
             onClick={() => setAdding(true)}
-            className="ml-auto flex items-center gap-1 rounded-md bg-ms-accent px-2.5 py-1 text-sm text-white hover:opacity-90"
+            className="ms-button-primary ml-auto"
           >
             <Plus size={14} /> Add threads
           </button>

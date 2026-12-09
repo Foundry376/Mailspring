@@ -1,0 +1,566 @@
+{
+ "me": {
+  "name": "Sam Carter",
+  "email": "sam@harborlight.example"
+ },
+ "selectedThread": "sel",
+ "threads": [
+  {
+   "id": "sel",
+   "subject": "Pilot rollout — next steps",
+   "in": [
+    "inbox"
+   ],
+   "messages": [
+    {
+     "from": "me",
+     "to": "Priya Shah <priya@northwind.example>",
+     "cc": "Dev Malhotra <dev@northwind.example>",
+     "date": "@now-1d",
+     "body": "Thanks for the time today. I've attached the pilot plan we discussed."
+    },
+    {
+     "from": "Priya Shah <priya@northwind.example>",
+     "to": "me",
+     "cc": "Dev Malhotra <dev@northwind.example>",
+     "date": "@now-2h",
+     "body": "Looks great. Legal is reviewing the order form now. Can we start the pilot with the support team on the 15th?"
+    }
+   ]
+  },
+  {
+   "subject": "Order form questions",
+   "in": [
+    "inbox"
+   ],
+   "messages": [
+    {
+     "from": "Priya Shah <priya@northwind.example>",
+     "date": "@today-9d 10:20",
+     "body": "A couple of questions on seat pricing."
+    }
+   ]
+  }
+ ],
+ "fetch": [
+  {
+   "url": "https://api.hubapi.com/account-info/v3/details",
+   "json": {
+    "companyCurrency": "USD"
+   }
+  },
+  {
+   "url": "https://api.hubapi.com/crm/v3/pipelines/deals",
+   "json": {
+    "results": [
+     {
+      "id": "default",
+      "label": "Sales Pipeline",
+      "stages": [
+       {
+        "id": "appointmentscheduled",
+        "label": "Appointment scheduled",
+        "metadata": {
+         "isClosed": "false",
+         "probability": "0.2"
+        }
+       },
+       {
+        "id": "qualifiedtobuy",
+        "label": "Qualified to buy",
+        "metadata": {
+         "isClosed": "false",
+         "probability": "0.4"
+        }
+       },
+       {
+        "id": "presentationscheduled",
+        "label": "Presentation scheduled",
+        "metadata": {
+         "isClosed": "false",
+         "probability": "0.6"
+        }
+       },
+       {
+        "id": "contractsent",
+        "label": "Contract sent",
+        "metadata": {
+         "isClosed": "false",
+         "probability": "0.9"
+        }
+       },
+       {
+        "id": "closedwon",
+        "label": "Closed won",
+        "metadata": {
+         "isClosed": "true",
+         "probability": "1.0"
+        }
+       },
+       {
+        "id": "closedlost",
+        "label": "Closed lost",
+        "metadata": {
+         "isClosed": "true",
+         "probability": "0.0"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "url": "https://api.hubapi.com/crm/v3/objects/contacts/priya%40northwind.example",
+   "json": {
+    "id": "501",
+    "properties": {
+     "firstname": "Priya",
+     "lastname": "Shah",
+     "email": "priya@northwind.example",
+     "jobtitle": "VP Operations",
+     "company": "Northwind Traders",
+     "phone": "+1 (555) 014-2290",
+     "lifecyclestage": "opportunity",
+     "hs_lead_status": "IN_PROGRESS",
+     "hubspot_owner_id": "77",
+     "notes_last_contacted": "@now-1d",
+     "createdate": "@today-210d 09:00",
+     "hs_analytics_source": "ORGANIC_SEARCH"
+    },
+    "associations": {
+     "companies": {
+      "results": [
+       {
+        "id": "9001",
+        "type": "contact_to_company"
+       },
+       {
+        "id": "9001",
+        "type": "contact_to_company_unlabeled"
+       }
+      ]
+     },
+     "deals": {
+      "results": [
+       {
+        "id": "7001",
+        "type": "contact_to_deal"
+       },
+       {
+        "id": "7002",
+        "type": "contact_to_deal"
+       },
+       {
+        "id": "7003",
+        "type": "contact_to_deal"
+       }
+      ]
+     },
+     "tasks": {
+      "results": [
+       {
+        "id": "t1"
+       },
+       {
+        "id": "t2"
+       },
+       {
+        "id": "t3"
+       }
+      ]
+     },
+     "notes": {
+      "results": [
+       {
+        "id": "n1"
+       },
+       {
+        "id": "n2"
+       },
+       {
+        "id": "n3"
+       }
+      ]
+     },
+     "calls": {
+      "results": [
+       {
+        "id": "c1"
+       }
+      ]
+     },
+     "meetings": {
+      "results": [
+       {
+        "id": "m1"
+       }
+      ]
+     }
+    },
+    "url": "https://app.hubspot.com/contacts/1234567/record/0-1/501"
+   }
+  },
+  {
+   "url": "https://api.hubapi.com/crm/v3/objects/contacts/dev%40northwind.example",
+   "json": {
+    "id": "502",
+    "properties": {
+     "firstname": "Dev",
+     "lastname": "Malhotra",
+     "email": "dev@northwind.example",
+     "jobtitle": "IT Director",
+     "lifecyclestage": "salesqualifiedlead",
+     "createdate": "@today-40d 09:00"
+    },
+    "associations": {
+     "companies": {
+      "results": [
+       {
+        "id": "9001",
+        "type": "contact_to_company"
+       }
+      ]
+     }
+    },
+    "url": "https://app.hubspot.com/contacts/1234567/record/0-1/502"
+   }
+  },
+  {
+   "url": "https://api.hubapi.com/crm/v3/objects/companies/batch/read",
+   "json": {
+    "results": [
+     {
+      "id": "9001",
+      "properties": {
+       "name": "Northwind Traders",
+       "domain": "northwind.example",
+       "industry": "LOGISTICS_AND_SUPPLY_CHAIN",
+       "numberofemployees": "420",
+       "city": "Portland"
+      },
+      "url": "https://app.hubspot.com/contacts/1234567/record/0-2/9001"
+     }
+    ]
+   }
+  },
+  {
+   "url": "https://api.hubapi.com/crm/v3/objects/deals/batch/read",
+   "json": {
+    "results": [
+     {
+      "id": "7001",
+      "properties": {
+       "dealname": "Northwind — Support team pilot",
+       "amount": "24000",
+       "dealstage": "contractsent",
+       "closedate": "@today+12d 17:00"
+      },
+      "url": "https://app.hubspot.com/contacts/1234567/record/0-3/7001"
+     },
+     {
+      "id": "7002",
+      "properties": {
+       "dealname": "Northwind — Company-wide rollout",
+       "amount": "96000",
+       "dealstage": "qualifiedtobuy",
+       "closedate": "@today+75d 17:00"
+      },
+      "url": "https://app.hubspot.com/contacts/1234567/record/0-3/7002"
+     },
+     {
+      "id": "7003",
+      "properties": {
+       "dealname": "Northwind — Onboarding package",
+       "amount": "6500",
+       "dealstage": "closedwon",
+       "closedate": "@today-120d 17:00"
+      },
+      "url": "https://app.hubspot.com/contacts/1234567/record/0-3/7003"
+     }
+    ]
+   }
+  },
+  {
+   "url": "https://api.hubapi.com/crm/v3/owners/77",
+   "json": {
+    "id": "77",
+    "firstName": "Sam",
+    "lastName": "Carter",
+    "email": "sam@harborlight.example"
+   }
+  },
+  {
+   "url": "https://api.hubapi.com/crm/v3/objects/tasks/batch/read",
+   "json": {
+    "results": [
+     {
+      "id": "t1",
+      "url": "https://app.hubspot.com/contacts/1234567/record/0-27/t1",
+      "properties": {
+       "hs_task_subject": "Send SSO setup guide to Dev",
+       "hs_task_status": "NOT_STARTED",
+       "hs_timestamp": "@today-1d 09:00"
+      }
+     },
+     {
+      "id": "t2",
+      "url": "https://app.hubspot.com/contacts/1234567/record/0-27/t2",
+      "properties": {
+       "hs_task_subject": "Follow up: Pilot rollout — next steps",
+       "hs_task_status": "NOT_STARTED",
+       "hs_timestamp": "@today+2d 09:00"
+      }
+     },
+     {
+      "id": "t3",
+      "url": "https://app.hubspot.com/contacts/1234567/record/0-27/t3",
+      "properties": {
+       "hs_task_subject": "Prep volume pricing",
+       "hs_task_status": "COMPLETED",
+       "hs_timestamp": "@today-8d 09:00"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "https://api.hubapi.com/crm/v3/objects/notes/batch/read",
+   "json": {
+    "results": [
+     {
+      "id": "n3",
+      "properties": {
+       "hs_timestamp": "@now-1d",
+       "hs_note_body": "<p>Demo with Priya and Dev. Pilot starts with the 30-person support team; they want SSO before the wider rollout.</p>"
+      }
+     },
+     {
+      "id": "n2",
+      "properties": {
+       "hs_timestamp": "@today-9d 11:00",
+       "hs_note_body": "<p>Asked about seat pricing above 250 seats. Sent the volume tiers.</p>"
+      }
+     },
+     {
+      "id": "n1",
+      "properties": {
+       "hs_timestamp": "@today-60d 15:30",
+       "hs_note_body": "<p>Intro call. Current tool is up for renewal in Q1.</p>"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "https://api.hubapi.com/crm/v3/objects/calls/batch/read",
+   "json": {
+    "results": [
+     {
+      "id": "c1",
+      "properties": {
+       "hs_call_title": "Pricing call with Priya",
+       "hs_call_body": "<p>Walked through volume tiers. Needs sign-off from finance by month end.</p>",
+       "hs_call_direction": "OUTBOUND",
+       "hs_timestamp": "@today-5d 14:00"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "https://api.hubapi.com/crm/v3/objects/meetings/batch/read",
+   "json": {
+    "results": [
+     {
+      "id": "m1",
+      "properties": {
+       "hs_meeting_title": "Pilot kickoff",
+       "hs_meeting_body": "<p>Agenda: success criteria, support team onboarding, SSO timeline.</p>",
+       "hs_meeting_start_time": "@today+6d 10:00",
+       "hs_timestamp": "@today+6d 10:00"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "https://api.hubapi.com/crm/v3/objects/tickets/search",
+   "json": {
+    "results": [
+     {
+      "id": "k1",
+      "url": "https://app.hubspot.com/contacts/1234567/record/0-5/k1",
+      "properties": {
+       "subject": "SSO login loop for pilot users",
+       "hs_pipeline_stage": "2",
+       "hs_ticket_priority": "HIGH",
+       "createdate": "@today-2d 11:00"
+      }
+     },
+     {
+      "id": "k2",
+      "url": "https://app.hubspot.com/contacts/1234567/record/0-5/k2",
+      "properties": {
+       "subject": "Invoice address change",
+       "hs_pipeline_stage": "4",
+       "hs_ticket_priority": "LOW",
+       "createdate": "@today-40d 11:00"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "https://api.hubapi.com/crm/v3/pipelines/tickets",
+   "json": {
+    "results": [
+     {
+      "id": "0",
+      "label": "Support Pipeline",
+      "stages": [
+       {
+        "id": "1",
+        "label": "New",
+        "metadata": {
+         "isClosed": "false"
+        }
+       },
+       {
+        "id": "2",
+        "label": "Waiting on contact",
+        "metadata": {
+         "isClosed": "false"
+        }
+       },
+       {
+        "id": "3",
+        "label": "Waiting on us",
+        "metadata": {
+         "isClosed": "false"
+        }
+       },
+       {
+        "id": "4",
+        "label": "Closed",
+        "metadata": {
+         "isClosed": "true"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "url": "https://api.hubapi.com/crm/v3/properties/contacts/lifecyclestage",
+   "json": {
+    "options": [
+     {
+      "label": "Subscriber",
+      "value": "subscriber",
+      "displayOrder": 0,
+      "hidden": false
+     },
+     {
+      "label": "Lead",
+      "value": "lead",
+      "displayOrder": 1,
+      "hidden": false
+     },
+     {
+      "label": "Marketing Qualified Lead",
+      "value": "marketingqualifiedlead",
+      "displayOrder": 2,
+      "hidden": false
+     },
+     {
+      "label": "Sales Qualified Lead",
+      "value": "salesqualifiedlead",
+      "displayOrder": 3,
+      "hidden": false
+     },
+     {
+      "label": "Opportunity",
+      "value": "opportunity",
+      "displayOrder": 4,
+      "hidden": false
+     },
+     {
+      "label": "Customer",
+      "value": "customer",
+      "displayOrder": 5,
+      "hidden": false
+     },
+     {
+      "label": "Evangelist",
+      "value": "evangelist",
+      "displayOrder": 6,
+      "hidden": false
+     },
+     {
+      "label": "Other",
+      "value": "other",
+      "displayOrder": 7,
+      "hidden": false
+     }
+    ]
+   }
+  },
+  {
+   "url": "https://api.hubapi.com/crm/v3/properties/contacts/hs_lead_status",
+   "json": {
+    "options": [
+     {
+      "label": "New",
+      "value": "NEW",
+      "displayOrder": 0,
+      "hidden": false
+     },
+     {
+      "label": "Open",
+      "value": "OPEN",
+      "displayOrder": 1,
+      "hidden": false
+     },
+     {
+      "label": "In Progress",
+      "value": "IN_PROGRESS",
+      "displayOrder": 2,
+      "hidden": false
+     },
+     {
+      "label": "Open Deal",
+      "value": "OPEN_DEAL",
+      "displayOrder": 3,
+      "hidden": false
+     },
+     {
+      "label": "Unqualified",
+      "value": "UNQUALIFIED",
+      "displayOrder": 4,
+      "hidden": false
+     },
+     {
+      "label": "Attempted to Contact",
+      "value": "ATTEMPTED_TO_CONTACT",
+      "displayOrder": 5,
+      "hidden": false
+     },
+     {
+      "label": "Connected",
+      "value": "CONNECTED",
+      "displayOrder": 6,
+      "hidden": false
+     },
+     {
+      "label": "Bad Timing",
+      "value": "BAD_TIMING",
+      "displayOrder": 7,
+      "hidden": false
+     }
+    ]
+   }
+  }
+ ]
+}

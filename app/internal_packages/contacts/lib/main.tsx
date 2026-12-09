@@ -67,7 +67,7 @@ const ContactsNavRailItem = () => (
   <NavRailItem
     label={localized('Contacts')}
     iconName="people.png"
-    order={4}
+    order={3}
     command="application:show-contacts"
     isActive={isShowingContacts}
   />

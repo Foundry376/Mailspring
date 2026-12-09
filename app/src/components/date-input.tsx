@@ -4,7 +4,8 @@ import { localized, DateUtils } from 'mailspring-exports';
 
 type DateInputProps = {
   className?: string;
-  dateFormat: string;
+  /** @deprecated A moment format, for plugins. Without one, DateUtils.dateTimeString. */
+  dateFormat?: string;
   onDateInterpreted?: (...args: any[]) => any;
   onDateSubmitted?: (...args: any[]) => any;
   initialTestState?: DateInputState;
@@ -69,18 +70,21 @@ class DateInput extends Component<DateInputProps, DateInputState> {
   }
 
   render() {
-    const { className } = this.props;
+    const { className, dateFormat } = this.props;
     const { inputDate, inputValue } = this.state;
     const classes = classnames({
       'nylas-date-input': true,
       [className]: className != null,
     });
-    const formatted = (
+    const dateInterpretation = inputDate ? (
       <span className="date-interpretation">
-        {DateUtils.format(this.state.inputDate, this.props.dateFormat)}
+        {dateFormat
+          ? inputDate.format(dateFormat)
+          : DateUtils.dateTimeString(inputDate, { weekday: true })}
       </span>
+    ) : (
+      <span />
     );
-    const dateInterpretation = inputDate ? formatted : <span />;
 
     return (
       <div className={classes}>

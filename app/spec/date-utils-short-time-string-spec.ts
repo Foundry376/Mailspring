@@ -1,5 +1,7 @@
+import moment from 'moment';
 import DateUtils from '../src/date-utils';
 import { use24HourClock } from './fixtures/use-24-hour-clock';
+import { useLanguage, resetLanguage } from './fixtures/use-language';
 
 // 03:00 UTC is the previous evening in Chicago and noon in Tokyo, and over a year old whatever
 // "now" is, so it formats as month, day and year in both zones.
@@ -55,5 +57,46 @@ describe('DateUtils.shortTimeString', function () {
     spyOn(Intl, 'DateTimeFormat').andCallThrough();
     DateUtils.shortTimeString(instant);
     expect(Intl.DateTimeFormat).toHaveBeenCalled();
+  });
+});
+
+// "Now" is Wednesday 9 December 2026 at 10:00, and each date falls in one of shortTimeString's ranges.
+const now = new Date(2026, 11, 9, 10, 0);
+const earlierToday = new Date(2026, 11, 9, 0, 1);
+const monday = new Date(2026, 11, 7, 15, 4);
+const november = new Date(2026, 10, 1, 15, 4);
+const lastYear = new Date(2025, 0, 15, 15, 4);
+
+describe('DateUtils.shortTimeString ranges', function () {
+  beforeEach(() => spyOn(Date, 'now').andReturn(now.getTime()));
+  afterEach(resetLanguage);
+
+  describe('with Use 24-hour clock off', function () {
+    beforeEach(() => use24HourClock(false));
+
+    it('shows the time, weekday, month and day, and year as the date gets older', function () {
+      expect(DateUtils.shortTimeString(earlierToday)).toBe('12:01 AM');
+      expect(DateUtils.shortTimeString(monday)).toBe('Mon 3:04 PM');
+      expect(DateUtils.shortTimeString(november)).toBe('Nov 1');
+      expect(DateUtils.shortTimeString(lastYear)).toBe('Jan 15, 2025');
+    });
+
+    it("uses the locale's own clock", function () {
+      useLanguage('de');
+      expect(DateUtils.shortTimeString(earlierToday)).toBe('0:01');
+      expect(DateUtils.shortTimeString(monday)).toBe('Mo., 15:04');
+    });
+
+    it('reads values that are not Dates, and gives "" for an invalid one', function () {
+      expect(DateUtils.shortTimeString(monday.getTime())).toBe('Mon 3:04 PM');
+      expect(DateUtils.shortTimeString(moment(monday).utc().format())).toBe('Mon 3:04 PM');
+      expect(DateUtils.shortTimeString(new Date(NaN))).toBe('');
+    });
+  });
+
+  it('uses a 24-hour clock when Use 24-hour clock is on', function () {
+    use24HourClock(true);
+    expect(DateUtils.shortTimeString(earlierToday)).toBe('00:01');
+    expect(DateUtils.shortTimeString(monday)).toBe('Mon 15:04');
   });
 });

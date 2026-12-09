@@ -2,7 +2,11 @@ import React from 'react';
 import { ipcRenderer } from 'electron';
 import { Actions, WorkspaceStore, ComponentRegistry, localized } from 'mailspring-exports';
 import { NavRailItem } from 'mailspring-component-kit';
-import { QuickEventButton } from './quick-event-button';
+import {
+  QuickEventButton,
+  openQuickEventWhenShown,
+  cancelQuickEventWhenShown,
+} from './quick-event-button';
 import { MailspringCalendar } from './core/mailspring-calendar';
 import { CalendarSidebar } from './core/calendar-sidebar';
 import { CalendarHeader } from './core/calendar-header';
@@ -81,6 +85,19 @@ async function onShowCalendar(_event: Electron.IpcRendererEvent, focus?: EventRe
   }
 }
 
+// Sent by the main process for application:new-event, from the Dock or tray menu.
+function onNewEvent() {
+  // Requested first: the calendar's toolbar mounts while the sheet switches.
+  openQuickEventWhenShown();
+  if (WorkspaceStore.rootSheet() !== WorkspaceStore.Sheet.Calendar) {
+    Actions.selectRootSheet(WorkspaceStore.Sheet.Calendar);
+  }
+  // The section being left can refuse, e.g. a contact with unsaved changes the user keeps editing.
+  if (WorkspaceStore.rootSheet() !== WorkspaceStore.Sheet.Calendar) {
+    cancelQuickEventWhenShown();
+  }
+}
+
 const alerts = new CalendarAlerts((focus) => onShowCalendar(null, focus));
 
 const CalendarNavRailItem = () => (
@@ -117,6 +134,7 @@ export function activate() {
   ComponentRegistry.register(SidebarCalendarPanel, { role: 'MessageListSidebar:Panel' });
 
   ipcRenderer.on('show-calendar', onShowCalendar);
+  ipcRenderer.on('new-event', onNewEvent);
   alerts.start();
 }
 
@@ -129,5 +147,6 @@ export function deactivate() {
   ComponentRegistry.unregister(SidebarCalendarPanel);
 
   ipcRenderer.removeListener('show-calendar', onShowCalendar);
+  ipcRenderer.removeListener('new-event', onNewEvent);
   alerts.dispose();
 }

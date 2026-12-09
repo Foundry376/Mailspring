@@ -32,6 +32,9 @@ html[data-placement='thread-sidebar'] body {
 }
 html[data-placement='thread-sidebar'] {
   overflow-x: hidden;
+  /* The sidebar's own scroll regions draw no scrollbar in the layout; a webview scrollbar would
+     take 15px of a 270px sidebar and push the View's cards out of line with the native ones. */
+  scrollbar-width: none;
 }
 
 .mailspring-view-error {
@@ -155,6 +158,90 @@ html[data-placement='thread-sidebar'] {
 .ms-message-reply:hover {
   border-color: var(--ms-accent, #419bf9);
 }
+/* The host's own controls, drawn from the active theme's `.btn`, `.btn.btn-emphasis` and
+   `.sidebar-section` (lib/theme-tokens.ts). In the components layer, so Tailwind utilities
+   on the same element (w-full, mt-2, …) still apply. */
+@layer components {
+  .ms-button,
+  .ms-button-primary {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: var(--ms-button-height, 1.9em);
+    padding: 0 var(--ms-button-padding-left, 0.8em);
+    font-family: inherit;
+    font-size: var(--ms-button-font-size, 13px);
+    font-weight: var(--ms-button-font-weight, 400);
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--ms-button-color, #231f20);
+    background-color: var(--ms-button-background-color, #fff);
+    background-image: var(--ms-button-background-image, none);
+    border: var(--ms-button-border-top-width, 0) var(--ms-button-border-top-style, solid)
+      var(--ms-button-border-top-color, transparent);
+    border-radius: var(--ms-button-border-radius, 4px);
+    box-shadow: var(--ms-button-box-shadow, 0 0 0 1px rgba(0, 0, 0, 0.15));
+    cursor: default;
+  }
+  .ms-button-primary {
+    font-weight: var(--ms-button-primary-font-weight, 500);
+    color: var(--ms-button-primary-color, #fff);
+    background-color: var(--ms-button-primary-background-color, var(--ms-accent));
+    background-image: var(--ms-button-primary-background-image, none);
+    border: var(--ms-button-primary-border-top-width, 0)
+      var(--ms-button-primary-border-top-style, solid)
+      var(--ms-button-primary-border-top-color, transparent);
+    border-radius: var(--ms-button-primary-border-radius, 4px);
+    box-shadow: var(--ms-button-primary-box-shadow, none);
+  }
+  .ms-button:active:not(:disabled),
+  .ms-button-primary:active:not(:disabled) {
+    filter: brightness(0.92);
+  }
+  .ms-button:disabled,
+  .ms-button-primary:disabled {
+    opacity: 0.5;
+  }
+  .ms-button:focus-visible,
+  .ms-button-primary:focus-visible {
+    outline: 2px solid var(--ms-accent, #419bf9);
+    outline-offset: 1px;
+  }
+  .ms-input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 4px var(--ms-input-padding-left, 7px);
+    font: inherit;
+    color: var(--ms-input-color, var(--ms-text));
+    background-color: var(--ms-input-background-color, var(--ms-bg));
+    border: var(--ms-input-border-top-width, 1px) var(--ms-input-border-top-style, solid)
+      var(--ms-input-border-top-color, var(--ms-border));
+    border-radius: var(--ms-input-border-radius, 3px);
+    box-shadow: var(--ms-input-box-shadow, none);
+    outline: none;
+  }
+  .ms-input::placeholder {
+    color: var(--ms-muted);
+  }
+  .ms-input:focus {
+    border-color: var(--ms-accent, #419bf9);
+    box-shadow: 0 0 1.5px var(--ms-accent, #419bf9);
+  }
+  .ms-input:disabled {
+    opacity: 0.7;
+  }
+  .ms-card {
+    background-color: var(--ms-card-background-color, var(--ms-bg, #fff));
+    border: var(--ms-card-border-top-width, 1px) var(--ms-card-border-top-style, solid)
+      var(--ms-card-border-top-color, var(--ms-border, #e6e6e6));
+    border-radius: var(--ms-card-border-radius, 6px);
+    box-shadow: var(--ms-card-box-shadow, none);
+    padding: var(--ms-card-padding-top, 15px);
+  }
+}
+
 /* Layered so Tailwind utilities a View passes in className (hidden, w-5, …) override it. */
 @layer components {
   .ms-thread-actions {
