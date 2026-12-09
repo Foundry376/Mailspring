@@ -9,6 +9,7 @@ import {
   bindingFromKeys,
   withBinding,
   readUserKeymap,
+  canReadUserKeymap,
   updateUserKeymap,
 } from '../internal_packages/preferences/lib/tabs/keymaps/user-keymap';
 
@@ -49,6 +50,23 @@ describe('readUserKeymap', function () {
     fs.writeFileSync(path.join(dir, 'broken.json'), '{ not json');
     expect(readUserKeymap(path.join(dir, 'broken.json'))).toEqual({});
     expect(console.error).toHaveBeenCalled();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('canReadUserKeymap', function () {
+  it('reads a missing or blank file, or an object of commands, and nothing else', function () {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'keymap-can-read-'));
+    const canRead = (text: string) => {
+      fs.writeFileSync(path.join(dir, 'keymap.json'), text);
+      return canReadUserKeymap(path.join(dir, 'keymap.json'));
+    };
+    expect(canReadUserKeymap(path.join(dir, 'missing.json'))).toBe(true);
+    expect(canRead(' \n')).toBe(true);
+    expect(canRead('{ "core:archive-item": ["e"] }')).toBe(true);
+    expect(canRead('{ not json')).toBe(false);
+    expect(canRead('null')).toBe(false);
+    expect(canRead('[]')).toBe(false);
     fs.rmSync(dir, { recursive: true, force: true });
   });
 });

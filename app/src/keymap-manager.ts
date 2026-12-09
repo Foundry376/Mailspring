@@ -13,7 +13,14 @@ export const keysFromKeystroke = (keystroke: string) =>
   keystroke === '+' ? ['+'] : keystroke.replace(/\+{2}/g, '+plus').split('+');
 
 /** A keymap file's bindings. A blank file has none, like a missing one. */
-export const parseKeymapText = (text: string) => (text.trim() === '' ? {} : JSON.parse(text));
+export const parseKeymapText = (text: string): { [command: string]: string | string[] } => {
+  if (text.trim() === '') return {};
+  const keymap = JSON.parse(text);
+  if (!keymap || typeof keymap !== 'object' || Array.isArray(keymap)) {
+    throw new Error('A keymap file holds one object of commands and their keys.');
+  }
+  return keymap;
+};
 
 /**
  * Whether every keystroke of a binding is a character typed without Ctrl, Alt or Cmd ("e",
@@ -131,13 +138,13 @@ class KeymapFile {
     try {
       keymaps = parseKeymapText(fs.readFileSync(this._path).toString());
     } catch (e) {
-      if (e.code === 'ENOENT') {
+      if (e.code !== 'ENOENT') {
+        console.error(e);
+        // The bindings stay as they were; the reload tells the Shortcuts page to show the file is broken.
+        this._manager.keymapCacheInvalidated();
         return;
       }
-      console.error(e);
-      // The bindings stay as they were; the reload tells the Shortcuts page to show the file is broken.
-      this._manager.keymapCacheInvalidated();
-      return;
+      keymaps = {};
     }
 
     this._bindings = {};
