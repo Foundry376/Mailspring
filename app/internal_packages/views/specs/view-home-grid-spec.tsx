@@ -4,8 +4,8 @@ import path from 'path';
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { Simulate } from 'react-dom/test-utils';
-import { WorkspaceStore } from 'mailspring-exports';
-import { allViews } from '../lib/view-registry';
+import { ModalStore, WorkspaceStore } from 'mailspring-exports';
+import { allViews, notifyViewsChanged } from '../lib/view-registry';
 import { setPinned } from '../lib/nav/pins';
 import { installStarter, listStarters } from '../lib/home/starters';
 import { AgentActions, AgentSessionStore } from '../lib/agent/store';
@@ -97,6 +97,7 @@ describe('Views home grid', function () {
     expect(columns).toBeGreaterThan(1);
     expect(columns).toBeLessThan(order.length - 1);
 
+    (grid as HTMLElement).focus();
     command('core:next-item');
     expect(selectedId()).toBe(order[0]);
     command('core:move-right');
@@ -140,20 +141,72 @@ describe('Views home grid', function () {
     expect(openView).toHaveBeenCalledWith(order[2]);
   });
 
-  it('asks before removing the selected View, then selects the next one', function () {
-    const dialog = require('@electron/remote').dialog;
-    const remote = require('@electron/remote');
-    spyOn(remote.session, 'fromPartition').andReturn({
-      clearStorageData: () => Promise.resolve(),
-      clearCache: () => Promise.resolve(),
+  describe('removing', function () {
+    let dialog;
+
+    beforeEach(function () {
+      const remote = require('@electron/remote');
+      dialog = remote.dialog;
+      spyOn(remote.session, 'fromPartition').andReturn({
+        clearStorageData: () => Promise.resolve(),
+        clearCache: () => Promise.resolve(),
+      });
+      spyOn(dialog, 'showMessageBoxSync').andReturn(0);
     });
-    spyOn(dialog, 'showMessageBoxSync').andReturn(0);
+
+    it('asks before removing the selected View, then selects the next one', function () {
+      const order = cardIds();
+      Simulate.mouseDown(card(order[1]));
+      command('core:delete-item');
+      expect(dialog.showMessageBoxSync).toHaveBeenCalled();
+      expect(allViews().find((v) => v.id === order[1])).toBeUndefined();
+      expect(selectedId()).toBe(order[2]);
+    });
+
+    it('selects the next card after the Remove button too', function () {
+      const order = cardIds();
+      const remove = card(order[1]).querySelector<HTMLElement>('[aria-label="Remove"]');
+      Simulate.mouseDown(remove);
+      Simulate.click(remove);
+      expect(allViews().find((v) => v.id === order[1])).toBeUndefined();
+      expect(selectedId()).toBe(order[2]);
+    });
+  });
+
+  it('drops the selection when the selected View is removed elsewhere', function () {
     const order = cardIds();
     Simulate.mouseDown(card(order[1]));
-    command('core:delete-item');
-    expect(dialog.showMessageBoxSync).toHaveBeenCalled();
-    expect(allViews().find((v) => v.id === order[1])).toBeUndefined();
-    expect(selectedId()).toBe(order[2]);
+    fs.rmSync(path.join(configDir, 'views', order[1]), { recursive: true, force: true });
+    notifyViewsChanged([order[1]], true);
+    expect(cardIds()).not.toContain(order[1]);
+    expect(selectedId()).toBe(null);
+  });
+
+  it('ignores the keys until a card or grid has focus', function () {
+    const openView = spyOn(authoring, 'openView');
+    (document.activeElement as HTMLElement)?.blur();
+    command('core:next-item');
+    command('core:focus-item');
+    expect(selectedId()).toBe(null);
+    expect(openView).not.toHaveBeenCalled();
+  });
+
+  it('ignores the keys while a modal is open over the home', function () {
+    const openView = spyOn(authoring, 'openView');
+    Simulate.mouseDown(card(cardIds()[0]));
+    spyOn(ModalStore, 'isModalOpen').andReturn(true);
+    command('core:move-right');
+    command('core:focus-item');
+    expect(selectedId()).toBe(cardIds()[0]);
+    expect(openView).not.toHaveBeenCalled();
+  });
+
+  it('marks the grids inactive while a modal is open, so the selection turns gray', function () {
+    const items = () => container.querySelector('.views-home-items');
+    expect(items().classList.contains('accepts-keys')).toBe(true);
+    spyOn(ModalStore, 'isModalOpen').andReturn(true);
+    ModalStore.trigger();
+    expect(items().classList.contains('accepts-keys')).toBe(false);
   });
 
   it('ignores the keys while a View is open over the home', function () {

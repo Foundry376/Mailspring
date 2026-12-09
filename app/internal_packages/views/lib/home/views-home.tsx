@@ -2,9 +2,8 @@ import fs from 'fs';
 import { declaredCredentials } from '../credentials/store';
 import { openManageCredentials } from '../credentials/credential-sheet';
 import React from 'react';
-import ReactDOM from 'react-dom';
 import classnames from 'classnames';
-import { WorkspaceStore, localized } from 'mailspring-exports';
+import { ModalStore, WorkspaceStore, localized } from 'mailspring-exports';
 import { KeyCommandsRegion, RetinaImg, SVGIcons, ScrollRegion } from 'mailspring-component-kit';
 import { ViewManifest, ViewRegistryEvents, allViews } from '../view-registry';
 import { isPinned, onPinsChanged, pinnedViewIds, setPinned } from '../nav/pins';
@@ -93,8 +92,8 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
   _contentEl: HTMLElement | null = null;
   _revealSelection = false;
 
-  // Global like MultiselectList's, so the arrow keys work before the grid is clicked. The home
-  // stays mounted under a View's sheet, so each handler first checks that the home is on top.
+  // Local to the grids: they act once a card is clicked or a grid is tabbed to, and not while
+  // focus is in the authoring panel or anywhere else in the window.
   _keymapHandlers = {
     'core:focus-item': () => this._onActivationKey(this._openSelected),
     'core:delete-item': () => this._onActivationKey(this._removeSelected),
@@ -103,7 +102,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     'core:next-item': () => this._onMove('down'),
     'core:move-left': () => this._onMove('left'),
     'core:move-right': () => this._onMove('right'),
-    'core:pop-sheet': () => this._isOnTop() && this.setState({ selectedId: null }),
+    'core:pop-sheet': () => this._acceptsKeys() && this.setState({ selectedId: null }),
   };
 
   componentDidMount() {
@@ -118,12 +117,19 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
       () => ViewBadgeEvents.removeListener('changed', rerender),
       AgentSessionStore.listen(() => this.forceUpdate()),
       onPinsChanged(() => this.forceUpdate()),
+      ModalStore.listen(() => this.forceUpdate()),
     ];
     AgentActions.refreshUsage();
   }
 
   componentDidUpdate(prevProps: Record<string, never>, prevState: ViewsHomeState) {
-    if (this.state.selectedId === prevState.selectedId) return;
+    const { selectedId } = this.state;
+    // The selected View was removed, here or by another window.
+    if (selectedId && !this._items().some((item) => item.key === selectedId)) {
+      this.setState({ selectedId: null });
+      return;
+    }
+    if (selectedId === prevState.selectedId) return;
     const card = this._cardEl(this.state.selectedId);
     if (!card) return;
     // Focus moves to the grid so aria-activedescendant is announced, as in MultiselectList.
@@ -174,19 +180,21 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     return this._contentEl.querySelector<HTMLElement>(`[data-item-key="${CSS.escape(key)}"]`);
   }
 
-  _isOnTop() {
-    return WorkspaceStore.topSheet() === WorkspaceStore.Sheet.Views;
+  // The grid can keep focus while it's covered: the home stays mounted under a View's sheet,
+  // and clicking Share opens the share sheet without moving focus out of the grid.
+  _acceptsKeys() {
+    return WorkspaceStore.topSheet() === WorkspaceStore.Sheet.Views && !ModalStore.isModalOpen();
   }
 
   _onActivationKey(fn: () => void) {
-    if (!this._isOnTop()) return;
+    if (!this._acceptsKeys()) return;
     const active = document.activeElement;
     if (active instanceof HTMLElement && active.closest(ACTIVATES_ITSELF)) return;
     this._guard(fn);
   }
 
   _onMove(direction: MoveDirection) {
-    if (!this._isOnTop()) return;
+    if (!this._acceptsKeys()) return;
     const items = this._items();
     const index = items.findIndex((item) => item.key === this.state.selectedId);
     let nextKey: string | null = null;
@@ -243,13 +251,17 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
   };
 
   // Like removing a thread, the selection moves to the next card, or the previous at the end.
-  _removeSelected = () => {
-    const item = this._selectedItem();
-    if (!item || !item.view || item.view.source === 'example') return;
+  _remove(item: HomeItem) {
+    if (!item.view || item.view.source === 'example') return;
     const items = this._items();
     const index = items.findIndex((i) => i.key === item.key);
     const neighbor = items[index + 1] || items[index - 1];
     if (removeView(item.view)) this.setState({ selectedId: neighbor ? neighbor.key : null });
+  }
+
+  _removeSelected = () => {
+    const item = this._selectedItem();
+    if (item) this._remove(item);
   };
 
   _onCardMouseDown = (item: HomeItem, event: React.MouseEvent) => {
@@ -384,7 +396,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     return this._renderIconButton(
       localized('Remove'),
       <RetinaImg name="toolbar-trash.png" mode={RetinaImg.Mode.ContentIsMask} aria-hidden="true" />,
-      () => this._guard(() => removeView(view))
+      () => this._guard(() => this._remove({ key: view.id, name: view.name, view }))
     );
   }
 
@@ -641,13 +653,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     return (
       <ScrollRegion className="views-home">
         <div className={`views-home-backdrop ${BACKDROP_VARIANT}`} aria-hidden="true" />
-        <KeyCommandsRegion
-          className="views-home-content"
-          globalHandlers={this._keymapHandlers}
-          ref={(region) =>
-            (this._contentEl = region && (ReactDOM.findDOMNode(region) as HTMLElement))
-          }
-        >
+        <div className="views-home-content" ref={(el) => (this._contentEl = el)}>
           <div className="views-home-header">
             <h1>{localized('Views')}</h1>
             <ModelBadge />
@@ -662,33 +668,38 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
           {this._renderUsage()}
           {notice && <div className="views-home-notice">{notice}</div>}
 
-          <h2>{localized('Your Views')}</h2>
-          {yours.length ? (
-            this._renderViewGrid(yours, localized('Your Views'))
-          ) : (
-            <div className="views-home-empty">
-              {localized('You have no Views yet. Create one, or start from a starter below.')}
-            </div>
-          )}
+          <KeyCommandsRegion
+            className={classnames('views-home-items', { 'accepts-keys': this._acceptsKeys() })}
+            localHandlers={this._keymapHandlers}
+          >
+            <h2>{localized('Your Views')}</h2>
+            {yours.length ? (
+              this._renderViewGrid(yours, localized('Your Views'))
+            ) : (
+              <div className="views-home-empty">
+                {localized('You have no Views yet. Create one, or start from a starter below.')}
+              </div>
+            )}
 
-          {starters.length > 0 && (
-            <>
-              <h2>{localized('Starters')}</h2>
-              {this._renderGrid(
-                localized('Starters'),
-                starters.map((s) => `starter:${s.id}`),
-                starters.map((s) => this._renderStarterCard(s))
-              )}
-            </>
-          )}
+            {starters.length > 0 && (
+              <>
+                <h2>{localized('Starters')}</h2>
+                {this._renderGrid(
+                  localized('Starters'),
+                  starters.map((s) => `starter:${s.id}`),
+                  starters.map((s) => this._renderStarterCard(s))
+                )}
+              </>
+            )}
 
-          {examples.length > 0 && (
-            <>
-              <h2>{localized('Developer Examples')}</h2>
-              {this._renderViewGrid(examples, localized('Developer Examples'))}
-            </>
-          )}
-        </KeyCommandsRegion>
+            {examples.length > 0 && (
+              <>
+                <h2>{localized('Developer Examples')}</h2>
+                {this._renderViewGrid(examples, localized('Developer Examples'))}
+              </>
+            )}
+          </KeyCommandsRegion>
+        </div>
       </ScrollRegion>
     );
   }

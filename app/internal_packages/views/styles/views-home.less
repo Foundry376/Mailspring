@@ -5,6 +5,7 @@
 // (the system accent), so it's mixed with color-mix() rather than LESS's fade().
 @views-grid-minor: fade(@text-color, 4%);
 @views-grid-major: fade(@text-color, 7%);
+@views-home-selection-inactive: fade(@text-color, 35%);
 
 .views-home-grid(@minor-color; @major-color; @minor; @major) {
   background-image:
@@ -234,10 +235,17 @@
       user-select: none;
       cursor: default;
     }
+    // Gray while the grid's keys would do nothing: focus is elsewhere, the window is in the
+    // background, or a modal is open over the home.
     &.selected {
-      border-color: @accent-primary;
-      box-shadow: 0 0 0 1px @accent-primary;
+      border-color: @views-home-selection-inactive;
+      box-shadow: 0 0 0 1px @views-home-selection-inactive;
     }
+  }
+
+  .views-home-items.focused.accepts-keys .views-home-card.selected {
+    border-color: @accent-primary;
+    box-shadow: 0 0 0 1px @accent-primary;
   }
 
   .views-home-thumb {
