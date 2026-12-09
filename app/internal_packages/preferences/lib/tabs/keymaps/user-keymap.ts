@@ -23,7 +23,6 @@ export function readUserKeymap(keymapPath: string): UserKeymap {
   }
 }
 
-/** Whether changes to keymap.json can be saved: updateUserKeymap refuses a file it can't read. */
 export function canReadUserKeymap(keymapPath: string): boolean {
   try {
     parseKeymapText(readUserKeymapText(keymapPath));

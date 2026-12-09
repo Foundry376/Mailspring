@@ -60,7 +60,10 @@ class InitialPreferencesOptions extends React.Component<
       let templates = files.filter(
         (filename) => path.extname(filename) === '.cson' || path.extname(filename) === '.json'
       );
-      templates = templates.map((filename) => path.parse(filename).name);
+      // None takes keys away; it's offered in Preferences, not as a set to start from.
+      templates = templates
+        .map((filename) => path.parse(filename).name)
+        .filter((name) => name !== 'None');
       this.setState({ templates });
       this._setConfigDefaultsForAccount(templates);
     });

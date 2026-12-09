@@ -12,7 +12,7 @@ const singleKeysConfigKey = 'core.keymapSingleKeys';
 export const keysFromKeystroke = (keystroke: string) =>
   keystroke === '+' ? ['+'] : keystroke.replace(/\+{2}/g, '+plus').split('+');
 
-/** A keymap file's bindings. A blank file has none, like a missing one. */
+/** A blank file has no bindings, like a missing one. */
 export const parseKeymapText = (text: string): { [command: string]: string | string[] } => {
   if (text.trim() === '') return {};
   const keymap = JSON.parse(text);

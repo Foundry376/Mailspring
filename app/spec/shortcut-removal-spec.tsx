@@ -163,6 +163,7 @@ describe('Removing shortcuts on the Shortcuts page', function () {
     const config = {
       get: (key: string) => (key === 'core.keymapTemplate' ? 'Gmail' : singleKeys),
       set: (key: string, value: any) => {},
+      toggle: (key: string) => {},
     };
     const sectionCommands = (i: number) => displayedKeybindings[i].items.map(([c]) => c);
     const allCommands = displayedKeybindings.flatMap((s) => s.items.map(([c]) => c));
@@ -192,11 +193,26 @@ describe('Removing shortcuts on the Shortcuts page', function () {
     });
 
     it('turns single-key shortcuts off and on from its switch', function () {
+      const toggle = spyOn(config, 'toggle');
+      const singleKeysSwitch = host.querySelector('[role=switch]');
+      expect(singleKeysSwitch.getAttribute('aria-checked')).toBe('true');
+      ReactTestUtils.Simulate.click(singleKeysSwitch);
+      expect(toggle).toHaveBeenCalledWith('core.keymapSingleKeys');
+    });
+
+    it('saves Mailspring as no set, and None as the None set', function () {
       const set = spyOn(config, 'set');
-      const toggle = host.querySelector('[role=switch]');
-      expect(toggle.getAttribute('aria-checked')).toBe('true');
-      ReactTestUtils.Simulate.click(toggle);
-      expect(set).toHaveBeenCalledWith('core.keymapSingleKeys', false);
+      const picker = host.querySelector<HTMLSelectElement>(
+        'select[aria-label="Default shortcut set"]'
+      );
+      const choose = (name: string) => {
+        picker.value = [...picker.options].find((o) => o.textContent === name).value;
+        ReactTestUtils.Simulate.change(picker);
+      };
+      choose('Mailspring');
+      expect(set).toHaveBeenCalledWith('core.keymapTemplate', '');
+      choose('None');
+      expect(set).toHaveBeenCalledWith('core.keymapTemplate', 'None');
     });
 
     it('lists a row for every command, in one set of sections', function () {

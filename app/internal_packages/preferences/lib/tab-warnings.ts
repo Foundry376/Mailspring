@@ -38,8 +38,7 @@ export function reportSubscriptionWarning() {
   );
 }
 
-// What the AI page shows as an error, for the backend in use. Asked only while AI is on, since
-// LocalModelStore starts listening to the main process the first time it's asked.
+// Only asked while AI is on: LocalModelStore starts listening to the main process when first asked.
 function aiWarning() {
   if (!AIStore.isEnabled()) return null;
   if (AIStore.backend().remote) {
@@ -56,7 +55,6 @@ export function reportAIWarning() {
   PreferencesUIStore.setTabWarning('AI', aiWarning());
 }
 
-/** Keeps the sidebar's tab marks current until what it returns is disposed of. */
 export function watchTabWarnings(): { dispose: () => void }[] {
   reportShortcutsWarning();
   reportMailRulesWarning();

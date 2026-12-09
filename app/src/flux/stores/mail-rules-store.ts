@@ -99,7 +99,7 @@ class MailRulesStore extends MailspringStore {
   }
 
   rulesWithErrors() {
-    return this._rules.filter((r) => !!r.disabledReason);
+    return this.rules().filter((r) => !!r.disabledReason);
   }
 
   /** A rule that can't do anything doesn't run, whether or not it's turned on: one with a broken

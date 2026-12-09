@@ -11,7 +11,6 @@ function errorLabel(account: Account) {
     : localized('Cannot authenticate');
 }
 
-/** The sidebar's mark for a tab with a problem, which `label` names. */
 export function warningStatus(label: string) {
   return { icon: <SVGIcons.AlertTriangle className="status-warning-icon" />, label };
 }

@@ -64,9 +64,9 @@ export const SettingsLinkRow: typeof import('../components/settings-group').Sett
 export const SettingsAddRow: typeof import('../components/settings-group').SettingsAddRow;
 export const SettingsBackLink: typeof import('../components/settings-group').SettingsBackLink;
 export const SettingsNotice: typeof import('../components/settings-group').SettingsNotice;
-export const Tag: typeof import('../components/tag').Tag;
 export const SettingsListPage: typeof import('../components/settings-group').SettingsListPage;
 export const SettingsRemoveButton: typeof import('../components/settings-group').SettingsRemoveButton;
+export const Tag: typeof import('../components/tag').Tag;
 export const Table: typeof import('../components/table/table').default;
 export const TableRow: typeof import('../components/table/table').TableRow;
 export const TableCell: typeof import('../components/table/table').TableCell;

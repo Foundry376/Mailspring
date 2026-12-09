@@ -54,7 +54,6 @@ export default class PreferencesKeymaps extends React.Component<
   static displayName = 'PreferencesKeymaps';
 
   _disposable?: Disposable;
-  /** The line's Find by key or Clear button, whichever is showing. */
   _searchActionRef = React.createRef<HTMLButtonElement>();
 
   constructor(props) {
@@ -147,8 +146,7 @@ export default class PreferencesKeymaps extends React.Component<
     );
   }
 
-  // Focus stays in the search line, where Esc clears the key. On the page body, Esc would
-  // leave Preferences (core:pop-sheet).
+  // Keeps focus on the line: Esc on the page body leaves Preferences (core:pop-sheet).
   _focusSearchAction = () => {
     this._searchActionRef.current.focus();
   };
@@ -292,7 +290,6 @@ export default class PreferencesKeymaps extends React.Component<
 
     return (
       <div className="container-keymaps">
-        {/* How to use the page doesn't help while changes to it can't be saved. */}
         {this.state.keymapReadable ? (
           <SettingsNotice>
             {localizedReactFragment(
@@ -350,12 +347,7 @@ export default class PreferencesKeymaps extends React.Component<
           >
             <Switch
               checked={!!this.props.config.get('core.keymapSingleKeys')}
-              onChange={() =>
-                this.props.config.set(
-                  'core.keymapSingleKeys',
-                  !this.props.config.get('core.keymapSingleKeys')
-                )
-              }
+              onChange={() => this.props.config.toggle('core.keymapSingleKeys')}
               label={singleKeysLabel}
             />
           </SettingsRow>
@@ -372,7 +364,6 @@ export default class PreferencesKeymaps extends React.Component<
             />
           )}
         </SettingsGroup>
-        {/* Every change to the list would be refused until the file is fixed. */}
         {this.state.keymapReadable && (
           <section>
             {conflictCount > 0 && (
@@ -385,7 +376,7 @@ export default class PreferencesKeymaps extends React.Component<
             {this._renderSearch()}
             <div className="shortcut-sections">{displayedKeybindings.map(renderSection)}</div>
             {displayedKeybindings.every((section) => this._visibleItems(section).length === 0) && (
-              <div className="shortcut-no-matches">{localized('No results')}</div>
+              <div className="shortcut-no-matches">{localized('No search results')}</div>
             )}
           </section>
         )}

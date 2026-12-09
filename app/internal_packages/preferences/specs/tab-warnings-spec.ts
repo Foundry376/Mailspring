@@ -5,11 +5,48 @@ import {
   MailRulesStore,
   PreferencesUIStore,
 } from 'mailspring-exports';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import {
   reportAIWarning,
   reportMailRulesWarning,
   reportSubscriptionWarning,
+  watchTabWarnings,
 } from '../lib/tab-warnings';
+
+describe('watchTabWarnings', function () {
+  afterEach(function () {
+    PreferencesUIStore.setTabWarning('Shortcuts', null);
+  });
+
+  it('marks Shortcuts when keymap.json reloads unreadable, and clears once it reads', function () {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tab-warnings-'));
+    const keymapPath = path.join(dir, 'keymap.json');
+    fs.writeFileSync(keymapPath, '{}');
+    spyOn(AppEnv.keymaps, 'getUserKeymapPath').andReturn(keymapPath);
+    let reload: () => void;
+    spyOn(AppEnv.keymaps, 'onDidReloadKeymap').andCallFake((callback) => {
+      reload = callback;
+      return { dispose: () => {} };
+    });
+    spyOn(AIStore, 'isEnabled').andReturn(false);
+
+    const disposables = watchTabWarnings();
+    expect(PreferencesUIStore.tabWarnings()['Shortcuts']).toBe(undefined);
+    fs.writeFileSync(keymapPath, '{ not json');
+    reload();
+    expect(PreferencesUIStore.tabWarnings()['Shortcuts']).toBe(
+      "Mailspring can't read your shortcuts file"
+    );
+    fs.writeFileSync(keymapPath, '{}');
+    reload();
+    expect(PreferencesUIStore.tabWarnings()['Shortcuts']).toBe(undefined);
+
+    disposables.forEach((d) => d.dispose());
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
 
 describe('reportMailRulesWarning', function () {
   afterEach(function () {

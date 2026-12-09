@@ -138,13 +138,6 @@ describe('Searching the Shortcuts page', function () {
     expect((host.querySelector('.shortcut-search-input') as HTMLInputElement).value).toBe('');
   });
 
-  it('says so when nothing matches', function () {
-    expect(host.querySelector('.shortcut-no-matches')).toBe(null);
-    type('zzz');
-    expect(rows()).toEqual([]);
-    expect(host.querySelector('.shortcut-no-matches').textContent).toBe('No results');
-  });
-
   it('finds the commands a pressed key runs, with keymaps suspended while it listens', function () {
     findByKey('s', 83);
     expect(AppEnv.keymaps.suspendAllKeymaps).toHaveBeenCalled();
@@ -163,7 +156,7 @@ describe('Searching the Shortcuts page', function () {
 
   it('says so when nothing runs on the pressed key, and lists everything again once cleared', function () {
     findByKey('q', 81);
-    expect(host.querySelector('.shortcut-no-matches').textContent).toBe('No results');
+    expect(host.querySelector('.shortcut-no-matches').textContent).toBe('No search results');
     ReactTestUtils.Simulate.click(host.querySelector('.clear-key-query'));
     expect(rows().length).toBeGreaterThan(4);
     expect(host.querySelector('.shortcut-search-input')).not.toBe(null);

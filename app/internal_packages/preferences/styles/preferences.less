@@ -158,7 +158,6 @@
       margin: 0;
     }
 
-    // After a choice's name, such as AI's Remote.
     .tag {
       margin-left: 8px;
     }
@@ -290,8 +289,6 @@
       margin-top: 20px;
     }
 
-    // A line rather than a box, so it reads as part of the list below.
-    // The line runs under the whole row, Find by key included.
     .shortcut-search {
       align-items: center;
       gap: 12px;
@@ -300,8 +297,7 @@
       &:hover {
         border-bottom-color: @accent-primary;
       }
-      // Thickened outward so nothing moves. It marks focus for the whole line, in place of
-      // the app's focus ring.
+      // Thickened with a shadow so nothing moves; it stands in for the focus ring.
       &:focus-within {
         border-bottom-color: @accent-primary;
         box-shadow: 0 1px 0 @accent-primary;
@@ -363,7 +359,6 @@
     // The first heading is its group's first child, which takes its top margin away.
     .shortcut-sections {
       margin-top: 28px;
-      // No results: nothing to space from the search line.
       &:empty {
         margin-top: 0;
       }
@@ -441,7 +436,6 @@
       .shortcut-chip.off {
         opacity: 0.45;
       }
-      // The accent is a CSS variable at runtime, so it's mixed rather than faded like the amber.
       .shortcut-chip.added {
         background: color-mix(in srgb, @accent-primary 18%, transparent);
         border-color: color-mix(in srgb, @accent-primary 70%, transparent);
@@ -460,7 +454,7 @@
       .add-shortcut:focus {
         opacity: 1;
       }
-      // Shown on hover, and on focus so it can be reached with Tab.
+      // Opacity, not visibility, so Tab still reaches it.
       .reset-shortcut {
         margin-left: 8px;
         font-size: @font-size-small;

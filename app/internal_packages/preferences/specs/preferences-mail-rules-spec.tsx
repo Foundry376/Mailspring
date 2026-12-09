@@ -115,7 +115,6 @@ describe('PreferencesMailRules', function () {
         notice.textContent.includes('One or more of your mail rules have been disabled.')
       );
     expect(warned()).toBe(true);
-    // Receipts stays off, but turned off by you rather than by an error.
     rules = rules.map((r) => ({ ...r, disabledReason: null }));
     ReactDOM.unmountComponentAtNode(host);
     ReactDOM.render(<PreferencesMailRules />, host);
