@@ -191,22 +191,20 @@ describe('Views home grid', function () {
     expect(openView).not.toHaveBeenCalled();
   });
 
-  it('ignores the keys while a modal is open over the home', function () {
+  it('ignores the keys while a modal is open over it, and takes them back after', function () {
     const openView = spyOn(authoring, 'openView');
-    Simulate.mouseDown(card(cardIds()[0]));
-    spyOn(ModalStore, 'isModalOpen').andReturn(true);
+    const order = cardIds();
+    Simulate.mouseDown(card(order[0]));
+    ModalStore.openModal({ component: <button>Done</button>, width: 200, height: 100 });
+    expect(container.contains(document.activeElement)).toBe(false);
     command('core:move-right');
     command('core:focus-item');
-    expect(selectedId()).toBe(cardIds()[0]);
+    expect(selectedId()).toBe(order[0]);
     expect(openView).not.toHaveBeenCalled();
-  });
 
-  it('marks the grids inactive while a modal is open, so the selection turns gray', function () {
-    const items = () => container.querySelector('.views-home-items');
-    expect(items().classList.contains('accepts-keys')).toBe(true);
-    spyOn(ModalStore, 'isModalOpen').andReturn(true);
-    ModalStore.trigger();
-    expect(items().classList.contains('accepts-keys')).toBe(false);
+    ModalStore.closeModal();
+    command('core:move-right');
+    expect(selectedId()).toBe(order[1]);
   });
 
   it('ignores the keys while a View is open over the home', function () {

@@ -23,6 +23,11 @@
     .modal-close {
       margin: 6px;
     }
+
+    // Focused when it holds nothing focusable, which isn't an interaction to show.
+    &:focus {
+      outline: none;
+    }
   }
 
   &.animate {

@@ -3,7 +3,7 @@ import { declaredCredentials } from '../credentials/store';
 import { openManageCredentials } from '../credentials/credential-sheet';
 import React from 'react';
 import classnames from 'classnames';
-import { ModalStore, WorkspaceStore, localized } from 'mailspring-exports';
+import { WorkspaceStore, localized } from 'mailspring-exports';
 import { KeyCommandsRegion, RetinaImg, SVGIcons, ScrollRegion } from 'mailspring-component-kit';
 import { ViewManifest, ViewRegistryEvents, allViews } from '../view-registry';
 import { isPinned, onPinsChanged, pinnedViewIds, setPinned } from '../nav/pins';
@@ -93,7 +93,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
   _revealSelection = false;
 
   // Local to the grids: they act once a card is clicked or a grid is tabbed to, and not while
-  // focus is in the authoring panel or anywhere else in the window.
+  // focus is in the authoring panel, a modal, or anywhere else in the window.
   _keymapHandlers = {
     'core:focus-item': () => this._onActivationKey(this._openSelected),
     'core:delete-item': () => this._onActivationKey(this._removeSelected),
@@ -117,7 +117,6 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
       () => ViewBadgeEvents.removeListener('changed', rerender),
       AgentSessionStore.listen(() => this.forceUpdate()),
       onPinsChanged(() => this.forceUpdate()),
-      ModalStore.listen(() => this.forceUpdate()),
     ];
     AgentActions.refreshUsage();
   }
@@ -180,10 +179,9 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     return this._contentEl.querySelector<HTMLElement>(`[data-item-key="${CSS.escape(key)}"]`);
   }
 
-  // The grid can keep focus while it's covered: the home stays mounted under a View's sheet,
-  // and clicking Share opens the share sheet without moving focus out of the grid.
+  // The home stays mounted under a View's sheet, so the grid can hold focus while covered.
   _acceptsKeys() {
-    return WorkspaceStore.topSheet() === WorkspaceStore.Sheet.Views && !ModalStore.isModalOpen();
+    return WorkspaceStore.topSheet() === WorkspaceStore.Sheet.Views;
   }
 
   _onActivationKey(fn: () => void) {
@@ -668,10 +666,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
           {this._renderUsage()}
           {notice && <div className="views-home-notice">{notice}</div>}
 
-          <KeyCommandsRegion
-            className={classnames('views-home-items', { 'accepts-keys': this._acceptsKeys() })}
-            localHandlers={this._keymapHandlers}
-          >
+          <KeyCommandsRegion className="views-home-items" localHandlers={this._keymapHandlers}>
             <h2>{localized('Your Views')}</h2>
             {yours.length ? (
               this._renderViewGrid(yours, localized('Your Views'))
