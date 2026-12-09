@@ -11,10 +11,14 @@ function errorLabel(account: Account) {
     : localized('Cannot authenticate');
 }
 
+export function warningStatus(label: string) {
+  return { icon: <SVGIcons.AlertTriangle className="status-warning-icon" />, label };
+}
+
 export function accountStatus(account: Account, isOffline: boolean) {
   if (account.hasSyncStateError()) {
     return {
-      icon: <SVGIcons.AlertTriangle className="account-error-icon" />,
+      icon: <SVGIcons.AlertCircle className="status-error-icon" />,
       label: errorLabel(account),
     };
   }

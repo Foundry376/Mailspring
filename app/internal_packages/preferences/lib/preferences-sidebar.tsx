@@ -12,7 +12,7 @@ import {
   localized,
 } from 'mailspring-exports';
 import { AccountIcon } from './account-icon';
-import { accountStatus } from './account-status';
+import { accountStatus, warningStatus } from './account-status';
 
 const ICONS_BY_TAB_ID = {
   General: SVGIcons.Settings,
@@ -30,6 +30,7 @@ const ICONS_BY_TAB_ID = {
 
 interface PreferencesSidebarProps {
   tabs: PreferencesUIStoreTab[];
+  tabWarnings: { [tabId: string]: string };
   accounts: Account[];
   offlineAccountIds: string[];
   selection: {
@@ -40,6 +41,7 @@ interface PreferencesSidebarProps {
 
 const PreferencesSectionList = ({
   tabs,
+  tabWarnings,
   accounts,
   offlineAccountIds,
   selection,
@@ -54,6 +56,7 @@ const PreferencesSectionList = ({
             id: tabId,
             name: displayName,
             icon: <Icon />,
+            status: tabWarnings[tabId] ? warningStatus(tabWarnings[tabId]) : undefined,
             children: [],
             selected: tabId === selection.tabId,
             onSelect: () => Actions.switchPreferencesTab(tabId),
@@ -91,6 +94,7 @@ export const PreferencesSidebar = ListensToFluxStore(PreferencesSectionList, {
   stores: [PreferencesUIStore, AccountStore, OnlineStatusStore],
   getStateFromStores: () => ({
     tabs: PreferencesUIStore.tabs(),
+    tabWarnings: PreferencesUIStore.tabWarnings(),
     selection: PreferencesUIStore.selection(),
     accounts: AccountStore.accounts(),
     offlineAccountIds: OnlineStatusStore.offlineAccountIds(),

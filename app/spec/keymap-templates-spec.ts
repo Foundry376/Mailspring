@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import mousetrap from 'mousetrap';
 import KeymapManager from '../src/keymap-manager';
+import displayedKeybindings from '../internal_packages/preferences/lib/tabs/keymaps/displayed-keybindings';
 
 // Templates replace the base bindings of every command they define, so each one
 // must restate the base keystrokes it wants to keep, base keystroke first so the
@@ -31,12 +32,22 @@ describe('Keymap templates', function () {
 
   // Bindings are stored unnormalized, so a manager can resolve any platform's
   // base files here and the comparison normalizes `mod` for that platform.
-  const bindingsFor = (platform: string, template?: string) => {
+  const composerKeymap = path.join(
+    resourcePath,
+    'internal_packages',
+    'composer',
+    'keymaps',
+    'composer.json'
+  );
+  const bindingsFor = (platform: string, template?: string, packageKeymaps: string[] = []) => {
     const manager = new KeymapManager({ configDirPath: resourcePath, resourcePath });
     manager.loadKeymap(path.join(keymapsDir, 'base.json'), { layer: 'base' });
     manager.loadKeymap(path.join(keymapsDir, `base-${platform}.json`), { layer: 'base' });
     if (template) {
       manager.loadKeymap(path.join(templatesDir, `${template}.json`), { layer: 'template' });
+    }
+    for (const keymap of packageKeymaps) {
+      manager.loadKeymap(keymap, { layer: 'package' });
     }
     return manager.getBindingsForAllCommands() as { [command: string]: string[] };
   };
@@ -49,7 +60,8 @@ describe('Keymap templates', function () {
     expect(templates).toContain('Outlook');
   });
 
-  for (const template of templates) {
+  // None drops every key on purpose; it has its own spec below.
+  for (const template of templates.filter((t) => t !== 'None')) {
     for (const platform of platforms) {
       it(`${template} on ${platform} keeps every base keystroke it does not intentionally drop, base first`, function () {
         const normalize = normalizeFor(platform);
@@ -75,5 +87,21 @@ describe('Keymap templates', function () {
         expect(problems).toEqual([]);
       });
     }
+  }
+
+  for (const platform of platforms) {
+    it(`None on ${platform} takes every key off the Shortcuts page's commands, plugin keys too, and only those`, function () {
+      const listed = displayedKeybindings.flatMap((section) => section.items.map(([c]) => c));
+      const base = bindingsFor(platform, undefined, [composerKeymap]);
+      const withNone = bindingsFor(platform, 'None', [composerKeymap]);
+
+      expect(base['composer:send-message'].length).toBeGreaterThan(0);
+      for (const command of listed) {
+        expect([command, withNone[command] || []]).toEqual([command, []]);
+      }
+      for (const command of Object.keys(base).filter((c) => !listed.includes(c))) {
+        expect([command, withNone[command]]).toEqual([command, base[command]]);
+      }
+    });
   }
 });

@@ -108,6 +108,7 @@ lazyLoadFrom('SettingsBackLink', 'settings-group');
 lazyLoadFrom('SettingsNotice', 'settings-group');
 lazyLoadFrom('SettingsListPage', 'settings-group');
 lazyLoadFrom('SettingsRemoveButton', 'settings-group');
+lazyLoadFrom('Tag', 'tag');
 lazyLoad('InjectedComponent', 'injected-component');
 lazyLoad('TokenizingTextField', 'tokenizing-text-field');
 lazyLoad('ParticipantsTextField', 'participants-text-field');

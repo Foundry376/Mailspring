@@ -12,17 +12,6 @@
     margin: 7px 0;
   }
 
-  .mcp-status {
-    // As much darker as AI's Remote tag, so the text reads on its tint.
-    &.running {
-      background: fadeout(@color-success, 80%);
-      color: darken(@color-success, 10%);
-    }
-    &.stopped {
-      background: fadeout(@text-color-subtle, 80%);
-      color: @text-color-subtle;
-    }
-  }
 
   .mcp-error {
     background: fadeout(@color-error, 85%);

@@ -1,6 +1,6 @@
 import fs from 'fs';
 import { localized } from 'mailspring-exports';
-import { keysFromKeystroke } from '../../../../../src/keymap-manager';
+import { keysFromKeystroke, parseKeymapText } from '../../../../../src/keymap-manager';
 
 export type UserKeymap = { [command: string]: string | string[] };
 
@@ -16,10 +16,19 @@ function readUserKeymapText(keymapPath: string): string {
 /** Don't save what this returns: an unreadable file reads as empty. Use updateUserKeymap. */
 export function readUserKeymap(keymapPath: string): UserKeymap {
   try {
-    return JSON.parse(readUserKeymapText(keymapPath));
+    return parseKeymapText(readUserKeymapText(keymapPath));
   } catch (err) {
     console.error(err);
     return {};
+  }
+}
+
+export function canReadUserKeymap(keymapPath: string): boolean {
+  try {
+    parseKeymapText(readUserKeymapText(keymapPath));
+    return true;
+  } catch (err) {
+    return false;
   }
 }
 
@@ -38,12 +47,10 @@ function writeUserKeymap(keymapPath: string, keymap: UserKeymap) {
 
 type UnreadableKeymapChoice = 'edit' | 'restore' | 'cancel';
 
-function showUnreadableKeymapDialog(isEmpty: boolean, err: Error): UnreadableKeymapChoice {
-  const choices: UnreadableKeymapChoice[] = isEmpty
-    ? ['restore', 'cancel']
-    : ['edit', 'restore', 'cancel'];
+function showUnreadableKeymapDialog(err: Error): UnreadableKeymapChoice {
+  const choices: UnreadableKeymapChoice[] = ['edit', 'restore', 'cancel'];
   const labels = {
-    edit: localized('Edit custom shortcuts'),
+    edit: localized('Edit Custom Shortcuts'),
     restore: localized('Restore Defaults'),
     cancel: localized('Cancel'),
   };
@@ -52,12 +59,8 @@ function showUnreadableKeymapDialog(isEmpty: boolean, err: Error): UnreadableKey
   );
   const chosen = require('@electron/remote').dialog.showMessageBoxSync(AppEnv.getCurrentWindow(), {
     type: 'warning',
-    message: isEmpty
-      ? localized('Your shortcuts file is empty')
-      : localized(`Mailspring can't read your shortcuts file`),
-    detail: isEmpty
-      ? localized(`This change wasn't saved. Restore the defaults, then try again.`)
-      : `${explanation}\n\n${err.toString()}`,
+    message: localized(`Mailspring can't read your shortcuts file`),
+    detail: `${explanation}\n\n${err.toString()}`,
     buttons: choices.map((choice) => labels[choice]),
     defaultId: 0,
     cancelId: choices.indexOf('cancel'),
@@ -65,19 +68,22 @@ function showUnreadableKeymapDialog(isEmpty: boolean, err: Error): UnreadableKey
   return choices[chosen];
 }
 
+/** Deletes every custom shortcut, whether or not the file can be read. */
+export function resetUserKeymap() {
+  writeUserKeymap(AppEnv.keymaps.getUserKeymapPath(), {});
+}
+
 export function updateUserKeymap(change: (keymap: UserKeymap) => UserKeymap) {
   const keymapPath = AppEnv.keymaps.getUserKeymapPath();
-  let text: string | undefined;
   let keymap: UserKeymap;
   try {
-    text = readUserKeymapText(keymapPath);
-    keymap = JSON.parse(text);
+    keymap = parseKeymapText(readUserKeymapText(keymapPath));
   } catch (err) {
-    const choice = showUnreadableKeymapDialog(text?.trim() === '', err);
+    const choice = showUnreadableKeymapDialog(err);
     if (choice === 'edit') {
       require('@electron/remote').shell.showItemInFolder(keymapPath);
     } else if (choice === 'restore') {
-      writeUserKeymap(keymapPath, {});
+      resetUserKeymap();
     }
     return;
   }
@@ -144,6 +150,15 @@ export function clearedKeymap(keymap: UserKeymap, commands: string[]): UserKeyma
     cleared[command] = [];
   }
   return cleared;
+}
+
+/** The keymap without `commands`, so they take their set's keys again. */
+export function restoredKeymap(keymap: UserKeymap, commands: string[]): UserKeymap {
+  const restored = { ...keymap };
+  for (const command of commands) {
+    delete restored[command];
+  }
+  return restored;
 }
 
 /** The command's keys that its default keys don't already include. */

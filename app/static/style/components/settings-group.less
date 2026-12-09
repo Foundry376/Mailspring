@@ -16,7 +16,7 @@
 
 .settings-group-heading-row {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 16px;
   margin: 28px @padding-small-horizontal 8px;
@@ -27,6 +27,12 @@
 
   .settings-group-heading {
     margin: 0;
+  }
+
+  // Buttons styled as links, so Tab reaches them.
+  .btn-bare {
+    font-size: @font-size-small;
+    color: @text-color-link;
   }
 }
 
@@ -41,7 +47,9 @@
 }
 
 .settings-group + .settings-group,
-.settings-group-footnote + .settings-group {
+.settings-group-footnote + .settings-group,
+.settings-notice + .settings-group,
+.settings-notice + .settings-notice {
   margin-top: 20px;
 }
 
@@ -115,9 +123,9 @@
   padding-bottom: 7px;
 }
 
-// Buttons are taller than a one-line label.
+// A button ends about 2px below a one-line label, so a hint that runs under it starts lower.
 .settings-row-main:has(.btn) + .settings-row-hint {
-  margin-top: 0;
+  margin-top: -5px;
 }
 
 .settings-row-hint-warning {
@@ -227,9 +235,8 @@
   white-space: nowrap;
 }
 
-// The row's gap already sets it apart from the label.
-.settings-link-row > .settings-tag {
-  margin-left: 0;
+.settings-row-label > .tag {
+  margin-left: 8px;
 }
 
 .settings-add-row,
@@ -250,14 +257,4 @@
 
 .settings-page-button {
   margin-top: 28px;
-}
-
-// A short status after a row's label or a choice's name, on its baseline; its page gives the
-// colors.
-.settings-tag {
-  margin-left: 8px;
-  font-size: 0.85em;
-  font-weight: @font-weight-semi-bold;
-  padding: 1px 6px;
-  border-radius: 3px;
 }

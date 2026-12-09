@@ -12,6 +12,16 @@ const singleKeysConfigKey = 'core.keymapSingleKeys';
 export const keysFromKeystroke = (keystroke: string) =>
   keystroke === '+' ? ['+'] : keystroke.replace(/\+{2}/g, '+plus').split('+');
 
+/** A blank file has no bindings, like a missing one. */
+export const parseKeymapText = (text: string): { [command: string]: string | string[] } => {
+  if (text.trim() === '') return {};
+  const keymap = JSON.parse(text);
+  if (!keymap || typeof keymap !== 'object' || Array.isArray(keymap)) {
+    throw new Error('A keymap file holds one object of commands and their keys.');
+  }
+  return keymap;
+};
+
 /**
  * Whether every keystroke of a binding is a character typed without Ctrl, Alt or Cmd ("e",
  * "shift+3", "g i"). WCAG 2.1.4 asks that these can be turned off: someone dictating "e" would
@@ -31,7 +41,8 @@ export const isCharacterKeyShortcut = (keystrokes: string) =>
 // template must restate every base keystroke it wants to keep (up/down
 // alongside j/k, enter alongside o, ...), and keymap-templates-spec fails if one
 // is dropped without being listed there as intentional. Package keymaps are
-// added on top so a template can't strip mod+enter from composer:send-message.
+// added on top so a template can't strip mod+enter from composer:send-message,
+// unless it lists the command with no keys, as the None template does.
 type KeymapLayer = 'base' | 'template' | 'package';
 const layerOrder: KeymapLayer[] = ['base', 'template', 'package'];
 
@@ -125,13 +136,15 @@ class KeymapFile {
   load = () => {
     let keymaps = null;
     try {
-      keymaps = JSON.parse(fs.readFileSync(this._path).toString());
+      keymaps = parseKeymapText(fs.readFileSync(this._path).toString());
     } catch (e) {
-      if (e.code === 'ENOENT') {
+      if (e.code !== 'ENOENT') {
+        console.error(e);
+        // The bindings stay as they were; the reload tells the Shortcuts page to show the file is broken.
+        this._manager.keymapCacheInvalidated();
         return;
       }
-      console.error(e);
-      return;
+      keymaps = {};
     }
 
     this._bindings = {};
@@ -333,13 +346,17 @@ export default class KeymapManager {
     this._bindingsCache = {};
 
     const files = layerOrder.flatMap((layer) => this._files.filter((f) => f.layer() === layer));
+    const unboundByTemplate = new Set<string>();
     for (const file of files) {
       const fileBindings = file.bindings();
       for (const command of Object.keys(fileBindings)) {
         const keystrokesArray = fileBindings[command];
         if (file.layer() === 'template') {
           this._bindingsCache[command] = keystrokesArray.slice();
-        } else {
+          if (keystrokesArray.length === 0) {
+            unboundByTemplate.add(command);
+          }
+        } else if (!unboundByTemplate.has(command)) {
           this._bindingsCache[command] = (this._bindingsCache[command] || []).concat(
             keystrokesArray
           );

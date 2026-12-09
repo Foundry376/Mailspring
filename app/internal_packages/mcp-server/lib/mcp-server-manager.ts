@@ -68,7 +68,7 @@ class McpServerManagerStore extends MailspringStore {
     }
 
     if (!enabled) {
-      if (this._server.isRunning()) {
+      if (this._server.isRunning() || this._error) {
         await this._server.stop();
         this._error = null;
         this.trigger();

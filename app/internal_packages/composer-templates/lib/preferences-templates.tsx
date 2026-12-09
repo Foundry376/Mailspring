@@ -226,7 +226,7 @@ export default class PreferencesTemplates extends React.Component<
         <SettingsGroup
           heading={localized('My Templates')}
           headingAction={
-            <button className="btn" onClick={this._onShowFolder}>
+            <button className="btn-bare" onClick={this._onShowFolder}>
               {localized('Show Templates Folder')}
             </button>
           }

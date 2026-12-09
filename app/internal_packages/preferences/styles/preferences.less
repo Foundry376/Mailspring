@@ -28,8 +28,13 @@
   }
 }
 
-.account-error-icon {
+.status-error-icon {
   color: @color-error;
+}
+
+// The same amber as a warning notice's icon.
+.status-warning-icon {
+  color: darken(@color-warning, 10%);
 }
 
 .account-offline-dot {
@@ -130,12 +135,6 @@
     & > .scroll-region-content {
       padding: @padding-large-vertical * 3 @padding-large-horizontal * 3;
     }
-    .container-dropdown {
-      margin: 5px 0;
-      .dropdown {
-        padding-left: 10px;
-      }
-    }
   }
 
   // A label over radio choices, each with its own note.
@@ -159,6 +158,10 @@
       margin: 0;
     }
 
+    .tag {
+      margin-left: 8px;
+    }
+
     // Lines up with the choice's text.
     [role='radiogroup'] .settings-row-hint {
       margin: 2px 0 0 21px;
@@ -170,7 +173,8 @@
   .container-general,
   .container-notifications,
   .container-mail,
-  .container-appearance {
+  .container-appearance,
+  .container-keymaps {
     width: 100%;
     min-width: 430px;
   }
@@ -274,65 +278,72 @@
   }
 
   .container-keymaps {
-    width: 100%;
-    max-width: 1100px;
-    min-width: 430px;
-
-    .col-left {
-      text-align: right;
-      flex: 1;
-      margin-right: 20px;
-    }
-    .col-right {
-      text-align: left;
-      flex: 1;
-      select {
-        width: 75%;
-      }
-    }
-
-    .shortcut-conflict-count {
-      margin-bottom: @padding-base-vertical;
-      color: @text-color;
-      &:before {
-        content: '⚠ ';
-        color: @color-warning;
-      }
-    }
-
-    .single-key-switch {
+    .unreadable-keymap-fixes {
       display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: @padding-base-vertical;
-      color: @text-color;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
     }
-    .single-key-switch-note {
-      margin: 2px 0 0 22px;
-      font-size: @font-size-small;
-      color: @text-color-very-subtle;
+
+    .shortcut-section-actions {
+      display: inline-flex;
+      gap: 8px;
+    }
+
+    > section > .settings-notice {
+      margin-top: 20px;
     }
 
     .shortcut-search {
       align-items: center;
-      gap: 8px;
-      margin: @padding-base-vertical 0 @padding-large-vertical;
+      gap: 12px;
+      margin: 20px @padding-small-horizontal 0;
+      border-bottom: 1px solid fade(@text-color, 20%);
+      &:hover {
+        border-bottom-color: @accent-primary;
+      }
+      // Thickened with a shadow so nothing moves; it stands in for the focus ring.
+      &:focus-within {
+        border-bottom-color: @accent-primary;
+        box-shadow: 0 1px 0 @accent-primary;
+      }
+      :focus-visible {
+        outline: none;
+      }
       .shortcut-search-input {
-        flex: 0 1 340px;
+        flex: 1;
+        padding: 0;
+        font-size: 18px;
+        line-height: 34px;
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        &:hover,
+        &:focus {
+          border: none;
+          box-shadow: none;
+          outline: none;
+        }
       }
       .shortcut-recorder {
-        flex: 0 1 340px;
-        padding: 4px 10px;
-        font-family: @font-family-monospace;
-        color: @component-active-color;
-        background: @input-bg;
-        border-radius: 5px;
-        outline: 2px solid @component-active-color;
+        flex: 1;
+        font-size: 18px;
+        line-height: 34px;
+        color: @text-color-very-subtle;
+        outline: none;
+      }
+      .cancel-find-by-key,
+      .clear-key-query {
+        font-size: @font-size-small;
+        white-space: nowrap;
+        color: @text-color-link;
       }
       .shortcut-key-query {
+        flex: 1;
         display: inline-flex;
         align-items: center;
         gap: 6px;
+        min-height: 34px;
         .shortcut-value {
           padding: 1px 8px;
           font-family: @font-family-monospace;
@@ -342,77 +353,52 @@
           border-bottom-width: 2px;
           border-radius: 5px;
         }
-        .clear-key-query {
-          border: none;
-          background: none;
-          cursor: pointer;
-          color: @text-color-very-subtle;
-          &:hover {
-            color: @text-color;
-          }
-        }
       }
     }
     .shortcut-no-matches {
-      padding: @padding-large-vertical 0;
+      margin-top: 16px;
+      padding: 0 @padding-small-horizontal;
       color: @text-color-very-subtle;
     }
 
-    // One column in a narrow window, two side by side once each can be 460px wide.
+    // The first heading is its group's first child, which takes its top margin away.
     .shortcut-sections {
-      columns: 2 460px;
-      column-gap: 48px;
-      section {
-        break-inside: avoid;
-      }
-    }
-
-    .shortcut-section-title {
-      border-bottom: 1px solid @border-color-divider;
-      margin: @padding-large-vertical * 1.5 0 @padding-base-vertical;
-      font-weight: @font-weight-semi-bold;
-      .clear-section {
-        font-weight: normal;
-        font-size: @font-size-small;
+      margin-top: 28px;
+      &:empty {
+        margin-top: 0;
       }
     }
 
     .shortcut {
-      padding: 5px 8px;
-      align-items: center;
-      font-size: @font-size-base;
-      color: @text-color-subtle;
-      border-radius: @border-radius-base;
-      &:hover {
-        background: fade(@text-color, 4%);
+      .settings-row-controls {
+        flex-shrink: 1;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 6px;
+        padding: 5px 0;
       }
-
-      .col-left {
-        flex: 0 0 38%;
-        margin-right: 16px;
+      .settings-row-label {
+        display: flex;
+        align-items: baseline;
       }
       .changed-dot {
-        display: inline-block;
+        align-self: center;
+        flex-shrink: 0;
         width: 7px;
         height: 7px;
         margin-right: 6px;
         border-radius: 50%;
-        vertical-align: middle;
         background: @component-active-color;
-      }
-      .col-right {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 6px;
       }
       .values {
         display: flex;
         flex-wrap: wrap;
+        align-items: baseline;
         gap: 6px;
         color: @text-color;
 
-        .shortcut-value .then {
+        .shortcut-value .then,
+        > .or {
           font-family: @font-family;
           font-size: 0.85em;
           color: @text-color-very-subtle;
@@ -454,28 +440,14 @@
       }
       .shortcut-chip.off {
         opacity: 0.45;
-        text-decoration: line-through;
+      }
+      .shortcut-chip.added {
+        background: color-mix(in srgb, @accent-primary 18%, transparent);
+        border-color: color-mix(in srgb, @accent-primary 70%, transparent);
       }
       .shortcut-chip.conflict {
         background: fade(@color-warning, 18%);
         border-color: fade(@color-warning, 70%);
-      }
-      .shortcut-conflict {
-        flex-basis: 100%;
-        font-size: @font-size-small;
-        color: @text-color;
-        &:before {
-          content: '⚠ ';
-          color: @color-warning;
-        }
-        .shortcut-value {
-          font-family: @font-family-monospace;
-          font-weight: @font-weight-semi-bold;
-        }
-        a {
-          margin-left: @padding-small-horizontal;
-          white-space: nowrap;
-        }
       }
       .add-shortcut {
         padding: 0 8px;
@@ -487,8 +459,16 @@
       .add-shortcut:focus {
         opacity: 1;
       }
+      // Opacity, not visibility, so Tab still reaches it.
       .reset-shortcut {
+        margin-left: 8px;
         font-size: @font-size-small;
+        color: @text-color-link;
+        opacity: 0;
+      }
+      &:hover .reset-shortcut,
+      &:focus-within .reset-shortcut {
+        opacity: 1;
       }
       .shortcut-recorder {
         display: inline-block;
@@ -513,11 +493,6 @@
     .ai-model-name {
       font-weight: @font-weight-semi-bold;
       margin-bottom: 6px;
-    }
-
-    .ai-backend-remote {
-      background: fade(#d29922, 18%);
-      color: darken(#d29922, 10%);
     }
 
     .settings-notice,

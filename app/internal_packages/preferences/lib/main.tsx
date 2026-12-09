@@ -14,6 +14,9 @@ import { NavRailItem } from 'mailspring-component-kit';
 
 import PreferencesRoot from './preferences-root';
 import { PreferencesSidebar } from './preferences-sidebar';
+import { watchTabWarnings } from './tab-warnings';
+
+let disposables: { dispose: () => void }[] = [];
 
 // Names the Mailspring ID, or the first account while signed out of it.
 function whoMenuItems(): Electron.MenuItemConstructorOptions[] {
@@ -148,10 +151,14 @@ export function activate() {
     location: WorkspaceStore.Location.Preferences,
   });
   ComponentRegistry.register(PreferencesNavRailItem, { role: 'NavRail:FooterItem' });
+
+  disposables = watchTabWarnings();
 }
 
 export function deactivate() {
   ComponentRegistry.unregister(PreferencesNavRailItem);
+  disposables.forEach((d) => d.dispose());
+  disposables = [];
 }
 
 export function serialize() {

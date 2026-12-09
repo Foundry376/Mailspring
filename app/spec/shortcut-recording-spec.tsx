@@ -9,6 +9,7 @@ import {
   bindingFromKeys,
   withBinding,
   readUserKeymap,
+  canReadUserKeymap,
   updateUserKeymap,
 } from '../internal_packages/preferences/lib/tabs/keymaps/user-keymap';
 
@@ -53,6 +54,23 @@ describe('readUserKeymap', function () {
   });
 });
 
+describe('canReadUserKeymap', function () {
+  it('reads a missing or blank file, or an object of commands, and nothing else', function () {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'keymap-can-read-'));
+    const canRead = (text: string) => {
+      fs.writeFileSync(path.join(dir, 'keymap.json'), text);
+      return canReadUserKeymap(path.join(dir, 'keymap.json'));
+    };
+    expect(canReadUserKeymap(path.join(dir, 'missing.json'))).toBe(true);
+    expect(canRead(' \n')).toBe(true);
+    expect(canRead('{ "core:archive-item": ["e"] }')).toBe(true);
+    expect(canRead('{ not json')).toBe(false);
+    expect(canRead('null')).toBe(false);
+    expect(canRead('[]')).toBe(false);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
 describe('updateUserKeymap', function () {
   const remote = require('@electron/remote');
   let dir: string;
@@ -92,7 +110,7 @@ describe('updateUserKeymap', function () {
   });
 
   it('shows a broken file when you choose to edit it, and leaves it alone', function () {
-    updateAnswering(BROKEN_KEYMAP, 'Edit custom shortcuts');
+    updateAnswering(BROKEN_KEYMAP, 'Edit Custom Shortcuts');
     expect(remote.shell.showItemInFolder).toHaveBeenCalledWith(keymapPath);
     expect(fileText()).toBe(BROKEN_KEYMAP);
   });
@@ -110,21 +128,21 @@ describe('updateUserKeymap', function () {
 
   it('keeps Enter and Esc from deleting the shortcuts in a broken file', function () {
     updateAnswering(BROKEN_KEYMAP, 'Cancel');
-    expect(options.buttons[options.defaultId]).toBe('Edit custom shortcuts');
+    expect(options.buttons[options.defaultId]).toBe('Edit Custom Shortcuts');
     expect(options.buttons[options.cancelId]).toBe('Cancel');
   });
 
   it("doesn't take a file it can't open for an empty one", function () {
     fs.mkdirSync(keymapPath);
     update();
-    expect(options.buttons).toEqual(['Edit custom shortcuts', 'Restore Defaults', 'Cancel']);
+    expect(options.buttons).toEqual(['Edit Custom Shortcuts', 'Restore Defaults', 'Cancel']);
   });
 
-  it('offers only to restore the defaults when the file is empty or blank', function () {
-    updateAnswering(' \n', 'Restore Defaults');
-    expect(options.buttons).toEqual(['Restore Defaults', 'Cancel']);
-    expect(options.buttons[options.cancelId]).toBe('Cancel');
-    expect(fileText()).toBe('{}');
+  it('saves into a blank file as if there were no file', function () {
+    fs.writeFileSync(keymapPath, ' \n');
+    update();
+    expect(remote.dialog.showMessageBoxSync).not.toHaveBeenCalled();
+    expect(JSON.parse(fileText())).toEqual({ 'core:archive-item': ['e'] });
   });
 });
 
@@ -150,7 +168,6 @@ describe('Recording a shortcut on the Shortcuts page', function () {
         customized={false}
         added={[]}
         conflicts={{}}
-        onRemoveFrom={() => {}}
         singleKeysOff={false}
       />,
       host

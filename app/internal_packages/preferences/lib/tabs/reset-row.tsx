@@ -3,18 +3,26 @@ import { localized } from 'mailspring-exports';
 import { SettingsRow } from 'mailspring-component-kit';
 import { confirm } from './confirm';
 
-export const ResetRow = ({ label, onReset }: { label: string; onReset: () => void }) => {
-  const onClick = () => {
-    if (confirm({ message: localized('Reset %@?', label), action: localized('Reset') })) {
-      onReset();
-    }
-  };
+export function confirmReset(message: string, onReset: () => void) {
+  if (confirm({ message, action: localized('Reset') })) {
+    onReset();
+  }
+}
 
-  return (
-    <SettingsRow label={label}>
-      <button className="btn" onClick={onClick}>
-        {localized('Reset...')}
-      </button>
-    </SettingsRow>
-  );
-};
+export const ResetRow = ({
+  label,
+  hint,
+  message = localized('Reset %@?', label),
+  onReset,
+}: {
+  label: string;
+  hint?: string;
+  message?: string;
+  onReset: () => void;
+}) => (
+  <SettingsRow label={label} hint={hint}>
+    <button className="btn" onClick={() => confirmReset(message, onReset)}>
+      {localized('Reset...')}
+    </button>
+  </SettingsRow>
+);

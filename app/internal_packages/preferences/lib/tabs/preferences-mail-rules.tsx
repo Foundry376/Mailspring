@@ -25,6 +25,7 @@ import {
   Switch,
   TextField,
   TextSelect,
+  Tag,
 } from 'mailspring-component-kit';
 
 import { AccountIcon } from '../account-icon';
@@ -36,11 +37,11 @@ type MailRule = ReturnType<typeof MailRulesStore.rules>[number];
 
 const RuleTag = ({ rule }: { rule: MailRule }) =>
   rule.disabledReason ? (
-    <span className="settings-tag mail-rule-error">{localized('Error')}</span>
+    <Tag type="error">{localized('Error')}</Tag>
   ) : MailRulesStore.isInvalid(rule) ? (
-    <span className="settings-tag mail-rule-invalid">{localized('Invalid')}</span>
+    <Tag type="warning">{localized('Invalid')}</Tag>
   ) : rule.disabled ? (
-    <span className="settings-tag mail-rule-off">{localized('Off')}</span>
+    <Tag>{localized('Off')}</Tag>
   ) : null;
 
 const AccountName = ({ account }: { account: Account }) => (
@@ -313,7 +314,7 @@ class PreferencesMailRules extends React.Component<{ itemId?: string }, Preferen
           <LoadingSpinner size={12} />
           {`${Number(processing.count).toLocaleString()} ${localized('processed')}`}
           <button
-            className="btn btn-small"
+            className="btn-bare"
             onClick={() => Actions.stopReprocessingMailRules(account.id)}
           >
             {localized('Stop')}
@@ -323,7 +324,7 @@ class PreferencesMailRules extends React.Component<{ itemId?: string }, Preferen
     }
     if (!this._canProcessInbox(account)) return null;
     return (
-      <button className="btn" onClick={() => this._onProcessInbox(account)}>
+      <button className="btn-bare" onClick={() => this._onProcessInbox(account)}>
         {localized('Process Entire Inbox')}
       </button>
     );
@@ -355,6 +356,14 @@ class PreferencesMailRules extends React.Component<{ itemId?: string }, Preferen
         deleteLabel={localized('Delete Rule...')}
         onDelete={this._isUnsaved() ? undefined : this._onDelete}
       >
+        {MailRulesStore.rulesWithErrors().length > 0 && (
+          <SettingsNotice type="warning">
+            <strong>{localized('One or more of your mail rules have been disabled.')}</strong>
+            <div>
+              {localized('Open a rule marked Error to see what went wrong, then turn it back on.')}
+            </div>
+          </SettingsNotice>
+        )}
         {accounts.some((a) => this._canProcessInbox(a)) ? (
           <SettingsNotice type="warning">
             {localizedReactFragment(

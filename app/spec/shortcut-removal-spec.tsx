@@ -75,7 +75,6 @@ describe('Removing shortcuts on the Shortcuts page', function () {
         customized={customized}
         added={[]}
         conflicts={{}}
-        onRemoveFrom={() => {}}
         singleKeysOff={false}
       />,
       host
@@ -123,7 +122,6 @@ describe('Removing shortcuts on the Shortcuts page', function () {
           customized={false}
           added={[]}
           conflicts={{}}
-          onRemoveFrom={() => {}}
           singleKeysOff
         />,
         host
@@ -131,11 +129,6 @@ describe('Removing shortcuts on the Shortcuts page', function () {
       const chips = [...host.querySelectorAll('.shortcut-chip')] as HTMLElement[];
       expect(chips.map((c) => c.classList.contains('off'))).toEqual([true, false]);
       expect(chips[0].title).toBe('Off: single-key shortcuts are turned off');
-    });
-
-    it('shows None for a command with no keys', function () {
-      renderRow([]);
-      expect(host.querySelector('.values').textContent).toBe('None');
     });
 
     it('offers Reset only once the command differs from the template', function () {
@@ -165,6 +158,7 @@ describe('Removing shortcuts on the Shortcuts page', function () {
     const config = {
       get: (key: string) => (key === 'core.keymapTemplate' ? 'Gmail' : singleKeys),
       set: (key: string, value: any) => {},
+      toggle: (key: string) => {},
     };
     const sectionCommands = (i: number) => displayedKeybindings[i].items.map(([c]) => c);
     const allCommands = displayedKeybindings.flatMap((s) => s.items.map(([c]) => c));
@@ -185,9 +179,7 @@ describe('Removing shortcuts on the Shortcuts page', function () {
       );
       ReactDOM.unmountComponentAtNode(host);
       ReactDOM.render(<PreferencesKeymaps config={config} />, host);
-      expect((host.querySelector('.single-key-switch input') as HTMLInputElement).checked).toBe(
-        false
-      );
+      expect(host.querySelector('[role=switch]').getAttribute('aria-checked')).toBe('false');
       const archive = [...host.querySelectorAll('.shortcut')].find(
         (r) => r.querySelector('.shortcut-name').textContent === 'Archive'
       );
@@ -196,11 +188,26 @@ describe('Removing shortcuts on the Shortcuts page', function () {
     });
 
     it('turns single-key shortcuts off and on from its switch', function () {
+      const toggle = spyOn(config, 'toggle');
+      const singleKeysSwitch = host.querySelector('[role=switch]');
+      expect(singleKeysSwitch.getAttribute('aria-checked')).toBe('true');
+      ReactTestUtils.Simulate.click(singleKeysSwitch);
+      expect(toggle).toHaveBeenCalledWith('core.keymapSingleKeys');
+    });
+
+    it('saves Mailspring as no set, and None as the None set', function () {
       const set = spyOn(config, 'set');
-      const box = host.querySelector('.single-key-switch input') as HTMLInputElement;
-      expect(box.checked).toBe(true);
-      ReactTestUtils.Simulate.change(box, { target: { checked: false } } as any);
-      expect(set).toHaveBeenCalledWith('core.keymapSingleKeys', false);
+      const picker = host.querySelector<HTMLSelectElement>(
+        'select[aria-label="Default shortcut set"]'
+      );
+      const choose = (name: string) => {
+        picker.value = [...picker.options].find((o) => o.textContent === name).value;
+        ReactTestUtils.Simulate.change(picker);
+      };
+      choose('Mailspring');
+      expect(set).toHaveBeenCalledWith('core.keymapTemplate', '');
+      choose('None');
+      expect(set).toHaveBeenCalledWith('core.keymapTemplate', 'None');
     });
 
     it('lists a row for every command, in one set of sections', function () {
@@ -216,6 +223,20 @@ describe('Removing shortcuts on the Shortcuts page', function () {
       expect(saved()).toEqual(expected);
     });
 
+    it("resets one section's commands with that section's Reset, keeping the rest", function () {
+      const keymap = {
+        'core:star-item': ['s'],
+        [sectionCommands(0)[0]]: [],
+        'calendar:go-to-today': ['t'],
+      };
+      fs.writeFileSync(keymapPath, JSON.stringify(keymap));
+      reloadKeymaps();
+      const resetLinks = host.querySelectorAll('.reset-section');
+      expect(resetLinks.length).toBe(2);
+      ReactTestUtils.Simulate.click(resetLinks[0]);
+      expect(saved()).toEqual({ 'core:star-item': ['s'], 'calendar:go-to-today': ['t'] });
+    });
+
     it("leaves a keymap.json it can't read as it was when clearing, and says so", function () {
       const unreadable = '{ "core:star-item": ["s"] "core:reply": ["r"] }';
       fs.writeFileSync(keymapPath, unreadable);
@@ -228,22 +249,6 @@ describe('Removing shortcuts on the Shortcuts page', function () {
       expect(showDialog).toHaveBeenCalled();
     });
 
-    it('clears every command once Clear All is confirmed', function () {
-      const remote = require('@electron/remote');
-      spyOn(remote.dialog, 'showMessageBoxSync').andReturn(1);
-      ReactTestUtils.Simulate.click(host.querySelector('.container-dropdown .btn'));
-      for (const command of allCommands) {
-        expect(saved()[command]).toEqual([]);
-      }
-    });
-
-    it('clears nothing when Clear All is cancelled', function () {
-      const remote = require('@electron/remote');
-      spyOn(remote.dialog, 'showMessageBoxSync').andReturn(0);
-      ReactTestUtils.Simulate.click(host.querySelector('.container-dropdown .btn'));
-      expect(saved()).toEqual({ 'core:star-item': ['s'] });
-    });
-
     it('offers Reset on the commands the user keymap sets, as the file changes', function () {
       const resetsFor = () =>
         [...host.querySelectorAll('.shortcut')]
@@ -253,6 +258,52 @@ describe('Removing shortcuts on the Shortcuts page', function () {
       fs.writeFileSync(keymapPath, JSON.stringify({ 'core:archive-item': [] }));
       reloadKeymaps();
       expect(resetsFor()).toEqual(['Archive']);
+    });
+
+    it("resets only the page's commands from Custom shortcuts, keeping keys added by hand for others", function () {
+      const keymap = { 'core:star-item': ['s'], 'calendar:go-to-today': ['t'] };
+      fs.writeFileSync(keymapPath, JSON.stringify(keymap));
+      reloadKeymaps();
+      let answer = 'Cancel';
+      spyOn(require('@electron/remote').dialog, 'showMessageBoxSync').andCallFake(
+        (win, { buttons }) => buttons.indexOf(answer)
+      );
+      const resetButton = () =>
+        [...host.querySelectorAll('button')].find((b) => b.textContent === 'Reset...');
+      ReactTestUtils.Simulate.click(resetButton());
+      expect(saved()).toEqual(keymap);
+      answer = 'Reset';
+      ReactTestUtils.Simulate.click(resetButton());
+      expect(saved()).toEqual({ 'calendar:go-to-today': ['t'] });
+    });
+
+    it("warns while keymap.json can't be read, but not once it's blank", function () {
+      const cantRead = () =>
+        [...host.querySelectorAll('.settings-notice-warning')].some((notice) =>
+          notice.textContent.includes("Mailspring can't read your shortcuts file")
+        );
+      expect(cantRead()).toBe(false);
+      fs.writeFileSync(keymapPath, '{ not json');
+      reloadKeymaps();
+      expect(cantRead()).toBe(true);
+      fs.writeFileSync(keymapPath, ' \n');
+      reloadKeymaps();
+      expect(cantRead()).toBe(false);
+    });
+
+    it("resets a keymap.json it can't read from the warning, only once you confirm", function () {
+      const unreadable = '{ not json';
+      fs.writeFileSync(keymapPath, unreadable);
+      reloadKeymaps();
+      let answer = 'Cancel';
+      spyOn(require('@electron/remote').dialog, 'showMessageBoxSync').andCallFake(
+        (win, { buttons }) => buttons.indexOf(answer)
+      );
+      ReactTestUtils.Simulate.click(host.querySelector('.reset-unreadable-keymap'));
+      expect(fs.readFileSync(keymapPath).toString()).toBe(unreadable);
+      answer = 'Reset';
+      ReactTestUtils.Simulate.click(host.querySelector('.reset-unreadable-keymap'));
+      expect(JSON.parse(fs.readFileSync(keymapPath).toString())).toEqual({});
     });
   });
 });

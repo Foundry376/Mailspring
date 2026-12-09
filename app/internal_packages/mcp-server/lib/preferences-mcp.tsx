@@ -10,7 +10,9 @@ import {
   SVGIcons,
   CopyButton,
   SettingsGroup,
+  SettingsNotice,
   SettingsRow,
+  Tag,
   TextField,
   TextSelect,
 } from 'mailspring-component-kit';
@@ -308,15 +310,21 @@ export default class PreferencesMcp extends React.Component<Record<string, never
 
     return (
       <div className="container-mcp">
+        {error && (
+          <SettingsNotice type="warning">
+            <strong>{localized(`The MCP server couldn't start`)}</strong>
+            <div>{error}</div>
+          </SettingsNotice>
+        )}
         <SettingsGroup>
           <SettingsRow
             label={
               <>
                 {localized('Enable MCP Server')}
                 {enabled && (
-                  <span className={`settings-tag mcp-status ${running ? 'running' : 'stopped'}`}>
+                  <Tag type={running ? 'success' : 'warning'}>
                     {running ? localized('Running') : localized('Stopped')}
-                  </span>
+                  </Tag>
                 )}
               </>
             }
@@ -325,7 +333,6 @@ export default class PreferencesMcp extends React.Component<Record<string, never
                 {localized(
                   'The MCP server lets AI assistants (like Claude Desktop) read and interact with your email.'
                 )}
-                {error && <div className="mcp-error">{error}</div>}
               </>
             }
           >

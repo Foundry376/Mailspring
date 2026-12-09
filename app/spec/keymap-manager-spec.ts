@@ -156,6 +156,33 @@ describe('KeymapManager', function () {
       expect((user as any)._commandsCache['e']).toBe(undefined);
     });
 
+    it('drops the custom keys once keymap.json is blank, and keeps them while it is broken', function () {
+      const user = loadWithUserKeymap({ 'core:archive-item': ['y'] });
+      const keymapPath = path.join(configDirPath, 'keymap.json');
+      const reloaded = jasmine.createSpy('reloaded');
+      user.onDidReloadKeymap(reloaded);
+      spyOn(console, 'error');
+
+      fs.writeFileSync(keymapPath, '{ not json');
+      user.userKeymap.load();
+      expect(user.getBindingsForCommand('core:archive-item')).toEqual(['y']);
+      expect(reloaded).toHaveBeenCalled();
+
+      fs.writeFileSync(keymapPath, ' \n');
+      user.userKeymap.load();
+      expect(user.getBindingsForCommand('core:archive-item')).toEqual(['e']);
+    });
+
+    it('drops the custom keys once keymap.json is deleted, and tells the page', function () {
+      const user = loadWithUserKeymap({ 'core:archive-item': ['y'] });
+      const reloaded = jasmine.createSpy('reloaded');
+      user.onDidReloadKeymap(reloaded);
+      fs.rmSync(path.join(configDirPath, 'keymap.json'));
+      user.userKeymap.load();
+      expect(user.getBindingsForCommand('core:archive-item')).toEqual(['e']);
+      expect(reloaded).toHaveBeenCalled();
+    });
+
     it('replaces the template keys of a command the user keymap lists', function () {
       const user = loadWithUserKeymap({ 'core:archive-item': ['y', 'mod+e'] });
       expect(user.getBindingsForCommand('core:archive-item')).toEqual(['y', 'mod+e']);

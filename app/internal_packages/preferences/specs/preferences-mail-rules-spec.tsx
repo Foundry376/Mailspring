@@ -109,6 +109,18 @@ describe('PreferencesMailRules', function () {
     ReactDOM.unmountComponentAtNode(host);
   });
 
+  it('warns at the top of the list while a rule is off after an error, not one you turned off', function () {
+    const warned = () =>
+      [...host.querySelectorAll('.settings-notice-warning')].some((notice) =>
+        notice.textContent.includes('One or more of your mail rules have been disabled.')
+      );
+    expect(warned()).toBe(true);
+    rules = rules.map((r) => ({ ...r, disabledReason: null }));
+    ReactDOM.unmountComponentAtNode(host);
+    ReactDOM.render(<PreferencesMailRules />, host);
+    expect(warned()).toBe(false);
+  });
+
   describe('a new rule', function () {
     it('adds nothing when you go back without a change', function () {
       addRuleIn(0);
