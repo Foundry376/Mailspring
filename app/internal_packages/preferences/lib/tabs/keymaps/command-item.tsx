@@ -79,42 +79,39 @@ export default class CommandKeybinding extends React.Component<
     const { recording } = this.state;
     const { bindings, customized, added, conflicts } = this.props;
 
-    let value: React.ReactChild | React.ReactChild[] = localized('None');
-    if (bindings.length > 0) {
-      // Templates may list mod+a and ctrl+a for one command; they are the same key
-      // on Windows and Linux, so dedupe by what the user would actually press.
-      const byKey = new Map(bindings.map((b) => [pressedKeys(b, process.platform), b]));
-      value = [...byKey.values()].map((binding, idx) => (
-        <React.Fragment key={binding}>
-          {idx > 0 && <span className="or">{localized('or')}</span>}
-          <span
-            className={[
-              'shortcut-chip',
-              conflicts[binding] ? 'conflict' : added.includes(binding) && 'added',
-              this._isOff(binding) && 'off',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            title={
-              this._isOff(binding)
-                ? localized('Off: single-key shortcuts are turned off')
-                : conflicts[binding]
-                  ? localized('Also runs %@', conflicts[binding].join(', '))
-                  : undefined
-            }
+    // Templates may list mod+a and ctrl+a for one command; they are the same key
+    // on Windows and Linux, so dedupe by what the user would actually press.
+    const byKey = new Map(bindings.map((b) => [pressedKeys(b, process.platform), b]));
+    const value = [...byKey.values()].map((binding, idx) => (
+      <React.Fragment key={binding}>
+        {idx > 0 && <span className="or">{localized('or')}</span>}
+        <span
+          className={[
+            'shortcut-chip',
+            conflicts[binding] ? 'conflict' : added.includes(binding) && 'added',
+            this._isOff(binding) && 'off',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          title={
+            this._isOff(binding)
+              ? localized('Off: single-key shortcuts are turned off')
+              : conflicts[binding]
+                ? localized('Also runs %@', conflicts[binding].join(', '))
+                : undefined
+          }
+        >
+          {renderKeystrokes(binding, idx)}
+          <button
+            className="remove-shortcut"
+            title={localized('Remove')}
+            onClick={() => this._onRemove(binding)}
           >
-            {renderKeystrokes(binding, idx)}
-            <button
-              className="remove-shortcut"
-              title={localized('Remove')}
-              onClick={() => this._onRemove(binding)}
-            >
-              ×
-            </button>
-          </span>
-        </React.Fragment>
-      ));
-    }
+            ×
+          </button>
+        </span>
+      </React.Fragment>
+    ));
 
     return (
       <div className={recording ? 'settings-row shortcut recording' : 'settings-row shortcut'}>

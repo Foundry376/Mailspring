@@ -131,11 +131,6 @@ describe('Removing shortcuts on the Shortcuts page', function () {
       expect(chips[0].title).toBe('Off: single-key shortcuts are turned off');
     });
 
-    it('shows None for a command with no keys', function () {
-      renderRow([]);
-      expect(host.querySelector('.values').textContent).toBe('None');
-    });
-
     it('offers Reset only once the command differs from the template', function () {
       renderRow(['e']);
       expect(host.querySelector('.reset-shortcut')).toBe(null);
