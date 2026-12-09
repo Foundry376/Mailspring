@@ -17,6 +17,9 @@ type ModalState = {
 
 class Modal extends React.Component<ModalProps, ModalState> {
   _mounted = false;
+  _modalRef = React.createRef<HTMLDivElement>();
+  // Read while rendering: by componentDidMount, an autoFocus child inside the modal already has focus.
+  _previousFocus: Element | null = document.activeElement;
 
   state = {
     offset: 0,
@@ -34,12 +37,22 @@ class Modal extends React.Component<ModalProps, ModalState> {
     });
   }
 
+  // Focus goes back to where it was, unless something outside the modal has taken it since.
   componentWillUnmount() {
     this._mounted = false;
+    const containerNode = ReactDOM.findDOMNode(this) as HTMLElement;
+    const active = document.activeElement;
+    const previous = this._previousFocus;
+    const focusIsOurs = !active || active === document.body || containerNode.contains(active);
+    if (focusIsOurs && previous instanceof HTMLElement && previous.isConnected) {
+      previous.focus({ preventScroll: true });
+    }
   }
 
+  // A modal always takes focus, so the keyboard shortcuts of whatever it covers stop acting and
+  // Escape reaches _onKeyDown. With no input or tabIndex element, the dialog itself is focused.
   _focusImportantElement = () => {
-    const modalNode = ReactDOM.findDOMNode(this) as HTMLElement;
+    const modalNode = this._modalRef.current;
 
     const focusable = modalNode.querySelectorAll('[tabIndex], input');
     const matches = _.sortBy(focusable, (node) => {
@@ -52,6 +65,8 @@ class Modal extends React.Component<ModalProps, ModalState> {
     });
     if (matches[0]) {
       (matches[0] as HTMLElement).focus();
+    } else {
+      modalNode.focus({ preventScroll: true });
     }
   };
 
@@ -86,7 +101,13 @@ class Modal extends React.Component<ModalProps, ModalState> {
         onKeyDown={this._onKeyDown}
         onClick={() => Actions.closeModal()}
       >
-        <div className="modal" style={modalStyle} onClick={(event) => event.stopPropagation()}>
+        <div
+          ref={this._modalRef}
+          className="modal"
+          tabIndex={-1}
+          style={modalStyle}
+          onClick={(event) => event.stopPropagation()}
+        >
           <RetinaImg
             className="modal-close"
             style={{ width: '14', WebkitFilter: 'none', zIndex: 1, position: 'relative' }}
