@@ -184,6 +184,7 @@ describe('Recording a shortcut on the Shortcuts page', function () {
           'core:archive-item': ['e'],
           'core:star-item': ['s', 'l'],
           'core:mark-as-unread': ['u', 'l'],
+          'navigation:go-to-inbox': ['g i'],
         }}
         customized={false}
         added={[]}
@@ -274,7 +275,7 @@ describe('Recording a shortcut on the Shortcuts page', function () {
 
   it('starts a new shortcut when a key follows a finished one', function () {
     startRecording();
-    press('g');
+    press('k');
     press('i');
     press('k');
     press('enter');
@@ -283,9 +284,9 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     startRecording();
     press(commandKeyName, commandKey);
     press('k', commandKey);
-    press('g');
+    press('i');
     press('enter');
-    expect(saved()['core:archive-item']).toEqual(['e', 'g']);
+    expect(saved()['core:archive-item']).toEqual(['e', 'i']);
   });
 
   it('takes a key another command runs from it, once asked', function () {
@@ -313,6 +314,17 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     press('k');
     press('enter');
     expect(saved()).toEqual({ 'core:star-item': ['s'], 'core:archive-item': ['e', 'k'] });
+  });
+
+  it('saves a key that starts other shortcuts only once a second key follows it', function () {
+    startRecording();
+    press('g');
+    press('enter');
+    expect(saved()['core:archive-item']).toBe(undefined);
+    expect(recorder()).not.toBe(null);
+    press('k');
+    press('enter');
+    expect(saved()['core:archive-item']).toEqual(['e', 'g k']);
   });
 
   it('records nothing when Esc is pressed', function () {

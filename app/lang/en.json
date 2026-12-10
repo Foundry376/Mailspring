@@ -61,6 +61,7 @@
   "%@ said maybe": "%@ said maybe",
   "%@ sent": "%@ sent",
   "%@ shortcuts you added also run other commands.": "%@ shortcuts you added also run other commands.",
+  "%@ starts other shortcuts, so press a second key": "%@ starts other shortcuts, so press a second key",
   "%@ still has an earlier version of this event. Your response will update it.": "%@ still has an earlier version of this event. Your response will update it.",
   "%@ times in total; this is the first": "%@ times in total; this is the first",
   "%@ tracked": "%@ tracked",

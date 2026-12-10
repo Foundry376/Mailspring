@@ -23,6 +23,11 @@ interface ShortcutRecorderProps {
   commandLabel?: string;
   /** The names of the other commands that run on `binding`, which saving it takes it from. */
   takenBy?: (binding: string) => string[];
+  /**
+   * Whether `binding` starts a longer shortcut, so it isn't saved on its own: Mousetrap would
+   * wait for the next key and never run it.
+   */
+  startsLongerShortcut?: (binding: string) => boolean;
   /** `refocus` is false when focus has already moved elsewhere. */
   onCancel: (options: { refocus: boolean }) => void;
 }
@@ -94,7 +99,9 @@ export class ShortcutRecorder extends React.Component<
       return;
     }
     if (eventKey === 'enter' && this.state.keystrokes.length > 0) {
-      this._onSave();
+      if (!this._needsSecondKey()) {
+        this._onSave();
+      }
       return;
     }
     // A key with a modifier, a second key, Enter as the first key, or keys another command runs
@@ -119,6 +126,15 @@ export class ShortcutRecorder extends React.Component<
     this.setState({ heldModifiers }, () => {
       this.props.onChange?.(this.state.keystrokes.join(' '), heldModifiers);
     });
+  }
+
+  _needsSecondKey() {
+    const { keystrokes, finished } = this.state;
+    return (
+      !finished &&
+      keystrokes.length > 0 &&
+      !!this.props.startsLongerShortcut?.(keystrokes.join(' '))
+    );
   }
 
   _takenBy(keystrokes: string[]) {
@@ -158,6 +174,11 @@ export class ShortcutRecorder extends React.Component<
     let hint = null;
     if (keystrokes.length === 1 && keystrokes[0] === 'enter') {
       hint = localized('Press Enter again to save it');
+    } else if (this._needsSecondKey()) {
+      hint = localized(
+        '%@ starts other shortcuts, so press a second key',
+        formatKeystrokes(keystrokes[0])
+      );
     } else if (keystrokes.length === 1 && !finished) {
       hint = localized(
         'Press a second key, or save %@ on its own',
@@ -174,7 +195,7 @@ export class ShortcutRecorder extends React.Component<
           </button>
           <button
             className="btn btn-small"
-            disabled={keystrokes.length === 0}
+            disabled={keystrokes.length === 0 || this._needsSecondKey()}
             onClick={this._onSave}
           >
             {localized('Save')}

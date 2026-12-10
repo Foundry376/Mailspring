@@ -10,6 +10,7 @@ import {
 } from './user-keymap';
 import { renderKeystrokes } from './keystrokes';
 import { commandLabels } from './displayed-keybindings';
+import { startsLongerShortcut } from './shortcut-search';
 import { ShortcutRecorder } from './shortcut-recorder';
 
 interface CommandKeybindingProps {
@@ -71,6 +72,13 @@ export default class CommandKeybinding extends React.Component<
     commandsOnKey(this.props.listedBindings, binding, process.platform)
       .filter((other) => other !== this.props.command)
       .map((other) => commandLabels[other]);
+
+  _startsLongerShortcut = (binding: string) =>
+    startsLongerShortcut(
+      Object.values(this.props.listedBindings).flat(),
+      binding,
+      process.platform
+    );
 
   _onRecord = (binding: string) => {
     const { listedBindings, command } = this.props;
@@ -151,6 +159,7 @@ export default class CommandKeybinding extends React.Component<
                 placeholder={localized('Press keys')}
                 commandLabel={this.props.label}
                 takenBy={this._takenBy}
+                startsLongerShortcut={this._startsLongerShortcut}
                 onRecord={this._onRecord}
                 onCancel={this._stopRecording}
               />
