@@ -3,6 +3,22 @@
 
 // Preferences Specific
 
+// A Shortcuts keycap: the deeper bottom border reads as a key's raised edge.
+.shortcut-keycap() {
+  font-family: @font-family-monospace;
+  font-weight: @font-weight-semi-bold;
+  color: @text-color;
+  background: @input-bg;
+  border: 1px solid @input-border-color;
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  .then {
+    font-family: @font-family;
+    font-size: 0.85em;
+    color: @text-color-very-subtle;
+  }
+}
+
 // `:where` gives this no specificity, so a page's own width always wins.
 :where(.preferences-content > .scroll-region-content > .scroll-region-content-inner > *) {
   max-width: 800px;
@@ -355,13 +371,7 @@
         min-height: 34px;
         .shortcut-value {
           padding: 1px 8px;
-          font-family: @font-family-monospace;
-          font-weight: @font-weight-semi-bold;
-          color: @text-color;
-          background: @input-bg;
-          border: 1px solid @input-border-color;
-          border-bottom-width: 2px;
-          border-radius: 5px;
+          .shortcut-keycap();
         }
       }
     }
@@ -409,7 +419,7 @@
         gap: 6px;
         color: @text-color;
 
-        .shortcut-value .then,
+        // Like a keycap's "then".
         > .or {
           font-family: @font-family;
           font-size: 0.85em;
@@ -417,19 +427,13 @@
         }
       }
 
-      // A keycap: the deeper bottom border reads as a key's raised edge.
       .shortcut-chip {
         display: inline-flex;
         align-items: center;
         white-space: nowrap;
         padding: 1px 3px 1px 8px;
-        font-family: @font-family-monospace;
         font-size: @font-size-small;
-        font-weight: @font-weight-semi-bold;
-        background: @input-bg;
-        border: 1px solid @input-border-color;
-        border-bottom-width: 2px;
-        border-radius: 5px;
+        .shortcut-keycap();
         .remove-shortcut {
           border: none;
           background: none;
