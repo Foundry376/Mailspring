@@ -200,9 +200,9 @@ export class ShortcutRecorder extends React.Component<
     if (keystrokes.length === 1 && keystrokes[0] === 'enter') {
       hint = localized('Press Enter again to save it');
     } else if (this._needsSecondKey()) {
-      hint = localized(
+      hint = localizedReactFragment(
         '%@ starts other shortcuts, so press a second key',
-        formatKeystrokes(keystrokes[0])
+        renderKeystrokes(keystrokes[0], 0)
       );
     } else if (keystrokes.length > 0 && this.props.isOff?.(binding)) {
       note = localizedReactFragment(
@@ -213,14 +213,14 @@ export class ShortcutRecorder extends React.Component<
         </a>
       );
     } else if (keystrokes.length === 1 && !finished) {
-      hint = localized(
+      hint = localizedReactFragment(
         'Press a second key, or save %@ on its own',
-        formatKeystrokes(keystrokes[0])
+        renderKeystrokes(keystrokes[0], 0)
       );
     }
     return (
       <span
-        className={`settings-callout shortcut-recorder-callout${note ? ' stacked' : ''}`}
+        className={`settings-callout shortcut-recorder-callout${hint || note ? ' stacked' : ''}`}
         onMouseDown={keepFocus}
       >
         {hint && <span className="shortcut-recorder-hint">{hint}</span>}
