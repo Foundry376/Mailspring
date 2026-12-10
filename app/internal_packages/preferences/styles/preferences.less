@@ -495,6 +495,23 @@
         background: @input-bg;
         border-radius: 5px;
         outline: 2px solid @component-active-color;
+        // The keys pressed show as a keycap like the row's, with "then …" beside it in grey. No
+        // padding of its own, so it's as tall as the row's keycaps and the row keeps its height.
+        &.has-keys {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 0;
+          font-family: @font-family;
+          color: @text-color-very-subtle;
+          .shortcut-value {
+            padding: 1px 8px;
+            .shortcut-keycap();
+          }
+          .shortcut-value ~ span {
+            padding-right: 8px;
+          }
+        }
       }
       // 9px below the recorder, past the controls' 5px padding.
       .shortcut-recorder-callout {
