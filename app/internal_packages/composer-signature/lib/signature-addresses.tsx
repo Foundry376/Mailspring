@@ -81,7 +81,11 @@ export class SignatureAddresses extends React.Component<
         label={
           <span className="signature-address-asking">
             <span>{email}</span>
-            <span className="signature-callout" role="group" onKeyDown={this._onCalloutKeyDown}>
+            <span
+              className="settings-callout signature-callout"
+              role="group"
+              onKeyDown={this._onCalloutKeyDown}
+            >
               <span>
                 {localizedReactFragment(
                   '%@ already uses %@. Use this signature instead?',
@@ -89,7 +93,7 @@ export class SignatureAddresses extends React.Component<
                   <b key="signature">{usedBy.title}</b>
                 )}
               </span>
-              <span className="signature-callout-actions">
+              <span className="settings-callout-actions">
                 <button className="btn btn-small" onClick={this._onCancel}>
                   {localized('Cancel')}
                   <kbd>Esc</kbd>

@@ -176,6 +176,58 @@
   }
 }
 
+// A question hanging under what it asks about. Each use sets where it and its arrow sit.
+.settings-callout {
+  position: absolute;
+  top: 100%;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  width: max-content;
+  margin-top: 9px;
+  padding: 6px 8px 6px 10px;
+  font-size: @font-size-small;
+  color: @text-color;
+  background: @background-primary;
+  border: 1px solid fadeout(@text-color, 85%);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+
+  b {
+    font-weight: @font-weight-semi-bold;
+  }
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -5px;
+    width: 8px;
+    height: 8px;
+    background: inherit;
+    border-left: 1px solid fadeout(@text-color, 85%);
+    border-top: 1px solid fadeout(@text-color, 85%);
+    transform: rotate(45deg);
+  }
+
+  kbd {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 0 4px;
+    font: inherit;
+    font-size: 10.5px;
+    line-height: 14px;
+    color: fadeout(@text-color, 45%);
+    border: 1px solid fadeout(@text-color, 85%);
+    border-radius: 3px;
+    vertical-align: 1px;
+  }
+}
+
+.settings-callout-actions {
+  display: flex;
+  gap: 8px;
+}
+
 // The description is inset like the heading; a notice lines up with the box.
 .settings-group-description > .settings-notice {
   margin: 0 -@padding-small-horizontal;
