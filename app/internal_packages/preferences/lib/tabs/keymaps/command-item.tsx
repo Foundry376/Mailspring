@@ -88,9 +88,12 @@ export default class CommandKeybinding extends React.Component<
     this._stopRecording({ refocus: true });
   };
 
-  _isOff(binding: string) {
-    return this.props.singleKeysOff && AppEnv.keymaps.isCharacterKeyShortcut(binding);
-  }
+  _isOff = (binding: string) =>
+    this.props.singleKeysOff && AppEnv.keymaps.isCharacterKeyShortcut(binding);
+
+  _onAllowSingleKeys = () => {
+    AppEnv.config.set('core.keymapSingleKeys', true);
+  };
 
   _onRemove = (binding: string) => {
     this._saveBindings(withoutBinding(this.props.bindings, binding, process.platform));
@@ -160,6 +163,8 @@ export default class CommandKeybinding extends React.Component<
                 commandLabel={this.props.label}
                 takenBy={this._takenBy}
                 startsLongerShortcut={this._startsLongerShortcut}
+                isOff={this._isOff}
+                onAllowSingleKeys={this._onAllowSingleKeys}
                 onRecord={this._onRecord}
                 onCancel={this._stopRecording}
               />

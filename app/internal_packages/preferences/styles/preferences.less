@@ -502,11 +502,11 @@
       .shortcut-recorder-hint {
         color: fadeout(@text-color, 35%);
       }
-      // Keys another command runs: the question takes more than a line, so it sits above the buttons.
       .shortcut-recorder.taken {
         outline-color: @color-warning;
       }
-      .shortcut-recorder-callout.taken {
+      // A question or note that takes more than a line sits above the buttons.
+      .shortcut-recorder-callout.stacked {
         flex-direction: column;
         align-items: flex-end;
         max-width: 340px;

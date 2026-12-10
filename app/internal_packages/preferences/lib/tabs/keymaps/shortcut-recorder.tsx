@@ -28,6 +28,10 @@ interface ShortcutRecorderProps {
    * wait for the next key and never run it.
    */
   startsLongerShortcut?: (binding: string) => boolean;
+  /** Whether `binding` is a single-key shortcut while those are turned off, so it won't run. */
+  isOff?: (binding: string) => boolean;
+  /** Turns single-key shortcuts back on, from the note that a key won't run. */
+  onAllowSingleKeys?: () => void;
   /** `refocus` is false when focus has already moved elsewhere. */
   onCancel: (options: { refocus: boolean }) => void;
 }
@@ -146,7 +150,7 @@ export class ShortcutRecorder extends React.Component<
       .formatToParts(taken)
       .map((part, idx) => (part.type === 'element' ? <b key={idx}>{part.value}</b> : part.value));
     return (
-      <span className="settings-callout shortcut-recorder-callout taken" onMouseDown={keepFocus}>
+      <span className="settings-callout shortcut-recorder-callout stacked" onMouseDown={keepFocus}>
         <span>
           {localizedReactFragment(
             '%@ already runs %@. Use it for %@ instead?',
@@ -171,13 +175,23 @@ export class ShortcutRecorder extends React.Component<
 
   _renderCallout() {
     const { keystrokes, finished } = this.state;
+    const binding = keystrokes.join(' ');
     let hint = null;
+    let note = null;
     if (keystrokes.length === 1 && keystrokes[0] === 'enter') {
       hint = localized('Press Enter again to save it');
     } else if (this._needsSecondKey()) {
       hint = localized(
         '%@ starts other shortcuts, so press a second key',
         formatKeystrokes(keystrokes[0])
+      );
+    } else if (keystrokes.length > 0 && this.props.isOff?.(binding)) {
+      note = localizedReactFragment(
+        "Single-key shortcuts are off, so %@ won't run until you %@.",
+        renderKeystrokes(binding, 0),
+        <a key="allow" onClick={this.props.onAllowSingleKeys}>
+          {localized('turn them on')}
+        </a>
       );
     } else if (keystrokes.length === 1 && !finished) {
       hint = localized(
@@ -186,8 +200,12 @@ export class ShortcutRecorder extends React.Component<
       );
     }
     return (
-      <span className="settings-callout shortcut-recorder-callout" onMouseDown={keepFocus}>
+      <span
+        className={`settings-callout shortcut-recorder-callout${note ? ' stacked' : ''}`}
+        onMouseDown={keepFocus}
+      >
         {hint && <span className="shortcut-recorder-hint">{hint}</span>}
+        {note && <span>{note}</span>}
         <span className="settings-callout-actions">
           <button className="btn btn-small" onClick={this._onCancel}>
             {localized('Cancel')}

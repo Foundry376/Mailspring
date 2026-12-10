@@ -175,6 +175,16 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     spyOn(AppEnv.keymaps, 'resumeAllKeymaps');
     host = document.createElement('div');
     document.body.appendChild(host);
+    renderRow();
+  });
+
+  afterEach(function () {
+    ReactDOM.unmountComponentAtNode(host);
+    host.remove();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const renderRow = (singleKeysOff = false) =>
     ReactDOM.render(
       <CommandItem
         command="core:archive-item"
@@ -189,18 +199,10 @@ describe('Recording a shortcut on the Shortcuts page', function () {
         customized={false}
         added={[]}
         conflicts={{}}
-        singleKeysOff={false}
+        singleKeysOff={singleKeysOff}
       />,
       host
     );
-  });
-
-  afterEach(function () {
-    ReactDOM.unmountComponentAtNode(host);
-    host.remove();
-    fs.rmSync(dir, { recursive: true, force: true });
-  });
-
   const addButton = () => host.querySelector('.add-shortcut') as HTMLButtonElement;
   const recorder = () => host.querySelector('.shortcut-recorder') as HTMLElement;
   const press = (
@@ -325,6 +327,15 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     press('k');
     press('enter');
     expect(saved()['core:archive-item']).toEqual(['e', 'g k']);
+  });
+
+  it("turns single-key shortcuts on from the note that a key won't run", function () {
+    const setConfig = spyOn(AppEnv.config, 'set');
+    renderRow(true);
+    startRecording();
+    press('k');
+    ReactTestUtils.Simulate.click(host.querySelector('.shortcut-recorder-callout a'));
+    expect(setConfig).toHaveBeenCalledWith('core.keymapSingleKeys', true);
   });
 
   it('records nothing when Esc is pressed', function () {
