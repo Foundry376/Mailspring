@@ -35,9 +35,9 @@ function splitKeystroke(keystroke: string) {
 }
 
 /**
- * Whether one of the command's shortcuts includes every key pressed, with at least the modifiers
- * pressed with it: R finds R, Cmd+R and Cmd+Shift+R, and I finds G then I. Modifiers held without a
- * key yet have to be on one of the shortcut's keys.
+ * Whether one of the command's shortcuts includes the keys pressed, in order and each on a key of
+ * its own, with at least the modifiers pressed with it: R finds R, Cmd+R and Cmd+Shift+R, and I
+ * finds G then I. Modifiers held without a key yet have to be on a later key of the shortcut.
  */
 export function matchesKeys(
   bindings: string[],
@@ -53,11 +53,17 @@ export function matchesKeys(
   }
   return bindings.some((b) => {
     const keystrokes = pressedKeys(b, platform).split(' ').map(splitKeystroke);
-    return wanted.every((w) =>
-      keystrokes.some(
-        (k) => (!w.key || k.key === w.key) && w.modifiers.every((m) => k.modifiers.includes(m))
-      )
-    );
+    let from = 0;
+    return wanted.every((w) => {
+      const at = keystrokes.findIndex(
+        (k, idx) =>
+          idx >= from &&
+          (!w.key || k.key === w.key) &&
+          w.modifiers.every((m) => k.modifiers.includes(m))
+      );
+      from = at + 1;
+      return at >= 0;
+    });
   });
 }
 

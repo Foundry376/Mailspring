@@ -42,6 +42,13 @@ describe('matchesKeys', function () {
     expect(matchesKeys(['ctrl+k'], 'mod+k', 'linux')).toBe(true);
     expect(matchesKeys(['g i'], 'i', 'linux')).toBe(true);
   });
+
+  it('matches keys pressed one after another in order, each against a key of its own', function () {
+    expect(matchesKeys(['g x i'], 'g i', 'linux')).toBe(true);
+    expect(matchesKeys(['i g'], 'g i', 'linux')).toBe(false);
+    expect(matchesKeys(['g i'], 'g g', 'linux')).toBe(false);
+    expect(matchesKeys(['ctrl+g i'], 'i', 'linux', ['ctrl'])).toBe(false);
+  });
 });
 
 describe('Searching the Shortcuts page', function () {
