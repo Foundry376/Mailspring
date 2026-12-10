@@ -3,13 +3,12 @@ import { localized } from 'mailspring-exports';
 
 import { keyAndModifiersForEvent } from './mousetrap-keybinding-helpers';
 import { keystrokeFromKey } from './user-keymap';
-import { renderKeystrokes } from './keystrokes';
-
-// Mousetrap waits this long for the next key of a sequence (_resetSequenceTimer in mousetrap.js),
-// so a plain key recorded alone is the same key the keymap will later wait for.
-const SEQUENCE_TIMEOUT_MS = 1000;
+import { formatKeystrokes, renderKeystrokes } from './keystrokes';
 
 const MODIFIER_KEYS = ['mod', 'meta', 'command', 'ctrl', 'alt', 'shift'];
+
+// A press in the callout keeps focus in the recorder, whose blur would cancel before the click.
+const keepFocus = (event: React.MouseEvent) => event.preventDefault();
 
 interface ShortcutRecorderProps {
   placeholder: string;
@@ -18,7 +17,7 @@ interface ShortcutRecorderProps {
    * changes. The recorder listens until it's removed.
    */
   onChange?: (binding: string, heldModifiers: string[]) => void;
-  /** Called once with the shortcut pressed, when `onChange` isn't given. */
+  /** Called with the shortcut pressed once it's saved, with Enter or Save, when `onChange` isn't given. */
   onRecord?: (binding: string) => void;
   /** `refocus` is false when focus has already moved elsewhere. */
   onCancel: (options: { refocus: boolean }) => void;
@@ -28,6 +27,8 @@ interface ShortcutRecorderState {
   keystrokes: string[];
   /** Modifiers held down before a key comes with them, as the event names them. */
   heldModifiers: string[];
+  /** Whether the shortcut can't take another key, so the next one starts a new shortcut. */
+  finished: boolean;
 }
 
 /**
@@ -39,9 +40,8 @@ export class ShortcutRecorder extends React.Component<
   ShortcutRecorderState
 > {
   _ref = React.createRef<HTMLSpanElement>();
-  _sequenceTimer: NodeJS.Timeout = null;
 
-  state = { keystrokes: [], heldModifiers: [] };
+  state = { keystrokes: [], heldModifiers: [], finished: false };
 
   componentDidMount() {
     AppEnv.keymaps.suspendAllKeymaps();
@@ -49,12 +49,19 @@ export class ShortcutRecorder extends React.Component<
   }
 
   componentWillUnmount() {
-    clearTimeout(this._sequenceTimer);
     AppEnv.keymaps.resumeAllKeymaps();
   }
 
   _onBlur = () => {
     this.props.onCancel({ refocus: false });
+  };
+
+  _onCancel = () => {
+    this.props.onCancel({ refocus: true });
+  };
+
+  _onSave = () => {
+    this.props.onRecord(this.state.keystrokes.join(' '));
   };
 
   _onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
@@ -70,24 +77,26 @@ export class ShortcutRecorder extends React.Component<
       return;
     }
     if (eventKey === 'esc') {
-      this.props.onCancel({ refocus: true });
+      this._onCancel();
       return;
     }
 
-    const keystrokes = [
-      ...this.state.keystrokes,
-      keystrokeFromKey(eventKey, eventMods, process.platform),
-    ];
-    const binding = keystrokes.join(' ');
-    this.setState({ keystrokes, heldModifiers: [] }, () => {
-      if (this.props.onChange) {
-        this.props.onChange(binding, []);
-      } else if (eventMods.length > 0 || keystrokes.length >= 2) {
-        this.props.onRecord(binding);
-      } else {
-        this._sequenceTimer = setTimeout(() => this.props.onRecord(binding), SEQUENCE_TIMEOUT_MS);
-      }
-    });
+    const keystroke = keystrokeFromKey(eventKey, eventMods, process.platform);
+    if (this.props.onChange) {
+      const keystrokes = [...this.state.keystrokes, keystroke];
+      this.setState({ keystrokes, heldModifiers: [] }, () => {
+        this.props.onChange(keystrokes.join(' '), []);
+      });
+      return;
+    }
+    if (eventKey === 'enter' && this.state.keystrokes.length > 0) {
+      this._onSave();
+      return;
+    }
+    // A key with a modifier, a second key, or Enter as the first key ends a shortcut.
+    const keystrokes = this.state.finished ? [keystroke] : [...this.state.keystrokes, keystroke];
+    const finished = eventMods.length > 0 || keystrokes.length >= 2 || eventKey === 'enter';
+    this.setState({ keystrokes, heldModifiers: [], finished });
   };
 
   _onKeyUp = (event: React.KeyboardEvent<HTMLElement>) => {
@@ -103,11 +112,45 @@ export class ShortcutRecorder extends React.Component<
     });
   }
 
-  render() {
-    const { keystrokes, heldModifiers } = this.state;
-    const held = heldModifiers.join('+');
-    const shown = (held ? [...keystrokes, held] : keystrokes).join(' ');
+  _renderCallout() {
+    const { keystrokes, finished } = this.state;
+    let hint = null;
+    if (keystrokes.length === 1 && keystrokes[0] === 'enter') {
+      hint = localized('Press Enter again to save it');
+    } else if (keystrokes.length === 1 && !finished) {
+      hint = localized(
+        'Press a second key, or save %@ on its own',
+        formatKeystrokes(keystrokes[0])
+      );
+    }
     return (
+      <span className="settings-callout shortcut-recorder-callout" onMouseDown={keepFocus}>
+        {hint && <span className="shortcut-recorder-hint">{hint}</span>}
+        <span className="settings-callout-actions">
+          <button className="btn btn-small" onClick={this._onCancel}>
+            {localized('Cancel')}
+            <kbd>{formatKeystrokes('esc')}</kbd>
+          </button>
+          <button
+            className="btn btn-small"
+            disabled={keystrokes.length === 0}
+            onClick={this._onSave}
+          >
+            {localized('Save')}
+            <kbd>{formatKeystrokes('enter')}</kbd>
+          </button>
+        </span>
+      </span>
+    );
+  }
+
+  render() {
+    const { keystrokes, heldModifiers, finished } = this.state;
+    const held = heldModifiers.join('+');
+    // Modifiers held after a finished shortcut start the next one, so they show on their own.
+    const kept = held && finished ? [] : keystrokes;
+    const shown = (held ? [...kept, held] : kept).join(' ');
+    const recorder = (
       <span
         className={shown ? 'shortcut-recorder has-keys' : 'shortcut-recorder'}
         ref={this._ref}
@@ -119,12 +162,21 @@ export class ShortcutRecorder extends React.Component<
         {shown ? (
           <>
             {renderKeystrokes(shown, 0)}
-            <span>{held ? '…' : `${localized('then')} …`}</span>
+            {held ? <span>…</span> : !finished && <span>{localized('then')} …</span>}
           </>
         ) : (
           this.props.placeholder
         )}
       </span>
+    );
+    if (this.props.onChange) {
+      return recorder;
+    }
+    return (
+      <>
+        {recorder}
+        {this._renderCallout()}
+      </>
     );
   }
 }

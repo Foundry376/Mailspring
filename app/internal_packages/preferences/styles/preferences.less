@@ -377,7 +377,9 @@
     }
 
     .shortcut {
+      // The recorder's callout hangs from here, under the recorder, which is always last.
       .settings-row-controls {
+        position: relative;
         flex-shrink: 1;
         flex-wrap: wrap;
         justify-content: flex-end;
@@ -486,6 +488,19 @@
         background: @input-bg;
         border-radius: 5px;
         outline: 2px solid @component-active-color;
+      }
+      // 9px below the recorder, past the controls' 5px padding.
+      .shortcut-recorder-callout {
+        right: -6px;
+        align-items: center;
+        margin-top: 4px;
+        white-space: nowrap;
+        &::before {
+          right: 44px;
+        }
+      }
+      .shortcut-recorder-hint {
+        color: fadeout(@text-color, 35%);
       }
     }
   }

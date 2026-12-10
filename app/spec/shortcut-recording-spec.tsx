@@ -14,7 +14,7 @@ import {
 } from '../internal_packages/preferences/lib/tabs/keymaps/user-keymap';
 
 const BROKEN_KEYMAP = '{ "core:star-item": ["s"] "core:reply": ["r"] }';
-const KEY_CODES = { e: 69, g: 71, i: 73, k: 75, esc: 27, ctrl: 17, meta: 91 };
+const KEY_CODES = { e: 69, g: 71, i: 73, k: 75, enter: 13, esc: 27, ctrl: 17, meta: 91 };
 
 describe('keystrokeFromKey', function () {
   it('joins modifiers to the key, writing the command key as mod', function () {
@@ -189,21 +189,24 @@ describe('Recording a shortcut on the Shortcuts page', function () {
       ...mods,
     });
   const saved = () => JSON.parse(fs.readFileSync(keymapPath).toString());
+  const isMac = process.platform === 'darwin';
+  const commandKeyName = isMac ? 'meta' : 'ctrl';
+  const commandKey = isMac ? { metaKey: true } : { ctrlKey: true };
   const startRecording = () => ReactTestUtils.Simulate.click(addButton());
 
   it('records only after + is clicked, with every other shortcut suspended', function () {
     expect(recorder()).toBe(null);
     startRecording();
     expect(document.activeElement).toBe(recorder());
-    expect(recorder().textContent).toBe('Press a shortcut, Esc to cancel');
+    expect(recorder().textContent).toBe('Press keys');
     expect(AppEnv.keymaps.suspendAllKeymaps).toHaveBeenCalled();
   });
 
-  it('adds a single plain key once the sequence timeout passes, keeping the existing keys', function () {
+  it('saves a single plain key on Enter, keeping the existing keys', function () {
     startRecording();
     press('k');
     expect(saved()['core:archive-item']).toBe(undefined);
-    advanceClock(1000);
+    press('enter');
     expect(saved()).toEqual({ 'core:star-item': ['s'], 'core:archive-item': ['e', 'k'] });
     expect(AppEnv.keymaps.resumeAllKeymaps).toHaveBeenCalled();
     expect(document.activeElement).toBe(addButton());
@@ -216,34 +219,54 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     );
     startRecording();
     press('k');
-    advanceClock(1000);
+    press('enter');
     expect(fs.readFileSync(keymapPath).toString()).toBe(BROKEN_KEYMAP);
     expect(showDialog).toHaveBeenCalled();
   });
 
-  it('records two plain keys as a sequence, without a second save when the timeout passes', function () {
+  it('records two plain keys as a sequence', function () {
     startRecording();
     press('g');
     press('i');
+    press('enter');
     expect(saved()['core:archive-item']).toEqual(['e', 'g i']);
-    fs.writeFileSync(keymapPath, '{}');
-    advanceClock(1000);
-    expect(saved()).toEqual({});
   });
 
-  it('records a key with a modifier at once', function () {
-    const isMac = process.platform === 'darwin';
-    const commandKey = isMac ? { metaKey: true } : { ctrlKey: true };
+  it('records a key with a modifier', function () {
     startRecording();
-    press(isMac ? 'meta' : 'ctrl', commandKey);
+    press(commandKeyName, commandKey);
     press('k', commandKey);
+    press('enter');
     expect(saved()['core:archive-item']).toEqual(['e', 'mod+k']);
+  });
+
+  it('records Enter as the first key, saved by a second Enter', function () {
+    startRecording();
+    press('enter');
+    expect(saved()['core:archive-item']).toBe(undefined);
+    press('enter');
+    expect(saved()['core:archive-item']).toEqual(['e', 'enter']);
+  });
+
+  it('starts a new shortcut when a key follows a finished one', function () {
+    startRecording();
+    press('g');
+    press('i');
+    press('k');
+    press('enter');
+    expect(saved()['core:archive-item']).toEqual(['e', 'k']);
+
+    startRecording();
+    press(commandKeyName, commandKey);
+    press('k', commandKey);
+    press('g');
+    press('enter');
+    expect(saved()['core:archive-item']).toEqual(['e', 'g']);
   });
 
   it('records nothing when Esc is pressed', function () {
     startRecording();
     press('esc');
-    advanceClock(1000);
     expect(saved()['core:archive-item']).toBe(undefined);
     expect(recorder()).toBe(null);
     expect(AppEnv.keymaps.resumeAllKeymaps).toHaveBeenCalled();
@@ -264,7 +287,6 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     press('k');
     elsewhere.focus();
     expect(document.activeElement).toBe(elsewhere);
-    advanceClock(1000);
     expect(saved()['core:archive-item']).toBe(undefined);
     expect(recorder()).toBe(null);
     expect(AppEnv.keymaps.resumeAllKeymaps).toHaveBeenCalled();
@@ -274,7 +296,6 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     startRecording();
     press('k');
     ReactDOM.unmountComponentAtNode(host);
-    advanceClock(1000);
     expect(AppEnv.keymaps.resumeAllKeymaps).toHaveBeenCalled();
     expect(saved()['core:archive-item']).toBe(undefined);
   });

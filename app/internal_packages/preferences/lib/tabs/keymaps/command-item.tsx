@@ -131,7 +131,7 @@ export default class CommandKeybinding extends React.Component<
             <div className="values">{value}</div>
             {recording ? (
               <ShortcutRecorder
-                placeholder={localized('Press a shortcut, Esc to cancel')}
+                placeholder={localized('Press keys')}
                 onRecord={this._onRecord}
                 onCancel={this._stopRecording}
               />
