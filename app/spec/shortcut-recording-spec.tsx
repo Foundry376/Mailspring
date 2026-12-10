@@ -8,13 +8,25 @@ import CommandItem from '../internal_packages/preferences/lib/tabs/keymaps/comma
 import {
   keystrokeFromKey,
   withBinding,
+  commandsOnKey,
   readUserKeymap,
   canReadUserKeymap,
   updateUserKeymap,
 } from '../internal_packages/preferences/lib/tabs/keymaps/user-keymap';
 
 const BROKEN_KEYMAP = '{ "core:star-item": ["s"] "core:reply": ["r"] }';
-const KEY_CODES = { e: 69, g: 71, i: 73, k: 75, enter: 13, esc: 27, ctrl: 17, meta: 91 };
+const KEY_CODES = {
+  e: 69,
+  g: 71,
+  i: 73,
+  k: 75,
+  l: 76,
+  s: 83,
+  enter: 13,
+  esc: 27,
+  ctrl: 17,
+  meta: 91,
+};
 
 describe('keystrokeFromKey', function () {
   it('joins modifiers to the key, writing the command key as mod', function () {
@@ -34,6 +46,13 @@ describe('withBinding', function () {
 
   it('does not add a key the command has with its modifiers in another order', function () {
     expect(withBinding(['mod+shift+r'], 'shift+mod+r', 'linux')).toEqual(['mod+shift+r']);
+  });
+});
+
+describe('commandsOnKey', function () {
+  it('finds the commands that run on a key, whatever order its modifiers are written in', function () {
+    const bindings = { 'core:reply-all': ['mod+shift+r'], 'core:reply': ['mod+r'] };
+    expect(commandsOnKey(bindings, 'shift+mod+r', 'darwin')).toEqual(['core:reply-all']);
   });
 });
 
@@ -161,6 +180,11 @@ describe('Recording a shortcut on the Shortcuts page', function () {
         command="core:archive-item"
         label="Archive"
         bindings={['e']}
+        listedBindings={{
+          'core:archive-item': ['e'],
+          'core:star-item': ['s', 'l'],
+          'core:mark-as-unread': ['u', 'l'],
+        }}
         customized={false}
         added={[]}
         conflicts={{}}
@@ -262,6 +286,33 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     press('g');
     press('enter');
     expect(saved()['core:archive-item']).toEqual(['e', 'g']);
+  });
+
+  it('takes a key another command runs from it, once asked', function () {
+    startRecording();
+    press('s');
+    expect(saved()['core:archive-item']).toBe(undefined);
+    press('enter');
+    expect(saved()).toEqual({ 'core:star-item': ['l'], 'core:archive-item': ['e', 's'] });
+  });
+
+  it('takes a key from every command that runs it', function () {
+    startRecording();
+    press('l');
+    press('enter');
+    expect(saved()).toEqual({
+      'core:star-item': ['s'],
+      'core:mark-as-unread': ['u'],
+      'core:archive-item': ['e', 'l'],
+    });
+  });
+
+  it('ends a shortcut at a key another command runs, so the next key starts a new one', function () {
+    startRecording();
+    press('s');
+    press('k');
+    press('enter');
+    expect(saved()).toEqual({ 'core:star-item': ['s'], 'core:archive-item': ['e', 'k'] });
   });
 
   it('records nothing when Esc is pressed', function () {

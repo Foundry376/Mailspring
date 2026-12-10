@@ -19,6 +19,7 @@
   "%@ accepted": "%@ accepted",
   "%@ accounts are offline": "%@ accounts are offline",
   "%@ after sending": "%@ after sending",
+  "%@ already runs %@. Use it for %@ instead?": "%@ already runs %@. Use it for %@ instead?",
   "%@ already uses %@. Use this signature instead?": "%@ already uses %@. Use this signature instead?",
   "%@ awaiting": "%@ awaiting",
   "%@ can't be attached because it isn't a file. To attach a folder, compress it first.": "%@ can't be attached because it isn't a file. To attach a folder, compress it first.",

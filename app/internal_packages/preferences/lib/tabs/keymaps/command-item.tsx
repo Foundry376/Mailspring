@@ -1,12 +1,21 @@
 import React from 'react';
 import { localized } from 'mailspring-exports';
 
-import { updateUserKeymap, withBinding, withoutBinding, pressedKeys } from './user-keymap';
+import {
+  updateUserKeymap,
+  withoutBinding,
+  pressedKeys,
+  commandsOnKey,
+  keymapWithBinding,
+} from './user-keymap';
 import { renderKeystrokes } from './keystrokes';
+import { commandLabels } from './displayed-keybindings';
 import { ShortcutRecorder } from './shortcut-recorder';
 
 interface CommandKeybindingProps {
   bindings: string[];
+  /** Every listed command's keys, so a key another command runs can be taken from it. */
+  listedBindings: { [command: string]: string[] };
   label: string;
   command: string;
   /** Whether the user keymap sets this command's keys, so it can be reset to the template's. */
@@ -58,8 +67,16 @@ export default class CommandKeybinding extends React.Component<
     });
   }
 
+  _takenBy = (binding: string) =>
+    commandsOnKey(this.props.listedBindings, binding, process.platform)
+      .filter((other) => other !== this.props.command)
+      .map((other) => commandLabels[other]);
+
   _onRecord = (binding: string) => {
-    this._saveBindings(withBinding(this.props.bindings, binding, process.platform));
+    const { listedBindings, command } = this.props;
+    updateUserKeymap((keymap) =>
+      keymapWithBinding(keymap, listedBindings, command, binding, process.platform)
+    );
     this._stopRecording({ refocus: true });
   };
 
@@ -132,6 +149,8 @@ export default class CommandKeybinding extends React.Component<
             {recording ? (
               <ShortcutRecorder
                 placeholder={localized('Press keys')}
+                commandLabel={this.props.label}
+                takenBy={this._takenBy}
                 onRecord={this._onRecord}
                 onCancel={this._stopRecording}
               />

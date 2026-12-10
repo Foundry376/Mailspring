@@ -1,5 +1,5 @@
 import React from 'react';
-import { localized } from 'mailspring-exports';
+import { localized, localizedReactFragment, getCurrentLocale } from 'mailspring-exports';
 
 import { keyAndModifiersForEvent } from './mousetrap-keybinding-helpers';
 import { keystrokeFromKey } from './user-keymap';
@@ -19,6 +19,10 @@ interface ShortcutRecorderProps {
   onChange?: (binding: string, heldModifiers: string[]) => void;
   /** Called with the shortcut pressed once it's saved, with Enter or Save, when `onChange` isn't given. */
   onRecord?: (binding: string) => void;
+  /** The command the shortcut is for, named when asking to take a key from another command. */
+  commandLabel?: string;
+  /** The names of the other commands that run on `binding`, which saving it takes it from. */
+  takenBy?: (binding: string) => string[];
   /** `refocus` is false when focus has already moved elsewhere. */
   onCancel: (options: { refocus: boolean }) => void;
 }
@@ -93,9 +97,14 @@ export class ShortcutRecorder extends React.Component<
       this._onSave();
       return;
     }
-    // A key with a modifier, a second key, or Enter as the first key ends a shortcut.
+    // A key with a modifier, a second key, Enter as the first key, or keys another command runs
+    // end a shortcut.
     const keystrokes = this.state.finished ? [keystroke] : [...this.state.keystrokes, keystroke];
-    const finished = eventMods.length > 0 || keystrokes.length >= 2 || eventKey === 'enter';
+    const finished =
+      eventMods.length > 0 ||
+      keystrokes.length >= 2 ||
+      eventKey === 'enter' ||
+      this._takenBy(keystrokes).length > 0;
     this.setState({ keystrokes, heldModifiers: [], finished });
   };
 
@@ -110,6 +119,38 @@ export class ShortcutRecorder extends React.Component<
     this.setState({ heldModifiers }, () => {
       this.props.onChange?.(this.state.keystrokes.join(' '), heldModifiers);
     });
+  }
+
+  _takenBy(keystrokes: string[]) {
+    return keystrokes.length && this.props.takenBy ? this.props.takenBy(keystrokes.join(' ')) : [];
+  }
+
+  _renderTakenCallout(keystrokes: string[], taken: string[]) {
+    const names = new Intl.ListFormat(getCurrentLocale(), { type: 'conjunction' })
+      .formatToParts(taken)
+      .map((part, idx) => (part.type === 'element' ? <b key={idx}>{part.value}</b> : part.value));
+    return (
+      <span className="settings-callout shortcut-recorder-callout taken" onMouseDown={keepFocus}>
+        <span>
+          {localizedReactFragment(
+            '%@ already runs %@. Use it for %@ instead?',
+            renderKeystrokes(keystrokes.join(' '), 0),
+            <React.Fragment key="taken">{names}</React.Fragment>,
+            <b key="command">{this.props.commandLabel}</b>
+          )}
+        </span>
+        <span className="settings-callout-actions">
+          <button className="btn btn-small" onClick={this._onCancel}>
+            {localized('Cancel')}
+            <kbd>{formatKeystrokes('esc')}</kbd>
+          </button>
+          <button className="btn btn-small" onClick={this._onSave}>
+            {localized('Use Instead')}
+            <kbd>{formatKeystrokes('enter')}</kbd>
+          </button>
+        </span>
+      </span>
+    );
   }
 
   _renderCallout() {
@@ -150,9 +191,12 @@ export class ShortcutRecorder extends React.Component<
     // Modifiers held after a finished shortcut start the next one, so they show on their own.
     const kept = held && finished ? [] : keystrokes;
     const shown = (held ? [...kept, held] : kept).join(' ');
+    const taken = this._takenBy(kept);
     const recorder = (
       <span
-        className={shown ? 'shortcut-recorder has-keys' : 'shortcut-recorder'}
+        className={['shortcut-recorder', shown && 'has-keys', taken.length > 0 && 'taken']
+          .filter(Boolean)
+          .join(' ')}
         ref={this._ref}
         tabIndex={-1}
         onKeyDown={this._onKeyDown}
@@ -175,7 +219,7 @@ export class ShortcutRecorder extends React.Component<
     return (
       <>
         {recorder}
-        {this._renderCallout()}
+        {taken.length > 0 ? this._renderTakenCallout(kept, taken) : this._renderCallout()}
       </>
     );
   }

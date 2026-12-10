@@ -1,6 +1,6 @@
 import { localized } from 'mailspring-exports';
 
-export default [
+const displayedKeybindings = [
   {
     title: localized('Application'),
     items: [
@@ -92,3 +92,12 @@ export default [
     ],
   },
 ];
+
+export default displayedKeybindings;
+
+/** Each listed command's name on the page. */
+export const commandLabels: { [command: string]: string } = Object.fromEntries(
+  displayedKeybindings.flatMap((section) =>
+    section.items.map(([command, label]) => [command, label])
+  )
+);

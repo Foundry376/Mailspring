@@ -12,7 +12,7 @@ import {
 } from 'mailspring-component-kit';
 import { localized, localizedReactFragment } from 'mailspring-exports';
 
-import displayedKeybindings from './keymaps/displayed-keybindings';
+import displayedKeybindings, { commandLabels } from './keymaps/displayed-keybindings';
 import CommandItem from './keymaps/command-item';
 import { ResetRow, confirmReset } from './reset-row';
 import {
@@ -28,11 +28,6 @@ import {
   UserKeymap,
 } from './keymaps/user-keymap';
 
-const LABELS: { [command: string]: string } = Object.fromEntries(
-  displayedKeybindings.flatMap((section) =>
-    section.items.map(([command, label]) => [command, label])
-  )
-);
 import { matchesQuery, matchesKeys, startsLongerShortcut } from './keymaps/shortcut-search';
 import { ShortcutRecorder } from './keymaps/shortcut-recorder';
 import { renderKeystrokes } from './keymaps/keystrokes';
@@ -283,12 +278,13 @@ export default class PreferencesKeymaps extends React.Component<
               command={command}
               label={label}
               bindings={this.state.bindings[command]}
+              listedBindings={this.state.bindings}
               customized={command in this.state.userKeymap}
               added={added[command] || []}
               conflicts={Object.fromEntries(
                 Object.entries(conflicts[command] || {}).map(([binding, others]) => [
                   binding,
-                  others.map((other) => LABELS[other] || other),
+                  others.map((other) => commandLabels[other] || other),
                 ])
               )}
               singleKeysOff={!this.props.config.get('core.keymapSingleKeys')}
@@ -385,7 +381,7 @@ export default class PreferencesKeymaps extends React.Component<
                 "Commands you've changed from the defaults, marked with a dot in the list below."
               )}
               message={resetMessage}
-              onReset={() => this._onReset(Object.keys(LABELS))}
+              onReset={() => this._onReset(Object.keys(commandLabels))}
             />
           )}
         </SettingsGroup>

@@ -141,6 +141,38 @@ export function withoutBinding(bindings: string[], binding: string, platform: st
   return bindings.filter((b) => pressedKeys(b, platform) !== removed);
 }
 
+/** The commands in `bindings` that run on `binding`. */
+export function commandsOnKey(
+  bindings: { [command: string]: string[] },
+  binding: string,
+  platform: string
+): string[] {
+  const key = pressedKeys(binding, platform);
+  return Object.keys(bindings).filter((command) =>
+    bindings[command].some((b) => pressedKeys(b, platform) === key)
+  );
+}
+
+/**
+ * The keymap with `binding` added to `command`'s keys, and taken from every other command in
+ * `bindings` that runs on it.
+ */
+export function keymapWithBinding(
+  keymap: UserKeymap,
+  bindings: { [command: string]: string[] },
+  command: string,
+  binding: string,
+  platform: string
+): UserKeymap {
+  const changed = { ...keymap, [command]: withBinding(bindings[command], binding, platform) };
+  for (const other of commandsOnKey(bindings, binding, platform)) {
+    if (other !== command) {
+      changed[other] = withoutBinding(bindings[other], binding, platform);
+    }
+  }
+  return changed;
+}
+
 /** The keymap with each of `commands` set to no keys, which unbinds it over the template. */
 export function clearedKeymap(keymap: UserKeymap, commands: string[]): UserKeymap {
   const cleared = { ...keymap };
