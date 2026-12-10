@@ -43,7 +43,10 @@ export default class PreferencesKeymaps extends React.Component<
     query: string;
     /** The keys pressed in Find by Key, whose commands are listed. */
     keyQuery: string | null;
-    /** Modifiers held in Find by Key before a key comes with them, which narrow the list too. */
+    /**
+     * Modifiers Find by Key looks up without a key: held before a key comes with them, or tapped
+     * on their own.
+     */
     heldModifiers: string[];
     findingKey: boolean;
   }
@@ -155,7 +158,7 @@ export default class PreferencesKeymaps extends React.Component<
   };
 
   _clearKeyQuery = () => {
-    this.setState({ keyQuery: null }, this._focusSearchAction);
+    this.setState({ keyQuery: null, heldModifiers: [] }, this._focusSearchAction);
   };
 
   // Lists what the keys so far run, and keeps listening while another key could narrow it.
@@ -169,6 +172,13 @@ export default class PreferencesKeymaps extends React.Component<
     );
   };
 
+  _onFindModifiers = (modifiers: string[]) => {
+    this.setState(
+      { keyQuery: null, heldModifiers: modifiers, findingKey: false },
+      this._focusSearchAction
+    );
+  };
+
   _cancelFindByKey = ({ refocus }: { refocus: boolean }) => {
     this.setState(
       { findingKey: false, keyQuery: null, heldModifiers: [] },
@@ -177,27 +187,30 @@ export default class PreferencesKeymaps extends React.Component<
   };
 
   _onSearchKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === 'Escape' && this.state.keyQuery) {
+    if (event.key === 'Escape' && (this.state.keyQuery || this.state.heldModifiers.length)) {
       event.stopPropagation();
       this._clearKeyQuery();
     }
   };
 
   _renderSearch() {
-    const { query, keyQuery, findingKey } = this.state;
+    const { query, keyQuery, heldModifiers, findingKey } = this.state;
+    const found = keyQuery || heldModifiers.join('+');
     let field: React.ReactNode;
     if (findingKey) {
       field = (
         <ShortcutRecorder
           placeholder={localized('Press the keys to look up, Esc to cancel')}
+          keysLabel={localized('Shortcuts with')}
           onChange={this._onFindKeys}
+          onTapModifiers={this._onFindModifiers}
           onCancel={this._cancelFindByKey}
         />
       );
-    } else if (keyQuery) {
+    } else if (found) {
       field = (
         <span className="shortcut-key-query">
-          {localized('Shortcuts with')} {renderKeystrokes(keyQuery, 0)}
+          {localized('Shortcuts with')} {renderKeystrokes(found, 0)}
         </span>
       );
     } else {
@@ -221,7 +234,7 @@ export default class PreferencesKeymaps extends React.Component<
           >
             {localized('Cancel')}
           </button>
-        ) : keyQuery ? (
+        ) : found ? (
           <button
             className="btn-bare clear-key-query"
             ref={this._searchActionRef}

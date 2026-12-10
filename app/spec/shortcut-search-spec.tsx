@@ -155,6 +155,24 @@ describe('Searching the Shortcuts page', function () {
     expect(rows()).toEqual(['Reply all']);
   });
 
+  it('finds every shortcut with a modifier tapped on its own, until cleared', function () {
+    const isMac = process.platform === 'darwin';
+    const commandKey = isMac
+      ? { key: 'Meta', keyCode: 91, which: 91 }
+      : { key: 'Control', keyCode: 17, which: 17 };
+    ReactTestUtils.Simulate.click(host.querySelector('.find-by-key'));
+    const recorder = host.querySelector('.shortcut-recorder');
+    ReactTestUtils.Simulate.keyDown(recorder, {
+      ...commandKey,
+      [isMac ? 'metaKey' : 'ctrlKey']: true,
+    });
+    ReactTestUtils.Simulate.keyUp(recorder, commandKey);
+    expect(rows()).toEqual(['Reply', 'Reply all']);
+    expect(host.querySelector('.shortcut-recorder')).toBe(null);
+    ReactTestUtils.Simulate.click(host.querySelector('.clear-key-query'));
+    expect(rows().length).toBeGreaterThan(4);
+  });
+
   it('says so when nothing runs on the pressed key, and lists everything again once cleared', function () {
     findByKey('q', 81);
     expect(host.querySelector('.shortcut-no-matches').textContent).toBe('No search results');

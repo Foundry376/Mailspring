@@ -12,11 +12,15 @@ const keepFocus = (event: React.MouseEvent) => event.preventDefault();
 
 interface ShortcutRecorderProps {
   placeholder: string;
+  /** Text before the keys once some are pressed, such as "Shortcuts with". */
+  keysLabel?: string;
   /**
    * Called with the keys pressed so far, and the modifiers held for the next key, whenever either
    * changes. The recorder listens until it's removed.
    */
   onChange?: (binding: string, heldModifiers: string[]) => void;
+  /** Called with modifiers pressed and let go on their own, before any key. */
+  onTapModifiers?: (modifiers: string[]) => void;
   /** Called with the shortcut pressed once it's saved, with Enter or Save, when `onChange` isn't given. */
   onRecord?: (binding: string) => void;
   /** The command the shortcut is for, named when asking to take a key from another command. */
@@ -53,6 +57,8 @@ export class ShortcutRecorder extends React.Component<
   ShortcutRecorderState
 > {
   _ref = React.createRef<HTMLSpanElement>();
+  /** The most modifiers held at once since they went down, until a key comes with them. */
+  _tappedModifiers: string[] = [];
 
   state = { keystrokes: [], heldModifiers: [], finished: false };
 
@@ -86,9 +92,13 @@ export class ShortcutRecorder extends React.Component<
       return;
     }
     if (MODIFIER_KEYS.includes(eventKey)) {
+      if (eventMods.length > this._tappedModifiers.length) {
+        this._tappedModifiers = eventMods;
+      }
       this._holdModifiers(eventMods);
       return;
     }
+    this._tappedModifiers = [];
     if (eventKey === 'esc') {
       this._onCancel();
       return;
@@ -121,9 +131,18 @@ export class ShortcutRecorder extends React.Component<
 
   _onKeyUp = (event: React.KeyboardEvent<HTMLElement>) => {
     const [eventKey, eventMods] = keyAndModifiersForEvent(event);
-    if (MODIFIER_KEYS.includes(eventKey)) {
-      this._holdModifiers(eventMods);
+    if (!MODIFIER_KEYS.includes(eventKey)) {
+      return;
     }
+    const tapped = this._tappedModifiers;
+    if (eventMods.length === 0) {
+      this._tappedModifiers = [];
+      if (tapped.length > 0 && this.state.keystrokes.length === 0 && this.props.onTapModifiers) {
+        this.props.onTapModifiers(tapped);
+        return;
+      }
+    }
+    this._holdModifiers(eventMods);
   };
 
   _holdModifiers(heldModifiers: string[]) {
@@ -244,6 +263,9 @@ export class ShortcutRecorder extends React.Component<
       >
         {shown ? (
           <>
+            {this.props.keysLabel && (
+              <span className="shortcut-recorder-label">{this.props.keysLabel}</span>
+            )}
             {renderKeystrokes(shown, 0)}
             {held ? <span>…</span> : !finished && <span>{localized('then')} …</span>}
           </>
