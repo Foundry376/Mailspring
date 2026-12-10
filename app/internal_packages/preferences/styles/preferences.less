@@ -331,6 +331,10 @@
         line-height: 34px;
         color: @text-color-very-subtle;
         outline: none;
+        &.has-keys {
+          font-size: inherit;
+          line-height: inherit;
+        }
       }
       .cancel-find-by-key,
       .clear-key-query {
@@ -338,7 +342,9 @@
         white-space: nowrap;
         color: @text-color-link;
       }
-      .shortcut-key-query {
+      // Keys still being pressed look like the key found, so the line doesn't jump when it's found.
+      .shortcut-key-query,
+      .shortcut-recorder.has-keys {
         flex: 1;
         display: inline-flex;
         align-items: center;
@@ -348,6 +354,7 @@
           padding: 1px 8px;
           font-family: @font-family-monospace;
           font-weight: @font-weight-semi-bold;
+          color: @text-color;
           background: @input-bg;
           border: 1px solid @input-border-color;
           border-bottom-width: 2px;

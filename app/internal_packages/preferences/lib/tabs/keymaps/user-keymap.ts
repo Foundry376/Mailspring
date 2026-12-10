@@ -91,16 +91,14 @@ export function updateUserKeymap(change: (keymap: UserKeymap) => UserKeymap) {
 }
 
 /**
- * The binding recorded from these keys, in keymap syntax: modifiers join the key with "+",
- * plain keys pressed in turn are a sequence joined with " ". The platform's command key is
+ * One key press in keymap syntax, with its modifiers joined by "+". The platform's command key is
  * written as "mod", which the keymap reads as Cmd on macOS and Ctrl elsewhere.
  */
-export function bindingFromKeys(keys: string[], modifiers: string[], platform: string): string {
-  if (modifiers.length === 0) {
-    return keys.join(' ');
-  }
-  const binding = [...modifiers, ...keys].join('+');
-  return platform === 'darwin' ? binding.replace(/meta/g, 'mod') : binding.replace(/ctrl/g, 'mod');
+export function keystrokeFromKey(key: string, modifiers: string[], platform: string): string {
+  const keystroke = [...modifiers, key].join('+');
+  return platform === 'darwin'
+    ? keystroke.replace(/meta/g, 'mod')
+    : keystroke.replace(/ctrl/g, 'mod');
 }
 
 /** The command's keys with `binding` added after them, unless it is already one of them. */

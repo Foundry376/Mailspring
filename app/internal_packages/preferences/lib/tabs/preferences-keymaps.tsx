@@ -33,7 +33,7 @@ const LABELS: { [command: string]: string } = Object.fromEntries(
     section.items.map(([command, label]) => [command, label])
   )
 );
-import { matchesQuery, runsOnKey } from './keymaps/shortcut-search';
+import { matchesQuery, matchesKeys, startsLongerShortcut } from './keymaps/shortcut-search';
 import { ShortcutRecorder } from './keymaps/shortcut-recorder';
 import { renderKeystrokes } from './keymaps/keystrokes';
 import { Disposable } from 'event-kit';
@@ -42,12 +42,14 @@ export default class PreferencesKeymaps extends React.Component<
   { config: any },
   {
     templates: string[];
-    bindings: { [command: string]: [] };
+    bindings: { [command: string]: string[] };
     userKeymap: UserKeymap;
     keymapReadable: boolean;
     query: string;
-    /** The key whose commands are listed, after Find by Key. */
+    /** The keys pressed in Find by Key, whose commands are listed. */
     keyQuery: string | null;
+    /** Modifiers held in Find by Key before a key comes with them, which narrow the list too. */
+    heldModifiers: string[];
     findingKey: boolean;
   }
 > {
@@ -65,6 +67,7 @@ export default class PreferencesKeymaps extends React.Component<
       keymapReadable: canReadUserKeymap(AppEnv.keymaps.getUserKeymapPath()),
       query: '',
       keyQuery: null,
+      heldModifiers: [],
       findingKey: false,
     };
     this._loadTemplates();
@@ -85,7 +88,7 @@ export default class PreferencesKeymaps extends React.Component<
   }
 
   _getStateFromKeymaps() {
-    const bindings: { [command: string]: [] } = {};
+    const bindings: { [command: string]: string[] } = {};
     for (const section of displayedKeybindings) {
       for (const [command] of section.items) {
         bindings[command] = AppEnv.keymaps.getBindingsForCommand(command) || [];
@@ -138,14 +141,15 @@ export default class PreferencesKeymaps extends React.Component<
   }
 
   _isSearching() {
-    return !!(this.state.query.trim() || this.state.keyQuery);
+    const { query, keyQuery, heldModifiers } = this.state;
+    return !!(query.trim() || keyQuery || heldModifiers.length);
   }
 
   _visibleItems(section: { items: string[][] }) {
-    const { query, keyQuery, bindings } = this.state;
+    const { query, keyQuery, heldModifiers, bindings } = this.state;
     return section.items.filter(([command, label]) =>
-      keyQuery
-        ? runsOnKey(bindings[command], keyQuery, process.platform)
+      keyQuery || heldModifiers.length
+        ? matchesKeys(bindings[command], keyQuery, process.platform, heldModifiers)
         : matchesQuery(label, bindings[command], query, process.platform)
     );
   }
@@ -157,6 +161,24 @@ export default class PreferencesKeymaps extends React.Component<
 
   _clearKeyQuery = () => {
     this.setState({ keyQuery: null }, this._focusSearchAction);
+  };
+
+  // Lists what the keys so far run, and keeps listening while another key could narrow it.
+  _onFindKeys = (keys: string, heldModifiers: string[]) => {
+    const listed = Object.values(this.state.bindings).flat();
+    const listening =
+      !keys || heldModifiers.length > 0 || startsLongerShortcut(listed, keys, process.platform);
+    this.setState(
+      { keyQuery: keys || null, heldModifiers, findingKey: listening },
+      listening ? undefined : this._focusSearchAction
+    );
+  };
+
+  _cancelFindByKey = ({ refocus }: { refocus: boolean }) => {
+    this.setState(
+      { findingKey: false, keyQuery: null, heldModifiers: [] },
+      refocus ? this._focusSearchAction : undefined
+    );
   };
 
   _onSearchKeyDown = (event: React.KeyboardEvent) => {
@@ -173,18 +195,14 @@ export default class PreferencesKeymaps extends React.Component<
       field = (
         <ShortcutRecorder
           placeholder={localized('Press the keys to look up, Esc to cancel')}
-          onRecord={(key) =>
-            this.setState({ keyQuery: key, findingKey: false }, this._focusSearchAction)
-          }
-          onCancel={({ refocus }) =>
-            this.setState({ findingKey: false }, refocus ? this._focusSearchAction : undefined)
-          }
+          onChange={this._onFindKeys}
+          onCancel={this._cancelFindByKey}
         />
       );
     } else if (keyQuery) {
       field = (
         <span className="shortcut-key-query">
-          {localized('Runs on')} {renderKeystrokes(keyQuery, 0)}
+          {localized('Shortcuts with')} {renderKeystrokes(keyQuery, 0)}
         </span>
       );
     } else {
@@ -204,7 +222,7 @@ export default class PreferencesKeymaps extends React.Component<
         {findingKey ? (
           <button
             className="btn-bare cancel-find-by-key"
-            onClick={() => this.setState({ findingKey: false })}
+            onClick={() => this._cancelFindByKey({ refocus: true })}
           >
             {localized('Cancel')}
           </button>

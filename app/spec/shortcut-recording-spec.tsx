@@ -6,7 +6,7 @@ import ReactDOM from 'react-dom';
 import ReactTestUtils from 'react-dom/test-utils';
 import CommandItem from '../internal_packages/preferences/lib/tabs/keymaps/command-item';
 import {
-  bindingFromKeys,
+  keystrokeFromKey,
   withBinding,
   readUserKeymap,
   canReadUserKeymap,
@@ -16,14 +16,10 @@ import {
 const BROKEN_KEYMAP = '{ "core:star-item": ["s"] "core:reply": ["r"] }';
 const KEY_CODES = { e: 69, g: 71, i: 73, k: 75, esc: 27, ctrl: 17, meta: 91 };
 
-describe('bindingFromKeys', function () {
-  it('joins plain keys pressed in turn as a sequence', function () {
-    expect(bindingFromKeys(['g', 'i'], [], 'linux')).toBe('g i');
-  });
-
+describe('keystrokeFromKey', function () {
   it('joins modifiers to the key, writing the command key as mod', function () {
-    expect(bindingFromKeys(['k'], ['shift', 'ctrl'], 'linux')).toBe('shift+mod+k');
-    expect(bindingFromKeys(['k'], ['meta'], 'darwin')).toBe('mod+k');
+    expect(keystrokeFromKey('k', ['shift', 'ctrl'], 'linux')).toBe('shift+mod+k');
+    expect(keystrokeFromKey('k', ['meta'], 'darwin')).toBe('mod+k');
   });
 });
 

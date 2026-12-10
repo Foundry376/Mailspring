@@ -1,27 +1,37 @@
 import React from 'react';
+import { localized } from 'mailspring-exports';
 
 import { keyAndModifiersForEvent } from './mousetrap-keybinding-helpers';
-import { bindingFromKeys } from './user-keymap';
+import { keystrokeFromKey } from './user-keymap';
 import { renderKeystrokes } from './keystrokes';
 
 // Mousetrap waits this long for the next key of a sequence (_resetSequenceTimer in mousetrap.js),
 // so a plain key recorded alone is the same key the keymap will later wait for.
 const SEQUENCE_TIMEOUT_MS = 1000;
 
+const MODIFIER_KEYS = ['mod', 'meta', 'command', 'ctrl', 'alt', 'shift'];
+
 interface ShortcutRecorderProps {
   placeholder: string;
-  onRecord: (binding: string) => void;
+  /**
+   * Called with the keys pressed so far, and the modifiers held for the next key, whenever either
+   * changes. The recorder listens until it's removed.
+   */
+  onChange?: (binding: string, heldModifiers: string[]) => void;
+  /** Called once with the shortcut pressed, when `onChange` isn't given. */
+  onRecord?: (binding: string) => void;
   /** `refocus` is false when focus has already moved elsewhere. */
   onCancel: (options: { refocus: boolean }) => void;
 }
 
 interface ShortcutRecorderState {
-  modifiers: string[];
-  keys: string[];
+  keystrokes: string[];
+  /** Modifiers held down before a key comes with them, as the event names them. */
+  heldModifiers: string[];
 }
 
 /**
- * Takes focus and records the next shortcut pressed. Every keymap is suspended while it is
+ * Takes focus and records the shortcut pressed. Every keymap is suspended while it is
  * mounted, so the keys reach nothing but the recorder.
  */
 export class ShortcutRecorder extends React.Component<
@@ -31,7 +41,7 @@ export class ShortcutRecorder extends React.Component<
   _ref = React.createRef<HTMLSpanElement>();
   _sequenceTimer: NodeJS.Timeout = null;
 
-  state = { modifiers: [], keys: [] };
+  state = { keystrokes: [], heldModifiers: [] };
 
   componentDidMount() {
     AppEnv.keymaps.suspendAllKeymaps();
@@ -43,11 +53,6 @@ export class ShortcutRecorder extends React.Component<
     AppEnv.keymaps.resumeAllKeymaps();
   }
 
-  _finish = () => {
-    const { keys, modifiers } = this.state;
-    this.props.onRecord(bindingFromKeys(keys, modifiers, process.platform));
-  };
-
   _onBlur = () => {
     this.props.onCancel({ refocus: false });
   };
@@ -57,7 +62,11 @@ export class ShortcutRecorder extends React.Component<
     event.stopPropagation();
 
     const [eventKey, eventMods] = keyAndModifiersForEvent(event);
-    if (!eventKey || ['mod', 'meta', 'command', 'ctrl', 'alt', 'shift'].includes(eventKey)) {
+    if (!eventKey) {
+      return;
+    }
+    if (MODIFIER_KEYS.includes(eventKey)) {
+      this._holdModifiers(eventMods);
       return;
     }
     if (eventKey === 'esc') {
@@ -65,30 +74,56 @@ export class ShortcutRecorder extends React.Component<
       return;
     }
 
-    const keys = [...this.state.keys, eventKey];
-    const modifiers = [...new Set([...this.state.modifiers, ...eventMods])];
-    this.setState({ keys, modifiers }, () => {
-      if (modifiers.length > 0 || keys.length >= 2) {
-        this._finish();
+    const keystrokes = [
+      ...this.state.keystrokes,
+      keystrokeFromKey(eventKey, eventMods, process.platform),
+    ];
+    const binding = keystrokes.join(' ');
+    this.setState({ keystrokes, heldModifiers: [] }, () => {
+      if (this.props.onChange) {
+        this.props.onChange(binding, []);
+      } else if (eventMods.length > 0 || keystrokes.length >= 2) {
+        this.props.onRecord(binding);
       } else {
-        this._sequenceTimer = setTimeout(this._finish, SEQUENCE_TIMEOUT_MS);
+        this._sequenceTimer = setTimeout(() => this.props.onRecord(binding), SEQUENCE_TIMEOUT_MS);
       }
     });
   };
 
+  _onKeyUp = (event: React.KeyboardEvent<HTMLElement>) => {
+    const [eventKey, eventMods] = keyAndModifiersForEvent(event);
+    if (MODIFIER_KEYS.includes(eventKey)) {
+      this._holdModifiers(eventMods);
+    }
+  };
+
+  _holdModifiers(heldModifiers: string[]) {
+    this.setState({ heldModifiers }, () => {
+      this.props.onChange?.(this.state.keystrokes.join(' '), heldModifiers);
+    });
+  }
+
   render() {
-    const { keys, modifiers } = this.state;
+    const { keystrokes, heldModifiers } = this.state;
+    const held = heldModifiers.join('+');
+    const shown = (held ? [...keystrokes, held] : keystrokes).join(' ');
     return (
       <span
-        className="shortcut-recorder"
+        className={shown ? 'shortcut-recorder has-keys' : 'shortcut-recorder'}
         ref={this._ref}
         tabIndex={-1}
         onKeyDown={this._onKeyDown}
+        onKeyUp={this._onKeyUp}
         onBlur={this._onBlur}
       >
-        {keys.length > 0
-          ? renderKeystrokes(bindingFromKeys(keys, modifiers, process.platform), 0)
-          : this.props.placeholder}
+        {shown ? (
+          <>
+            {renderKeystrokes(shown, 0)}
+            <span>{held ? '…' : `${localized('then')} …`}</span>
+          </>
+        ) : (
+          this.props.placeholder
+        )}
       </span>
     );
   }

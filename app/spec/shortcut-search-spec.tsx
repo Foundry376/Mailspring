@@ -7,7 +7,7 @@ import ReactTestUtils from 'react-dom/test-utils';
 import PreferencesKeymaps from '../internal_packages/preferences/lib/tabs/preferences-keymaps';
 import {
   matchesQuery,
-  runsOnKey,
+  matchesKeys,
 } from '../internal_packages/preferences/lib/tabs/keymaps/shortcut-search';
 import { formatKeystrokes } from '../internal_packages/preferences/lib/tabs/keymaps/keystrokes';
 
@@ -35,11 +35,12 @@ describe('matchesQuery', function () {
   });
 });
 
-describe('runsOnKey', function () {
-  it('is the whole key, not part of one', function () {
-    expect(runsOnKey(['s'], 's', 'linux')).toBe(true);
-    expect(runsOnKey(['shift+s'], 's', 'linux')).toBe(false);
-    expect(runsOnKey(['ctrl+k'], 'mod+k', 'linux')).toBe(true);
+describe('matchesKeys', function () {
+  it('finds shortcuts that include the pressed key with at least its modifiers', function () {
+    expect(matchesKeys(['shift+s'], 's', 'linux')).toBe(true);
+    expect(matchesKeys(['s'], 'shift+s', 'linux')).toBe(false);
+    expect(matchesKeys(['ctrl+k'], 'mod+k', 'linux')).toBe(true);
+    expect(matchesKeys(['g i'], 'i', 'linux')).toBe(true);
   });
 });
 
@@ -144,7 +145,7 @@ describe('Searching the Shortcuts page', function () {
     expect(AppEnv.keymaps.resumeAllKeymaps).toHaveBeenCalled();
     expect(rows()).toEqual(['Star']);
     expect(host.querySelector('.shortcut-key-query').textContent).toContain(
-      `Runs on ${formatKeystrokes('s')}`
+      `Shortcuts with ${formatKeystrokes('s')}`
     );
   });
 

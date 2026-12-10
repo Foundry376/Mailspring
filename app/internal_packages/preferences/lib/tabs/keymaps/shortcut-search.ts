@@ -1,3 +1,4 @@
+import { keysFromKeystroke } from '../../../../../src/keymap-manager';
 import { pressedKeys } from './user-keymap';
 
 // Names people type for keys, as the keymap spells them.
@@ -28,8 +29,40 @@ export function matchesQuery(
   return bindings.some((b) => pressedKeys(b, platform).toLowerCase().includes(keyText));
 }
 
-/** Whether pressing `key` runs this command. */
-export function runsOnKey(bindings: string[], key: string, platform: string): boolean {
-  const pressed = pressedKeys(key, platform);
-  return bindings.some((b) => pressedKeys(b, platform) === pressed);
+function splitKeystroke(keystroke: string) {
+  const modifiers = keysFromKeystroke(keystroke);
+  return { key: modifiers.pop(), modifiers };
+}
+
+/**
+ * Whether one of the command's shortcuts includes every key pressed, with at least the modifiers
+ * pressed with it: R finds R, Cmd+R and Cmd+Shift+R, and I finds G then I. Modifiers held without a
+ * key yet have to be on one of the shortcut's keys.
+ */
+export function matchesKeys(
+  bindings: string[],
+  keys: string | null,
+  platform: string,
+  heldModifiers: string[] = []
+): boolean {
+  const wanted: { key?: string; modifiers: string[] }[] = keys
+    ? pressedKeys(keys, platform).split(' ').map(splitKeystroke)
+    : [];
+  if (heldModifiers.length) {
+    wanted.push({ modifiers: heldModifiers.map((m) => (m === 'meta' ? 'command' : m)) });
+  }
+  return bindings.some((b) => {
+    const keystrokes = pressedKeys(b, platform).split(' ').map(splitKeystroke);
+    return wanted.every((w) =>
+      keystrokes.some(
+        (k) => (!w.key || k.key === w.key) && w.modifiers.every((m) => k.modifiers.includes(m))
+      )
+    );
+  });
+}
+
+/** Whether `keys` start a longer shortcut, so another key could still be pressed after them. */
+export function startsLongerShortcut(bindings: string[], keys: string, platform: string): boolean {
+  const pressed = pressedKeys(keys, platform);
+  return bindings.some((b) => pressedKeys(b, platform).startsWith(`${pressed} `));
 }
