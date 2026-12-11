@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import ReactDOM from 'react-dom';
 import { webUtils } from 'electron';
-import { Contact, localized, CanvasUtils, AccountStore, Utils } from 'mailspring-exports';
+import { Contact, localized, CanvasUtils, Utils } from 'mailspring-exports';
 import {
   FocusContainer,
   MultiselectList,
@@ -9,6 +9,7 @@ import {
   RetinaImg,
   ListensToFluxStore,
   ListDataSource,
+  AccountColorBar,
 } from 'mailspring-component-kit';
 import { ContactsPerspective, Store } from './Store';
 import { writeContactsToTempVCF, importContactsFromPaths } from './VCFImportExport';
@@ -19,7 +20,6 @@ const ContactColumn = new ListTabular.Column({
   name: 'Item',
   flex: 1,
   resolver: (contact: Contact) => {
-    const account = AccountStore.accountForId(contact.accountId);
     const hue = Utils.hueForString(contact.email);
     return (
       <div className="contact-list-row">
@@ -27,11 +27,9 @@ const ContactColumn = new ListTabular.Column({
           {initialsForContact(contact)}
         </div>
         <div className="contact-list-name" dir="auto">
+          <AccountColorBar accountId={contact.accountId} />
           {displayNameForContact(contact)}
         </div>
-        {account && account.color && (
-          <div className="contact-list-account-color" style={{ backgroundColor: account.color }} />
-        )}
       </div>
     );
   },
