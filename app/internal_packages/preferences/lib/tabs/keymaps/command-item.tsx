@@ -68,6 +68,9 @@ export default class CommandKeybinding extends React.Component<
     });
   }
 
+  _isBound = (binding: string) =>
+    commandsOnKey(this.props.listedBindings, binding, process.platform).length > 0;
+
   _takenBy = (binding: string) =>
     commandsOnKey(this.props.listedBindings, binding, process.platform)
       .filter((other) => other !== this.props.command)
@@ -162,6 +165,7 @@ export default class CommandKeybinding extends React.Component<
                 placeholder={localized('Press keys')}
                 commandLabel={this.props.label}
                 takenBy={this._takenBy}
+                isBound={this._isBound}
                 startsLongerShortcut={this._startsLongerShortcut}
                 isOff={this._isOff}
                 onAllowSingleKeys={this._onAllowSingleKeys}

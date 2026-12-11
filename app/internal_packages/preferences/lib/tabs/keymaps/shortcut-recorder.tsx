@@ -28,6 +28,11 @@ interface ShortcutRecorderProps {
   /** The names of the other commands that run on `binding`, which saving it takes it from. */
   takenBy?: (binding: string) => string[];
   /**
+   * Whether a command, this one included, already runs on `binding`, so it can't start a longer
+   * shortcut: Mousetrap would only ever wait for the next key.
+   */
+  isBound?: (binding: string) => boolean;
+  /**
    * Whether `binding` starts a longer shortcut, so it isn't saved on its own: Mousetrap would
    * wait for the next key and never run it.
    */
@@ -118,14 +123,14 @@ export class ShortcutRecorder extends React.Component<
       }
       return;
     }
-    // A key with a modifier, a second key, Enter as the first key, or keys another command runs
-    // end a shortcut.
+    // A key with a modifier, a second key, Enter as the first key, or keys a command runs end a
+    // shortcut.
     const keystrokes = this.state.finished ? [keystroke] : [...this.state.keystrokes, keystroke];
     const finished =
       eventMods.length > 0 ||
       keystrokes.length >= 2 ||
       eventKey === 'enter' ||
-      this._takenBy(keystrokes).length > 0;
+      !!this.props.isBound?.(keystrokes.join(' '));
     this.setState({ keystrokes, heldModifiers: [], finished });
   };
 

@@ -308,6 +308,21 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     expect(saved()).toEqual({ 'core:star-item': ['s'], 'core:archive-item': ['e', 'mod+enter'] });
   });
 
+  it('keeps a key the command already runs when it is saved again', function () {
+    startRecording();
+    press('e');
+    press('enter');
+    expect(saved()['core:archive-item']).toEqual(['e']);
+  });
+
+  it("ends a shortcut at a key the command already runs, so that key isn't lost to a sequence", function () {
+    startRecording();
+    press('e');
+    press('k');
+    press('enter');
+    expect(saved()['core:archive-item']).toEqual(['e', 'k']);
+  });
+
   it('takes a key another command runs from it, once asked', function () {
     startRecording();
     press('s');
