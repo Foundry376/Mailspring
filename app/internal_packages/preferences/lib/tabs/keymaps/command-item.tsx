@@ -89,8 +89,10 @@ export default class CommandKeybinding extends React.Component<
   _isOff = (binding: string) =>
     this.props.singleKeysOff && AppEnv.keymaps.isCharacterKeyShortcut(binding);
 
+  // Ends the recording without saving: only Enter or Save saves.
   _onAllowSingleKeys = () => {
     AppEnv.config.set('core.keymapSingleKeys', true);
+    this._stopRecording({ refocus: true });
   };
 
   _onRemove = (binding: string) => {

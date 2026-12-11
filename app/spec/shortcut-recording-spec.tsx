@@ -369,13 +369,16 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     expect(saved()['core:archive-item']).toEqual(['e', 'g k']);
   });
 
-  it("turns single-key shortcuts on from the note that a key won't run", function () {
+  it("turns single-key shortcuts on from the note that a key won't run, saving nothing", function () {
     const setConfig = spyOn(AppEnv.config, 'set');
     renderRow(true);
     startRecording();
     press('k');
     ReactTestUtils.Simulate.click(host.querySelector('.shortcut-recorder-callout a'));
     expect(setConfig).toHaveBeenCalledWith('core.keymapSingleKeys', true);
+    expect(recorder()).toBe(null);
+    expect(saved()['core:archive-item']).toBe(undefined);
+    expect(AppEnv.keymaps.resumeAllKeymaps).toHaveBeenCalled();
   });
 
   it('records nothing when Esc is pressed', function () {
