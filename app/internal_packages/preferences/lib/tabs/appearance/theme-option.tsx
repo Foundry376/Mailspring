@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
+import classnames from 'classnames';
 import fs from 'fs';
 import path from 'path';
 
@@ -11,10 +12,6 @@ interface ThemeOptionProps {
   theme: Package;
   active: boolean;
   onSelect: () => void;
-}
-
-export function toSelector(themeName: string) {
-  return `theme-preview-${btoa(themeName).replace(/=/g, 'z')}`;
 }
 
 class ThemeOption extends React.Component<ThemeOptionProps> {
@@ -64,27 +61,34 @@ class ThemeOption extends React.Component<ThemeOptionProps> {
     return this.lessCache.cssForFile(lessStylesheetPath, [varImports, less].join('\n'));
   }
 
+  // The app sets --system-accent on its own root, and most themes' accent falls back to it.
+  _systemAccentCSS() {
+    const rootStyle = getComputedStyle(document.documentElement);
+    const declarations = ['--system-accent', '--system-accent-dark']
+      .map((name) => [name, rootStyle.getPropertyValue(name).trim()])
+      .filter(([, value]) => value)
+      .map(([name, value]) => `${name}: ${value};`);
+    return `:root { ${declarations.join(' ')} }`;
+  }
+
   _writeContent() {
     const doc = (ReactDOM.findDOMNode(this._iframeComponent) as HTMLIFrameElement).contentDocument;
     if (!doc) return;
 
     const { resourcePath } = AppEnv.getLoadSettings();
-    const css = `<style>${this._loadStylesheet(
+    const css = this._loadStylesheet(
       `${resourcePath}/internal_packages/preferences/preview-styles/theme-option.less`
-    )}</style>`;
+    );
     const html = `<!DOCTYPE html>
-                  ${css}
+                  <style>${this._systemAccentCSS()}</style>
+                  <style>${css}</style>
                   <body>
-                    <div class="theme-option active-${this.props.active}">
-                      <div class="theme-name ">${this.props.theme.displayName}</div>
-                      <div class="swatches" style="display:flex;flex-direction:row;">
-                        <div class="swatch font-color"></div>
-                        <div class="swatch active-color"></div>
-                        <div class="swatch toolbar-color"></div>
-                      </div>
-                      <div class="divider-black"></div>
-                      <div class="divider-white"></div>
-                      <div class="strip"></div>
+                    <div class="window">
+                      <div class="toolbar"></div>
+                      <div class="sidebar"></div>
+                      <div class="selection"></div>
+                      <div class="line line-1"></div>
+                      <div class="line line-2"></div>
                     </div>
                   </body>`;
 
@@ -94,17 +98,18 @@ class ThemeOption extends React.Component<ThemeOptionProps> {
   }
 
   render() {
+    const { theme, active, onSelect } = this.props;
     return (
-      <div className="clickable-theme-option" onMouseDown={this.props.onSelect}>
-        <EventedIFrame
-          ref={(cm) => {
-            this._iframeComponent = cm;
-          }}
-          className={toSelector(this.props.theme.name)}
-          frameBorder="0"
-          width="115px"
-          height="70px"
-        />
+      <div className={classnames('theme-option', { active })} onMouseDown={onSelect}>
+        <span className="theme-option-frame">
+          <EventedIFrame
+            ref={(cm) => {
+              this._iframeComponent = cm;
+            }}
+            frameBorder="0"
+          />
+        </span>
+        <div className="theme-option-name">{theme.displayName}</div>
       </div>
     );
   }

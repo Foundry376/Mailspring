@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 
 import Package from '../../../src/package';
 import ThemePicker from '../lib/tabs/appearance/theme-picker';
-import { toSelector } from '../lib/tabs/appearance/theme-option';
 
 const { resourcePath } = AppEnv.getLoadSettings();
 const light = new Package(`${resourcePath}/internal_packages/ui-light`);
@@ -20,10 +19,8 @@ describe('ThemePicker', function () {
     return render(<ThemePicker />);
   };
 
-  const clickTheme = (container: HTMLElement, name: string) =>
-    fireEvent.mouseDown(
-      container.querySelector(`.${toSelector(name)}`).closest('.clickable-theme-option')
-    );
+  const clickTheme = (view: ReturnType<typeof render>, displayName: string) =>
+    fireEvent.mouseDown(view.getByText(displayName).closest('.theme-option'));
 
   beforeEach(function () {
     saved = [];
@@ -49,13 +46,13 @@ describe('ThemePicker', function () {
 
   it('uses a clicked theme while the switch is off, leaving your light and dark picks', function () {
     const view = renderWith(light);
-    clickTheme(view.container, 'ui-dark');
+    clickTheme(view, 'Dark');
     expect(saved).toEqual([['core.theme', 'ui-dark']]);
   });
 
   it('changes nothing when a theme is clicked while the switch is on', function () {
     const view = renderWith(automatic, light);
-    clickTheme(view.container, 'ui-dark');
+    clickTheme(view, 'Dark');
     expect(saved).toEqual([]);
   });
 });

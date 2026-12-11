@@ -8,7 +8,7 @@ import {
   LIGHT_THEME_NAME,
   DARK_THEME_NAME,
 } from '../../../../../src/theme-manager';
-import ThemeOption, { toSelector } from './theme-option';
+import ThemeOption from './theme-option';
 import { Disposable } from 'event-kit';
 
 const THEME_STARTER_URL = 'https://github.com/Foundry376/Mailspring-Theme-Starter';
@@ -64,9 +64,7 @@ class ThemePicker extends React.Component<
   }
 
   _setActiveTheme(theme: string) {
-    const prevActiveTheme = this.state.activeTheme;
     this.themes.setActiveTheme(theme);
-    this._rewriteIFrame(prevActiveTheme, theme);
   }
 
   _setLightTheme(themeName: string) {
@@ -77,25 +75,6 @@ class ThemePicker extends React.Component<
   _setDarkTheme(themeName: string) {
     this.themes.setDarkTheme(themeName);
     this.setState({ darkTheme: themeName });
-  }
-
-  _rewriteIFrame(prevActiveTheme: string, activeTheme: string) {
-    const activeFrame = document.querySelector(`.${toSelector(activeTheme)}`) as HTMLIFrameElement;
-    const prevActiveFrame = document.querySelector(
-      `.${toSelector(prevActiveTheme)}`
-    ) as HTMLIFrameElement;
-
-    if (prevActiveFrame) {
-      const prevActiveDoc = prevActiveFrame.contentDocument;
-      const prevActiveElement = prevActiveDoc.querySelector('.theme-option.active-true');
-      if (prevActiveElement) prevActiveElement.className = 'theme-option active-false';
-    }
-
-    if (activeFrame) {
-      const activeDoc = activeFrame.contentDocument;
-      const activeElement = activeDoc.querySelector('.theme-option.active-false');
-      if (activeElement) activeElement.className = 'theme-option active-true';
-    }
   }
 
   _followsSystem() {

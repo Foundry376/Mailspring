@@ -224,13 +224,15 @@
     }
 
     // A ring 2px out from the drawn window.
-    .appearance-mode-frame {
+    .appearance-mode-frame,
+    .theme-option-frame {
       padding: 2px;
       border: 2px solid transparent;
       border-radius: 9px;
     }
 
-    .appearance-mode-option.active .appearance-mode-frame {
+    .appearance-mode-option.active .appearance-mode-frame,
+    .theme-option.active .theme-option-frame {
       border-color: @component-active-color;
     }
 
@@ -297,20 +299,45 @@
     }
 
     .theme-options {
-      display: flex;
-      flex-wrap: wrap;
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px 8px;
+      padding: 12px 0 8px;
     }
 
-    .clickable-theme-option {
-      width: 115px;
-      height: 70px;
-      margin: 2px;
+    .theme-option {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      cursor: default;
+
+      &:hover:not(.active) .theme-option-frame {
+        border-color: fadeout(@text-color, 82%);
+      }
+
+      &.active .theme-option-name {
+        color: @text-color;
+        font-weight: @font-weight-semi-bold;
+      }
 
       iframe {
+        display: block;
+        width: 100%;
+        aspect-ratio: 168 / 104;
         pointer-events: none;
-        position: relative;
-        z-index: 0;
       }
+    }
+
+    .theme-option-name {
+      font-size: @font-size-smaller;
+      line-height: 16px;
+      color: fadeout(@text-color, 25%);
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 
