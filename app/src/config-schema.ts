@@ -195,12 +195,10 @@ export default {
             default: false,
             title: localized('Display conversations in descending chronological order'),
           },
-          emailRenderMode: {
-            type: 'string',
-            default: 'light',
-            enum: ['light', 'dark'],
-            enumLabels: [localized('Light email mode'), localized('Dark email mode')],
-            title: localized('Email body appearance'),
+          adaptEmailsInDarkThemes: {
+            type: 'boolean',
+            default: false,
+            title: localized('Adapt message contents in dark themes'),
           },
         },
       },

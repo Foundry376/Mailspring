@@ -25,44 +25,35 @@ describe('EmailFrameStylesStore', () => {
     themeSheet.remove();
   });
 
-  const stylesFor = (mode: string) => {
-    spyOn(AppEnv.config, 'get').andReturn(mode);
+  const stylesFor = ({ adapt, themeIsDark }: { adapt: boolean; themeIsDark: boolean }) => {
+    spyOn(AppEnv.config, 'get').andReturn(adapt);
+    spyOn(AppEnv.themes, 'isActiveThemeDark').andReturn(themeIsDark);
     store._findStyles();
     return store.styles();
   };
 
-  it('preserves theme typography and colors in light email rendering', () => {
-    const { themeStyles, renderModeStyles } = stylesFor('light');
+  const PAGE = '#inbox-html-wrapper.has-background:not(.has-light-text)';
+
+  it('keeps theme styles and resets legacy theme filters', () => {
+    const { themeStyles, renderModeStyles } = stylesFor({ adapt: false, themeIsDark: true });
 
     expect(themeStyles).toContain('font-family: test');
     expect(themeStyles).toContain('font-size: 18px; color: pink;');
-    expect(renderModeStyles).not.toContain('color:');
-    expect(renderModeStyles).toContain('body { filter: none !important;');
+    expect(renderModeStyles).toContain('body { filter: none !important; }');
     expect(renderModeStyles).toContain('img { filter: none !important; }');
+    expect(renderModeStyles).not.toContain('invert');
   });
 
-  it('uses one controlled inversion layer for dark email rendering', () => {
-    const { themeStyles, renderModeStyles } = stylesFor('dark');
+  it('inverts only white-page emails when adapting in a dark theme', () => {
+    const { renderModeStyles } = stylesFor({ adapt: true, themeIsDark: true });
 
-    expect(themeStyles).toContain('font-size: 18px; color: pink;');
-    // Inversion needs a known black-on-white input, otherwise a transparent
-    // email using the theme's light text would invert to dark-on-dark.
-    expect(renderModeStyles).toContain(
-      'body:not(.adapts-to-dark-mode) #inbox-html-wrapper { color: black; --email-text-color: black; background: white; }'
-    );
-    expect(renderModeStyles).toContain(
-      'body:not(.adapts-to-dark-mode) { filter: invert(100%) hue-rotate(180deg)'
-    );
-    expect(renderModeStyles).toContain(
-      'body:not(.adapts-to-dark-mode) img { filter: invert(100%) hue-rotate(180deg)'
-    );
+    expect(renderModeStyles).toContain(`${PAGE} { filter: invert(100%) hue-rotate(180deg)`);
+    expect(renderModeStyles).toContain(`${PAGE} img { filter: invert(100%) hue-rotate(180deg)`);
+    expect(renderModeStyles).not.toContain('\nbody { filter: invert');
   });
 
-  it('treats legacy theme mode as light email rendering', () => {
-    const { themeStyles, renderModeStyles } = stylesFor('theme');
-
-    expect(themeStyles).toContain('font-size: 18px; color: pink;');
-    expect(renderModeStyles).not.toContain('color:');
-    expect(renderModeStyles).toContain('body { filter: none !important;');
+  it('never inverts emails in a light theme', () => {
+    const { renderModeStyles } = stylesFor({ adapt: true, themeIsDark: false });
+    expect(renderModeStyles).not.toContain('invert');
   });
 });

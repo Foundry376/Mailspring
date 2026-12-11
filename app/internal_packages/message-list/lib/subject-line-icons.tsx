@@ -1,8 +1,7 @@
 import React from 'react';
 import { RetinaImg } from 'mailspring-component-kit';
 import { localized } from 'mailspring-exports';
-
-const EMAIL_RENDER_MODE_KEY = 'core.reading.emailRenderMode';
+import { ADAPT_EMAILS_KEY } from './email-frame-styles-store';
 
 interface SubjectLineIconsProps {
   canCollapse: boolean;
@@ -14,41 +13,46 @@ interface SubjectLineIconsProps {
   onToggleAllExpanded: () => void;
 }
 
-class EmailRenderModeToggle extends React.Component<Record<string, never>, { mode: string }> {
-  _configDisposable?: { dispose: () => void };
+/** Shown only in dark themes, the only place the setting has an effect. */
+class AdaptEmailsToggle extends React.Component<
+  Record<string, never>,
+  { adapt: boolean; themeIsDark: boolean }
+> {
+  _disposables: { dispose: () => void }[] = [];
 
   constructor(props: Record<string, never>) {
     super(props);
-    this.state = { mode: this._mode() };
+    this.state = this._getState();
   }
 
   componentDidMount() {
-    this._configDisposable = AppEnv.config.onDidChange(EMAIL_RENDER_MODE_KEY, () => {
-      this.setState({ mode: this._mode() });
-    });
+    const refresh = () => this.setState(this._getState());
+    this._disposables = [
+      AppEnv.config.onDidChange(ADAPT_EMAILS_KEY, refresh),
+      AppEnv.themes.onDidChangeActiveThemes(refresh),
+    ];
   }
 
   componentWillUnmount() {
-    if (this._configDisposable) {
-      this._configDisposable.dispose();
-    }
+    this._disposables.forEach((d) => d.dispose());
   }
 
-  _mode = () => (AppEnv.config.get(EMAIL_RENDER_MODE_KEY) === 'dark' ? 'dark' : 'light');
-
-  _isDark = () => this.state.mode === 'dark';
+  _getState = () => ({
+    adapt: !!AppEnv.config.get(ADAPT_EMAILS_KEY),
+    themeIsDark: AppEnv.themes.isActiveThemeDark(),
+  });
 
   _onToggle = () => {
-    const nextMode = this._isDark() ? 'light' : 'dark';
-    AppEnv.config.set(EMAIL_RENDER_MODE_KEY, nextMode);
+    AppEnv.config.set(ADAPT_EMAILS_KEY, !this.state.adapt);
   };
 
   render() {
-    const isDark = this._isDark();
-    const title = isDark
+    if (!this.state.themeIsDark) return null;
+    const { adapt } = this.state;
+    const title = adapt
       ? localized('Switch email view to light mode')
       : localized('Switch email view to dark mode');
-    const imageName = isDark ? 'toolbar-bulb-on.png' : 'toolbar-bulb-off.png';
+    const imageName = adapt ? 'toolbar-bulb-on.png' : 'toolbar-bulb-off.png';
 
     return (
       <div
@@ -113,7 +117,7 @@ export const SubjectLineIcons: React.FunctionComponent<SubjectLineIconsProps> = 
     >
       <RetinaImg name="print.png" mode={RetinaImg.Mode.ContentIsMask} aria-hidden="true" />
     </div>
-    <EmailRenderModeToggle />
+    <AdaptEmailsToggle />
     {AppEnv.isThreadWindow() ? (
       <div
         role="button"
