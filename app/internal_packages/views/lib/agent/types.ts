@@ -133,6 +133,12 @@ export interface RevisionEntry {
   ts: number;
 }
 
+/**
+ * Where the user asked for a new View, when that says what they expect it to be: the button
+ * beside an email suggests a sidebar. The agent assumes it unless the request says otherwise.
+ */
+export type NewViewOrigin = 'thread-sidebar';
+
 export interface AgentSessionState {
   viewId: string;
   name: string;
@@ -153,6 +159,12 @@ export interface AgentSessionState {
    * shows a compact composer. Opening never creates an agent session; the first message does.
    */
   intro?: boolean;
+  /**
+   * Set while the session is only the panel's new-View form: the View doesn't exist on disk or
+   * on the backend until startNew(). Replaced each time the form is asked for, so the panel can
+   * tell a repeat request and bring the form back to the user's attention.
+   */
+  newView?: { requestedAt: number; origin?: NewViewOrigin } | null;
   /** The View has a checkpoint from before an earlier request that Revert restores. */
   canRevert?: boolean;
   /**

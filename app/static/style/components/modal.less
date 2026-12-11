@@ -14,6 +14,12 @@
 
   .modal {
     position: absolute;
+    background: @background-primary;
+    color: @text-color;
+    border-radius: 5px;
+    box-shadow:
+      0 10px 20px rgba(0, 0, 0, 0.19),
+      inset 0 0 1px rgba(0, 0, 0, 0.5);
     transform-origin: top;
     z-index: 40;
     opacity: 0;
@@ -42,11 +48,5 @@
 @media (-webkit-min-device-pixel-ratio: 2) {
   .modal-close {
     margin: 12px;
-  }
-}
-
-body.platform-win32 {
-  .modal {
-    border-radius: 0;
   }
 }

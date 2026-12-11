@@ -136,6 +136,7 @@ export class ContactDetailEdit extends React.Component<{
         <EditSection icon={<SVGIcons.PersonRound />}>
           <ContactTextField
             label={localized('First Name')}
+            autoFocus
             value={data.name.givenName}
             onChange={(givenName) => onChange({ name: { ...data.name, givenName } })}
           />

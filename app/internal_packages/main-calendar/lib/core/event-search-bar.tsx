@@ -41,6 +41,7 @@ export class EventSearchBar extends Component<Record<string, unknown>, EventSear
 
   private _searchTimeout: ReturnType<typeof setTimeout> | null = null;
   private _inputRef = React.createRef<HTMLInputElement>();
+  private _suggestionsRef = React.createRef<HTMLDivElement>();
   private _disposable?: Disposable;
 
   constructor(props: Record<string, unknown>) {
@@ -63,6 +64,15 @@ export class EventSearchBar extends Component<Record<string, unknown>, EventSear
         this.setState({ disabledCalendars: disabledCalendars || [] });
       }
     );
+  }
+
+  componentDidUpdate(prevProps: Record<string, unknown>, prevState: EventSearchBarState) {
+    if (this.state.selectedIdx !== prevState.selectedIdx) {
+      // The list scrolls once it outgrows its max-height, so keep the arrow-key selection in it.
+      this._suggestionsRef.current
+        ?.querySelector('.suggestion.selected')
+        ?.scrollIntoView({ block: 'nearest' });
+    }
   }
 
   componentWillUnmount() {
@@ -266,7 +276,7 @@ export class EventSearchBar extends Component<Record<string, unknown>, EventSear
             />
           )}
           {suggestions.length > 0 && focused && (
-            <div className="suggestions">
+            <div className="suggestions" ref={this._suggestionsRef}>
               {suggestions.map((event, idx) => {
                 const color = this._getCalendarColor(event.calendarId);
                 return (

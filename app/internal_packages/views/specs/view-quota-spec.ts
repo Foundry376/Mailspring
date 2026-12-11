@@ -1,7 +1,8 @@
 import {
+  buildsMeter,
   continueLabel,
   exhaustedNotice,
-  homeUsageLine,
+  homeUpgradeLine,
   limitNotice,
   meterText,
   messageLengthHint,
@@ -109,20 +110,23 @@ describe('View agent quota', () => {
       expect(parseUsage({ builds: { used: 1, limit: 2 }, spend: { usedCents: '5' } })).toBe(null);
     });
 
-    it('formats the panel meter and the home line by plan', () => {
+    it('formats the panel meter and the home’s builds and upgrade line by plan', () => {
       expect(meterText(free(1, 311))).toBe(null);
       expect(meterText(free(1, 375))).toBe('$3.75 of $5.00 used');
       expect(meterText(pro(3, 120))).toBe(null);
       expect(meterText(pro(3, 700))).toBe('$7.00 of $8.00 this month');
-      expect(homeUsageLine(free(2, 311))).toBe('2 of 2 free Views used');
-      expect(homeUsageLine(free(5, 311))).toBe('2 of 2 free Views used');
-      expect(homeUsageLine(pro(3, 120))).toBe('3 of 10 Views this month');
-      expect(homeUsageLine(pro(3, 700))).toBe('3 of 10 Views this month · $7.00 of $8.00');
+      expect(buildsMeter(free(2, 311)).label).toBe('2 of 2 free builds used');
+      expect(buildsMeter(free(5, 311)).used).toBe(2);
+      expect(buildsMeter(pro(3, 120)).label).toBe('3 of 10 builds this month');
+      expect(buildsMeter(pro(3, 120)).detail).toContain('resets on November 1');
+      expect(buildsMeter(pro(3, 700)).label).toBe('3 of 10 builds this month · $7.00 of $8.00');
+      expect(homeUpgradeLine(pro(3, 120))).toBe(null);
       const single = (used: number) => ({ ...free(used, 0), builds: { used, limit: 1 } });
-      expect(homeUsageLine(single(0))).toBe(
+      expect(buildsMeter(single(0))).toBe(null);
+      expect(homeUpgradeLine(single(0))).toBe(
         'Custom Views are a Mailspring Pro feature, but you can try building one for free!'
       );
-      expect(homeUsageLine(single(1))).toBe(
+      expect(homeUpgradeLine(single(1))).toBe(
         'Custom Views are a Mailspring Pro feature - Upgrade today to create more Views!'
       );
     });

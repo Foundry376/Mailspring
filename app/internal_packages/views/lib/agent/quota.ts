@@ -130,27 +130,45 @@ export function meterText(usage: AccountUsage) {
     : localized('%1$@ of %2$@ used', used, limit);
 }
 
-/** The Views home's allowance line under "Create a View". */
-export function homeUsageLine(usage: AccountUsage) {
+/** The free trial's pitch on the Views home, which stands in for a count of its one build. */
+export function homeUpgradeLine(usage: AccountUsage) {
   const { used, limit } = usage.builds;
-  if (usage.plan === 'pro') {
-    const views = localized('%1$@ of %2$@ Views this month', used, limit);
-    if (!nearSpendLimit(usage)) return views;
-    return localized(
-      '%1$@ · %2$@ of %3$@',
-      views,
-      formatCents(usage.spend.usedCents),
-      formatCents(usage.spend.limitCents)
-    );
-  }
-  if (limit === 1) {
-    return used >= 1
-      ? localized('Custom Views are a Mailspring Pro feature - Upgrade today to create more Views!')
-      : localized(
-          'Custom Views are a Mailspring Pro feature, but you can try building one for free!'
-        );
-  }
-  return localized('%1$@ of %2$@ free Views used', Math.min(used, limit), limit);
+  if (usage.plan === 'pro' || limit !== 1) return null;
+  return used >= 1
+    ? localized('Custom Views are a Mailspring Pro feature - Upgrade today to create more Views!')
+    : localized(
+        'Custom Views are a Mailspring Pro feature, but you can try building one for free!'
+      );
+}
+
+/** The Views home's count of builds used, or null where homeUpgradeLine() covers it. */
+export function buildsMeter(usage: AccountUsage) {
+  if (homeUpgradeLine(usage)) return null;
+  const { limit } = usage.builds;
+  const used = Math.min(usage.builds.used, limit);
+  const builds =
+    usage.plan === 'pro'
+      ? localized('%1$@ of %2$@ builds this month', used, limit)
+      : localized('%1$@ of %2$@ free builds used', used, limit);
+  const resets = resetDate(usage.resetsAt);
+  return {
+    used,
+    limit,
+    label: nearSpendLimit(usage)
+      ? localized(
+          '%1$@ · %2$@ of %3$@',
+          builds,
+          formatCents(usage.spend.usedCents),
+          formatCents(usage.spend.limitCents)
+        )
+      : builds,
+    detail: [
+      localized('Creating a View uses one build. Changing it later doesn’t.'),
+      resets && localized('Your limit resets on %@.', resets),
+    ]
+      .filter(Boolean)
+      .join(' '),
+  };
 }
 
 /** The allowance the account would hit next, as a notice, or null while there's room. */

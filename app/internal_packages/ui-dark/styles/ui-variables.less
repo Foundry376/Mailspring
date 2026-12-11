@@ -38,6 +38,9 @@
 
 @btn-default-bg-color: lighten(@background-primary, 5%);
 @btn-border-color: fadeout(@text-color, 65%);
+// A black edge disappears against dark surfaces, so the edge is a light hairline and the drop
+// shadow is darker. Literal colours, since this theme swaps @white for near-black.
+@popover-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 6px 16px rgba(0, 0, 0, 0.5);
 @dropdown-default-bg-color: #404040;
 
 @input-bg: #2e2e2e;
@@ -72,7 +75,8 @@ img.content-light {
   box-shadow: 0 0 0.5px rgba(255, 255, 255, 0.28), 0 1px 1.5px rgba(255, 255, 255, 0.08);
 }
 
-.thread-list .list-item:not(.unread):not(.selected):not(.focused) {
+.thread-list .list-item:not(.unread):not(.selected):not(.focused),
+.contact-list .list-item:not(.selected):not(.focused) {
   color: #aaa;
 }
 

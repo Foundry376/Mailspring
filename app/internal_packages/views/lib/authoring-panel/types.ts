@@ -1,4 +1,5 @@
 import { AccountUsage, LimitNotice } from '../agent/quota';
+import { NewViewOrigin } from '../agent/types';
 
 // The panel's view of the agent session. Mirrors the shapes exported by `lib/agent`, which owns
 // the transport; the panel only reads these and calls the actions below.
@@ -73,6 +74,8 @@ export interface AgentSessionState {
   limit?: LimitNotice | null;
   /** Opened on a View with no conversation yet: the panel shows a compact composer. */
   intro?: boolean;
+  /** Set while the panel shows the new-View form; a new object each time the form is asked for. */
+  newView?: { requestedAt: number; origin?: NewViewOrigin } | null;
   canRevert?: boolean;
   /** A recoverable refusal shown as a calm notice: Retry, or a fresh chat for the View. */
   notice?: {
@@ -92,6 +95,8 @@ export interface SessionStoreLike {
   activeSession(): AgentSessionState | null;
   /** The account's View-building allowance, when known. */
   accountUsage(): AccountUsage | null;
+  /** The free-plan limit that would stop a new build, or null while there's room. */
+  newBuildUpgradeNotice(): LimitNotice | null;
   listen(callback: () => void): () => void;
 }
 
@@ -122,6 +127,10 @@ export interface SessionActionsLike {
   revert(viewId: string): Promise<void>;
   /** Shows the panel for a View, attaching to its server session if it has one. */
   open(viewId: string, name: string): Promise<void>;
+  /** Shows the new-View form. Nothing is created until startNew(). */
+  openNew(origin?: NewViewOrigin): Promise<void>;
+  /** Creates the View described in the form and starts its session. */
+  startNew(viewId: string, name: string, request: string): Promise<void>;
   /** Suggests composer text the user can edit before sending. */
   prefill(viewId: string, text: string): Promise<void>;
 }

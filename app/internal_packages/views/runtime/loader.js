@@ -66,7 +66,7 @@
 
   const bridge = window.mailspring;
   bridge.on('theme', applyTheme);
-  bridge.call('theme.get').then(({ result }) => applyTheme(result));
+  const themeApplied = bridge.call('theme.get').then(({ result }) => applyTheme(result));
 
   // Diagnostics: the host records what happens to each revision of the View
   // (lib/authoring/diagnostics.ts) so an authoring loop can tell a working revision from a
@@ -196,8 +196,8 @@
     });
   }
 
-  if (mock) enterMockMode().finally(mount);
-  else mount();
+  // The View's first render waits for the theme, so it never appears in the fallback colors.
+  Promise.allSettled([themeApplied, mock ? enterMockMode() : null]).then(mount);
 
   function mount() {
     const reactRoot = window.ReactDOM.createRoot(root);

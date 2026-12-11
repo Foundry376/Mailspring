@@ -77,10 +77,6 @@ class Modal extends React.Component<ModalProps, ModalState> {
       width: width,
       maxWidth: '95%',
       overflow: 'auto',
-      position: 'absolute',
-      backgroundColor: 'white',
-      boxShadow: '0 10px 20px rgba(0,0,0,0.19), inset 0 0 1px rgba(0,0,0,0.5)',
-      borderRadius: '5px',
     };
     return { modalStyle };
   };
@@ -110,7 +106,7 @@ class Modal extends React.Component<ModalProps, ModalState> {
         >
           <RetinaImg
             className="modal-close"
-            style={{ width: '14', WebkitFilter: 'none', zIndex: 1, position: 'relative' }}
+            style={{ width: '14', zIndex: 1, position: 'relative' }}
             name="modal-close.png"
             mode={RetinaImg.Mode.ContentDark}
             onClick={(event) => {

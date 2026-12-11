@@ -49,6 +49,17 @@ export function rootURLForServer(server: 'identity') {
   throw new Error('rootURLForServer: You must provide a valid `server` value');
 }
 
+/**
+ * Sent with every request to the identity server, which records the latest release and the most
+ * recent platform-arch each identity uses (/api/me).
+ */
+export function clientInfoHeaders() {
+  return {
+    'X-Mailspring-Version': AppEnv.getVersion(),
+    'X-Mailspring-Platform': `${process.platform}-${process.arch}`,
+  };
+}
+
 export async function postStaticAsset({
   filename,
   blob,
@@ -109,7 +120,7 @@ export async function makeRequest({
   }
 
   const init: RequestInit = { ...rest };
-  init.headers = new Headers();
+  init.headers = new Headers(clientInfoHeaders());
   init.headers.set('Accept', 'application/json');
   init.credentials = 'include';
   init.headers.set('Authorization', `Basic ${btoa(`${IdentityStore.identity().token}:`)}`);
@@ -153,6 +164,7 @@ export default {
   CanceledErrorCodes,
   SampleTemporaryErrorCode,
   rootURLForServer,
+  clientInfoHeaders,
   makeRequest,
   postStaticPage,
   postStaticAsset,

@@ -6,6 +6,7 @@ import { hostsFor } from '../authoring/hosts';
 import { ViewsNavStore } from '../views-nav';
 import { MOCK_DATA_FILE } from '../mock/mock-data';
 import {
+  createUnbuiltView,
   currentRevisionOf,
   hasCheckpoint,
   readViewBundle,
@@ -37,6 +38,7 @@ import {
   AgentEvent,
   AgentSessionState,
   Example,
+  NewViewOrigin,
   PendingRequest,
   RequestKind,
   RevisionEntry,
@@ -112,6 +114,8 @@ export interface AgentStoreDeps {
   lastAcceptedRevision: (viewId: string) => number;
   setAcceptedRevision: (viewId: string, revision: number) => void;
   buildExamples: (threadIds: string[]) => Promise<Example[]>;
+  /** Writes the placeholder for a View the agent hasn't built yet. */
+  createView: (viewId: string, name: string) => void;
   currentBundle: (viewId: string) => { manifest: object; files: { [name: string]: string } } | null;
   applyAndWait: ToolDeps['applyAndWait'];
   /** Writes a revision as the View without waiting for it to render. */
@@ -149,6 +153,7 @@ function defaultDeps(): AgentStoreDeps {
       AppEnv.config.set(REVISIONS_CONFIG_KEY, all);
     },
     buildExamples: examplesForThreads,
+    createView: createUnbuiltView,
     currentBundle: readViewBundle,
     applyAndWait: (viewId, revision) => ViewAuthoring.applyAndWait(viewId, revision),
     writeRevision: (viewId, revision) => {
@@ -253,6 +258,8 @@ interface SessionRuntime {
   revisionsApplying: number;
   /** Set by each user message: the next revision applied first saves a checkpoint to revert to. */
   checkpointDue: boolean;
+  /** Sent with the request that creates the View's first session, then dropped. */
+  origin: NewViewOrigin | null;
 }
 
 let localIds = 0;
@@ -342,6 +349,7 @@ class AgentSessionStoreImpl extends MailspringStore {
         unsent: null,
         revisionsApplying: 0,
         checkpointDue: true,
+        origin: null,
       };
       this.runtimes.set(viewId, rt);
     }
@@ -954,6 +962,7 @@ class AgentSessionStoreImpl extends MailspringStore {
       limit: null,
       notice: null,
       intro: false,
+      newView: null,
       transcript: entryId
         ? [...s.transcript, { id: entryId, role: 'user', text: request, ts: Date.now() }]
         : s.transcript,
@@ -978,8 +987,10 @@ class AgentSessionStoreImpl extends MailspringStore {
         examples: all,
         ...(current ? { current } : {}),
         ...(rt.needsSession === 'fresh' ? { fresh: true } : {}),
+        ...(rt.origin ? { origin: rt.origin } : {}),
       });
       rt.needsSession = null;
+      rt.origin = null;
       if (!background) rt.unsent = null;
       if (!created.resumed) this.d.setAgentCode(viewId, this.d.currentRevision(viewId));
       // A new session numbers its revisions from 1 again. Replay protection still holds
@@ -1076,6 +1087,37 @@ class AgentSessionStoreImpl extends MailspringStore {
     } catch {
       // fail() already recorded no_session / session_outdated (or surfaced the error).
     }
+  }
+
+  /**
+   * Shows the panel's new-View form. There is one at a time, so asking again returns to the
+   * examples already dropped on it, and takes the latest `origin`. Its id is the one the View keeps, so the panel turns from
+   * form to chat in place.
+   */
+  openNew(origin?: NewViewOrigin) {
+    const form = [...this.sessions.values()].find((s) => s.newView);
+    const viewId = form ? form.viewId : newViewId('');
+    this.ensure(viewId, '');
+    this.update(viewId, () => ({ status: 'idle', newView: { requestedAt: Date.now(), origin } }));
+    this.setActive(viewId);
+  }
+
+  /** Creates the View described in the form and starts its agent session. */
+  async startNew(viewId: string, name: string, request: string): Promise<boolean> {
+    const notice = this.newBuildUpgradeNotice();
+    if (notice) {
+      this.showUpgradeForNotice(notice);
+      return false;
+    }
+    const s = this.session(viewId);
+    this.runtime(viewId).origin = (s && s.newView && s.newView.origin) || null;
+    try {
+      this.d.createView(viewId, name);
+    } catch (err) {
+      this.update(viewId, () => ({ error: { code: 'create', message: err.message } }));
+      return false;
+    }
+    return this.start({ viewId, name, request });
   }
 
   /** Puts suggested text in the panel's composer for the user to edit and send. */
@@ -1448,6 +1490,9 @@ export const AgentActions = {
   resume: async (viewId: string, name: string) => AgentSessionStore.resume(viewId, name),
   setActive: async (viewId: string | null) => AgentSessionStore.setActive(viewId),
   open: async (viewId: string, name: string) => AgentSessionStore.open(viewId, name),
+  openNew: async (origin?: NewViewOrigin) => AgentSessionStore.openNew(origin),
+  startNew: async (viewId: string, name: string, request: string) =>
+    AgentSessionStore.startNew(viewId, name, request),
   prefill: async (viewId: string, text: string) => AgentSessionStore.prefill(viewId, text),
   sendMessage: async (viewId: string, text: string) => AgentSessionStore.sendMessage(viewId, text),
   sendInBackground: async (viewId: string, name: string, text: string) =>

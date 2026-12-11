@@ -9,8 +9,10 @@ body,
   margin: 0;
 }
 
+/* The page paints before the theme arrives over the bridge. Until then it's transparent, which
+   shows the host's own background rather than a flash of white in dark themes. */
 body {
-  background: var(--ms-bg, #fff);
+  background: var(--ms-bg, transparent);
   color: var(--ms-text, #231f20);
   font-family: var(--ms-font-family, system-ui, sans-serif);
   font-size: var(--ms-font-size, 14px);

@@ -22,6 +22,7 @@ import {
   TranscriptEntry,
 } from './types';
 import { editButtonRect } from './launch';
+import { NewViewForm } from './new-view-form';
 import { ViewsNavStore } from '../views-nav';
 import { HostCardEvents, hostCardShowing } from '../authoring/hosts';
 
@@ -280,6 +281,9 @@ interface State {
   geometry: Geometry;
   draft: string;
   answer: string;
+  // The new-View form's fields. Kept here so they survive minimizing and closing the panel.
+  newName: string;
+  newRequest: string;
   dragDepth: number;
   busySince: number | null;
   busyLines: string[];
@@ -305,12 +309,13 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
   _screenshotTimer: ReturnType<typeof setInterval> = null;
   _composerEl: HTMLTextAreaElement = null;
   _answerEl: HTMLTextAreaElement = null;
+  _newNameEl: HTMLInputElement = null;
   /** The last refused message the composer took back, so each hand-back is applied once. */
   _returnedDraftSeq = 0;
   /** Collapsed to uncover a consent or AI card over the View; expands again when it's answered. */
   _collapsedForCard = false;
   _panelEl: HTMLDivElement = null;
-  /** The panel's size before a card collapsed or expanded it; animated from after the render. */
+  /** The panel's size before a change that resizes it; animated from after the render. */
   _resizeFrom: DOMRect = null;
 
   state: State = {
@@ -321,6 +326,8 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
     geometry: clampGeometry(loadGeometry()),
     draft: '',
     answer: '',
+    newName: '',
+    newRequest: '',
     dragDepth: 0,
     busySince: null,
     busyLines: [],
@@ -378,8 +385,11 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
     if (prevState.draft && !this.state.draft) autoGrow(this._composerEl);
     if (prevState.answer && !this.state.answer) autoGrow(this._answerEl);
     this._takeReturnedDraft();
-    if (this._resizeFrom && prevState.geometry.collapsed !== this.state.geometry.collapsed) {
-      this._runResizeAnimation();
+    const collapseChanged = prevState.geometry.collapsed !== this.state.geometry.collapsed;
+    const formChanged = !!(prev && prev.newView) !== !!(next && next.newView);
+    if (this._resizeFrom && (collapseChanged || formChanged)) this._runResizeAnimation();
+    if (next && next.newView && next.newView !== (prev && prev.newView) && this._newNameEl) {
+      this._newNameEl.focus();
     }
     if (next && (!prev || prev.viewId !== next.viewId) && hostCardShowing(next.viewId)) {
       this._followHostCard(true);
@@ -453,6 +463,14 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
     }
 
     clearTimeout(this._exitTimer);
+    const shown = this.state.leaving ? null : this.state.session;
+    const continues = !!shown && shown.viewId === session.viewId;
+    const formRequested = !!session.newView && session.newView !== (shown && shown.newView);
+    const formSubmitted = continues && !!shown.newView && !session.newView;
+    const expands = formRequested && this.state.geometry.collapsed;
+    if (continues && this._panelEl && (formSubmitted || expands)) {
+      this._resizeFrom = this._panelEl.getBoundingClientRect();
+    }
     this.setState((s) => {
       const sameView = s.session && !s.leaving && s.session.viewId === session.viewId;
       const wasBusy = sameView && isBusy(s.session);
@@ -464,6 +482,9 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
         morph,
         anim: sameView ? s.anim : morph ? 'morph-in' : 'enter',
         answer: sameView && session.pendingRequest ? s.answer : '',
+        geometry: expands ? clampGeometry({ ...s.geometry, collapsed: false }) : s.geometry,
+        newName: formSubmitted ? '' : s.newName,
+        newRequest: formSubmitted ? '' : s.newRequest,
         busySince: !busy ? null : wasBusy && s.busySince ? s.busySince : turnStartedAt(session),
         busyLines: busy && wasBusy ? s.busyLines : busy ? shuffledLineOrder(session) : [],
         now: Date.now(),
@@ -607,6 +628,12 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
     this._run((a, viewId) => a.sendMessage(viewId, text));
   };
 
+  _onStartBuilding = () => {
+    const name = this.state.newName.trim();
+    const request = this.state.newRequest.trim();
+    this._run((a, viewId) => a.startNew(viewId, name, request));
+  };
+
   _onAnswer = () => {
     const text = this.state.answer.trim();
     if (!text) return;
@@ -695,7 +722,7 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
       <div className="ap-header" onMouseDown={this._onHeaderMouseDown}>
         <span className={classnames('ap-dot', `tone-${tone}`, { pulsing: working })} />
         <div className="ap-title">
-          <span className="ap-name">{session.name || 'New View'}</span>
+          <span className="ap-name">{session.name || localized('New View')}</span>
         </div>
         {!this.state.geometry.collapsed && (
           <span
@@ -728,6 +755,27 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
           <SVGIcons.Close />
         </button>
       </div>
+    );
+  }
+
+  _renderNewView(session: AgentSessionState) {
+    const { newName, newRequest } = this.state;
+    return (
+      <NewViewForm
+        nameRef={(el) => (this._newNameEl = el)}
+        name={newName}
+        request={newRequest}
+        requestLimit={this._messageLimit(session)}
+        mustUpgrade={!!panelSource()?.store.newBuildUpgradeNotice()}
+        onChangeName={(value) => this.setState({ newName: value })}
+        onChangeRequest={(value) => this.setState({ newRequest: value })}
+        onSubmit={this._onStartBuilding}
+      >
+        {this._renderStaged(session) || (
+          <div className="ap-drop-hint">{localized('Optional: drag in example emails')}</div>
+        )}
+        {this._renderBanners(session)}
+      </NewViewForm>
     );
   }
 
@@ -1203,12 +1251,19 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
 
     // A compact intro is one prompt, so the panel hugs it instead of opening at chat height.
     const compact = !geometry.collapsed && isCompactIntro(session);
+    const showsForm = !geometry.collapsed && !!session.newView;
+    const hugsContent = compact || showsForm;
     const style = {
       right: geometry.right,
       bottom: geometry.bottom,
       width: geometry.collapsed ? Math.min(COLLAPSED_WIDTH, geometry.width) : geometry.width,
-      height: geometry.collapsed ? COLLAPSED_HEIGHT : compact ? undefined : geometry.height,
-      maxHeight: compact ? geometry.height : undefined,
+      height: geometry.collapsed ? COLLAPSED_HEIGHT : hugsContent ? undefined : geometry.height,
+      // The form may be taller than the saved chat height; it scrolls only if the window is short.
+      maxHeight: showsForm
+        ? window.innerHeight - geometry.bottom - EDGE
+        : compact
+          ? geometry.height
+          : undefined,
       ...anchorCorner(geometry),
     } as React.CSSProperties;
 
@@ -1243,12 +1298,13 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
         role="complementary"
         aria-label={localized('View authoring assistant')}
       >
-        {!geometry.collapsed && !compact && (
+        {!geometry.collapsed && !hugsContent && (
           <div className="ap-resize" onMouseDown={this._onResizeMouseDown} title="Resize" />
         )}
         {this._renderHeader(session)}
-        {!geometry.collapsed && this._renderTranscript(session)}
-        {!geometry.collapsed && this._renderComposer(session)}
+        {showsForm && this._renderNewView(session)}
+        {!geometry.collapsed && !showsForm && this._renderTranscript(session)}
+        {!geometry.collapsed && !showsForm && this._renderComposer(session)}
         {dragDepth > 0 && (
           <div className="ap-drop-overlay">
             <div>{localized('Drop to attach as examples')}</div>

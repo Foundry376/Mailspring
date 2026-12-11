@@ -13,6 +13,7 @@ import {
   RegExpUtils,
   localized,
 } from 'mailspring-exports';
+import { AccountColorBar } from 'mailspring-component-kit';
 
 import SidebarItem, { createCategory } from './sidebar-item';
 import * as SidebarActions from './sidebar-actions';
@@ -164,6 +165,7 @@ class SidebarSection {
 
     return {
       title: localized('All Accounts'),
+      titleColor: AccountColorBar.colorFor(),
       items,
     };
   }
@@ -232,7 +234,7 @@ class SidebarSection {
     if (collapsible) {
       onCollapseToggled = toggleSectionCollapsed;
     }
-    const titleColor = account.color;
+    const titleColor = AccountColorBar.colorFor(account.id);
 
     return {
       title,

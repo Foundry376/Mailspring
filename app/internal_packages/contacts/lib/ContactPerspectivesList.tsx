@@ -23,6 +23,7 @@ import {
   ListensToFluxStore,
   ListensToObservable,
   IOutlineViewItem,
+  AccountColorBar,
 } from 'mailspring-component-kit';
 import { isEqual } from 'underscore';
 import { showGPeopleReadonlyNotice } from './GoogleSupport';
@@ -157,6 +158,7 @@ const OutlineViewForAccount = ({
   return (
     <OutlineView
       title={account.label}
+      titleColor={AccountColorBar.colorFor(account.id)}
       items={items}
       collapsed={collapsed}
       onCollapseToggled={onCollapseToggled}
@@ -198,6 +200,7 @@ const ContactsPerspectivesWithData: React.FunctionComponent<ContactsPerspectives
     <ScrollRegion style={{ flex: 1 }} className="contacts-perspective-list">
       <OutlineView
         title={localized('All Accounts')}
+        titleColor={AccountColorBar.colorFor()}
         items={[
           {
             id: 'unified',
