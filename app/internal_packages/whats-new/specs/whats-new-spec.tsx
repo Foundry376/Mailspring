@@ -86,6 +86,25 @@ describe('WhatsNew', function () {
       expect(title()).toBe('Views reshape Mailspring around your work');
     });
 
+    it('keeps the arrow keys from the shortcuts of the screen behind it, on every page', function () {
+      const onDocumentKeyDown = jasmine.createSpy('onDocumentKeyDown');
+      document.addEventListener('keydown', onDocumentKeyDown);
+      const press = (key: string) =>
+        container
+          .querySelector('.whats-new')
+          .dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+
+      press('ArrowRight');
+      Simulate.click(button("Explore what's new"));
+      press('ArrowLeft');
+      press('ArrowRight');
+      press('ArrowRight');
+      document.removeEventListener('keydown', onDocumentKeyDown);
+
+      expect(title()).toBe('Views reshape Mailspring around your work');
+      expect(onDocumentKeyDown).not.toHaveBeenCalled();
+    });
+
     it('closes from the welcome with Not now', function () {
       spyOn(Actions, 'closeModal');
       Simulate.click(button('Not now'));

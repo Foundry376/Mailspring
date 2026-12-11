@@ -2,6 +2,8 @@ import React from 'react';
 import { shell } from 'electron';
 import { localized, Actions } from 'mailspring-exports';
 import { RetinaImg } from 'mailspring-component-kit';
+import { isSnowSeason } from './snow';
+import { Snowfall } from './snowfall';
 
 export const LEARN_MORE_URL = 'https://www.getmailspring.com/mailspring-2.0';
 
@@ -25,11 +27,9 @@ function features(): Feature[] {
         'Calendar and Contacts now sit in the new rail on the left, one click away from your inbox.'
       ),
       points: [
-        localized(
-          'Support for Google, Office 365, Outlook.com, iCloud, Fastmail and any CalDAV calendar.'
-        ),
-        localized('Browse, search and edit your address books from Google and any CardDAV server.'),
-        localized('Explore your calendar while reading mail using a new agenda side panel.'),
+        localized('Support for Google, Office 365, iCloud, Fastmail and any CalDAV calendar.'),
+        localized('Explore your calendar while reading mail using a new agenda panel.'),
+        localized('Browse, search and manage your address books.'),
       ],
     },
     {
@@ -38,14 +38,14 @@ function features(): Feature[] {
       imageAlt: localized('A Board View sorting threads into To do, Waiting and Done'),
       title: localized('Views reshape Mailspring around your work'),
       body: localized(
-        "Describe what you want: an order tracker, a sidebar that pulls data from HubSpot, a slice of your calendar with just the kids' events. Mailspring builds it into the app."
+        'Need an order tracker, a HubSpot sidebar, or a view of your upcoming trips? Mailspring creates it.'
       ),
       points: [
         localized(
-          "Describe your View, share example emails, and Mailspring's AI builds it with you."
+          "Describe your View and share example emails. Mailspring's cloud AI builds it with you."
         ),
         localized(
-          'Once built, Views can leverage local AI to extract and structure data from your mailbox.'
+          'Once built, Views leverage local AI to process your mail - emails stay on your computer.'
         ),
         localized('Pin your favorites to the left rail and share them with your team as a link.'),
       ],
@@ -79,6 +79,8 @@ export class WhatsNewModal extends React.Component<Record<string, never>, WhatsN
 
   _onKeyDown = (event: React.KeyboardEvent) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    // Mail's shortcuts listen on the document, and would move the calendar or Views behind the modal.
+    event.stopPropagation();
     const rtl = document.documentElement.dir === 'rtl' || document.body.dir === 'rtl';
     const forward = (event.key === 'ArrowRight') !== rtl;
     // The welcome page asks before it moves on, so the arrows only page through the features.
@@ -98,28 +100,31 @@ export class WhatsNewModal extends React.Component<Record<string, never>, WhatsN
   _renderWelcome() {
     return (
       <div className="whats-new-page whats-new-welcome">
+        {isSnowSeason() && <Snowfall />}
         <div className="whats-new-welcome-hero">
           <RetinaImg
             className="whats-new-app-icon"
             name="mailspring.png"
             mode={RetinaImg.Mode.ContentPreserve}
             draggable={false}
+            data-snow-ledge="icon"
           />
           <h1 id="whats-new-title">{localized('Welcome to Mailspring 2')}</h1>
           <p className="whats-new-lead">
             {localized(
-              'Our biggest update yet: your calendar and contacts now live right beside your mail, and Views reshape the app around your work.'
+              'Our biggest update yet: first-class calendar and contact support and Views that reshape the app around your work.'
             )}
           </p>
         </div>
         <div className="whats-new-actions">
-          <button className="btn btn-large" onClick={this._close}>
+          <button className="btn btn-large" data-snow-ledge="button" onClick={this._close}>
             {localized('Not now')}
           </button>
           <button
             ref={this._primary}
             tabIndex={0}
             className="btn btn-large btn-emphasis"
+            data-snow-ledge="button"
             onClick={() => this._goTo(1)}
           >
             {localized("Explore what's new")}

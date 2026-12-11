@@ -117,6 +117,8 @@
 // Welcome
 
 .whats-new-welcome {
+  position: relative;
+  isolation: isolate;
   padding: 0 48px 36px;
   background: linear-gradient(to bottom, @whats-new-tint 0%, @background-primary 62%);
 
@@ -157,6 +159,19 @@
       min-width: 150px;
     }
   }
+}
+
+// Above the page's background and behind everything on it.
+.whats-new-snow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  // Blue on light backgrounds, where white snow wouldn't show, and near-white on dark ones.
+  color: contrast(@background-primary, #1a6fc4, #e4f0ff);
+  opacity: 0.15;
+  pointer-events: none;
 }
 
 // Feature pages
