@@ -1,6 +1,8 @@
 @import 'ui-variables';
 
 @blurred-primary-color: mix(@background-primary, #ffbb00, 96%);
+// Not @white, which Dark remaps to near-black.
+@signature-paper: #ffffff;
 
 // A signature's page in Preferences. The tiles' spacing and ring match Appearance's layout
 // pictures. Tiles and preview are white, like the message the signature goes into.
@@ -35,7 +37,7 @@
   overflow: hidden;
   border: 1px solid fadeout(@black, 88%);
   border-radius: 5px;
-  background: @white;
+  background: @signature-paper;
   font-size: 11px;
   color: fadeout(@black, 35%);
 }
@@ -50,7 +52,7 @@
   margin: 0 10px 10px;
   padding: 12px 10px;
   border-radius: 5px;
-  background: @white;
+  background: @signature-paper;
   color: @black;
 }
 

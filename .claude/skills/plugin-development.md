@@ -40,7 +40,7 @@ When working on plugin functionality, these are the primary files to understand:
 | `app/src/extensions/composer-extension.ts` | ComposerExtension base class |
 | `app/src/extensions/message-view-extension.ts` | MessageViewExtension base class |
 | `app/src/components/injected-component.tsx` | Renders registered components |
-| `app/internal_packages/theme-picker/` | Theme UI (reference for plugin management UI) |
+| `app/internal_packages/preferences/lib/tabs/appearance/` | Theme UI on Preferences › Appearance (reference for plugin management UI) |
 
 ## Development Guidelines
 

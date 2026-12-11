@@ -111,3 +111,18 @@ body.is-blurred .sheet-toolbar-container {
 body.platform-darwin.is-blurred .sheet-toolbar-container {
   background: @panel-background-color;
 }
+
+// The selected tab is lighter than its track, as in Darkside: the base pill is @background-primary,
+// which is the track's colour here.
+.sidebar-panels {
+  .sidebar-panel-switcher {
+    background: fade(@text-color, 8%);
+  }
+  .sidebar-panel-tab {
+    color: fade(@text-color, 60%);
+    &.active {
+      background: fade(@text-color, 16%);
+      color: @text-color;
+    }
+  }
+}

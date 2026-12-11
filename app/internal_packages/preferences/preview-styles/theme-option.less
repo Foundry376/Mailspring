@@ -1,0 +1,67 @@
+@import 'ui-variables';
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.window {
+  position: relative;
+  height: 100%;
+  box-sizing: border-box;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 5px;
+  overflow: hidden;
+  background: @background-primary;
+
+  > div {
+    position: absolute;
+  }
+}
+
+.toolbar {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 14%;
+  background: @toolbar-background-color;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
+}
+
+.sidebar {
+  left: 0;
+  top: 14%;
+  bottom: 0;
+  width: 28%;
+  background: @source-list-bg;
+  box-shadow: 1px 0 0 rgba(0, 0, 0, 0.06);
+}
+
+.selection {
+  left: 32%;
+  right: 4%;
+  top: 22%;
+  height: 15%;
+  border-radius: 3px;
+  background: @component-active-color;
+}
+
+.line {
+  left: 35%;
+  height: 5%;
+  border-radius: 2px;
+  background: @text-color;
+  opacity: 0.3;
+}
+
+.line-1 {
+  top: 49%;
+  width: 40%;
+}
+
+.line-2 {
+  top: 68%;
+  width: 32%;
+}

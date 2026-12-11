@@ -1,19 +1,20 @@
 @import 'ui-variables';
 
+// 13px tall, the height Chromium gives radios and checkboxes.
 .slide-switch {
   flex-shrink: 0;
-  border-radius: 6px;
+  border-radius: 6.5px;
   background-color: @gray-light;
   position: relative;
   display: inline-block;
   vertical-align: middle;
-  height: 12px;
-  width: 22px;
+  height: 13px;
+  width: 24px;
 
   .handle {
-    border-radius: 5px;
-    width: 10px;
-    height: 10px;
+    border-radius: 5.5px;
+    width: 11px;
+    height: 11px;
     position: absolute;
     top: 1px;
     left: 1px;
@@ -23,7 +24,7 @@
   &.active {
     background-color: @accent-primary;
     .handle {
-      left: 11px;
+      left: 12px;
     }
   }
   &.disabled {

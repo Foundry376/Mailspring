@@ -66,6 +66,10 @@ class _PreferencesUIStore extends MailspringStore {
       Actions.openPreferences();
       Actions.switchPreferencesTab('Shortcuts');
     });
+    AppEnv.commands.add(document.body, 'window:launch-theme-picker', () => {
+      Actions.openPreferences();
+      Actions.switchPreferencesTab('Appearance');
+    });
   }
 
   tabs() {

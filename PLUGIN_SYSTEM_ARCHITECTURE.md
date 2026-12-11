@@ -414,8 +414,8 @@ Themes are plugins with special handling:
 
 ### Theme Picker
 
-Located in `internal_packages/theme-picker/`:
-- Accessible via Preferences > Appearance > "Change Theme..."
+Located in `internal_packages/preferences/lib/tabs/appearance/`:
+- Shown in Preferences > Appearance; the app menu's "Change Theme..." opens that page
 - Lists all discovered theme packages
 - Supports live switching without restart
 - Only one theme active at a time
@@ -500,4 +500,3 @@ Optional plugins can be disabled via config:
 | `app/src/extensions/message-view-extension.ts` | MessageViewExtension base class |
 | `app/src/components/injected-component.tsx` | Renders registered components |
 | `app/src/global/mailspring-exports.ts` | Global API exports |
-| `app/internal_packages/theme-picker/` | Theme selection UI (reference for plugin UI) |
