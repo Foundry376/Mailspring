@@ -1,5 +1,8 @@
 const { shell } = require('electron');
 
+/** How long to wait for a sender's server before giving up on a one-click unsubscribe. */
+const ONE_CLICK_TIMEOUT_MS = 30000;
+
 /**
  * Represents a parsed unsubscribe option from the List-Unsubscribe header.
  */
@@ -77,9 +80,13 @@ export function supportsOneClick(listUnsubscribePost: string | undefined): boole
  * - Does not include credentials/cookies
  *
  * @param url - The HTTPS URL to POST to
+ * @param timeoutMs - How long to wait for the server before giving up
  * @returns A promise resolving to the result of the unsubscribe attempt
  */
-export async function performOneClickUnsubscribe(url: string): Promise<UnsubscribeResult> {
+export async function performOneClickUnsubscribe(
+  url: string,
+  timeoutMs: number = ONE_CLICK_TIMEOUT_MS
+): Promise<UnsubscribeResult> {
   // RFC 8058 requires HTTPS
   if (!url.toLowerCase().startsWith('https://')) {
     return {
@@ -99,6 +106,8 @@ export async function performOneClickUnsubscribe(url: string): Promise<Unsubscri
       credentials: 'omit',
       // Don't follow redirects per RFC 8058 recommendation
       redirect: 'error',
+      // The URL comes from the email, so the sender's server decides whether it ever answers.
+      signal: AbortSignal.timeout(timeoutMs),
     });
 
     // 2xx responses indicate success
