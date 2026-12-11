@@ -40,7 +40,11 @@ describe('SearchQuerySubscription', function () {
     return Promise.resolve();
   };
 
+  // Other specs spy on the spec environment's bridge, so put it back.
+  let realBridge: typeof AppEnv.mailsyncBridge;
+
   beforeEach(function () {
+    realBridge = AppEnv.mailsyncBridge;
     sent = [];
     subs = [];
     clients = { a1: { spawned: true }, a2: { spawned: true } };
@@ -57,7 +61,7 @@ describe('SearchQuerySubscription', function () {
 
   afterEach(function () {
     subs.forEach((sub) => sub.onLastCallbackRemoved());
-    AppEnv.mailsyncBridge = undefined;
+    AppEnv.mailsyncBridge = realBridge;
   });
 
   it("sends each account's server the query in its own form", function () {

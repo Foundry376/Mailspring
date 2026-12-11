@@ -52,7 +52,11 @@ describe('MCP search_mail', function () {
     return q;
   };
 
+  // Other specs spy on the spec environment's bridge, so put it back.
+  let realBridge: typeof AppEnv.mailsyncBridge;
+
   beforeEach(function () {
+    realBridge = AppEnv.mailsyncBridge;
     events = [];
     sent = [];
     searched = [];
@@ -91,7 +95,7 @@ describe('MCP search_mail', function () {
   });
 
   afterEach(function () {
-    AppEnv.mailsyncBridge = undefined;
+    AppEnv.mailsyncBridge = realBridge;
     clearAuditLog();
     waitsForPromise(() => this.client.close());
   });

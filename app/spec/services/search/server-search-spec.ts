@@ -36,7 +36,11 @@ describe('searchMailServers', function () {
     return done;
   };
 
+  // Other specs spy on the spec environment's bridge, so put it back.
+  let realBridge: typeof AppEnv.mailsyncBridge;
+
   beforeEach(function () {
+    realBridge = AppEnv.mailsyncBridge;
     sent = [];
     searches = [];
     clients = { a1: { spawned: true }, a2: { spawned: true } };
@@ -52,7 +56,7 @@ describe('searchMailServers', function () {
 
   afterEach(function () {
     searches.forEach((s) => s.cancel());
-    AppEnv.mailsyncBridge = undefined;
+    AppEnv.mailsyncBridge = realBridge;
   });
 
   it("sends the search bar's request and resolves when every server is done", async function () {
