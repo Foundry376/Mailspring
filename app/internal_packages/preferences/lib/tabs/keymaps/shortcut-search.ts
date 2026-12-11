@@ -37,19 +37,19 @@ function splitKeystroke(keystroke: string) {
 /**
  * Whether one of the command's shortcuts includes the keys pressed, in order and each on a key of
  * its own, with at least the modifiers pressed with it: R finds R, Cmd+R and Cmd+Shift+R, and I
- * finds G then I. Modifiers held without a key yet have to be on a later key of the shortcut.
+ * finds G then I. Modifiers looked up without a key have to be on a later key of the shortcut.
  */
 export function matchesKeys(
   bindings: string[],
   keys: string | null,
   platform: string,
-  heldModifiers: string[] = []
+  modifiers: string[] = []
 ): boolean {
   const wanted: { key?: string; modifiers: string[] }[] = keys
     ? pressedKeys(keys, platform).split(' ').map(splitKeystroke)
     : [];
-  if (heldModifiers.length) {
-    wanted.push({ modifiers: heldModifiers.map((m) => (m === 'meta' ? 'command' : m)) });
+  if (modifiers.length) {
+    wanted.push({ modifiers: modifiers.map((m) => (m === 'meta' ? 'command' : m)) });
   }
   return bindings.some((b) => {
     const keystrokes = pressedKeys(b, platform).split(' ').map(splitKeystroke);

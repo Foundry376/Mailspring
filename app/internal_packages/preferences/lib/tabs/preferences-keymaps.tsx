@@ -47,7 +47,7 @@ export default class PreferencesKeymaps extends React.Component<
      * Modifiers Find by Key looks up without a key: held before a key comes with them, or tapped
      * on their own.
      */
-    heldModifiers: string[];
+    modifierQuery: string[];
     findingKey: boolean;
   }
 > {
@@ -65,7 +65,7 @@ export default class PreferencesKeymaps extends React.Component<
       keymapReadable: canReadUserKeymap(AppEnv.keymaps.getUserKeymapPath()),
       query: '',
       keyQuery: null,
-      heldModifiers: [],
+      modifierQuery: [],
       findingKey: false,
     };
     this._loadTemplates();
@@ -138,16 +138,21 @@ export default class PreferencesKeymaps extends React.Component<
     updateUserKeymap((keymap) => restoredKeymap(keymap, commands));
   }
 
+  /** The keys or modifiers Find by Key is looking up, as one binding. */
+  _keySearch() {
+    const { keyQuery, modifierQuery } = this.state;
+    return keyQuery || modifierQuery.join('+');
+  }
+
   _isSearching() {
-    const { query, keyQuery, heldModifiers } = this.state;
-    return !!(query.trim() || keyQuery || heldModifiers.length);
+    return !!(this.state.query.trim() || this._keySearch());
   }
 
   _visibleItems(section: { items: string[][] }) {
-    const { query, keyQuery, heldModifiers, bindings } = this.state;
+    const { query, keyQuery, modifierQuery, bindings } = this.state;
     return section.items.filter(([command, label]) =>
-      keyQuery || heldModifiers.length
-        ? matchesKeys(bindings[command], keyQuery, process.platform, heldModifiers)
+      this._keySearch()
+        ? matchesKeys(bindings[command], keyQuery, process.platform, modifierQuery)
         : matchesQuery(label, bindings[command], query, process.platform)
     );
   }
@@ -158,7 +163,10 @@ export default class PreferencesKeymaps extends React.Component<
   };
 
   _clearKeyQuery = () => {
-    this.setState({ keyQuery: null, heldModifiers: [] }, this._focusSearchAction);
+    this.setState(
+      { findingKey: false, keyQuery: null, modifierQuery: [] },
+      this._focusSearchAction
+    );
   };
 
   // Lists what the keys so far run, and keeps listening while another key could narrow it.
@@ -167,14 +175,14 @@ export default class PreferencesKeymaps extends React.Component<
     const listening =
       !keys || heldModifiers.length > 0 || startsLongerShortcut(listed, keys, process.platform);
     this.setState(
-      { keyQuery: keys || null, heldModifiers, findingKey: listening },
+      { keyQuery: keys || null, modifierQuery: heldModifiers, findingKey: listening },
       listening ? undefined : this._focusSearchAction
     );
   };
 
   _onFindModifiers = (modifiers: string[]) => {
     this.setState(
-      { keyQuery: null, heldModifiers: modifiers, findingKey: false },
+      { keyQuery: null, modifierQuery: modifiers, findingKey: false },
       this._focusSearchAction
     );
   };
@@ -182,26 +190,23 @@ export default class PreferencesKeymaps extends React.Component<
   // Focus moving away, as when a narrowed row is clicked, ends Find by Key on the keys pressed so
   // far, so the rows stay put under the click.
   _cancelFindByKey = ({ refocus }: { refocus: boolean }) => {
-    if (!refocus) {
+    if (refocus) {
+      this._clearKeyQuery();
+    } else {
       this.setState({ findingKey: false });
-      return;
     }
-    this.setState(
-      { findingKey: false, keyQuery: null, heldModifiers: [] },
-      this._focusSearchAction
-    );
   };
 
   _onSearchKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === 'Escape' && (this.state.keyQuery || this.state.heldModifiers.length)) {
+    if (event.key === 'Escape' && this._keySearch()) {
       event.stopPropagation();
       this._clearKeyQuery();
     }
   };
 
   _renderSearch() {
-    const { query, keyQuery, heldModifiers, findingKey } = this.state;
-    const found = keyQuery || heldModifiers.join('+');
+    const { query, findingKey } = this.state;
+    const found = this._keySearch();
     let field: React.ReactNode;
     if (findingKey) {
       field = (
