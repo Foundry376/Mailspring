@@ -19,14 +19,21 @@ export const ContactTextField = ({
   onChange,
   className,
   type = 'text',
+  autoFocus,
 }: {
   label: string;
   value: string | undefined;
   onChange: (value: string) => void;
   className?: string;
   type?: string;
+  autoFocus?: boolean;
 }) => (
   <ContactField label={label} className={className}>
-    <input type={type} value={value || ''} onChange={(e) => onChange(e.currentTarget.value)} />
+    <input
+      type={type}
+      value={value || ''}
+      autoFocus={autoFocus}
+      onChange={(e) => onChange(e.currentTarget.value)}
+    />
   </ContactField>
 );

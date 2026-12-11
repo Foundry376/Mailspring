@@ -4,15 +4,13 @@
 
 .fixed-popover-container:has(.quick-event-popover) {
   .fixed-popover {
-    border: 1px solid @border-color-divider;
     border-radius: 8px;
     background: @background-primary;
-    box-shadow: 0 6px 20px fade(@black, 14%);
     overflow: hidden;
   }
 
-  .fixed-popover-pointer {
-    display: none;
+  .fixed-popover-pointer:not(.shadow) {
+    background-color: @background-primary;
   }
 }
 
@@ -211,16 +209,18 @@
     background: @input-bg;
     border-bottom-left-radius: @border-radius-base;
     border-bottom-right-radius: @border-radius-base;
-    box-shadow: 0 0.5px 0 @btn-border-color, 0 -0.5px 0 @btn-border-color,
-      0.5px 0 0 @btn-border-color, -0.5px 0 0 @btn-border-color, 0 4px 7px @btn-border-color;
+    box-shadow: @popover-shadow;
     padding-top: @padding-small-vertical;
+    scroll-padding-top: @padding-small-vertical;
     max-height: 350px;
     overflow-y: auto;
+    // The toolbar sets a line-height as tall as its buttons, which would space out each line.
+    line-height: 1.35;
 
     .suggestion {
       display: flex;
       align-items: flex-start;
-      padding: @padding-small-vertical @padding-small-horizontal;
+      padding: 7px @padding-small-horizontal;
       cursor: pointer;
 
       &.selected {
@@ -245,7 +245,7 @@
         height: 8px;
         border-radius: 50%;
         margin-right: 8px;
-        margin-top: 4px;
+        margin-top: 6px; // centred on the title's first line
         flex-shrink: 0;
       }
 
@@ -279,6 +279,12 @@
       }
     }
   }
+}
+
+// As the thread search bar's: below the 30px field rather than over its lower edge.
+:where(body.platform-darwin) .event-search-bar .suggestions {
+  top: (@toolbar-btn-height-darwin + 4px);
+  border-radius: @border-radius-large;
 }
 
 .sidebar-calendar-panel {

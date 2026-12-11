@@ -26,9 +26,18 @@ class ActivityListButton extends React.Component<
     this._unsub();
   }
 
+  // The item runs to the toolbar's bottom edge, well below the bell, so the popover hangs from the
+  // bell instead: 6px below it, where a 30px toolbar button beside it ends.
   onClick = () => {
-    const buttonRect = (ReactDOM.findDOMNode(this) as HTMLElement).getBoundingClientRect();
-    Actions.openPopover(<ActivityList />, { originRect: buttonRect, direction: 'down' });
+    const el = ReactDOM.findDOMNode(this) as HTMLElement;
+    const bell = (el.querySelector('.activity-toolbar-icon') || el).getBoundingClientRect();
+    const originRect = {
+      top: bell.top,
+      left: bell.left,
+      width: bell.width,
+      height: bell.height + 6,
+    };
+    Actions.openPopover(<ActivityList />, { originRect, direction: 'down' });
   };
 
   _onDataChanged = () => {
