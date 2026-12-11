@@ -12,7 +12,7 @@ import {
 } from 'mailspring-component-kit';
 import { localized, localizedReactFragment } from 'mailspring-exports';
 
-import displayedKeybindings from './keymaps/displayed-keybindings';
+import displayedKeybindings, { commandLabels } from './keymaps/displayed-keybindings';
 import CommandItem from './keymaps/command-item';
 import { ResetRow, confirmReset } from './reset-row';
 import {
@@ -28,12 +28,7 @@ import {
   UserKeymap,
 } from './keymaps/user-keymap';
 
-const LABELS: { [command: string]: string } = Object.fromEntries(
-  displayedKeybindings.flatMap((section) =>
-    section.items.map(([command, label]) => [command, label])
-  )
-);
-import { matchesQuery, runsOnKey } from './keymaps/shortcut-search';
+import { matchesQuery, matchesKeys, startsLongerShortcut } from './keymaps/shortcut-search';
 import { ShortcutRecorder } from './keymaps/shortcut-recorder';
 import { renderKeystrokes } from './keymaps/keystrokes';
 import { Disposable } from 'event-kit';
@@ -42,12 +37,17 @@ export default class PreferencesKeymaps extends React.Component<
   { config: any },
   {
     templates: string[];
-    bindings: { [command: string]: [] };
+    bindings: { [command: string]: string[] };
     userKeymap: UserKeymap;
     keymapReadable: boolean;
     query: string;
-    /** The key whose commands are listed, after Find by Key. */
+    /** The keys pressed in Find by Key, whose commands are listed. */
     keyQuery: string | null;
+    /**
+     * Modifiers Find by Key looks up without a key: held before a key comes with them, or tapped
+     * on their own.
+     */
+    modifierQuery: string[];
     findingKey: boolean;
   }
 > {
@@ -65,6 +65,7 @@ export default class PreferencesKeymaps extends React.Component<
       keymapReadable: canReadUserKeymap(AppEnv.keymaps.getUserKeymapPath()),
       query: '',
       keyQuery: null,
+      modifierQuery: [],
       findingKey: false,
     };
     this._loadTemplates();
@@ -85,7 +86,7 @@ export default class PreferencesKeymaps extends React.Component<
   }
 
   _getStateFromKeymaps() {
-    const bindings: { [command: string]: [] } = {};
+    const bindings: { [command: string]: string[] } = {};
     for (const section of displayedKeybindings) {
       for (const [command] of section.items) {
         bindings[command] = AppEnv.keymaps.getBindingsForCommand(command) || [];
@@ -137,15 +138,21 @@ export default class PreferencesKeymaps extends React.Component<
     updateUserKeymap((keymap) => restoredKeymap(keymap, commands));
   }
 
+  /** The keys or modifiers Find by Key is looking up, as one binding. */
+  _keySearch() {
+    const { keyQuery, modifierQuery } = this.state;
+    return keyQuery || modifierQuery.join('+');
+  }
+
   _isSearching() {
-    return !!(this.state.query.trim() || this.state.keyQuery);
+    return !!(this.state.query.trim() || this._keySearch());
   }
 
   _visibleItems(section: { items: string[][] }) {
-    const { query, keyQuery, bindings } = this.state;
+    const { query, keyQuery, modifierQuery, bindings } = this.state;
     return section.items.filter(([command, label]) =>
-      keyQuery
-        ? runsOnKey(bindings[command], keyQuery, process.platform)
+      this._keySearch()
+        ? matchesKeys(bindings[command], keyQuery, process.platform, modifierQuery)
         : matchesQuery(label, bindings[command], query, process.platform)
     );
   }
@@ -156,35 +163,66 @@ export default class PreferencesKeymaps extends React.Component<
   };
 
   _clearKeyQuery = () => {
-    this.setState({ keyQuery: null }, this._focusSearchAction);
+    this.setState(
+      { findingKey: false, keyQuery: null, modifierQuery: [] },
+      this._focusSearchAction
+    );
+  };
+
+  // Lists what the keys so far run, and keeps listening while another key could narrow it.
+  _onFindKeys = (keys: string, heldModifiers: string[]) => {
+    const listening =
+      !keys ||
+      heldModifiers.length > 0 ||
+      startsLongerShortcut(this.state.bindings, keys, process.platform);
+    this.setState(
+      { keyQuery: keys || null, modifierQuery: heldModifiers, findingKey: listening },
+      listening ? undefined : this._focusSearchAction
+    );
+  };
+
+  _onFindModifiers = (modifiers: string[]) => {
+    this.setState(
+      { keyQuery: null, modifierQuery: modifiers, findingKey: false },
+      this._focusSearchAction
+    );
+  };
+
+  // Focus moving away, as when a narrowed row is clicked, ends Find by Key on the keys pressed so
+  // far, so the rows stay put under the click.
+  _cancelFindByKey = ({ refocus }: { refocus: boolean }) => {
+    if (refocus) {
+      this._clearKeyQuery();
+    } else {
+      this.setState({ findingKey: false });
+    }
   };
 
   _onSearchKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === 'Escape' && this.state.keyQuery) {
+    if (event.key === 'Escape' && this._keySearch()) {
       event.stopPropagation();
       this._clearKeyQuery();
     }
   };
 
   _renderSearch() {
-    const { query, keyQuery, findingKey } = this.state;
+    const { query, findingKey } = this.state;
+    const found = this._keySearch();
     let field: React.ReactNode;
     if (findingKey) {
       field = (
         <ShortcutRecorder
           placeholder={localized('Press the keys to look up, Esc to cancel')}
-          onRecord={(key) =>
-            this.setState({ keyQuery: key, findingKey: false }, this._focusSearchAction)
-          }
-          onCancel={({ refocus }) =>
-            this.setState({ findingKey: false }, refocus ? this._focusSearchAction : undefined)
-          }
+          keysLabel={localized('Shortcuts with')}
+          onChange={this._onFindKeys}
+          onTapModifiers={this._onFindModifiers}
+          onCancel={this._cancelFindByKey}
         />
       );
-    } else if (keyQuery) {
+    } else if (found) {
       field = (
         <span className="shortcut-key-query">
-          {localized('Runs on')} {renderKeystrokes(keyQuery, 0)}
+          {localized('Shortcuts with')} {renderKeystrokes(found, 0)}
         </span>
       );
     } else {
@@ -202,13 +240,16 @@ export default class PreferencesKeymaps extends React.Component<
       <Flexbox className="shortcut-search" onKeyDown={this._onSearchKeyDown}>
         {field}
         {findingKey ? (
+          // A press keeps focus in the recorder, whose blur would end Find by Key and swap this
+          // button for another before the click.
           <button
             className="btn-bare cancel-find-by-key"
-            onClick={() => this.setState({ findingKey: false })}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => this._cancelFindByKey({ refocus: true })}
           >
             {localized('Cancel')}
           </button>
-        ) : keyQuery ? (
+        ) : found ? (
           <button
             className="btn-bare clear-key-query"
             ref={this._searchActionRef}
@@ -264,13 +305,13 @@ export default class PreferencesKeymaps extends React.Component<
               key={command}
               command={command}
               label={label}
-              bindings={this.state.bindings[command]}
+              listedBindings={this.state.bindings}
               customized={command in this.state.userKeymap}
               added={added[command] || []}
               conflicts={Object.fromEntries(
                 Object.entries(conflicts[command] || {}).map(([binding, others]) => [
                   binding,
-                  others.map((other) => LABELS[other] || other),
+                  others.map((other) => commandLabels[other] || other),
                 ])
               )}
               singleKeysOff={!this.props.config.get('core.keymapSingleKeys')}
@@ -367,7 +408,7 @@ export default class PreferencesKeymaps extends React.Component<
                 "Commands you've changed from the defaults, marked with a dot in the list below."
               )}
               message={resetMessage}
-              onReset={() => this._onReset(Object.keys(LABELS))}
+              onReset={() => this._onReset(Object.keys(commandLabels))}
             />
           )}
         </SettingsGroup>

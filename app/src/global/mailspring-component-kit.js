@@ -106,6 +106,7 @@ lazyLoadFrom('SettingsLinkRow', 'settings-group');
 lazyLoadFrom('SettingsAddRow', 'settings-group');
 lazyLoadFrom('SettingsBackLink', 'settings-group');
 lazyLoadFrom('SettingsNotice', 'settings-group');
+lazyLoadFrom('SettingsCallout', 'settings-group');
 lazyLoadFrom('SettingsListPage', 'settings-group');
 lazyLoadFrom('SettingsRemoveButton', 'settings-group');
 lazyLoadFrom('Tag', 'tag');

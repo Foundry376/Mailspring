@@ -2,6 +2,7 @@ import React from 'react';
 import { Actions, ISignature, localized, localizedReactFragment } from 'mailspring-exports';
 import {
   SettingsAddRow,
+  SettingsCallout,
   SettingsGroup,
   SettingsRemoveButton,
   SettingsRow,
@@ -68,42 +69,24 @@ export class SignatureAddresses extends React.Component<
     this.setState({ asking: null });
   };
 
-  _onCalloutKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      this._onCancel();
-    }
-  };
-
   _renderAsking({ email, usedBy }: AvailableAddress) {
     return (
       <SettingsRow
         label={
           <span className="signature-address-asking">
             <span>{email}</span>
-            <span className="signature-callout" role="group" onKeyDown={this._onCalloutKeyDown}>
-              <span>
-                {localizedReactFragment(
-                  '%@ already uses %@. Use this signature instead?',
-                  <b key="email">{email}</b>,
-                  <b key="signature">{usedBy.title}</b>
-                )}
-              </span>
-              <span className="signature-callout-actions">
-                <button className="btn btn-small" onClick={this._onCancel}>
-                  {localized('Cancel')}
-                  <kbd>Esc</kbd>
-                </button>
-                <button
-                  className="btn btn-small"
-                  ref={this._useInstead}
-                  onClick={this._onUseInstead}
-                >
-                  {localized('Use Instead')}
-                  <kbd>Enter</kbd>
-                </button>
-              </span>
-            </span>
+            <SettingsCallout
+              className="signature-callout"
+              message={localizedReactFragment(
+                '%@ already uses %@. Use this signature instead?',
+                <b key="email">{email}</b>,
+                <b key="signature">{usedBy.title}</b>
+              )}
+              confirmLabel={localized('Use Instead')}
+              confirmRef={this._useInstead}
+              onConfirm={this._onUseInstead}
+              onCancel={this._onCancel}
+            />
           </span>
         }
       >

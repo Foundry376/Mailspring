@@ -6,24 +6,32 @@ import ReactDOM from 'react-dom';
 import ReactTestUtils from 'react-dom/test-utils';
 import CommandItem from '../internal_packages/preferences/lib/tabs/keymaps/command-item';
 import {
-  bindingFromKeys,
+  keystrokeFromKey,
   withBinding,
+  commandsOnKey,
   readUserKeymap,
   canReadUserKeymap,
   updateUserKeymap,
 } from '../internal_packages/preferences/lib/tabs/keymaps/user-keymap';
 
 const BROKEN_KEYMAP = '{ "core:star-item": ["s"] "core:reply": ["r"] }';
-const KEY_CODES = { e: 69, g: 71, i: 73, k: 75, esc: 27, ctrl: 17, meta: 91 };
+const KEY_CODES = {
+  e: 69,
+  g: 71,
+  i: 73,
+  k: 75,
+  l: 76,
+  s: 83,
+  enter: 13,
+  esc: 27,
+  ctrl: 17,
+  meta: 91,
+};
 
-describe('bindingFromKeys', function () {
-  it('joins plain keys pressed in turn as a sequence', function () {
-    expect(bindingFromKeys(['g', 'i'], [], 'linux')).toBe('g i');
-  });
-
+describe('keystrokeFromKey', function () {
   it('joins modifiers to the key, writing the command key as mod', function () {
-    expect(bindingFromKeys(['k'], ['shift', 'ctrl'], 'linux')).toBe('shift+mod+k');
-    expect(bindingFromKeys(['k'], ['meta'], 'darwin')).toBe('mod+k');
+    expect(keystrokeFromKey('k', ['shift', 'ctrl'], 'linux')).toBe('shift+mod+k');
+    expect(keystrokeFromKey('k', ['meta'], 'darwin')).toBe('mod+k');
   });
 });
 
@@ -38,6 +46,13 @@ describe('withBinding', function () {
 
   it('does not add a key the command has with its modifiers in another order', function () {
     expect(withBinding(['mod+shift+r'], 'shift+mod+r', 'linux')).toEqual(['mod+shift+r']);
+  });
+});
+
+describe('commandsOnKey', function () {
+  it('finds the commands that run on a key, whatever order its modifiers are written in', function () {
+    const bindings = { 'core:reply-all': ['mod+shift+r'], 'core:reply': ['mod+r'] };
+    expect(commandsOnKey(bindings, 'shift+mod+r', 'darwin')).toEqual(['core:reply-all']);
   });
 });
 
@@ -160,18 +175,7 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     spyOn(AppEnv.keymaps, 'resumeAllKeymaps');
     host = document.createElement('div');
     document.body.appendChild(host);
-    ReactDOM.render(
-      <CommandItem
-        command="core:archive-item"
-        label="Archive"
-        bindings={['e']}
-        customized={false}
-        added={[]}
-        conflicts={{}}
-        singleKeysOff={false}
-      />,
-      host
-    );
+    renderRow();
   });
 
   afterEach(function () {
@@ -180,6 +184,24 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
+  const renderRow = (singleKeysOff = false) =>
+    ReactDOM.render(
+      <CommandItem
+        command="core:archive-item"
+        label="Archive"
+        listedBindings={{
+          'core:archive-item': ['e'],
+          'core:star-item': ['s', 'l'],
+          'core:mark-as-unread': ['u', 'l'],
+          'navigation:go-to-inbox': ['g i'],
+        }}
+        customized={false}
+        added={[]}
+        conflicts={{}}
+        singleKeysOff={singleKeysOff}
+      />,
+      host
+    );
   const addButton = () => host.querySelector('.add-shortcut') as HTMLButtonElement;
   const recorder = () => host.querySelector('.shortcut-recorder') as HTMLElement;
   const press = (
@@ -193,21 +215,23 @@ describe('Recording a shortcut on the Shortcuts page', function () {
       ...mods,
     });
   const saved = () => JSON.parse(fs.readFileSync(keymapPath).toString());
+  const isMac = process.platform === 'darwin';
+  const commandKeyName = isMac ? 'meta' : 'ctrl';
+  const commandKey = isMac ? { metaKey: true } : { ctrlKey: true };
   const startRecording = () => ReactTestUtils.Simulate.click(addButton());
 
   it('records only after + is clicked, with every other shortcut suspended', function () {
     expect(recorder()).toBe(null);
     startRecording();
     expect(document.activeElement).toBe(recorder());
-    expect(recorder().textContent).toBe('Press a shortcut, Esc to cancel');
     expect(AppEnv.keymaps.suspendAllKeymaps).toHaveBeenCalled();
   });
 
-  it('adds a single plain key once the sequence timeout passes, keeping the existing keys', function () {
+  it('saves a single plain key on Enter, keeping the existing keys', function () {
     startRecording();
     press('k');
     expect(saved()['core:archive-item']).toBe(undefined);
-    advanceClock(1000);
+    press('enter');
     expect(saved()).toEqual({ 'core:star-item': ['s'], 'core:archive-item': ['e', 'k'] });
     expect(AppEnv.keymaps.resumeAllKeymaps).toHaveBeenCalled();
     expect(document.activeElement).toBe(addButton());
@@ -220,34 +244,146 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     );
     startRecording();
     press('k');
-    advanceClock(1000);
+    press('enter');
     expect(fs.readFileSync(keymapPath).toString()).toBe(BROKEN_KEYMAP);
     expect(showDialog).toHaveBeenCalled();
   });
 
-  it('records two plain keys as a sequence, without a second save when the timeout passes', function () {
+  it('records two plain keys as a sequence', function () {
     startRecording();
     press('g');
     press('i');
+    press('enter');
     expect(saved()['core:archive-item']).toEqual(['e', 'g i']);
-    fs.writeFileSync(keymapPath, '{}');
-    advanceClock(1000);
-    expect(saved()).toEqual({});
   });
 
-  it('records a key with a modifier at once', function () {
-    const isMac = process.platform === 'darwin';
-    const commandKey = isMac ? { metaKey: true } : { ctrlKey: true };
+  it('records a key with a modifier', function () {
     startRecording();
-    press(isMac ? 'meta' : 'ctrl', commandKey);
+    press(commandKeyName, commandKey);
     press('k', commandKey);
+    press('enter');
     expect(saved()['core:archive-item']).toEqual(['e', 'mod+k']);
+  });
+
+  it('records Enter as the first key, saved by a second Enter', function () {
+    startRecording();
+    press('enter');
+    expect(saved()['core:archive-item']).toBe(undefined);
+    press('enter');
+    expect(saved()['core:archive-item']).toEqual(['e', 'enter']);
+  });
+
+  it('ends a shortcut at Enter as the first key, so the next key starts a new one', function () {
+    startRecording();
+    press('enter');
+    press('k');
+    press('enter');
+    expect(saved()['core:archive-item']).toEqual(['e', 'k']);
+  });
+
+  it('starts a new shortcut when a key follows two keys', function () {
+    startRecording();
+    press('k');
+    press('i');
+    press('k');
+    press('enter');
+    expect(saved()['core:archive-item']).toEqual(['e', 'k']);
+  });
+
+  it('starts a new shortcut when a key follows a key with a modifier', function () {
+    startRecording();
+    press(commandKeyName, commandKey);
+    press('k', commandKey);
+    press('i');
+    press('enter');
+    expect(saved()['core:archive-item']).toEqual(['e', 'i']);
+  });
+
+  it('records Enter with a modifier as a key, not as Save', function () {
+    startRecording();
+    press('k');
+    press('enter', commandKey);
+    expect(saved()['core:archive-item']).toBe(undefined);
+    press('enter');
+    expect(saved()['core:archive-item']).toEqual(['e', 'k mod+enter']);
+  });
+
+  it('starts over at Enter with a modifier after a taken key, taking nothing', function () {
+    startRecording();
+    press('s');
+    press('enter', commandKey);
+    press('enter');
+    expect(saved()).toEqual({ 'core:star-item': ['s'], 'core:archive-item': ['e', 'mod+enter'] });
+  });
+
+  it('keeps a key the command already runs when it is saved again', function () {
+    startRecording();
+    press('e');
+    press('enter');
+    expect(saved()['core:archive-item']).toEqual(['e']);
+  });
+
+  it("ends a shortcut at a key the command already runs, so that key isn't lost to a sequence", function () {
+    startRecording();
+    press('e');
+    press('k');
+    press('enter');
+    expect(saved()['core:archive-item']).toEqual(['e', 'k']);
+  });
+
+  it('takes a key another command runs from it, once asked', function () {
+    startRecording();
+    press('s');
+    expect(saved()['core:archive-item']).toBe(undefined);
+    press('enter');
+    expect(saved()).toEqual({ 'core:star-item': ['l'], 'core:archive-item': ['e', 's'] });
+  });
+
+  it('takes a key from every command that runs it', function () {
+    startRecording();
+    press('l');
+    press('enter');
+    expect(saved()).toEqual({
+      'core:star-item': ['s'],
+      'core:mark-as-unread': ['u'],
+      'core:archive-item': ['e', 'l'],
+    });
+  });
+
+  it('ends a shortcut at a key another command runs, so the next key starts a new one', function () {
+    startRecording();
+    press('s');
+    press('k');
+    press('enter');
+    expect(saved()).toEqual({ 'core:star-item': ['s'], 'core:archive-item': ['e', 'k'] });
+  });
+
+  it('saves a key that starts other shortcuts only once a second key follows it', function () {
+    startRecording();
+    press('g');
+    press('enter');
+    expect(saved()['core:archive-item']).toBe(undefined);
+    expect(recorder()).not.toBe(null);
+    press('k');
+    press('enter');
+    expect(saved()['core:archive-item']).toEqual(['e', 'g k']);
+  });
+
+  it("turns single-key shortcuts on from the note that a key won't run, saving nothing", function () {
+    const setConfig = spyOn(AppEnv.config, 'set');
+    renderRow(true);
+    startRecording();
+    press('k');
+    ReactTestUtils.Simulate.click(host.querySelector('.shortcut-recorder-callout a'));
+    expect(setConfig).toHaveBeenCalledWith('core.keymapSingleKeys', true);
+    expect(recorder()).toBe(null);
+    expect(saved()['core:archive-item']).toBe(undefined);
+    expect(AppEnv.keymaps.resumeAllKeymaps).toHaveBeenCalled();
   });
 
   it('records nothing when Esc is pressed', function () {
     startRecording();
     press('esc');
-    advanceClock(1000);
     expect(saved()['core:archive-item']).toBe(undefined);
     expect(recorder()).toBe(null);
     expect(AppEnv.keymaps.resumeAllKeymaps).toHaveBeenCalled();
@@ -268,7 +404,6 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     press('k');
     elsewhere.focus();
     expect(document.activeElement).toBe(elsewhere);
-    advanceClock(1000);
     expect(saved()['core:archive-item']).toBe(undefined);
     expect(recorder()).toBe(null);
     expect(AppEnv.keymaps.resumeAllKeymaps).toHaveBeenCalled();
@@ -278,7 +413,6 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     startRecording();
     press('k');
     ReactDOM.unmountComponentAtNode(host);
-    advanceClock(1000);
     expect(AppEnv.keymaps.resumeAllKeymaps).toHaveBeenCalled();
     expect(saved()['core:archive-item']).toBe(undefined);
   });

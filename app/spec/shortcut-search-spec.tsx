@@ -7,9 +7,8 @@ import ReactTestUtils from 'react-dom/test-utils';
 import PreferencesKeymaps from '../internal_packages/preferences/lib/tabs/preferences-keymaps';
 import {
   matchesQuery,
-  runsOnKey,
+  matchesKeys,
 } from '../internal_packages/preferences/lib/tabs/keymaps/shortcut-search';
-import { formatKeystrokes } from '../internal_packages/preferences/lib/tabs/keymaps/keystrokes';
 
 describe('matchesQuery', function () {
   it('matches everything when nothing is typed', function () {
@@ -35,11 +34,23 @@ describe('matchesQuery', function () {
   });
 });
 
-describe('runsOnKey', function () {
-  it('is the whole key, not part of one', function () {
-    expect(runsOnKey(['s'], 's', 'linux')).toBe(true);
-    expect(runsOnKey(['shift+s'], 's', 'linux')).toBe(false);
-    expect(runsOnKey(['ctrl+k'], 'mod+k', 'linux')).toBe(true);
+describe('matchesKeys', function () {
+  it('finds shortcuts that include the pressed key with at least its modifiers', function () {
+    expect(matchesKeys(['shift+s'], 's', 'linux')).toBe(true);
+    expect(matchesKeys(['s'], 'shift+s', 'linux')).toBe(false);
+    expect(matchesKeys(['ctrl+k'], 'mod+k', 'linux')).toBe(true);
+    expect(matchesKeys(['g i'], 'i', 'linux')).toBe(true);
+  });
+
+  it('matches keys pressed one after another in order, each against a key of its own', function () {
+    expect(matchesKeys(['g x i'], 'g i', 'linux')).toBe(true);
+    expect(matchesKeys(['i g'], 'g i', 'linux')).toBe(false);
+    expect(matchesKeys(['g i'], 'g g', 'linux')).toBe(false);
+    expect(matchesKeys(['ctrl+g i'], 'i', 'linux', ['ctrl'])).toBe(false);
+  });
+
+  it('reads a held Cmd as the command key on macOS', function () {
+    expect(matchesKeys(['mod+r'], null, 'darwin', ['meta'])).toBe(true);
   });
 });
 
@@ -51,6 +62,8 @@ describe('Searching the Shortcuts page', function () {
     'core:star-item': ['s'],
     'core:reply': ['r', 'mod+r'],
     'core:reply-all': ['a', 'mod+shift+r'],
+    'navigation:go-to-inbox': ['g i'],
+    'navigation:go-to-sent': ['g t'],
   };
 
   beforeEach(function () {
@@ -105,7 +118,6 @@ describe('Searching the Shortcuts page', function () {
       which: code,
       ...mods,
     });
-    advanceClock(1000);
   };
 
   it('narrows the list to commands whose name matches, and hides empty sections', function () {
@@ -143,15 +155,50 @@ describe('Searching the Shortcuts page', function () {
     expect(AppEnv.keymaps.suspendAllKeymaps).toHaveBeenCalled();
     expect(AppEnv.keymaps.resumeAllKeymaps).toHaveBeenCalled();
     expect(rows()).toEqual(['Star']);
-    expect(host.querySelector('.shortcut-key-query').textContent).toContain(
-      `Runs on ${formatKeystrokes('s')}`
-    );
   });
 
   it('finds a shortcut with two modifiers, whatever order the keymap writes them in', function () {
     const commandKey = process.platform === 'darwin' ? { metaKey: true } : { ctrlKey: true };
     findByKey('r', 82, { ...commandKey, shiftKey: true });
     expect(rows()).toEqual(['Reply all']);
+  });
+
+  it('finds every shortcut with a modifier tapped on its own, until cleared', function () {
+    const isMac = process.platform === 'darwin';
+    const commandKey = isMac
+      ? { key: 'Meta', keyCode: 91, which: 91 }
+      : { key: 'Control', keyCode: 17, which: 17 };
+    ReactTestUtils.Simulate.click(host.querySelector('.find-by-key'));
+    const recorder = host.querySelector('.shortcut-recorder');
+    ReactTestUtils.Simulate.keyDown(recorder, {
+      ...commandKey,
+      [isMac ? 'metaKey' : 'ctrlKey']: true,
+    });
+    ReactTestUtils.Simulate.keyUp(recorder, commandKey);
+    expect(rows()).toEqual(['Reply', 'Reply all']);
+    expect(host.querySelector('.shortcut-recorder')).toBe(null);
+    ReactTestUtils.Simulate.click(host.querySelector('.clear-key-query'));
+    expect(rows().length).toBeGreaterThan(4);
+  });
+
+  it('narrows to a two-key shortcut as its keys are pressed, then stops listening', function () {
+    ReactTestUtils.Simulate.click(host.querySelector('.find-by-key'));
+    const recorder = host.querySelector('.shortcut-recorder');
+    ReactTestUtils.Simulate.keyDown(recorder, { key: 'g', keyCode: 71, which: 71 });
+    ReactTestUtils.Simulate.keyDown(recorder, { key: 'i', keyCode: 73, which: 73 });
+    expect(rows()).toEqual(['Go to Inbox']);
+    expect(host.querySelector('.shortcut-recorder')).toBe(null);
+  });
+
+  it('keeps the keys found so far when focus moves away, so a narrowed row stays to be clicked', function () {
+    ReactTestUtils.Simulate.click(host.querySelector('.find-by-key'));
+    const recorder = host.querySelector('.shortcut-recorder');
+    ReactTestUtils.Simulate.keyDown(recorder, { key: 'g', keyCode: 71, which: 71 });
+    expect(rows()).toEqual(['Go to Inbox', 'Go to Sent Mail']);
+    expect(host.querySelector('.shortcut-recorder')).toBe(recorder);
+    ReactTestUtils.Simulate.blur(recorder);
+    expect(host.querySelector('.shortcut-recorder')).toBe(null);
+    expect(rows()).toEqual(['Go to Inbox', 'Go to Sent Mail']);
   });
 
   it('says so when nothing runs on the pressed key, and lists everything again once cleared', function () {

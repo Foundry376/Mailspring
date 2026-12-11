@@ -1,12 +1,21 @@
 import React from 'react';
 import { localized } from 'mailspring-exports';
 
-import { updateUserKeymap, withBinding, withoutBinding, pressedKeys } from './user-keymap';
+import {
+  updateUserKeymap,
+  withoutBinding,
+  pressedKeys,
+  commandsOnKey,
+  keymapWithBinding,
+} from './user-keymap';
 import { renderKeystrokes } from './keystrokes';
+import { commandLabels } from './displayed-keybindings';
+import { startsLongerShortcut } from './shortcut-search';
 import { ShortcutRecorder } from './shortcut-recorder';
 
 interface CommandKeybindingProps {
-  bindings: string[];
+  /** Every listed command's keys, this one's included. */
+  listedBindings: { [command: string]: string[] };
   label: string;
   command: string;
   /** Whether the user keymap sets this command's keys, so it can be reset to the template's. */
@@ -58,17 +67,37 @@ export default class CommandKeybinding extends React.Component<
     });
   }
 
+  _isBound = (binding: string) =>
+    commandsOnKey(this.props.listedBindings, binding, process.platform).length > 0;
+
+  _takenBy = (binding: string) =>
+    commandsOnKey(this.props.listedBindings, binding, process.platform)
+      .filter((other) => other !== this.props.command)
+      .map((other) => commandLabels[other]);
+
+  _startsLongerShortcut = (binding: string) =>
+    startsLongerShortcut(this.props.listedBindings, binding, process.platform);
+
   _onRecord = (binding: string) => {
-    this._saveBindings(withBinding(this.props.bindings, binding, process.platform));
+    const { listedBindings, command } = this.props;
+    updateUserKeymap((keymap) =>
+      keymapWithBinding(keymap, listedBindings, command, binding, process.platform)
+    );
     this._stopRecording({ refocus: true });
   };
 
-  _isOff(binding: string) {
-    return this.props.singleKeysOff && AppEnv.keymaps.isCharacterKeyShortcut(binding);
-  }
+  _isOff = (binding: string) =>
+    this.props.singleKeysOff && AppEnv.keymaps.isCharacterKeyShortcut(binding);
+
+  // Ends the recording without saving: only Enter or Save saves.
+  _onAllowSingleKeys = () => {
+    AppEnv.config.set('core.keymapSingleKeys', true);
+    this._stopRecording({ refocus: true });
+  };
 
   _onRemove = (binding: string) => {
-    this._saveBindings(withoutBinding(this.props.bindings, binding, process.platform));
+    const { listedBindings, command } = this.props;
+    this._saveBindings(withoutBinding(listedBindings[command], binding, process.platform));
   };
 
   _onReset = () => {
@@ -77,7 +106,8 @@ export default class CommandKeybinding extends React.Component<
 
   render() {
     const { recording } = this.state;
-    const { bindings, customized, added, conflicts } = this.props;
+    const { listedBindings, command, customized, added, conflicts } = this.props;
+    const bindings = listedBindings[command];
 
     // Templates may list mod+a and ctrl+a for one command; they are the same key
     // on Windows and Linux, so dedupe by what the user would actually press.
@@ -131,7 +161,13 @@ export default class CommandKeybinding extends React.Component<
             <div className="values">{value}</div>
             {recording ? (
               <ShortcutRecorder
-                placeholder={localized('Press a shortcut, Esc to cancel')}
+                placeholder={localized('Press keys')}
+                commandLabel={this.props.label}
+                takenBy={this._takenBy}
+                isBound={this._isBound}
+                startsLongerShortcut={this._startsLongerShortcut}
+                isOff={this._isOff}
+                onAllowSingleKeys={this._onAllowSingleKeys}
                 onRecord={this._onRecord}
                 onCancel={this._stopRecording}
               />

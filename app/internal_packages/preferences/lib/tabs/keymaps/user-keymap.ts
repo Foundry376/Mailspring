@@ -91,16 +91,14 @@ export function updateUserKeymap(change: (keymap: UserKeymap) => UserKeymap) {
 }
 
 /**
- * The binding recorded from these keys, in keymap syntax: modifiers join the key with "+",
- * plain keys pressed in turn are a sequence joined with " ". The platform's command key is
+ * One key press in keymap syntax, with its modifiers joined by "+". The platform's command key is
  * written as "mod", which the keymap reads as Cmd on macOS and Ctrl elsewhere.
  */
-export function bindingFromKeys(keys: string[], modifiers: string[], platform: string): string {
-  if (modifiers.length === 0) {
-    return keys.join(' ');
-  }
-  const binding = [...modifiers, ...keys].join('+');
-  return platform === 'darwin' ? binding.replace(/meta/g, 'mod') : binding.replace(/ctrl/g, 'mod');
+export function keystrokeFromKey(key: string, modifiers: string[], platform: string): string {
+  const keystroke = [...modifiers, key].join('+');
+  return platform === 'darwin'
+    ? keystroke.replace(/meta/g, 'mod')
+    : keystroke.replace(/ctrl/g, 'mod');
 }
 
 /** The command's keys with `binding` added after them, unless it is already one of them. */
@@ -141,6 +139,37 @@ export function pressedKeys(binding: string, platform: string): string {
 export function withoutBinding(bindings: string[], binding: string, platform: string): string[] {
   const removed = pressedKeys(binding, platform);
   return bindings.filter((b) => pressedKeys(b, platform) !== removed);
+}
+
+export function commandsOnKey(
+  bindings: { [command: string]: string[] },
+  binding: string,
+  platform: string
+): string[] {
+  const key = pressedKeys(binding, platform);
+  return Object.keys(bindings).filter((command) =>
+    bindings[command].some((b) => pressedKeys(b, platform) === key)
+  );
+}
+
+/**
+ * The keymap with `binding` added to `command`'s keys, and taken from every other command in
+ * `bindings` that runs on it.
+ */
+export function keymapWithBinding(
+  keymap: UserKeymap,
+  bindings: { [command: string]: string[] },
+  command: string,
+  binding: string,
+  platform: string
+): UserKeymap {
+  const changed = { ...keymap, [command]: withBinding(bindings[command], binding, platform) };
+  for (const other of commandsOnKey(bindings, binding, platform)) {
+    if (other !== command) {
+      changed[other] = withoutBinding(bindings[other], binding, platform);
+    }
+  }
+  return changed;
 }
 
 /** The keymap with each of `commands` set to no keys, which unbinds it over the template. */

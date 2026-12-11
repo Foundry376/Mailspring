@@ -1,5 +1,6 @@
 import React from 'react';
 import * as Actions from '../flux/actions';
+import { localized } from '../intl';
 import * as SVGIcons from './svg-icons';
 
 interface SettingsGroupProps {
@@ -148,6 +149,61 @@ export const SettingsNotice = ({
     {type === 'warning' ? <SVGIcons.AlertTriangle /> : <SVGIcons.InfoCircle />}
     <div>{children}</div>
   </div>
+);
+
+/**
+ * A question hanging under what it asks about, with Cancel (Esc) and a confirm button (Enter). The
+ * caller's class places it; a message sits above the buttons.
+ */
+export const SettingsCallout = ({
+  className,
+  message,
+  confirmLabel,
+  confirmDisabled,
+  confirmRef,
+  onConfirm,
+  onCancel,
+  onMouseDown,
+}: {
+  className: string;
+  message?: React.ReactNode;
+  confirmLabel: string;
+  confirmDisabled?: boolean;
+  confirmRef?: React.Ref<HTMLButtonElement>;
+  onConfirm: () => void;
+  onCancel: () => void;
+  onMouseDown?: (event: React.MouseEvent) => void;
+}) => (
+  <span
+    className={['settings-callout', message && 'settings-callout-stacked', className]
+      .filter(Boolean)
+      .join(' ')}
+    role="group"
+    onKeyDown={(event) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onCancel();
+      }
+    }}
+    onMouseDown={onMouseDown}
+  >
+    {message && <span>{message}</span>}
+    <span className="settings-callout-actions">
+      <button className="btn btn-small" onClick={onCancel}>
+        {localized('Cancel')}
+        <kbd>Esc</kbd>
+      </button>
+      <button
+        className="btn btn-small"
+        ref={confirmRef}
+        disabled={confirmDisabled}
+        onClick={onConfirm}
+      >
+        {confirmLabel}
+        <kbd>Enter</kbd>
+      </button>
+    </span>
+  </span>
 );
 
 interface SettingsListPageProps {

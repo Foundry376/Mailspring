@@ -3,6 +3,22 @@
 
 // Preferences Specific
 
+// A Shortcuts keycap: the deeper bottom border reads as a key's raised edge.
+.shortcut-keycap() {
+  font-family: @font-family-monospace;
+  font-weight: @font-weight-semi-bold;
+  color: @text-color;
+  background: @input-bg;
+  border: 1px solid @input-border-color;
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  .then {
+    font-family: @font-family;
+    font-size: 0.85em;
+    color: @text-color-very-subtle;
+  }
+}
+
 // `:where` gives this no specificity, so a page's own width always wins.
 :where(.preferences-content > .scroll-region-content > .scroll-region-content-inner > *) {
   max-width: 800px;
@@ -331,6 +347,13 @@
         line-height: 34px;
         color: @text-color-very-subtle;
         outline: none;
+        &.has-keys {
+          font-size: inherit;
+          line-height: inherit;
+        }
+      }
+      .shortcut-recorder-label {
+        color: @text-color;
       }
       .cancel-find-by-key,
       .clear-key-query {
@@ -338,7 +361,9 @@
         white-space: nowrap;
         color: @text-color-link;
       }
-      .shortcut-key-query {
+      // Keys still being pressed look like the key found, so the line doesn't jump when it's found.
+      .shortcut-key-query,
+      .shortcut-recorder.has-keys {
         flex: 1;
         display: inline-flex;
         align-items: center;
@@ -346,12 +371,7 @@
         min-height: 34px;
         .shortcut-value {
           padding: 1px 8px;
-          font-family: @font-family-monospace;
-          font-weight: @font-weight-semi-bold;
-          background: @input-bg;
-          border: 1px solid @input-border-color;
-          border-bottom-width: 2px;
-          border-radius: 5px;
+          .shortcut-keycap();
         }
       }
     }
@@ -370,7 +390,9 @@
     }
 
     .shortcut {
+      // The recorder's callout hangs from here, under the recorder, which is always last.
       .settings-row-controls {
+        position: relative;
         flex-shrink: 1;
         flex-wrap: wrap;
         justify-content: flex-end;
@@ -397,7 +419,6 @@
         gap: 6px;
         color: @text-color;
 
-        .shortcut-value .then,
         > .or {
           font-family: @font-family;
           font-size: 0.85em;
@@ -405,19 +426,13 @@
         }
       }
 
-      // A keycap: the deeper bottom border reads as a key's raised edge.
       .shortcut-chip {
         display: inline-flex;
         align-items: center;
         white-space: nowrap;
         padding: 1px 3px 1px 8px;
-        font-family: @font-family-monospace;
         font-size: @font-size-small;
-        font-weight: @font-weight-semi-bold;
-        background: @input-bg;
-        border: 1px solid @input-border-color;
-        border-bottom-width: 2px;
-        border-radius: 5px;
+        .shortcut-keycap();
         .remove-shortcut {
           border: none;
           background: none;
@@ -479,6 +494,49 @@
         background: @input-bg;
         border-radius: 5px;
         outline: 2px solid @component-active-color;
+        // No padding of its own, so it's as tall as the row's keycaps and the row keeps its height.
+        &.has-keys {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 0;
+          font-family: @font-family;
+          color: @text-color-very-subtle;
+          .shortcut-value {
+            padding: 1px 8px;
+            .shortcut-keycap();
+          }
+          .shortcut-value ~ span {
+            padding-right: 8px;
+          }
+        }
+      }
+      // 9px below the recorder, past the controls' 5px padding.
+      .shortcut-recorder-callout {
+        right: -6px;
+        margin-top: 4px;
+        white-space: nowrap;
+        &.settings-callout-stacked {
+          white-space: normal;
+        }
+        &::before {
+          right: 44px;
+        }
+      }
+      .shortcut-recorder-hint {
+        color: fadeout(@text-color, 35%);
+      }
+      .shortcut-recorder.taken {
+        outline-color: @color-warning;
+      }
+      .shortcut-recorder-callout .shortcut-value {
+        font-family: @font-family-monospace;
+        font-weight: @font-weight-semi-bold;
+        color: @text-color;
+        .then {
+          font-family: @font-family;
+          font-weight: normal;
+        }
       }
     }
   }
