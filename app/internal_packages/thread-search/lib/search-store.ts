@@ -39,8 +39,14 @@ class SearchStore extends MailspringStore {
     this.trigger();
   };
 
+  // A search left before every server answers is torn down without completing (its
+  // subscription cancels the remote searches), so leaving search ends the indicator too.
   _onPerspectiveChanged = () => {
-    this._searchQuery = (FocusedPerspectiveStore.current() as any).searchQuery || '';
+    const current = FocusedPerspectiveStore.current();
+    this._searchQuery = (current as any).searchQuery || '';
+    if (!(current instanceof SearchMailboxPerspective)) {
+      this._isSearching = false;
+    }
     this.trigger();
   };
 
