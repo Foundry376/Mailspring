@@ -135,7 +135,10 @@ export async function requestJSON(
   { auth = true } = {}
 ) {
   const desc = `${method} ${path}`;
-  const headers = new Headers({ Accept: 'application/json' });
+  const headers = new Headers({
+    ...MailspringAPIRequest.clientInfoHeaders(),
+    Accept: 'application/json',
+  });
   if (auth) headers.set('Authorization', authorization());
   if (body) headers.set('Content-Type', 'application/json');
   let resp: Response;
@@ -205,6 +208,7 @@ export class AgentClient implements AgentTransport {
     while (!signal.aborted) {
       try {
         const headers = new Headers({
+          ...MailspringAPIRequest.clientInfoHeaders(),
           Accept: 'text/event-stream',
           Authorization: authorization(),
         });
