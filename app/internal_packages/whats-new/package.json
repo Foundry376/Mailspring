@@ -1,0 +1,15 @@
+{
+  "name": "whats-new",
+  "version": "0.1.0",
+  "main": "./lib/main",
+  "description": "Introduces the features of a major release to people who update into it.",
+  "license": "GPL-3.0",
+  "private": true,
+  "syncInit": true,
+  "engines": {
+    "mailspring": "*"
+  },
+  "windowTypes": {
+    "default": true
+  }
+}

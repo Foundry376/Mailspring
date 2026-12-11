@@ -514,6 +514,11 @@ export default class Application extends EventEmitter {
       this.sendCalendarSync(accountId);
     });
 
+    this.on('application:show-whats-new', () => {
+      this.ensureWindowsForTokenState();
+      this.windowManager.get(WindowManager.MAIN_WINDOW)?.sendMessage('command', 'whats-new:show');
+    });
+
     this.on('application:view-help', () => {
       const helpUrl = 'https://getmailspring.com/docs/';
       shell.openExternal(helpUrl);

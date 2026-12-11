@@ -51,6 +51,9 @@
 @toolbar-background-color: #121212;
 @panel-background-color: #121212;
 
+// A white or #212121 wash reads as a gray haze over dark content; dim it instead.
+@modal-backdrop-color: fade(#000, 55%);
+
 .thread-icon:not(.thread-icon-unread):not(.thread-icon-star) {
   filter: invert(100%);
 }

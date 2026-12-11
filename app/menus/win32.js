@@ -219,6 +219,10 @@ module.exports = {
       command: 'application:view-help',
     },
     {
+      label: localized("What's New in Mailspring 2") + '...',
+      command: 'application:show-whats-new',
+    },
+    {
       label: localized('Getting Started Guide') + '...',
       command: 'application:view-getting-started',
     },

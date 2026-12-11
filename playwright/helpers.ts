@@ -51,6 +51,7 @@ export function prepareTestConfigDir(): string {
       ],
       workspace: { mode: 'split' },
       keymapTemplate: 'Gmail',
+      whatsNew: { seen: '2.0' },
     };
     delete config['*'].identity;
     delete config['*'].credentials;
@@ -73,6 +74,7 @@ export function prepareTestConfigDir(): string {
           ],
           workspace: { mode: 'split' },
           keymapTemplate: 'Gmail',
+          whatsNew: { seen: '2.0' },
         },
         accounts: [
           {
