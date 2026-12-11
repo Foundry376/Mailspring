@@ -330,6 +330,83 @@
       }
     }
 
+    .theme-option-preview {
+      position: relative;
+      display: block;
+    }
+
+    .theme-option-frame {
+      display: block;
+    }
+
+    .theme-option-badges {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      display: flex;
+      gap: 2px;
+    }
+
+    .theme-option-badge {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      box-sizing: border-box;
+      border: 1px solid fadeout(@text-color, 80%);
+      border-radius: 9px;
+      background: @background-primary;
+      color: @text-color;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    }
+
+    // Shown on hover or keyboard focus; kept focusable while hidden so arrow keys reach it.
+    .theme-option-use-when {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 8px;
+      width: max-content;
+      margin: 0 auto;
+      display: flex;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 7px;
+      background: @background-primary;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      pointer-events: none;
+
+      button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 18px;
+        padding: 0;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: fadeout(@text-color, 60%);
+
+        &:hover {
+          color: @text-color;
+        }
+
+        &.active {
+          background: color-mix(in srgb, @component-active-color 14%, transparent);
+          color: @component-active-color;
+        }
+      }
+    }
+
+    .theme-option:hover .theme-option-use-when,
+    .theme-option:focus-within .theme-option-use-when {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
     .theme-option-name {
       font-size: @font-size-smaller;
       line-height: 16px;

@@ -1,7 +1,13 @@
 import React from 'react';
 import { shell } from 'electron';
 
-import { SettingsGroup, SettingsRow, SVGIcons, Switch } from 'mailspring-component-kit';
+import {
+  RovingTabIndexToolbar,
+  SettingsGroup,
+  SettingsRow,
+  SVGIcons,
+  Switch,
+} from 'mailspring-component-kit';
 import { localized, localizedReactFragment } from 'mailspring-exports';
 import {
   AUTOMATIC_THEME_NAME,
@@ -88,11 +94,6 @@ class ThemePicker extends React.Component<
     );
   };
 
-  _onSelectTheme(theme: string) {
-    if (this._followsSystem()) return;
-    this._setActiveTheme(theme);
-  }
-
   _renderFollowSystem() {
     const label = localized('Switch themes with the system');
     const hint = (
@@ -116,13 +117,20 @@ class ThemePicker extends React.Component<
   }
 
   _renderThemeOptions() {
+    const { activeTheme, lightTheme, darkTheme } = this.state;
+    const followsSystem = this._followsSystem();
     const themes = this.state.themes.filter((t) => t.name !== AUTOMATIC_THEME_NAME);
     return sortThemes(themes).map((theme) => (
       <ThemeOption
         key={theme.name}
         theme={theme}
-        active={this.state.activeTheme === theme.name}
-        onSelect={() => this._onSelectTheme(theme.name)}
+        active={activeTheme === theme.name}
+        followsSystem={followsSystem}
+        isLightTheme={lightTheme === theme.name}
+        isDarkTheme={darkTheme === theme.name}
+        onSelect={() => this._setActiveTheme(theme.name)}
+        onSetLightTheme={() => this._setLightTheme(theme.name)}
+        onSetDarkTheme={() => this._setDarkTheme(theme.name)}
       />
     ));
   }
@@ -139,7 +147,9 @@ class ThemePicker extends React.Component<
       >
         {this._renderFollowSystem()}
         <SettingsRow>
-          <div className="theme-options">{this._renderThemeOptions()}</div>
+          <RovingTabIndexToolbar label={localized('Theme')} className="theme-options">
+            {this._renderThemeOptions()}
+          </RovingTabIndexToolbar>
         </SettingsRow>
       </SettingsGroup>
     );

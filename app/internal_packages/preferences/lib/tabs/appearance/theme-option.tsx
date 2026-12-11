@@ -4,14 +4,20 @@ import classnames from 'classnames';
 import fs from 'fs';
 import path from 'path';
 
-import { EventedIFrame } from 'mailspring-component-kit';
+import { EventedIFrame, SVGIcons } from 'mailspring-component-kit';
+import { localized } from 'mailspring-exports';
 import Package from '../../../../../src/package';
 import LessCompileCache from '../../../../../src/compile-cache-less';
 
 interface ThemeOptionProps {
   theme: Package;
   active: boolean;
+  followsSystem: boolean;
+  isLightTheme: boolean;
+  isDarkTheme: boolean;
   onSelect: () => void;
+  onSetLightTheme: () => void;
+  onSetDarkTheme: () => void;
 }
 
 class ThemeOption extends React.Component<ThemeOptionProps> {
@@ -97,17 +103,84 @@ class ThemeOption extends React.Component<ThemeOptionProps> {
     doc.close();
   }
 
-  render() {
-    const { theme, active, onSelect } = this.props;
+  _onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      this.props.onSelect();
+    }
+  };
+
+  _renderBadges() {
+    const { isLightTheme, isDarkTheme } = this.props;
+    if (!isLightTheme && !isDarkTheme) return null;
     return (
-      <div className={classnames('theme-option', { active })} onMouseDown={onSelect}>
-        <span className="theme-option-frame">
-          <EventedIFrame
-            ref={(cm) => {
-              this._iframeComponent = cm;
-            }}
-            frameBorder="0"
-          />
+      <span className="theme-option-badges">
+        {isLightTheme && (
+          <span className="theme-option-badge">
+            <SVGIcons.Sun size={12} strokeWidth={2} />
+          </span>
+        )}
+        {isDarkTheme && (
+          <span className="theme-option-badge">
+            <SVGIcons.Moon size={12} strokeWidth={2} />
+          </span>
+        )}
+      </span>
+    );
+  }
+
+  _renderUseWhen() {
+    const { theme, isLightTheme, isDarkTheme, onSetLightTheme, onSetDarkTheme } = this.props;
+    return (
+      <span className="theme-option-use-when">
+        <button
+          className={classnames({ active: isLightTheme })}
+          title={localized('Use when light')}
+          aria-label={localized('Use %@ when light', theme.displayName)}
+          aria-pressed={isLightTheme}
+          onClick={onSetLightTheme}
+        >
+          <SVGIcons.Sun size={12} strokeWidth={2} />
+        </button>
+        <button
+          className={classnames({ active: isDarkTheme })}
+          title={localized('Use when dark')}
+          aria-label={localized('Use %@ when dark', theme.displayName)}
+          aria-pressed={isDarkTheme}
+          onClick={onSetDarkTheme}
+        >
+          <SVGIcons.Moon size={12} strokeWidth={2} />
+        </button>
+      </span>
+    );
+  }
+
+  render() {
+    const { theme, active, followsSystem, onSelect } = this.props;
+    // While themes follow the system, the sun and moon buttons are the only controls.
+    const tileProps = followsSystem
+      ? {}
+      : {
+          role: 'button',
+          tabIndex: -1,
+          'aria-pressed': active,
+          'aria-label': theme.displayName,
+          onClick: onSelect,
+          onKeyDown: this._onKeyDown,
+        };
+    return (
+      <div className={classnames('theme-option', { active })} {...tileProps}>
+        <span className="theme-option-preview">
+          <span className="theme-option-frame">
+            <EventedIFrame
+              ref={(cm) => {
+                this._iframeComponent = cm;
+              }}
+              frameBorder="0"
+            />
+          </span>
+          {followsSystem && this._renderBadges()}
+          {followsSystem && this._renderUseWhen()}
         </span>
         <div className="theme-option-name">{theme.displayName}</div>
       </div>

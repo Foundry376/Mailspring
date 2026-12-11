@@ -20,7 +20,7 @@ describe('ThemePicker', function () {
   };
 
   const clickTheme = (view: ReturnType<typeof render>, displayName: string) =>
-    fireEvent.mouseDown(view.getByText(displayName).closest('.theme-option'));
+    fireEvent.click(view.getByText(displayName).closest('.theme-option'));
 
   beforeEach(function () {
     saved = [];
@@ -54,5 +54,17 @@ describe('ThemePicker', function () {
     const view = renderWith(automatic, light);
     clickTheme(view, 'Dark');
     expect(saved).toEqual([]);
+  });
+
+  it("sets your light theme from a theme's sun, leaving the theme in use", function () {
+    const view = renderWith(automatic, light);
+    fireEvent.click(view.getByLabelText('Use Dark when light'));
+    expect(saved).toEqual([['core.appearance.lightThemeName', 'ui-dark']]);
+  });
+
+  it("sets your dark theme from a theme's moon, leaving the theme in use", function () {
+    const view = renderWith(automatic, light);
+    fireEvent.click(view.getByLabelText('Use Light when dark'));
+    expect(saved).toEqual([['core.appearance.darkThemeName', 'ui-light']]);
   });
 });
