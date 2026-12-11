@@ -1,8 +1,8 @@
 import React from 'react';
 import { shell } from 'electron';
 
-import { SettingsGroup, SettingsRow, TextSelect } from 'mailspring-component-kit';
-import { localized } from 'mailspring-exports';
+import { SettingsGroup, SettingsRow, SVGIcons, Switch } from 'mailspring-component-kit';
+import { localized, localizedReactFragment } from 'mailspring-exports';
 import {
   AUTOMATIC_THEME_NAME,
   LIGHT_THEME_NAME,
@@ -98,50 +98,54 @@ class ThemePicker extends React.Component<
     }
   }
 
+  _followsSystem() {
+    return this.state.activeTheme === AUTOMATIC_THEME_NAME;
+  }
+
+  // Turning it off keeps the theme on screen: whichever one the system's mode picked.
+  _onToggleFollowSystem = () => {
+    this._setActiveTheme(
+      this._followsSystem() ? this.themes.getActiveTheme().name : AUTOMATIC_THEME_NAME
+    );
+  };
+
+  _onSelectTheme(theme: string) {
+    if (this._followsSystem()) return;
+    this._setActiveTheme(theme);
+  }
+
+  _renderFollowSystem() {
+    const label = localized('Switch themes with the system');
+    const hint = (
+      <span className="theme-follow-system-hint">
+        {localizedReactFragment(
+          "Uses your %@ theme when your system is in light mode and your %@ theme when it's dark.",
+          <SVGIcons.Sun size={12} strokeWidth={2} />,
+          <SVGIcons.Moon size={12} strokeWidth={2} />
+        )}
+      </span>
+    );
+    return (
+      <SettingsRow label={label} hint={hint}>
+        <Switch
+          checked={this._followsSystem()}
+          onChange={this._onToggleFollowSystem}
+          label={label}
+        />
+      </SettingsRow>
+    );
+  }
+
   _renderThemeOptions() {
-    return sortThemes(this.state.themes).map((theme) => (
+    const themes = this.state.themes.filter((t) => t.name !== AUTOMATIC_THEME_NAME);
+    return sortThemes(themes).map((theme) => (
       <ThemeOption
         key={theme.name}
         theme={theme}
         active={this.state.activeTheme === theme.name}
-        onSelect={() => this._setActiveTheme(theme.name)}
+        onSelect={() => this._onSelectTheme(theme.name)}
       />
     ));
-  }
-
-  _renderAutoSlots() {
-    if (this.state.activeTheme !== AUTOMATIC_THEME_NAME) return null;
-
-    const options = sortThemes(
-      this.state.themes.filter((t) => t.name !== AUTOMATIC_THEME_NAME)
-    ).map((t) => (
-      <option key={t.name} value={t.name}>
-        {t.displayName}
-      </option>
-    ));
-
-    return (
-      <>
-        <SettingsRow label={localized('When light')}>
-          <TextSelect
-            aria-label={localized('When light')}
-            value={this.state.lightTheme}
-            onChange={(e) => this._setLightTheme(e.target.value)}
-          >
-            {options}
-          </TextSelect>
-        </SettingsRow>
-        <SettingsRow label={localized('When dark')}>
-          <TextSelect
-            aria-label={localized('When dark')}
-            value={this.state.darkTheme}
-            onChange={(e) => this._setDarkTheme(e.target.value)}
-          >
-            {options}
-          </TextSelect>
-        </SettingsRow>
-      </>
-    );
   }
 
   render() {
@@ -154,10 +158,10 @@ class ThemePicker extends React.Component<
           </button>
         }
       >
+        {this._renderFollowSystem()}
         <SettingsRow>
           <div className="theme-options">{this._renderThemeOptions()}</div>
         </SettingsRow>
-        {this._renderAutoSlots()}
       </SettingsGroup>
     );
   }
