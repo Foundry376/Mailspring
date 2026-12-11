@@ -3,6 +3,7 @@ import { ViewManifest, ViewRegistryEvents, ViewsChange, allViews } from './view-
 import { ViewsNavStore } from './views-nav';
 import { ViewPageRoot, ViewsRoot } from './views-root';
 import { createSidebarViewComponent } from './sidebar-view';
+import { CreateViewButton } from './sidebar/create-view-button';
 import { ViewsNavRailSection } from './nav/views-nav-rail';
 import { PinViewButton } from './nav/pin-view-button';
 import { ShareViewButton, registerInstallLinks, unregisterInstallLinks } from './sharing';
@@ -106,6 +107,9 @@ export function activate() {
   });
   registerInstallLinks();
   registerAuthoringPanel();
+  ComponentRegistry.register(CreateViewButton, {
+    location: WorkspaceStore.Location.MessageListSidebar,
+  });
   ComponentRegistry.register(ViewsNavRailSection, { role: 'NavRail:Section' });
   stopThumbnails = captureThumbnailsOnRender();
 
@@ -142,6 +146,7 @@ export function deactivate() {
   ComponentRegistry.unregister(ViewPageRoot);
   ComponentRegistry.unregister(PinViewButton);
   ComponentRegistry.unregister(ShareViewButton);
+  ComponentRegistry.unregister(CreateViewButton);
   unregisterInstallLinks();
   unregisterAuthoringPanel();
 }

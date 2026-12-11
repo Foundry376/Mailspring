@@ -75,6 +75,31 @@
   }
 }
 
+// Stays below every card in the sidebar, whenever it was registered, and shares their 5px inset. Quiet until hovered, since it's
+// beside every conversation.
+.sidebar-create-view {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  order: 1;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: calc(~'100% - 10px');
+  margin: 5px;
+  padding: 8px 10px;
+  border: 1px dashed @border-color-primary;
+  border-radius: @border-radius-large;
+  background: transparent;
+  color: @text-color-subtle;
+  font-size: @font-size-small;
+
+  &:hover {
+    border-color: @accent-primary;
+    color: @text-color;
+  }
+}
+
 // Panel mode draws no card. The 5px inset matches the switcher above it and the cards on the
 // Participants panel, so a View's ms-cards line up with both.
 .sidebar-view-panel {

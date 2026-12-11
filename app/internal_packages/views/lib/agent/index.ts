@@ -10,8 +10,9 @@ export { AgentClient, requestJSON } from './client';
 export {
   AccountUsage,
   LimitNotice,
+  buildsMeter,
   continueLabel,
-  homeUsageLine,
+  homeUpgradeLine,
   limitNotice,
   meterText,
   raiseStepCents,

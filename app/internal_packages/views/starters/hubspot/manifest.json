@@ -2,7 +2,7 @@
   "id": "hubspot",
   "name": "HubSpot",
   "apiVersion": "2026-10-20",
-  "description": "Your HubSpot CRM beside the conversation: the contact's deals, tasks, tickets and activity. Log emails, notes and follow-up tasks without leaving your inbox.",
+  "description": "Deals, tasks, tickets and activity from your HubSpot CRM. Log notes and emails without leaving your inbox.",
   "version": "1.0.0",
   "placement": "thread-sidebar",
   "sidebar": {

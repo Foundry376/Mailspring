@@ -6,6 +6,21 @@
 @views-grid-minor: fade(@text-color, 4%);
 @views-grid-major: fade(@text-color, 7%);
 @views-home-selection-inactive: fade(@text-color, 35%);
+// Every card is one size. The height fits a three-line description, the most one shows.
+@views-home-card-width: 270px;
+@views-home-card-height: 279px;
+
+// Registered so the fade can transition.
+@property --views-fade-before {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --views-fade-after {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
 
 .views-home-grid(@minor-color; @major-color; @minor; @major) {
   background-image:
@@ -36,7 +51,7 @@
   flex: 1;
   height: 100%;
 
-  // Decorates only the title and Create card region; the masks fade it out downward and
+  // Decorates only the title region; the masks fade it out downward and
   // toward the sides so there is no hard edge. Positioned inside the scroller so it scrolls
   // away with the header.
   .views-home-backdrop {
@@ -93,111 +108,102 @@
     margin: 24px 0 10px;
   }
 
+  // Starters aren't installed, so a rule and extra space set them apart from what is.
+  .views-home-divider {
+    margin: 44px 0 36px;
+    border: 0;
+    border-top: 1px solid @border-color-primary;
+  }
+  .views-home-divider + .views-home-section-header {
+    margin-top: 0;
+  }
+
+  .views-home-section-header {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 24px 0 10px;
+
+    h2 {
+      margin: 0;
+      white-space: nowrap;
+    }
+    .views-home-section-description {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      color: @text-color-subtle;
+      font-size: @font-size-small;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .views-home-pager {
+    display: flex;
+    flex-shrink: 0;
+    gap: 6px;
+    align-self: center;
+
+    .btn {
+      font-size: @font-size-small;
+    }
+    .btn:disabled {
+      opacity: 0.4;
+    }
+    .btn svg {
+      width: 11px;
+      height: 11px;
+    }
+  }
+
+  // The 2px inset leaves room for a selected card's ring, which the scroller would clip.
+  .views-home-scroller {
+    margin: -2px;
+    padding: 2px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    scroll-padding-inline: 64px;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--views-fade-before),
+      #000 calc(~'100% - var(--views-fade-after)'),
+      transparent
+    );
+    transition:
+      --views-fade-before 200ms ease,
+      --views-fade-after 200ms ease;
+
+    &.more-before {
+      --views-fade-before: 64px;
+    }
+    &.more-after {
+      --views-fade-after: 64px;
+    }
+
+    .views-home-grid {
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: @views-home-card-width;
+      width: max-content;
+    }
+  }
+
   .views-home-intro {
     color: @text-color-subtle;
-    margin: 6px 0 16px;
+    margin: 6px 0 0;
     max-width: 520px;
   }
 
-  .views-home-create {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    width: 100%;
-    padding: 12px 16px;
-    text-align: left;
-    background: @background-primary;
-    border: 1px solid @border-color-primary;
-    border-radius: 8px;
-    cursor: pointer;
-    color: @text-color;
-
-    &:hover:not(:disabled) {
-      border-color: @accent-primary;
-    }
-    &:disabled {
-      cursor: default;
-      opacity: 0.6;
-    }
-  }
-
-  .views-home-create-plus {
-    flex-shrink: 0;
-    width: 32px;
-    height: 32px;
-    border-radius: 16px;
-    background: @accent-primary;
-    color: @white;
-    font-size: 22px;
-    line-height: 30px;
-    text-align: center;
-  }
-
-  .views-home-create-title {
-    font-size: @font-size-large;
-    font-weight: @font-weight-semi-bold;
-    color: @text-color-heading;
-  }
-
   .views-home-usage {
-    margin: 8px 2px 0;
+    margin: 8px 0 0;
     color: @text-color-very-subtle;
     font-size: 12px;
     line-height: 16px;
     min-height: 16px;
     font-variant-numeric: tabular-nums;
-  }
-
-  .views-home-create-subtitle {
-    color: @text-color-subtle;
-    margin-top: 2px;
-  }
-
-  .views-home-create-note {
-    margin-top: 6px;
-    color: @text-color-subtle;
-    font-size: @font-size-small;
-    line-height: 1.4;
-  }
-
-  .views-home-create-form {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 12px 16px;
-    background: @background-primary;
-    border: 1px solid @border-color-primary;
-    border-radius: 8px;
-
-    label {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      color: @text-color-subtle;
-      font-size: @font-size-small;
-    }
-
-    input,
-    textarea {
-      font-size: @font-size;
-      color: @text-color;
-      background: @input-bg;
-      border: 1px solid @input-border-color;
-      border-radius: 4px;
-      padding: 7px 9px;
-      font-family: inherit;
-    }
-
-    textarea {
-      resize: vertical;
-      min-height: 80px;
-    }
-  }
-
-  .views-home-create-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
   }
 
   .views-home-notice {
@@ -208,14 +214,9 @@
     color: @text-color;
   }
 
-  .views-home-empty {
-    color: @text-color-subtle;
-    padding: 18px 0;
-  }
-
   .views-home-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fill, @views-home-card-width);
     gap: 14px;
   }
 
@@ -232,6 +233,7 @@
     border-radius: 8px;
     overflow: hidden;
     min-width: 0;
+    min-height: @views-home-card-height;
 
     &.selectable {
       user-select: none;
@@ -248,6 +250,34 @@
   .views-home-items.focused .views-home-card.selected {
     border-color: @accent-primary;
     box-shadow: 0 0 0 1px @accent-primary;
+  }
+
+  .views-home-card.create {
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+
+    &:hover {
+      border-color: @accent-primary;
+    }
+  }
+
+  .views-home-create-plus {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: @accent-primary;
+    // Dark themes invert @white.
+    color: #fff;
+  }
+
+  .views-home-create-title {
+    font-size: @font-size-large;
+    font-weight: @font-weight-semi-bold;
+    color: @text-color-heading;
   }
 
   .views-home-thumb {
@@ -274,6 +304,54 @@
         background-color: @text-color-very-subtle;
         transform: scale(2);
       }
+    }
+  }
+
+  // Posters are always drawn in the light theme, so the email beside one is too.
+  .views-home-thumb.beside-email {
+    position: relative;
+    background: #fff;
+
+    // At the thumb's height the 640×272 poster is 320px wide, with its 107px panel in the
+    // middle third. This puts the panel 16px from the edge.
+    img {
+      position: absolute;
+      top: 0;
+      right: -90px;
+      width: 320px;
+      max-width: none;
+    }
+  }
+
+  .views-home-email {
+    position: absolute;
+    inset: 16px 140px 0 16px;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 18px 1fr;
+    gap: 9px 8px;
+    align-content: start;
+    align-items: center;
+
+    i {
+      grid-column: ~'1 / -1';
+      height: 6px;
+      border-radius: 3px;
+      background: #e9eaec;
+    }
+    .avatar {
+      grid-column: 1;
+      height: 18px;
+      border-radius: 50%;
+      background: #d9dce0;
+    }
+    .sender {
+      grid-column: 2;
+      width: 60%;
+      background: #d9dce0;
+    }
+    .last {
+      width: 55%;
     }
   }
 
@@ -356,7 +434,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 0 0.7em;
+    flex-shrink: 0;
+    // Square: 1.9em is the height of every .btn.
+    width: 1.9em;
+    padding: 0;
     color: @btn-default-text-color;
 
     svg {
@@ -366,12 +447,50 @@
   }
 }
 
+// Matches the AI badge beside it.
+.views-home .views-home-builds {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid @border-color-primary;
+  border-radius: 14px;
+  background: fade(@background-primary, 85%);
+  backdrop-filter: blur(6px);
+  color: @text-color;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: default;
+
+  .views-home-builds-bar {
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: fade(@text-color, 12%);
+    overflow: hidden;
+
+    > span {
+      display: block;
+      height: 100%;
+      border-radius: 2px;
+      background: @accent-primary;
+    }
+  }
+  &.full .views-home-builds-bar > span {
+    background: #d29922;
+  }
+}
+
 // The on-device AI badge in the header (lib/local-model/model-badge.tsx).
 .views-home .views-home-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 8px;
 
   h1 {
     flex: 1;
