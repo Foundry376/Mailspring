@@ -141,7 +141,6 @@ export function withoutBinding(bindings: string[], binding: string, platform: st
   return bindings.filter((b) => pressedKeys(b, platform) !== removed);
 }
 
-/** The commands in `bindings` that run on `binding`. */
 export function commandsOnKey(
   bindings: { [command: string]: string[] },
   binding: string,

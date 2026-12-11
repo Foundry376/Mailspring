@@ -24,7 +24,6 @@ interface ShortcutRecorderProps {
   onTapModifiers?: (modifiers: string[]) => void;
   /** Called with the shortcut pressed once it's saved, with Enter or Save, when `onChange` isn't given. */
   onRecord?: (binding: string) => void;
-  /** The command the shortcut is for, named when asking to take a key from another command. */
   commandLabel?: string;
   /** The names of the other commands that run on `binding`, which saving it takes it from. */
   takenBy?: (binding: string) => string[];
@@ -40,7 +39,6 @@ interface ShortcutRecorderProps {
   startsLongerShortcut?: (binding: string) => boolean;
   /** Whether `binding` is a single-key shortcut while those are turned off, so it won't run. */
   isOff?: (binding: string) => boolean;
-  /** Turns single-key shortcuts back on, from the note that a key won't run. */
   onAllowSingleKeys?: () => void;
   /** `refocus` is false when focus has already moved elsewhere. */
   onCancel: (options: { refocus: boolean }) => void;
@@ -124,8 +122,6 @@ export class ShortcutRecorder extends React.Component<
       }
       return;
     }
-    // A key with a modifier, a second key, Enter as the first key, or keys a command runs end a
-    // shortcut.
     const keystrokes = this.state.finished ? [keystroke] : [...this.state.keystrokes, keystroke];
     const finished =
       eventMods.length > 0 ||
