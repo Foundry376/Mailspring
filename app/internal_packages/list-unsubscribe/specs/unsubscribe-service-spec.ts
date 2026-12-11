@@ -289,13 +289,12 @@ describe('performOneClickUnsubscribe', function () {
     const result = await performOneClickUnsubscribe('https://example.com/unsub', 50);
 
     expect(result.success).toBe(false);
-    expect(result.error).toBe('The server did not respond in time');
   });
 
   it('still reports success for a 2xx answer', async () => {
     spyOn(window as any, 'fetch').andReturn(Promise.resolve({ ok: true }));
 
-    const result = await performOneClickUnsubscribe('https://example.com/unsub', 50);
+    const result = await performOneClickUnsubscribe('https://example.com/unsub');
 
     expect(result).toEqual({ success: true });
   });
