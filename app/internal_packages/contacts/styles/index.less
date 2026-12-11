@@ -391,7 +391,12 @@
       margin-top: 4px;
       border-radius: 6px;
       background-color: @background-primary;
-      box-shadow: @standard-shadow, @shadow-border;
+      box-shadow: @popover-shadow;
+
+      // A closed menu keeps its empty container, which would draw its shadow as a line.
+      &:empty {
+        display: none;
+      }
     }
   }
 }

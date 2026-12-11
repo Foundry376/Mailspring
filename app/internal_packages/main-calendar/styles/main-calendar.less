@@ -4,18 +4,11 @@
 
 .fixed-popover-container:has(.quick-event-popover) {
   .fixed-popover {
-    border: 1px solid @border-color-divider;
     border-radius: 8px;
     background: @background-primary;
-    box-shadow: 0 6px 20px fade(@black, 14%);
     overflow: hidden;
   }
 
-  // Down 1px over the popover's top border, so no line cuts across the caret's base.
-  // FixedPopover zooms the caret to 50%, so this is 2px.
-  .fixed-popover-pointer {
-    top: 2px;
-  }
   .fixed-popover-pointer:not(.shadow) {
     background-color: @background-primary;
   }
@@ -216,8 +209,7 @@
     background: @input-bg;
     border-bottom-left-radius: @border-radius-base;
     border-bottom-right-radius: @border-radius-base;
-    box-shadow: 0 0.5px 0 @btn-border-color, 0 -0.5px 0 @btn-border-color,
-      0.5px 0 0 @btn-border-color, -0.5px 0 0 @btn-border-color, 0 4px 7px @btn-border-color;
+    box-shadow: @popover-shadow;
     padding-top: @padding-small-vertical;
     scroll-padding-top: @padding-small-vertical;
     max-height: 350px;
