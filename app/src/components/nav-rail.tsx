@@ -25,8 +25,6 @@ interface NavRailItemProps {
   command?: string;
   /** For items with no application: command. */
   onClick?: () => void;
-  /** Pops up a menu instead of running a command. */
-  menuTemplate?: () => Electron.MenuItemConstructorOptions[];
   /** Re-evaluated whenever WorkspaceStore triggers. Ignored when `active` is passed. */
   isActive?: () => boolean;
   /** For items whose active state depends on more than the sheet stack. */
@@ -96,9 +94,6 @@ export class NavRailItem extends React.Component<NavRailItemProps, NavRailItemSt
     this._hideTooltip();
     if (this.props.onClick) {
       this.props.onClick();
-    } else if (this.props.menuTemplate) {
-      const { Menu } = require('@electron/remote');
-      Menu.buildFromTemplate(this.props.menuTemplate()).popup({});
     } else if (this.props.command) {
       ipcRenderer.send('command', this.props.command);
     }
@@ -141,7 +136,6 @@ export class NavRailItem extends React.Component<NavRailItemProps, NavRailItemSt
         onMouseLeave={this._hideTooltip}
         onFocus={this._showTooltipSoon}
         onBlur={this._hideTooltip}
-        aria-haspopup={this.props.menuTemplate ? 'menu' : undefined}
       >
         {iconName ? (
           <RetinaImg name={iconName} mode={RetinaImg.Mode.ContentIsMask} />
