@@ -7,7 +7,6 @@ export const LEARN_MORE_URL = 'https://www.getmailspring.com/mailspring-2.0';
 
 interface Feature {
   id: string;
-  icon: string;
   image: string;
   imageAlt: string;
   title: string;
@@ -19,7 +18,6 @@ function features(): Feature[] {
   return [
     {
       id: 'calendar',
-      icon: 'ic-calendar-month.png',
       image: 'mailspring://whats-new/assets/calendar.webp',
       imageAlt: localized('The Mailspring calendar showing a week of events'),
       title: localized('First-class calendar and contacts support'),
@@ -28,29 +26,23 @@ function features(): Feature[] {
       ),
       points: [
         localized(
-          'Day, week and month views. Drag an event to reschedule it, and answer invitations in place.'
-        ),
-        localized(
-          'Google, Office 365, Outlook.com, iCloud, Fastmail and any CalDAV calendar, side by side.'
+          'Support for Google, Office 365, Outlook.com, iCloud, Fastmail and any CalDAV calendar.'
         ),
         localized('Browse, search and edit your address books from Google and any CardDAV server.'),
-        localized(
-          'An agenda side panel allows you to explore your calendar while reading your email.'
-        ),
+        localized('Explore your calendar while reading mail using a new agenda side panel.'),
       ],
     },
     {
       id: 'views',
-      icon: 'plugins.png',
       image: 'mailspring://whats-new/assets/views.webp',
       imageAlt: localized('A Board View sorting threads into To do, Waiting and Done'),
       title: localized('Views reshape Mailspring around your work'),
       body: localized(
-        'Describe what you want, like an order tracker, a queue of support tickets, or a sidebar that pulls data from your internal CRM, and Mailspring builds it.'
+        "Describe what you want: an order tracker, a sidebar that pulls data from HubSpot, a slice of your calendar with just the kids' events. Mailspring builds it into the app."
       ),
       points: [
         localized(
-          "Mailspring's AI works with you to add your View to the app. Only emails you drag into the chat are shared."
+          "Describe your View, share example emails, and Mailspring's AI builds it with you."
         ),
         localized(
           'Once built, Views can leverage local AI to extract and structure data from your mailbox.'
@@ -145,10 +137,6 @@ export class WhatsNewModal extends React.Component<Record<string, never>, WhatsN
           <img src={feature.image} alt={feature.imageAlt} draggable={false} />
         </div>
         <div className="whats-new-copy">
-          <div className="whats-new-eyebrow">
-            <RetinaImg name={feature.icon} mode={RetinaImg.Mode.ContentIsMask} />
-            {localized('New in Mailspring 2')}
-          </div>
           <h2 id="whats-new-title">{feature.title}</h2>
           <p>{feature.body}</p>
           <ul className="whats-new-points">
