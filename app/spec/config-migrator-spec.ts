@@ -13,7 +13,7 @@ describe('ConfigMigrator', () => {
 
   it('turns on dark-theme adaptation for the dark email render mode', () => {
     expect(migrate({ 'core.reading.emailRenderMode': 'dark' })).toEqual({
-      'core.reading.adaptEmailsInDarkThemes': true,
+      'core.appearance.adaptEmailsInDarkThemes': true,
     });
   });
 
@@ -23,8 +23,8 @@ describe('ConfigMigrator', () => {
   });
 
   it('leaves a choice made with the new setting alone', () => {
-    expect(migrate({ 'core.reading.adaptEmailsInDarkThemes': true })).toEqual({
-      'core.reading.adaptEmailsInDarkThemes': true,
+    expect(migrate({ 'core.appearance.adaptEmailsInDarkThemes': true })).toEqual({
+      'core.appearance.adaptEmailsInDarkThemes': true,
     });
   });
 });

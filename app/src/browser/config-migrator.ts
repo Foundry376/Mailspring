@@ -12,7 +12,7 @@ export default class ConfigMigrator {
     const legacyRenderMode = this.config.get('core.reading.emailRenderMode');
     if (legacyRenderMode !== undefined) {
       if (legacyRenderMode === 'dark') {
-        this.config.set('core.reading.adaptEmailsInDarkThemes', true);
+        this.config.set('core.appearance.adaptEmailsInDarkThemes', true);
       }
       this.config.unset('core.reading.emailRenderMode');
     }

@@ -42,6 +42,11 @@ export default {
             default: true,
             title: localized('Use system accent color'),
           },
+          adaptEmailsInDarkThemes: {
+            type: 'boolean',
+            default: false,
+            title: localized('Adapt message contents in dark themes'),
+          },
         },
       },
       workspace: {
@@ -194,11 +199,6 @@ export default {
             type: 'boolean',
             default: false,
             title: localized('Display conversations in descending chronological order'),
-          },
-          adaptEmailsInDarkThemes: {
-            type: 'boolean',
-            default: false,
-            title: localized('Adapt message contents in dark themes'),
           },
         },
       },

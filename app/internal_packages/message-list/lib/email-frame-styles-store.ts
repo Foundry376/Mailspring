@@ -1,6 +1,6 @@
 import MailspringStore from 'mailspring-store';
 
-export const ADAPT_EMAILS_KEY = 'core.reading.adaptEmailsInDarkThemes';
+export const ADAPT_EMAILS_KEY = 'core.appearance.adaptEmailsInDarkThemes';
 
 class EmailFrameStylesStore extends MailspringStore {
   _styles?: string;
