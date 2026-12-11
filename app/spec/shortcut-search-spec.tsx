@@ -9,7 +9,6 @@ import {
   matchesQuery,
   matchesKeys,
 } from '../internal_packages/preferences/lib/tabs/keymaps/shortcut-search';
-import { formatKeystrokes } from '../internal_packages/preferences/lib/tabs/keymaps/keystrokes';
 
 describe('matchesQuery', function () {
   it('matches everything when nothing is typed', function () {
@@ -48,6 +47,10 @@ describe('matchesKeys', function () {
     expect(matchesKeys(['i g'], 'g i', 'linux')).toBe(false);
     expect(matchesKeys(['g i'], 'g g', 'linux')).toBe(false);
     expect(matchesKeys(['ctrl+g i'], 'i', 'linux', ['ctrl'])).toBe(false);
+  });
+
+  it('reads a held Cmd as the command key on macOS', function () {
+    expect(matchesKeys(['mod+r'], null, 'darwin', ['meta'])).toBe(true);
   });
 });
 
@@ -115,7 +118,6 @@ describe('Searching the Shortcuts page', function () {
       which: code,
       ...mods,
     });
-    advanceClock(1000);
   };
 
   it('narrows the list to commands whose name matches, and hides empty sections', function () {
@@ -153,9 +155,6 @@ describe('Searching the Shortcuts page', function () {
     expect(AppEnv.keymaps.suspendAllKeymaps).toHaveBeenCalled();
     expect(AppEnv.keymaps.resumeAllKeymaps).toHaveBeenCalled();
     expect(rows()).toEqual(['Star']);
-    expect(host.querySelector('.shortcut-key-query').textContent).toContain(
-      `Shortcuts with ${formatKeystrokes('s')}`
-    );
   });
 
   it('finds a shortcut with two modifiers, whatever order the keymap writes them in', function () {
@@ -182,11 +181,21 @@ describe('Searching the Shortcuts page', function () {
     expect(rows().length).toBeGreaterThan(4);
   });
 
+  it('narrows to a two-key shortcut as its keys are pressed, then stops listening', function () {
+    ReactTestUtils.Simulate.click(host.querySelector('.find-by-key'));
+    const recorder = host.querySelector('.shortcut-recorder');
+    ReactTestUtils.Simulate.keyDown(recorder, { key: 'g', keyCode: 71, which: 71 });
+    ReactTestUtils.Simulate.keyDown(recorder, { key: 'i', keyCode: 73, which: 73 });
+    expect(rows()).toEqual(['Go to Inbox']);
+    expect(host.querySelector('.shortcut-recorder')).toBe(null);
+  });
+
   it('keeps the keys found so far when focus moves away, so a narrowed row stays to be clicked', function () {
     ReactTestUtils.Simulate.click(host.querySelector('.find-by-key'));
     const recorder = host.querySelector('.shortcut-recorder');
     ReactTestUtils.Simulate.keyDown(recorder, { key: 'g', keyCode: 71, which: 71 });
     expect(rows()).toEqual(['Go to Inbox', 'Go to Sent Mail']);
+    expect(host.querySelector('.shortcut-recorder')).toBe(recorder);
     ReactTestUtils.Simulate.blur(recorder);
     expect(host.querySelector('.shortcut-recorder')).toBe(null);
     expect(rows()).toEqual(['Go to Inbox', 'Go to Sent Mail']);

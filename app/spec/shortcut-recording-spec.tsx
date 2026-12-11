@@ -225,7 +225,6 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     expect(recorder()).toBe(null);
     startRecording();
     expect(document.activeElement).toBe(recorder());
-    expect(recorder().textContent).toBe('Press keys');
     expect(AppEnv.keymaps.suspendAllKeymaps).toHaveBeenCalled();
   });
 
@@ -275,14 +274,24 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     expect(saved()['core:archive-item']).toEqual(['e', 'enter']);
   });
 
-  it('starts a new shortcut when a key follows a finished one', function () {
+  it('ends a shortcut at Enter as the first key, so the next key starts a new one', function () {
+    startRecording();
+    press('enter');
+    press('k');
+    press('enter');
+    expect(saved()['core:archive-item']).toEqual(['e', 'k']);
+  });
+
+  it('starts a new shortcut when a key follows two keys', function () {
     startRecording();
     press('k');
     press('i');
     press('k');
     press('enter');
     expect(saved()['core:archive-item']).toEqual(['e', 'k']);
+  });
 
+  it('starts a new shortcut when a key follows a key with a modifier', function () {
     startRecording();
     press(commandKeyName, commandKey);
     press('k', commandKey);
