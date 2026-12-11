@@ -11,8 +11,13 @@
     overflow: hidden;
   }
 
+  // Down 1px over the popover's top border, so no line cuts across the caret's base.
+  // FixedPopover zooms the caret to 50%, so this is 2px.
   .fixed-popover-pointer {
-    display: none;
+    top: 2px;
+  }
+  .fixed-popover-pointer:not(.shadow) {
+    background-color: @background-primary;
   }
 }
 
@@ -214,13 +219,16 @@
     box-shadow: 0 0.5px 0 @btn-border-color, 0 -0.5px 0 @btn-border-color,
       0.5px 0 0 @btn-border-color, -0.5px 0 0 @btn-border-color, 0 4px 7px @btn-border-color;
     padding-top: @padding-small-vertical;
+    scroll-padding-top: @padding-small-vertical;
     max-height: 350px;
     overflow-y: auto;
+    // The toolbar sets a line-height as tall as its buttons, which would space out each line.
+    line-height: 1.35;
 
     .suggestion {
       display: flex;
       align-items: flex-start;
-      padding: @padding-small-vertical @padding-small-horizontal;
+      padding: 7px @padding-small-horizontal;
       cursor: pointer;
 
       &.selected {
@@ -245,7 +253,7 @@
         height: 8px;
         border-radius: 50%;
         margin-right: 8px;
-        margin-top: 4px;
+        margin-top: 6px; // centred on the title's first line
         flex-shrink: 0;
       }
 
@@ -279,6 +287,12 @@
       }
     }
   }
+}
+
+// As the thread search bar's: below the 30px field rather than over its lower edge.
+:where(body.platform-darwin) .event-search-bar .suggestions {
+  top: (@toolbar-btn-height-darwin + 4px);
+  border-radius: @border-radius-large;
 }
 
 .sidebar-calendar-panel {

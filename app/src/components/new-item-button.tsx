@@ -71,7 +71,7 @@ export default class NewItemButton extends React.Component<NewItemButtonProps, N
       <button
         ref={this._button}
         tabIndex={tabIndex}
-        className="btn btn-toolbar item-compose"
+        className="btn btn-toolbar narrow item-compose"
         style={{ flexShrink: 0, whiteSpace: 'nowrap' }}
         title={title}
         aria-label={title}

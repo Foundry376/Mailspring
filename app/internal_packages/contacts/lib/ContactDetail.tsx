@@ -184,6 +184,7 @@ export class ContactDetailWithFocus extends React.Component<
         <ScrollRegion className="contact-detail-column">
           {editing ? (
             <ContactDetailEdit
+              key={editing}
               data={data}
               contact={contact}
               metadata={metadata}
