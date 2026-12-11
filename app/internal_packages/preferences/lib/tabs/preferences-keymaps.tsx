@@ -240,8 +240,11 @@ export default class PreferencesKeymaps extends React.Component<
       <Flexbox className="shortcut-search" onKeyDown={this._onSearchKeyDown}>
         {field}
         {findingKey ? (
+          // A press keeps focus in the recorder, whose blur would end Find by Key and swap this
+          // button for another before the click.
           <button
             className="btn-bare cancel-find-by-key"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => this._cancelFindByKey({ refocus: true })}
           >
             {localized('Cancel')}
