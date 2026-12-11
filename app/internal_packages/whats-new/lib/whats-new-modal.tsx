@@ -1,5 +1,5 @@
 import React from 'react';
-import { ipcRenderer, shell } from 'electron';
+import { shell } from 'electron';
 import { localized, Actions } from 'mailspring-exports';
 import { RetinaImg } from 'mailspring-component-kit';
 
@@ -8,8 +8,6 @@ export const LEARN_MORE_URL = 'https://www.getmailspring.com/mailspring-2.0';
 interface Feature {
   id: string;
   icon: string;
-  teaser: string;
-  teaserDetail: string;
   image: string;
   imageAlt: string;
   title: string;
@@ -22,11 +20,9 @@ function features(): Feature[] {
     {
       id: 'calendar',
       icon: 'ic-calendar-month.png',
-      teaser: localized('Calendar & Contacts'),
-      teaserDetail: localized('One click from your inbox'),
       image: 'mailspring://whats-new/assets/calendar.webp',
       imageAlt: localized('The Mailspring calendar showing a week of events'),
-      title: localized('Your calendar and contacts, built in'),
+      title: localized('First-class calendar and contacts support'),
       body: localized(
         'Calendar and Contacts now sit in the new rail on the left, one click away from your inbox.'
       ),
@@ -38,23 +34,28 @@ function features(): Feature[] {
           'Google, Office 365, Outlook.com, iCloud, Fastmail and any CalDAV calendar, side by side.'
         ),
         localized('Browse, search and edit your address books from Google and any CardDAV server.'),
+        localized(
+          'An agenda side panel allows you to explore your calendar while reading your email.'
+        ),
       ],
     },
     {
       id: 'views',
       icon: 'plugins.png',
-      teaser: localized('Views'),
-      teaserDetail: localized('Your mail, shaped around your work'),
       image: 'mailspring://whats-new/assets/views.webp',
       imageAlt: localized('A Board View sorting threads into To do, Waiting and Done'),
-      title: localized('Views: the perfect view for your work'),
+      title: localized('Views reshape Mailspring around your work'),
       body: localized(
-        'Describe what you want, like a package tracker or a board of what needs a reply, and Mailspring builds it from the mail on your computer.'
+        'Describe what you want, like an order tracker, a queue of support tickets, or a sidebar that pulls data from your internal CRM, and Mailspring builds it.'
       ),
       points: [
-        localized('Finished Views run on your computer, each one in a sealed sandbox.'),
-        localized('A local AI model reads your messages only when you allow it.'),
-        localized('Pin your favorites to the rail, and share them with your team as a link.'),
+        localized(
+          "Mailspring's AI works with you to add your View to the app. Only emails you drag into the chat are shared."
+        ),
+        localized(
+          'Once built, Views can leverage local AI to extract and structure data from your mailbox.'
+        ),
+        localized('Pin your favorites to the left rail and share them with your team as a link.'),
       ],
     },
   ];
@@ -97,11 +98,6 @@ export class WhatsNewModal extends React.Component<Record<string, never>, WhatsN
 
   _close = () => Actions.closeModal();
 
-  _openCalendar = () => {
-    this._close();
-    ipcRenderer.send('command', 'application:show-calendar');
-  };
-
   _openViews = () => {
     this._close();
     AppEnv.commands.dispatch('views:show-home');
@@ -120,25 +116,10 @@ export class WhatsNewModal extends React.Component<Record<string, never>, WhatsN
           <h1 id="whats-new-title">{localized('Welcome to Mailspring 2')}</h1>
           <p className="whats-new-lead">
             {localized(
-              'Our biggest update yet. Your calendar and contacts now live right beside your mail, and Views reshape your inbox around the way you work.'
+              'Our biggest update yet: your calendar and contacts now live right beside your mail, and Views reshape the app around your work.'
             )}
           </p>
         </div>
-        <ul className="whats-new-teasers">
-          {this._features.map((f, idx) => (
-            <li key={f.id}>
-              <button className="whats-new-teaser" onClick={() => this._goTo(idx + 1)}>
-                <span className="whats-new-teaser-icon">
-                  <RetinaImg name={f.icon} mode={RetinaImg.Mode.ContentIsMask} />
-                </span>
-                <span className="whats-new-teaser-text">
-                  <span className="whats-new-teaser-title">{f.teaser}</span>
-                  <span className="whats-new-teaser-detail">{f.teaserDetail}</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
         <div className="whats-new-actions">
           <button className="btn btn-large" onClick={this._close}>
             {localized('Not now')}
@@ -197,19 +178,14 @@ export class WhatsNewModal extends React.Component<Record<string, never>, WhatsN
                 </button>
               </>
             ) : (
-              <>
-                <button className="btn" onClick={this._openCalendar}>
-                  {localized('Open Calendar')}
-                </button>
-                <button
-                  ref={this._primary}
-                  tabIndex={0}
-                  className="btn btn-emphasis"
-                  onClick={() => this._goTo(idx + 2)}
-                >
-                  {localized('Next')}
-                </button>
-              </>
+              <button
+                ref={this._primary}
+                tabIndex={0}
+                className="btn btn-emphasis"
+                onClick={() => this._goTo(idx + 2)}
+              >
+                {localized('Next')}
+              </button>
             )}
           </div>
         </div>

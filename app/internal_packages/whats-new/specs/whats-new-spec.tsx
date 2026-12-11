@@ -15,7 +15,7 @@ describe('WhatsNew', function () {
     spyOn(AppEnv.config, 'get').andCallFake((key) => config[key]);
     spyOn(AppEnv.config, 'set').andCallFake((key, value) => (config[key] = value));
     spyOn(AppEnv, 'isMainWindow').andReturn(true);
-    openModal = spyOn(Actions, 'openModal');
+    openModal = spyOn(ModalStore, 'openModal');
   });
 
   afterEach(function () {
@@ -25,39 +25,25 @@ describe('WhatsNew', function () {
   describe('activate', function () {
     it('shows the announcement once to someone who has not seen this release', function () {
       activate();
-      advanceClock(2000);
-      expect(Actions.openModal).toHaveBeenCalled();
+      expect(openModal).toHaveBeenCalled();
       expect(config[WHATS_NEW_SEEN_KEY]).toBe(WHATS_NEW_RELEASE);
 
       deactivate();
       openModal.reset();
       activate();
-      advanceClock(2000);
-      expect(Actions.openModal).not.toHaveBeenCalled();
+      expect(openModal).not.toHaveBeenCalled();
     });
 
     it('does not show when onboarding recorded the release for a new install', function () {
       config[WHATS_NEW_SEEN_KEY] = WHATS_NEW_RELEASE;
       activate();
-      advanceClock(2000);
-      expect(Actions.openModal).not.toHaveBeenCalled();
-    });
-
-    it('waits for another modal to close instead of replacing it', function () {
-      const open = spyOn(ModalStore, 'isModalOpen').andReturn(true);
-      activate();
-      advanceClock(2000);
-      expect(Actions.openModal).not.toHaveBeenCalled();
-      open.andReturn(false);
-      advanceClock(10000);
-      expect(Actions.openModal).toHaveBeenCalled();
+      expect(openModal).not.toHaveBeenCalled();
     });
 
     it('does nothing outside the main window', function () {
       (AppEnv.isMainWindow as jasmine.Spy).andReturn(false);
       activate();
-      advanceClock(2000);
-      expect(Actions.openModal).not.toHaveBeenCalled();
+      expect(openModal).not.toHaveBeenCalled();
     });
   });
 
@@ -81,9 +67,9 @@ describe('WhatsNew', function () {
     it('pages from the welcome through calendar to Views', function () {
       expect(title()).toBe('Welcome to Mailspring 2');
       Simulate.click(button("Explore what's new"));
-      expect(title()).toBe('Your calendar and contacts, built in');
+      expect(title()).toBe('First-class calendar and contacts support');
       Simulate.click(button('Next'));
-      expect(title()).toBe('Views: the perfect view for your work');
+      expect(title()).toBe('Views reshape Mailspring around your work');
       expect(button('Try Views')).toBeDefined();
     });
 
@@ -94,10 +80,10 @@ describe('WhatsNew', function () {
 
       Simulate.click(button("Explore what's new"));
       Simulate.keyDown(root, { key: 'ArrowLeft' });
-      expect(title()).toBe('Your calendar and contacts, built in');
+      expect(title()).toBe('First-class calendar and contacts support');
       Simulate.keyDown(root, { key: 'ArrowRight' });
       Simulate.keyDown(root, { key: 'ArrowRight' });
-      expect(title()).toBe('Views: the perfect view for your work');
+      expect(title()).toBe('Views reshape Mailspring around your work');
     });
 
     it('closes from the welcome with Not now', function () {

@@ -1,44 +1,33 @@
 import React from 'react';
-import { Actions, ModalStore } from 'mailspring-exports';
+import { ModalStore } from 'mailspring-exports';
 import { WhatsNewModal } from './whats-new-modal';
 import { WHATS_NEW_RELEASE, WHATS_NEW_SEEN_KEY } from './release';
 
-// Long enough for the window to paint and settle before the announcement covers it.
-const FIRST_ATTEMPT_DELAY_MS = 2000;
-const RETRY_DELAY_MS = 10000;
-
-let timer: ReturnType<typeof setTimeout> | null = null;
 let commands: { dispose: () => void } | null = null;
 
+// Calls the store rather than Actions.openModal: at `syncInit` time the stores haven't loaded,
+// so nothing is listening for the action yet.
 export function openWhatsNew() {
   AppEnv.config.set(WHATS_NEW_SEEN_KEY, WHATS_NEW_RELEASE);
-  Actions.openModal({ component: React.createElement(WhatsNewModal), width: 680, height: 560 });
+  ModalStore.openModal({ component: React.createElement(WhatsNewModal), width: 680, height: 560 });
 }
 
-// Opening a modal replaces any open one, so wait for the user to finish with theirs.
-function showWhenNoModalIsOpen() {
-  timer = null;
-  if (AppEnv.config.get(WHATS_NEW_SEEN_KEY) === WHATS_NEW_RELEASE) return;
-  if (ModalStore.isModalOpen()) {
-    timer = setTimeout(showWhenNoModalIsOpen, RETRY_DELAY_MS);
-    return;
-  }
-  openWhatsNew();
-}
-
+// `syncInit` in package.json activates this as the window starts, so the announcement is there
+// when the window first appears.
 export function activate() {
   if (!AppEnv.isMainWindow()) return;
 
   commands = AppEnv.commands.add(document.body, { 'whats-new:show': openWhatsNew });
 
   if (AppEnv.config.get(WHATS_NEW_SEEN_KEY) !== WHATS_NEW_RELEASE) {
-    timer = setTimeout(showWhenNoModalIsOpen, FIRST_ATTEMPT_DELAY_MS);
+    // The modal gives focus back to whatever had it, and nothing does this early. Mail's keyboard
+    // shortcuts only work once focus is in the workspace.
+    document.getElementById('sheet-container')?.focus();
+    openWhatsNew();
   }
 }
 
 export function deactivate() {
-  if (timer) clearTimeout(timer);
-  timer = null;
   commands?.dispose();
   commands = null;
 }

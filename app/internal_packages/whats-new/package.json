@@ -5,6 +5,7 @@
   "description": "Introduces the features of a major release to people who update into it.",
   "license": "GPL-3.0",
   "private": true,
+  "syncInit": true,
   "engines": {
     "mailspring": "*"
   },

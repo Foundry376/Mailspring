@@ -38,6 +38,11 @@
   p {
     margin: 0;
   }
+  // Keeps a last line from ending up as one or two stray words, in any language.
+  p,
+  li {
+    text-wrap: balance;
+  }
 
   // .btn draws its own focus ring; the page's other buttons need one too.
   button:not(.btn):focus-visible {
@@ -150,66 +155,6 @@
     gap: 12px;
     .btn {
       min-width: 150px;
-    }
-  }
-}
-
-.whats-new-teasers {
-  list-style: none;
-  margin: 0 0 32px;
-  padding: 0;
-  display: flex;
-  gap: 14px;
-  li {
-    flex: 1;
-    display: flex;
-  }
-}
-
-.whats-new-teaser {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid @border-color-primary;
-  border-radius: 10px;
-  background: @background-primary;
-  color: @text-color;
-  font-size: @font-size;
-  font-weight: @font-weight-semi-bold;
-  text-align: start;
-  cursor: default;
-  transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
-
-  &:hover {
-    border-color: color-mix(in srgb, @accent-primary 45%, @border-color-primary);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07);
-  }
-
-  .whats-new-teaser-text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-  .whats-new-teaser-detail {
-    font-weight: normal;
-    font-size: @font-size-small;
-    color: @text-color-subtle;
-  }
-
-  .whats-new-teaser-icon {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 9px;
-    background: @whats-new-tint-strong;
-    img.content-mask {
-      background-color: @accent-primary;
     }
   }
 }
