@@ -71,7 +71,6 @@ describe('Removing shortcuts on the Shortcuts page', function () {
       <CommandItem
         command="core:archive-item"
         label="Archive"
-        bindings={bindings}
         listedBindings={{ 'core:archive-item': bindings }}
         customized={customized}
         added={[]}
@@ -119,7 +118,6 @@ describe('Removing shortcuts on the Shortcuts page', function () {
         <CommandItem
           command="core:reply"
           label="Reply"
-          bindings={['r', 'mod+r']}
           listedBindings={{ 'core:reply': ['r', 'mod+r'] }}
           customized={false}
           added={[]}

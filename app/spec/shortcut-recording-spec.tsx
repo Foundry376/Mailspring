@@ -189,7 +189,6 @@ describe('Recording a shortcut on the Shortcuts page', function () {
       <CommandItem
         command="core:archive-item"
         label="Archive"
-        bindings={['e']}
         listedBindings={{
           'core:archive-item': ['e'],
           'core:star-item': ['s', 'l'],

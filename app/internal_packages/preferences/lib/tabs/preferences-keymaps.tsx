@@ -171,9 +171,10 @@ export default class PreferencesKeymaps extends React.Component<
 
   // Lists what the keys so far run, and keeps listening while another key could narrow it.
   _onFindKeys = (keys: string, heldModifiers: string[]) => {
-    const listed = Object.values(this.state.bindings).flat();
     const listening =
-      !keys || heldModifiers.length > 0 || startsLongerShortcut(listed, keys, process.platform);
+      !keys ||
+      heldModifiers.length > 0 ||
+      startsLongerShortcut(this.state.bindings, keys, process.platform);
     this.setState(
       { keyQuery: keys || null, modifierQuery: heldModifiers, findingKey: listening },
       listening ? undefined : this._focusSearchAction
@@ -301,7 +302,6 @@ export default class PreferencesKeymaps extends React.Component<
               key={command}
               command={command}
               label={label}
-              bindings={this.state.bindings[command]}
               listedBindings={this.state.bindings}
               customized={command in this.state.userKeymap}
               added={added[command] || []}

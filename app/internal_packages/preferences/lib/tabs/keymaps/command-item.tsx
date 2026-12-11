@@ -14,8 +14,7 @@ import { startsLongerShortcut } from './shortcut-search';
 import { ShortcutRecorder } from './shortcut-recorder';
 
 interface CommandKeybindingProps {
-  bindings: string[];
-  /** Every listed command's keys, so a key another command runs can be taken from it. */
+  /** Every listed command's keys, this one's included. */
   listedBindings: { [command: string]: string[] };
   label: string;
   command: string;
@@ -77,11 +76,7 @@ export default class CommandKeybinding extends React.Component<
       .map((other) => commandLabels[other]);
 
   _startsLongerShortcut = (binding: string) =>
-    startsLongerShortcut(
-      Object.values(this.props.listedBindings).flat(),
-      binding,
-      process.platform
-    );
+    startsLongerShortcut(this.props.listedBindings, binding, process.platform);
 
   _onRecord = (binding: string) => {
     const { listedBindings, command } = this.props;
@@ -99,7 +94,8 @@ export default class CommandKeybinding extends React.Component<
   };
 
   _onRemove = (binding: string) => {
-    this._saveBindings(withoutBinding(this.props.bindings, binding, process.platform));
+    const { listedBindings, command } = this.props;
+    this._saveBindings(withoutBinding(listedBindings[command], binding, process.platform));
   };
 
   _onReset = () => {
@@ -108,7 +104,8 @@ export default class CommandKeybinding extends React.Component<
 
   render() {
     const { recording } = this.state;
-    const { bindings, customized, added, conflicts } = this.props;
+    const { listedBindings, command, customized, added, conflicts } = this.props;
+    const bindings = listedBindings[command];
 
     // Templates may list mod+a and ctrl+a for one command; they are the same key
     // on Windows and Linux, so dedupe by what the user would actually press.

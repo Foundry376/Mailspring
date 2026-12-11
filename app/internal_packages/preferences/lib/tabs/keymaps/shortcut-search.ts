@@ -68,7 +68,13 @@ export function matchesKeys(
 }
 
 /** Whether `keys` start a longer shortcut, so another key could still be pressed after them. */
-export function startsLongerShortcut(bindings: string[], keys: string, platform: string): boolean {
+export function startsLongerShortcut(
+  bindings: { [command: string]: string[] },
+  keys: string,
+  platform: string
+): boolean {
   const pressed = pressedKeys(keys, platform);
-  return bindings.some((b) => pressedKeys(b, platform).startsWith(`${pressed} `));
+  return Object.values(bindings).some((list) =>
+    list.some((b) => pressedKeys(b, platform).startsWith(`${pressed} `))
+  );
 }
