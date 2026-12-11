@@ -1,5 +1,5 @@
 import { Utils, localized } from 'mailspring-exports';
-import React, { Component, CSSProperties } from 'react';
+import React, { Component } from 'react';
 import { DropZone } from './drop-zone';
 import { DisclosureTriangle } from './disclosure-triangle';
 import { DraggableRows } from './draggable-rows';
@@ -218,16 +218,6 @@ export class OutlineView extends Component<OutlineViewProps, OutlineViewState> {
     collapsed: boolean,
     collapsible: ((props: OutlineViewProps) => void) | undefined
   ) {
-    let style: CSSProperties = {};
-    if (this.props.titleColor) {
-      style = {
-        height: '50%',
-        paddingLeft: '4px',
-        borderLeftWidth: '4px',
-        borderLeftColor: this.props.titleColor,
-        borderLeftStyle: 'solid',
-      };
-    }
     return (
       <DropZone
         className="heading"
@@ -235,7 +225,10 @@ export class OutlineView extends Component<OutlineViewProps, OutlineViewState> {
         onDragStateChange={this._onDragStateChange}
         shouldAcceptDrop={() => true}
       >
-        <span style={style} className="text" title={this.props.title}>
+        {this.props.titleColor && (
+          <div className="account-color-bar" style={{ backgroundColor: this.props.titleColor }} />
+        )}
+        <span className="text" title={this.props.title}>
           {this.props.title}
         </span>
         {collapsible ? (

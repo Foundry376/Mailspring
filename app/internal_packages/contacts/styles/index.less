@@ -448,6 +448,12 @@
   position: relative;
   height: auto;
 
+  // Rows look like read rows in the thread list (thread-list.less).
+  .list-item {
+    background-color: darken(@background-primary, 2%);
+    border-bottom: 1px solid fade(@list-border, 60%);
+  }
+
   .contact-list-row {
     display: flex;
     align-items: center;
@@ -471,12 +477,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .contact-list-account-color {
-    flex-shrink: 0;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
   }
 
   .scroll-region {
