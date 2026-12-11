@@ -112,7 +112,7 @@ export class ShortcutRecorder extends React.Component<
       });
       return;
     }
-    if (eventKey === 'enter' && this.state.keystrokes.length > 0) {
+    if (eventKey === 'enter' && eventMods.length === 0 && this.state.keystrokes.length > 0) {
       if (!this._needsSecondKey()) {
         this._onSave();
       }
@@ -250,6 +250,8 @@ export class ShortcutRecorder extends React.Component<
     const kept = held && finished ? [] : keystrokes;
     const shown = (held ? [...kept, held] : kept).join(' ');
     const taken = this._takenBy(kept);
+    // The callout is about what Enter or Save would save, even while held modifiers start over.
+    const savedTaken = this._takenBy(keystrokes);
     const recorder = (
       <span
         className={['shortcut-recorder', shown && 'has-keys', taken.length > 0 && 'taken']
@@ -280,7 +282,9 @@ export class ShortcutRecorder extends React.Component<
     return (
       <>
         {recorder}
-        {taken.length > 0 ? this._renderTakenCallout(kept, taken) : this._renderCallout()}
+        {savedTaken.length > 0
+          ? this._renderTakenCallout(keystrokes, savedTaken)
+          : this._renderCallout()}
       </>
     );
   }

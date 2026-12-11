@@ -291,6 +291,23 @@ describe('Recording a shortcut on the Shortcuts page', function () {
     expect(saved()['core:archive-item']).toEqual(['e', 'i']);
   });
 
+  it('records Enter with a modifier as a key, not as Save', function () {
+    startRecording();
+    press('k');
+    press('enter', commandKey);
+    expect(saved()['core:archive-item']).toBe(undefined);
+    press('enter');
+    expect(saved()['core:archive-item']).toEqual(['e', 'k mod+enter']);
+  });
+
+  it('starts over at Enter with a modifier after a taken key, taking nothing', function () {
+    startRecording();
+    press('s');
+    press('enter', commandKey);
+    press('enter');
+    expect(saved()).toEqual({ 'core:star-item': ['s'], 'core:archive-item': ['e', 'mod+enter'] });
+  });
+
   it('takes a key another command runs from it, once asked', function () {
     startRecording();
     press('s');
