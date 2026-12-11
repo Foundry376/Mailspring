@@ -59,6 +59,8 @@ describe('Searching the Shortcuts page', function () {
     'core:star-item': ['s'],
     'core:reply': ['r', 'mod+r'],
     'core:reply-all': ['a', 'mod+shift+r'],
+    'navigation:go-to-inbox': ['g i'],
+    'navigation:go-to-sent': ['g t'],
   };
 
   beforeEach(function () {
@@ -178,6 +180,16 @@ describe('Searching the Shortcuts page', function () {
     expect(host.querySelector('.shortcut-recorder')).toBe(null);
     ReactTestUtils.Simulate.click(host.querySelector('.clear-key-query'));
     expect(rows().length).toBeGreaterThan(4);
+  });
+
+  it('keeps the keys found so far when focus moves away, so a narrowed row stays to be clicked', function () {
+    ReactTestUtils.Simulate.click(host.querySelector('.find-by-key'));
+    const recorder = host.querySelector('.shortcut-recorder');
+    ReactTestUtils.Simulate.keyDown(recorder, { key: 'g', keyCode: 71, which: 71 });
+    expect(rows()).toEqual(['Go to Inbox', 'Go to Sent Mail']);
+    ReactTestUtils.Simulate.blur(recorder);
+    expect(host.querySelector('.shortcut-recorder')).toBe(null);
+    expect(rows()).toEqual(['Go to Inbox', 'Go to Sent Mail']);
   });
 
   it('says so when nothing runs on the pressed key, and lists everything again once cleared', function () {

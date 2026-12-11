@@ -179,10 +179,16 @@ export default class PreferencesKeymaps extends React.Component<
     );
   };
 
+  // Focus moving away, as when a narrowed row is clicked, ends Find by Key on the keys pressed so
+  // far, so the rows stay put under the click.
   _cancelFindByKey = ({ refocus }: { refocus: boolean }) => {
+    if (!refocus) {
+      this.setState({ findingKey: false });
+      return;
+    }
     this.setState(
       { findingKey: false, keyQuery: null, heldModifiers: [] },
-      refocus ? this._focusSearchAction : undefined
+      this._focusSearchAction
     );
   };
 
