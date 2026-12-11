@@ -1,14 +1,17 @@
 import React from 'react';
+import { shell } from 'electron';
 
-import { Flexbox, ScrollRegion } from 'mailspring-component-kit';
+import { SettingsGroup, SettingsRow, TextSelect } from 'mailspring-component-kit';
 import { localized } from 'mailspring-exports';
 import {
   AUTOMATIC_THEME_NAME,
   LIGHT_THEME_NAME,
   DARK_THEME_NAME,
-} from '../../../src/theme-manager';
+} from '../../../../../src/theme-manager';
 import ThemeOption, { toSelector } from './theme-option';
 import { Disposable } from 'event-kit';
+
+const THEME_STARTER_URL = 'https://github.com/Foundry376/Mailspring-Theme-Starter';
 
 // Sort order for built-in themes; community themes not in this list sort last.
 const INTERNAL_THEME_ORDER = [
@@ -109,71 +112,53 @@ class ThemePicker extends React.Component<
   _renderAutoSlots() {
     if (this.state.activeTheme !== AUTOMATIC_THEME_NAME) return null;
 
-    const sorted = sortThemes(this.state.themes.filter((t) => t.name !== AUTOMATIC_THEME_NAME));
+    const options = sortThemes(
+      this.state.themes.filter((t) => t.name !== AUTOMATIC_THEME_NAME)
+    ).map((t) => (
+      <option key={t.name} value={t.name}>
+        {t.displayName}
+      </option>
+    ));
 
     return (
-      <div className="auto-theme-selectors">
-        <div className="auto-theme-selector">
-          <label>
-            <span className="auto-theme-icon">☀</span>
-            {localized('When light')}
-          </label>
-          <select
+      <>
+        <SettingsRow label={localized('When light')}>
+          <TextSelect
+            aria-label={localized('When light')}
             value={this.state.lightTheme}
             onChange={(e) => this._setLightTheme(e.target.value)}
           >
-            {sorted.map((t) => (
-              <option key={t.name} value={t.name}>
-                {t.displayName}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="auto-theme-selector">
-          <label>
-            <span className="auto-theme-icon">☾</span>
-            {localized('When dark')}
-          </label>
-          <select value={this.state.darkTheme} onChange={(e) => this._setDarkTheme(e.target.value)}>
-            {sorted.map((t) => (
-              <option key={t.name} value={t.name}>
-                {t.displayName}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+            {options}
+          </TextSelect>
+        </SettingsRow>
+        <SettingsRow label={localized('When dark')}>
+          <TextSelect
+            aria-label={localized('When dark')}
+            value={this.state.darkTheme}
+            onChange={(e) => this._setDarkTheme(e.target.value)}
+          >
+            {options}
+          </TextSelect>
+        </SettingsRow>
+      </>
     );
   }
 
   render() {
     return (
-      <div className="theme-picker">
-        <Flexbox direction="column">
-          <h4 style={{ color: '#434648' }}>{localized('Themes')}</h4>
-          <div style={{ color: 'rgba(35, 31, 32, 0.5)', fontSize: '12px' }}>
-            {localized('Click any theme to apply:')}
-          </div>
-          <ScrollRegion style={{ margin: '10px 5px 0 5px', height: '300px' }}>
-            {this._renderAutoSlots()}
-            <Flexbox
-              direction="row"
-              height="auto"
-              style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}
-            >
-              {this._renderThemeOptions()}
-            </Flexbox>
-          </ScrollRegion>
-          <div className="create-theme">
-            <a
-              href="https://github.com/Foundry376/Mailspring-Theme-Starter"
-              style={{ color: '#3187e1' }}
-            >
-              {localized('Create a Theme')}
-            </a>
-          </div>
-        </Flexbox>
-      </div>
+      <SettingsGroup
+        heading={localized('Theme')}
+        headingAction={
+          <button className="btn-bare" onClick={() => shell.openExternal(THEME_STARTER_URL)}>
+            {localized('Create a Theme')}
+          </button>
+        }
+      >
+        <SettingsRow>
+          <div className="theme-options">{this._renderThemeOptions()}</div>
+        </SettingsRow>
+        {this._renderAutoSlots()}
+      </SettingsGroup>
     );
   }
 }

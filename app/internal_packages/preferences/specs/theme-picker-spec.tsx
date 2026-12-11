@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom';
 import ReactTestUtils from 'react-dom/test-utils';
 
 import Package from '../../../src/package';
-import ThemePicker from '../lib/theme-picker';
+import ThemePicker from '../lib/tabs/appearance/theme-picker';
 
 const { resourcePath } = AppEnv.getLoadSettings();
 const light = new Package(`${resourcePath}/internal_packages/ui-light`);

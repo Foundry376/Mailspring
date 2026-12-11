@@ -4,8 +4,8 @@ import fs from 'fs';
 import path from 'path';
 
 import { EventedIFrame } from 'mailspring-component-kit';
-import Package from '../../../src/package';
-import LessCompileCache from '../../../src/compile-cache-less';
+import Package from '../../../../../src/package';
+import LessCompileCache from '../../../../../src/compile-cache-less';
 
 interface ThemeOptionProps {
   theme: Package;
@@ -50,7 +50,7 @@ class ThemeOption extends React.Component<ThemeOptionProps> {
       this.lessCache = new LessCompileCache({ configDirPath, resourcePath, importPaths });
     }
     const themeVarPath = path.relative(
-      `${resourcePath}/internal_packages/theme-picker/preview-styles`,
+      `${resourcePath}/internal_packages/preferences/preview-styles`,
       this.props.theme.getStylesheetsPath()
     );
     let varImports = `@import "base/ui-variables";`;
@@ -70,7 +70,7 @@ class ThemeOption extends React.Component<ThemeOptionProps> {
 
     const { resourcePath } = AppEnv.getLoadSettings();
     const css = `<style>${this._loadStylesheet(
-      `${resourcePath}/internal_packages/theme-picker/preview-styles/theme-option.less`
+      `${resourcePath}/internal_packages/preferences/preview-styles/theme-option.less`
     )}</style>`;
     const html = `<!DOCTYPE html>
                   ${css}

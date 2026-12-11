@@ -11,6 +11,7 @@ import classnames from 'classnames';
 import { isWaylandSession } from '../../../../src/browser/is-wayland';
 import SystemTrayIconStore from '../../../system-tray/lib/system-tray-icon-store';
 import { ConfigLike } from '../types';
+import ThemePicker from './appearance/theme-picker';
 import ConfigSchemaItem from './config-schema-item';
 import { confirm } from './confirm';
 
@@ -346,10 +347,6 @@ const AppearanceModeOption = function AppearanceModeOption(props: {
 class PreferencesAppearance extends React.Component<{ config: ConfigLike; configSchema: any }> {
   static displayName = 'PreferencesAppearance';
 
-  onPickTheme = () => {
-    AppEnv.commands.dispatch('window:launch-theme-picker');
-  };
-
   _onRestoreDefaults = () => {
     const restore = confirm({
       message: localized('Restore Appearance defaults?'),
@@ -373,18 +370,6 @@ class PreferencesAppearance extends React.Component<{ config: ConfigLike; config
           <SettingsRow label={localized('Layout')}>
             <AppearanceModeSwitch config={this.props.config} />
           </SettingsRow>
-          <SettingsRow label={localized('Theme')}>
-            <span className="settings-row-value">
-              {AppEnv.themes.getActiveThemeSetting().displayName}
-            </span>
-            <button
-              className="btn"
-              aria-label={localized('Change Theme...')}
-              onClick={this.onPickTheme}
-            >
-              {localized('Change...')}
-            </button>
-          </SettingsRow>
           <ConfigSchemaItem
             configSchema={this.props.configSchema.properties.appearance.properties.useSystemAccent}
             keyPath="core.appearance.useSystemAccent"
@@ -397,6 +382,7 @@ class PreferencesAppearance extends React.Component<{ config: ConfigLike; config
           <TrayIconStylePicker config={this.props.config} />
           <TrayIconThemePicker config={this.props.config} />
         </SettingsGroup>
+        <ThemePicker />
         <button className="btn settings-page-button" onClick={this._onRestoreDefaults}>
           {localized('Restore Defaults...')}
         </button>
