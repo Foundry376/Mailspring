@@ -45,7 +45,7 @@ export default {
           adaptEmailsInDarkThemes: {
             type: 'boolean',
             default: false,
-            title: localized('Adapt message contents in dark themes'),
+            title: localized('Adapt light emails in dark themes'),
           },
         },
       },
