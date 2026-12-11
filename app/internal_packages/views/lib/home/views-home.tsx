@@ -3,47 +3,39 @@ import { declaredCredentials } from '../credentials/store';
 import { openManageCredentials } from '../credentials/credential-sheet';
 import React from 'react';
 import classnames from 'classnames';
-import { WorkspaceStore, localized } from 'mailspring-exports';
+import { IdentityStore, WorkspaceStore, localized } from 'mailspring-exports';
 import { KeyCommandsRegion, RetinaImg, SVGIcons, ScrollRegion } from 'mailspring-component-kit';
 import { ViewManifest, ViewRegistryEvents, allViews } from '../view-registry';
 import { isPinned, onPinsChanged, pinnedViewIds, setPinned } from '../nav/pins';
 import { ViewBadgeEvents, badgeFor } from '../nav/badges';
 import { openView } from '../authoring';
-import { createUnbuiltView } from '../authoring/revisions';
-import { openPanelForView } from '../authoring-panel';
+import { openPanelForNewView, openPanelForView } from '../authoring-panel';
 import { Starter, installStarter, listStarters } from './starters';
+import { ScrollingSection } from './scrolling-section';
 import { ThumbnailEvents, thumbnailPath } from './thumbnails';
 import { removeView } from './view-actions';
 import { ModelBadge } from '../local-model/model-badge';
 import { canShare, openShareSheet } from '../sharing';
-import { AgentActions, AgentSessionStore, newViewId } from '../agent/store';
-import { homeUsageLine } from '../agent/quota';
+import { AgentActions, AgentSessionStore } from '../agent/store';
+import { buildsMeter, homeUpgradeLine } from '../agent/quota';
 
 // The header's grid-paper backdrop. Alternatives are defined in views-home.less:
 // 'grid-major' (24px with stronger lines every 96px) and 'grid-accent' (the same in the
 // accent color).
 const BACKDROP_VARIANT = 'grid-fine';
 
-// Building happens remotely; running happens here. Said wherever a View gets created.
-const CLOUD_NOTE = () =>
-  localized(
-    "When you build a View, example emails and screenshots you explicitly share are sent to Mailspring's servers. Once built, Views are entirely private and use Apple Intelligence or open models to extract data and summarize mail locally on your computer."
-  );
-
 interface ViewsHomeState {
   views: ViewManifest[];
   starters: Starter[];
   thumbnailStamps: { [viewId: string]: number };
-  creating: boolean;
-  name: string;
-  request: string;
   notice: string | null;
   selectedId: string | null;
 }
 
 type MoveDirection = 'up' | 'down' | 'left' | 'right';
 
-// A card in the home's grids: one of the user's Views, a dev example, or a starter.
+// A card in the home's grids: one of the user's Views, a dev example, a starter, or the card
+// that creates a View, which has neither `view` nor `starter`.
 interface HomeItem {
   key: string;
   name: string;
@@ -67,6 +59,10 @@ function manifestDescription(view: ViewManifest): string {
   return typeof description === 'string' ? description.trim() : '';
 }
 
+function createItem(): HomeItem {
+  return { key: 'create', name: localized('Create a View') };
+}
+
 function showError(err: Error) {
   AppEnv.showErrorDialog({ title: localized('Views'), message: err.message });
 }
@@ -82,9 +78,6 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
 
   state: ViewsHomeState = {
     ...this._load(),
-    creating: false,
-    name: '',
-    request: '',
     notice: null,
     selectedId: null,
   };
@@ -154,14 +147,24 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     };
   }
 
+  _starterGroups() {
+    const { starters } = this.state;
+    return {
+      dashboards: starters.filter((s) => s.placement === 'page'),
+      sidebars: starters.filter((s) => s.placement === 'thread-sidebar'),
+    };
+  }
+
   // Every card, in the order the page draws them. Starters and Views have separate id spaces,
   // so a starter's key is prefixed.
   _items(): HomeItem[] {
     const { yours, examples } = this._orderedViews();
+    const { dashboards, sidebars } = this._starterGroups();
     const viewItem = (view: ViewManifest): HomeItem => ({ key: view.id, name: view.name, view });
     return [
       ...yours.map(viewItem),
-      ...this.state.starters.map((starter) => ({
+      createItem(),
+      ...[...dashboards, ...sidebars].map((starter) => ({
         key: `starter:${starter.id}`,
         name: starter.name,
         starter,
@@ -236,6 +239,8 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     const { view, starter } = item;
     if (starter) {
       this._onAddStarter(starter);
+    } else if (!view) {
+      openPanelForNewView().catch(showError);
     } else if (!view.built) {
       openPanelForView(view.id).catch(showError);
     } else if (view.placement === 'page') {
@@ -320,34 +325,20 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     );
   }
 
+  _renderInstalled(views: ViewManifest[]) {
+    return this._renderGrid(
+      localized('Installed'),
+      [...views.map((v) => v.id), createItem().key],
+      [...views.map((v) => this._renderViewCard(v)), this._renderCreateCard()]
+    );
+  }
+
   _load() {
     const views = allViews();
     const thumbnailStamps = {};
     views.forEach((v) => (thumbnailStamps[v.id] = thumbnailStamp(v.id)));
     return { views, starters: listStarters(), thumbnailStamps };
   }
-
-  _onCreate = (e: React.FormEvent) => {
-    e.preventDefault();
-    const notice = AgentSessionStore.newBuildUpgradeNotice();
-    if (notice) {
-      AgentSessionStore.showUpgradeForNotice(notice);
-      return;
-    }
-    const name = this.state.name.trim();
-    const request = this.state.request.trim();
-    if (!name || !request) return;
-    try {
-      const viewId = newViewId(name);
-      createUnbuiltView(viewId, name);
-      AgentActions.start({ viewId, name, request });
-    } catch (err) {
-      showError(err);
-      return;
-    }
-    // The authoring panel that just opened is all the feedback this needs.
-    this.setState({ creating: false, name: '', request: '', notice: null });
-  };
 
   _onAddStarter = (starter: Starter) => {
     try {
@@ -398,86 +389,45 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     );
   }
 
-  _renderUsage() {
+  _renderUpgradeLine() {
+    if (IdentityStore.hasProFeatures()) return null;
     const usage = AgentSessionStore.accountUsage();
-    const line = usage ? homeUsageLine(usage) : null;
-    // Always rendered: usage arrives after the first paint, and its line is reserved so the page doesn't shift.
-    return <div className="views-home-usage">{line}</div>;
+    // Rendered even when empty: usage arrives after the first paint, and its line is reserved so
+    // the page doesn't shift.
+    return <div className="views-home-usage">{usage && homeUpgradeLine(usage)}</div>;
   }
 
-  _renderCreate() {
-    const { creating, name, request } = this.state;
-    const mustUpgrade = !!AgentSessionStore.newBuildUpgradeNotice();
-    const incomplete = !name.trim() || !request.trim();
-
-    if (!creating) {
-      return (
-        <button
-          className="views-home-create"
-          onClick={() => this.setState({ creating: true, notice: null })}
-        >
-          <div className="views-home-create-plus">+</div>
-          <div>
-            <div className="views-home-create-title">{localized('Create a View')}</div>
-            <div className="views-home-create-subtitle">
-              {localized(
-                "Describe your View, share example emails, and Mailspring's AI builds it with you."
-              )}
-            </div>
-          </div>
-        </button>
-      );
-    }
-
+  _renderBuildsMeter() {
+    const usage = AgentSessionStore.accountUsage();
+    const meter = usage && buildsMeter(usage);
+    if (!meter) return null;
+    const { used, limit, label, detail } = meter;
     return (
-      <form className="views-home-create-form" onSubmit={this._onCreate}>
-        <div className="views-home-create-title">{localized('Create a View')}</div>
-        <label>
-          {localized('Name')}
-          <input
-            type="text"
-            autoFocus
-            maxLength={60}
-            placeholder={localized('e.g. Receipts')}
-            value={name}
-            onChange={(e) => this.setState({ name: e.target.value })}
-          />
-        </label>
-        <label>
-          {localized('What should it show?')}
-          <textarea
-            rows={4}
-            placeholder={localized(
-              'e.g. Chart what I spend on Uber and Lyft each month, with a list of recent rides.'
-            )}
-            value={request}
-            onChange={(e) => this.setState({ request: e.target.value })}
-          />
-        </label>
-        <div className="views-home-create-note">{CLOUD_NOTE()}</div>
-        <div className="views-home-create-actions">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => this.setState({ creating: false, name: '', request: '' })}
-          >
-            {localized('Cancel')}
-          </button>
-          {mustUpgrade ? (
-            <button type="submit" className="btn btn-emphasis">
-              {localized('Start Building')}
-            </button>
-          ) : (
-            <button
-              type="submit"
-              className={classnames('btn', 'btn-emphasis', { 'btn-disabled': incomplete })}
-              disabled={incomplete}
-            >
-              {localized('Start Building')}
-            </button>
-          )}
+      <div className={classnames('views-home-builds', { full: used >= limit })} title={detail}>
+        <span className="views-home-builds-bar" aria-hidden="true">
+          <span style={{ width: `${limit ? (used / limit) * 100 : 100}%` }} />
+        </span>
+        {label}
+      </div>
+    );
+  }
+
+  // Opens on a single click, unlike the cards beside it, which select first.
+  _renderCreateCard() {
+    const item = createItem();
+    return (
+      <div
+        key={item.key}
+        {...this._cardProps(item, 'create')}
+        onMouseDown={undefined}
+        onDoubleClick={undefined}
+        onClick={() => this._guard(() => this._openItem(item))}
+      >
+        <div className="views-home-create-plus" aria-hidden="true">
+          <SVGIcons.PlusOutline size={28} />
         </div>
-      </form>
+        <div className="views-home-create-title">{item.name}</div>
+      </div>
     );
   }
 
@@ -497,8 +447,8 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     );
   }
 
-  _renderBadges(view: { placement: string; id?: string; built?: boolean }) {
-    const session = view.id ? AgentSessionStore.session(view.id) : null;
+  _renderBadges(view: ViewManifest) {
+    const session = AgentSessionStore.session(view.id);
     // A revision held until the user returns to the View, or a question for them.
     const waiting =
       session &&
@@ -512,9 +462,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
             {view.placement === 'page' ? localized('Page') : localized('Sidebar')}
           </span>
         )}
-        {view.id && badgeFor(view.id) && (
-          <span className="views-home-badge count">{badgeFor(view.id)}</span>
-        )}
+        {badgeFor(view.id) && <span className="views-home-badge count">{badgeFor(view.id)}</span>}
         {building && <span className="views-home-badge working">{localized('Building…')}</span>}
         {waiting && (
           <span className="views-home-badge working">{localized('Waiting for you')}</span>
@@ -609,6 +557,65 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     );
   }
 
+  _renderStarters() {
+    const { dashboards, sidebars } = this._starterGroups();
+    return (
+      <>
+        {this._renderStarterSection(
+          localized('Starter Dashboards'),
+          localized('Full-page Views of your mail.'),
+          dashboards
+        )}
+        {this._renderStarterSection(
+          localized('Starter Sidebars'),
+          localized('Shown beside an email while you read it.'),
+          sidebars
+        )}
+      </>
+    );
+  }
+
+  _renderStarterSection(title: string, description: string, starters: Starter[]) {
+    if (!starters.length) return null;
+    return (
+      <ScrollingSection title={title} description={description}>
+        {this._renderGrid(
+          title,
+          starters.map((s) => `starter:${s.id}`),
+          starters.map((s) => this._renderStarterCard(s))
+        )}
+      </ScrollingSection>
+    );
+  }
+
+  // A sidebar starter's poster is its panel centered on a blank page, so the card crops to the
+  // panel and draws an email beside it.
+  _renderStarterPoster(starter: Starter) {
+    if (!starter.poster) {
+      return (
+        <div className="views-home-thumb empty">
+          <RetinaImg name="plugins.png" mode={RetinaImg.Mode.ContentIsMask} />
+        </div>
+      );
+    }
+    const isSidebar = starter.placement === 'thread-sidebar';
+    return (
+      <div className={classnames('views-home-thumb', { 'beside-email': isSidebar })}>
+        {isSidebar && (
+          <div className="views-home-email" aria-hidden="true">
+            <i className="avatar" />
+            <i className="sender" />
+            <i />
+            <i />
+            <i />
+            <i className="last" />
+          </div>
+        )}
+        <img alt="" src={`file://${starter.poster}`} />
+      </div>
+    );
+  }
+
   _renderStarterCard(starter: Starter) {
     return (
       <div
@@ -618,19 +625,12 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
           'starter'
         )}
       >
-        <div className={starter.poster ? 'views-home-thumb' : 'views-home-thumb empty'}>
-          {starter.poster ? (
-            <img alt="" src={`file://${starter.poster}`} />
-          ) : (
-            <RetinaImg name="plugins.png" mode={RetinaImg.Mode.ContentIsMask} />
-          )}
-        </div>
+        {this._renderStarterPoster(starter)}
         <div className="views-home-card-body">
           <div className="views-home-card-header">
             <div className="views-home-card-name">{starter.name}</div>
-            {this._renderBadges({ placement: starter.placement })}
           </div>
-          <div className="views-home-card-description">{starter.description}</div>
+          <div className="views-home-card-description clamped">{starter.description}</div>
         </div>
         <div className="views-home-card-actions">
           <button
@@ -646,7 +646,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
   }
 
   render() {
-    const { starters, notice } = this.state;
+    const { notice } = this.state;
     const { yours, examples } = this._orderedViews();
 
     return (
@@ -656,37 +656,23 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
           <div className="views-home-header">
             <h1>{localized('Views')}</h1>
             <ModelBadge />
+            {this._renderBuildsMeter()}
           </div>
           <p className="views-home-intro">
             {localized(
-              'Custom, live dashboards built from your mail — track packages, chart spending, organize work projects and more.'
+              'Live dashboards and custom sidebars built from your mail. Track packages, chart spending, organize work projects and more.'
             )}
           </p>
 
-          {this._renderCreate()}
-          {this._renderUsage()}
+          {this._renderUpgradeLine()}
           {notice && <div className="views-home-notice">{notice}</div>}
 
           <KeyCommandsRegion className="views-home-items" localHandlers={this._keymapHandlers}>
-            <h2>{localized('Your Views')}</h2>
-            {yours.length ? (
-              this._renderViewGrid(yours, localized('Your Views'))
-            ) : (
-              <div className="views-home-empty">
-                {localized('You have no Views yet. Create one, or start from a starter below.')}
-              </div>
-            )}
+            <h2>{localized('Installed (%@)', yours.length)}</h2>
+            {this._renderInstalled(yours)}
 
-            {starters.length > 0 && (
-              <>
-                <h2>{localized('Starters')}</h2>
-                {this._renderGrid(
-                  localized('Starters'),
-                  starters.map((s) => `starter:${s.id}`),
-                  starters.map((s) => this._renderStarterCard(s))
-                )}
-              </>
-            )}
+            <hr className="views-home-divider" />
+            {this._renderStarters()}
 
             {examples.length > 0 && (
               <>

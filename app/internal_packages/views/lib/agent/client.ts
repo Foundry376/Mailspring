@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { IdentityStore, MailspringAPIRequest } from 'mailspring-exports';
-import { AgentAPIError, AgentEvent, Example, ToolContent } from './types';
+import { AgentAPIError, AgentEvent, Example, ToolContent, NewViewOrigin } from './types';
 
 /**
  * Incremental parser for a `text/event-stream` body. Feed it decoded chunks as they arrive;
@@ -56,6 +56,7 @@ export interface AgentTransport {
     current?: { manifest: object; files: { [name: string]: string } };
     /** Replace the View's current session instead of resuming it (after `session_turn_limit`). */
     fresh?: boolean;
+    origin?: NewViewOrigin;
   }): Promise<CreatedSession>;
   sendMessage(viewId: string, body: { text: string; examples?: Example[] }): Promise<void>;
   sendToolResult(

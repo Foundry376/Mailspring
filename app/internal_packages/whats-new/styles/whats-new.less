@@ -3,15 +3,12 @@
 @whats-new-tint: color-mix(in srgb, @accent-primary 10%, @background-primary);
 @whats-new-tint-strong: color-mix(in srgb, @accent-primary 22%, @background-primary);
 
-// Fills the modal so its own background replaces the modal's white one in dark themes. The
-// modal's close button is positioned, so it still draws above.
+// Fills the modal, close button included, so a page's header can reach its edges.
 .whats-new {
   position: absolute;
   inset: 0;
   overflow: hidden;
   border-radius: inherit;
-  background: @background-primary;
-  color: @text-color;
 
   .whats-new-slide {
     height: 100%;
@@ -51,8 +48,7 @@
   }
 }
 
-// The modal's own close image is drawn for white backgrounds and disappears on the tinted
-// header and in dark themes, so the page draws one that follows the theme.
+// The modal's own close image disappears on the tinted header, so the page draws its own.
 .modal:has(> .whats-new) > .modal-close {
   display: none;
 }

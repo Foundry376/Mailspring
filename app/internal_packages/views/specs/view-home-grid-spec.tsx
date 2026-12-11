@@ -20,9 +20,9 @@ describe('Views home grid', function () {
   let ids: string[];
 
   const cardIds = () =>
-    Array.from(container.querySelectorAll<HTMLElement>('[data-item-key]:not(.starter)')).map(
-      (el) => el.dataset.itemKey
-    );
+    Array.from(
+      container.querySelectorAll<HTMLElement>('[data-item-key]:not(.starter):not(.create)')
+    ).map((el) => el.dataset.itemKey);
   const selectedId = () =>
     container.querySelector<HTMLElement>('.views-home-card.selected')?.dataset.itemKey || null;
   const card = (key: string) => container.querySelector<HTMLElement>(`[data-item-key="${key}"]`);
@@ -114,13 +114,44 @@ describe('Views home grid', function () {
     expect(selectedId()).toBe(null);
   });
 
-  it('moves from the last row of Your Views into the starters and back', function () {
+  it('moves from the last row of Installed into the starters and back', function () {
     const order = cardIds();
     Simulate.mouseDown(card(order[3]));
     command('core:next-item');
     expect(selectedId()).toBe(`starter:${listStarters()[0].id}`);
     command('core:previous-item');
     expect(selectedId()).toBe(order[3]);
+  });
+
+  it('lists the starter dashboards, then the sidebars', function () {
+    const shown = Array.from(container.querySelectorAll<HTMLElement>('.starter')).map(
+      (el) => el.dataset.itemKey
+    );
+    const keys = (placement: string) =>
+      listStarters()
+        .filter((s) => s.placement === placement)
+        .map((s) => `starter:${s.id}`);
+    expect(shown).toEqual([...keys('page'), ...keys('thread-sidebar')]);
+  });
+
+  it('fades the edges of a starter row that has more cards past them', function () {
+    style.textContent +=
+      '.views-home-scroller { width: 500px; overflow-x: auto; }' +
+      '.views-home-scroller .views-home-grid { grid-template-columns: none; width: max-content;' +
+      ' grid-auto-flow: column; grid-auto-columns: 200px; }';
+    const scroller = container.querySelector<HTMLElement>('.views-home-scroller');
+    const state = () => [
+      scroller.classList.contains('more-before'),
+      scroller.classList.contains('more-after'),
+    ];
+    Simulate.scroll(scroller);
+    expect(state()).toEqual([false, true]);
+    scroller.scrollLeft = 100;
+    Simulate.scroll(scroller);
+    expect(state()).toEqual([true, true]);
+    scroller.scrollLeft = scroller.scrollWidth;
+    Simulate.scroll(scroller);
+    expect(state()).toEqual([true, false]);
   });
 
   it('adds a starter with Enter', function () {
@@ -131,6 +162,32 @@ describe('Views home grid', function () {
     const added = allViews().filter((v) => v.json.starter?.id === starter.id);
     expect(added.length).toBe(2);
     expect(openView).toHaveBeenCalledWith(added.find((v) => !ids.includes(v.id)).id);
+  });
+
+  it('ends Installed with a card that opens the new-View form on one click or Enter', function () {
+    const openNew = spyOn(AgentActions, 'openNew').andReturn(Promise.resolve());
+    const order = cardIds();
+    expect(card(order[order.length - 1]).nextElementSibling).toBe(card('create'));
+
+    Simulate.click(card('create'));
+    expect(openNew.callCount).toBe(1);
+
+    Simulate.mouseDown(card(order[order.length - 1]));
+    command('core:move-right');
+    expect(selectedId()).toBe('create');
+    command('core:focus-item');
+    expect(openNew.callCount).toBe(2);
+    command('core:delete-item');
+    expect(cardIds()).toEqual(order);
+  });
+
+  it('shows the create card when there are no Views', function () {
+    ReactDOM.unmountComponentAtNode(container);
+    fs.rmSync(path.join(configDir, 'views'), { recursive: true, force: true });
+    ReactDOM.render(<ViewsHome />, container);
+    expect(cardIds()).toEqual([]);
+    expect(card('create')).not.toBe(null);
+    expect(container.querySelector('h2').textContent).toBe('Installed (0)');
   });
 
   it('opens the selected View with Enter', function () {

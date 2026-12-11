@@ -2,6 +2,7 @@ import { ComponentRegistry, WorkspaceStore } from 'mailspring-exports';
 import { AuthoringPanel as AuthoringPanelComponent } from './authoring-panel';
 import { panelSource } from './store';
 import { viewById } from './launch';
+import { NewViewOrigin } from '../agent/types';
 
 export { EditViewButton } from './edit-view-button';
 
@@ -35,6 +36,15 @@ export async function openPanelForView(viewId: string) {
   }
   const view = viewById(viewId);
   await actions.open(viewId, view ? view.name : viewId);
+}
+
+/**
+ * Opens the panel on the new-View form, from anywhere in the main window. `origin` tells the
+ * agent what the user probably expects, when where they started says so.
+ */
+export async function openPanelForNewView(origin?: NewViewOrigin) {
+  const source = panelSource();
+  if (source) await source.actions.openNew(origin);
 }
 
 /** Opens the panel for a View with `text` waiting in the composer, unsent. */

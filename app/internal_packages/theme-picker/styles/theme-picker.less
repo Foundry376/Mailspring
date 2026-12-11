@@ -1,8 +1,5 @@
 @import 'ui-variables';
 
-/** Note: The theme picker is in a modal and they currently don't follow theme changes,
- so we don't use theme color variables here.  We should theme the apps few modals soon.
-*/
 .theme-picker {
   text-align: center;
   cursor: default;
@@ -10,6 +7,11 @@
     font-size: 14.5px;
     margin-top: -10px;
     margin-bottom: 5px;
+    color: @text-color-heading;
+  }
+  .theme-picker-hint {
+    color: @text-color-subtle;
+    font-size: 12px;
   }
   .scroll-region-content {
     background: none;
@@ -45,17 +47,17 @@
         align-items: center;
         gap: 4px;
         font-size: 11px;
-        color: #111;
+        color: @text-color;
         cursor: default;
       }
 
       select {
         width: 100%;
         font-size: @font-size-smaller;
-        background:white;
-        border: 1px solid #ccc;
+        background: @input-bg;
+        border: 1px solid @input-border-color;
         border-radius: 2px;
-        color: #111;
+        color: @text-color;
       }
     }
   }
@@ -65,6 +67,7 @@
     text-align: center;
     margin-top: 5px;
     a {
+      color: @text-color-link;
       text-decoration: none;
       cursor: default;
     }
