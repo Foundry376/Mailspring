@@ -1,9 +1,10 @@
 import React from 'react';
 import { localized, localizedReactFragment, getCurrentLocale } from 'mailspring-exports';
+import { SettingsCallout } from 'mailspring-component-kit';
 
 import { keyAndModifiersForEvent } from './mousetrap-keybinding-helpers';
 import { keystrokeFromKey } from './user-keymap';
-import { formatKeystrokes, renderKeystrokes } from './keystrokes';
+import { renderKeystrokes } from './keystrokes';
 
 const MODIFIER_KEYS = ['mod', 'meta', 'command', 'ctrl', 'alt', 'shift'];
 
@@ -169,82 +170,79 @@ export class ShortcutRecorder extends React.Component<
     return keystrokes.length && this.props.takenBy ? this.props.takenBy(keystrokes.join(' ')) : [];
   }
 
-  _renderTakenCallout(keystrokes: string[], taken: string[]) {
+  _renderQuestion(keystrokes: string[], taken: string[]) {
     const names = new Intl.ListFormat(getCurrentLocale(), { type: 'conjunction' })
       .formatToParts(taken)
       .map((part, idx) => (part.type === 'element' ? <b key={idx}>{part.value}</b> : part.value));
-    return (
-      <span className="settings-callout shortcut-recorder-callout stacked" onMouseDown={keepFocus}>
-        <span>
-          {localizedReactFragment(
-            '%@ already runs %@. Use it for %@ instead?',
-            renderKeystrokes(keystrokes.join(' '), 0),
-            <React.Fragment key="taken">{names}</React.Fragment>,
-            <b key="command">{this.props.commandLabel}</b>
-          )}
-        </span>
-        <span className="settings-callout-actions">
-          <button className="btn btn-small" onClick={this._onCancel}>
-            {localized('Cancel')}
-            <kbd>{formatKeystrokes('esc')}</kbd>
-          </button>
-          <button className="btn btn-small" onClick={this._onSave}>
-            {localized('Use Instead')}
-            <kbd>{formatKeystrokes('enter')}</kbd>
-          </button>
-        </span>
-      </span>
+    return localizedReactFragment(
+      '%@ already runs %@. Use it for %@ instead?',
+      renderKeystrokes(keystrokes.join(' '), 0),
+      <React.Fragment key="taken">{names}</React.Fragment>,
+      <b key="command">{this.props.commandLabel}</b>
     );
   }
 
-  _renderCallout() {
+  _renderMessage() {
     const { keystrokes, finished } = this.state;
     const binding = keystrokes.join(' ');
-    let hint = null;
-    let note = null;
     if (keystrokes.length === 1 && keystrokes[0] === 'enter') {
-      hint = localized('Press Enter again to save it');
-    } else if (this._needsSecondKey()) {
-      hint = localizedReactFragment(
-        '%@ starts other shortcuts, so press a second key',
-        renderKeystrokes(keystrokes[0], 0)
+      return (
+        <span className="shortcut-recorder-hint">{localized('Press Enter again to save it')}</span>
       );
-    } else if (keystrokes.length > 0 && this.props.isOff?.(binding)) {
-      note = localizedReactFragment(
+    }
+    if (this._needsSecondKey()) {
+      return (
+        <span className="shortcut-recorder-hint">
+          {localizedReactFragment(
+            '%@ starts other shortcuts, so press a second key',
+            renderKeystrokes(keystrokes[0], 0)
+          )}
+        </span>
+      );
+    }
+    if (keystrokes.length > 0 && this.props.isOff?.(binding)) {
+      return localizedReactFragment(
         "Single-key shortcuts are off, so %@ won't run until you %@.",
         renderKeystrokes(binding, 0),
         <a key="allow" onClick={this.props.onAllowSingleKeys}>
           {localized('turn them on')}
         </a>
       );
-    } else if (keystrokes.length === 1 && !finished) {
-      hint = localizedReactFragment(
-        'Press a second key, or save %@ on its own',
-        renderKeystrokes(keystrokes[0], 0)
+    }
+    if (keystrokes.length === 1 && !finished) {
+      return (
+        <span className="shortcut-recorder-hint">
+          {localizedReactFragment(
+            'Press a second key, or save %@ on its own',
+            renderKeystrokes(keystrokes[0], 0)
+          )}
+        </span>
       );
     }
-    return (
-      <span
-        className={`settings-callout shortcut-recorder-callout${hint || note ? ' stacked' : ''}`}
+    return null;
+  }
+
+  _renderCallout(taken: string[]) {
+    const { keystrokes } = this.state;
+    return taken.length > 0 ? (
+      <SettingsCallout
+        className="shortcut-recorder-callout"
+        message={this._renderQuestion(keystrokes, taken)}
+        confirmLabel={localized('Use Instead')}
+        onConfirm={this._onSave}
+        onCancel={this._onCancel}
         onMouseDown={keepFocus}
-      >
-        {hint && <span className="shortcut-recorder-hint">{hint}</span>}
-        {note && <span>{note}</span>}
-        <span className="settings-callout-actions">
-          <button className="btn btn-small" onClick={this._onCancel}>
-            {localized('Cancel')}
-            <kbd>{formatKeystrokes('esc')}</kbd>
-          </button>
-          <button
-            className="btn btn-small"
-            disabled={keystrokes.length === 0 || this._needsSecondKey()}
-            onClick={this._onSave}
-          >
-            {localized('Save')}
-            <kbd>{formatKeystrokes('enter')}</kbd>
-          </button>
-        </span>
-      </span>
+      />
+    ) : (
+      <SettingsCallout
+        className="shortcut-recorder-callout"
+        message={this._renderMessage()}
+        confirmLabel={localized('Save')}
+        confirmDisabled={keystrokes.length === 0 || this._needsSecondKey()}
+        onConfirm={this._onSave}
+        onCancel={this._onCancel}
+        onMouseDown={keepFocus}
+      />
     );
   }
 
@@ -287,9 +285,7 @@ export class ShortcutRecorder extends React.Component<
     return (
       <>
         {recorder}
-        {savedTaken.length > 0
-          ? this._renderTakenCallout(keystrokes, savedTaken)
-          : this._renderCallout()}
+        {this._renderCallout(savedTaken)}
       </>
     );
   }

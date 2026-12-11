@@ -516,9 +516,11 @@
       // 9px below the recorder, past the controls' 5px padding.
       .shortcut-recorder-callout {
         right: -6px;
-        align-items: center;
         margin-top: 4px;
         white-space: nowrap;
+        &.settings-callout-stacked {
+          white-space: normal;
+        }
         &::before {
           right: 44px;
         }
@@ -528,16 +530,6 @@
       }
       .shortcut-recorder.taken {
         outline-color: @color-warning;
-      }
-      // A hint, question or note sits above the buttons.
-      .shortcut-recorder-callout.stacked {
-        flex-direction: column;
-        align-items: flex-end;
-        max-width: 340px;
-        white-space: normal;
-        > span:first-child {
-          align-self: flex-start;
-        }
       }
       // Keys named in a hint or question stand out from its text.
       .shortcut-recorder-callout .shortcut-value {

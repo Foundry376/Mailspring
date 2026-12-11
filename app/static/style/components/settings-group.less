@@ -182,6 +182,7 @@
   top: 100%;
   z-index: 2;
   display: flex;
+  align-items: center;
   gap: 8px;
   width: max-content;
   margin-top: 9px;
@@ -226,6 +227,17 @@
 .settings-callout-actions {
   display: flex;
   gap: 8px;
+}
+
+// A message sits above the buttons, at a readable width.
+.settings-callout-stacked {
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: 340px;
+
+  > span:first-child {
+    align-self: flex-start;
+  }
 }
 
 // The description is inset like the heading; a notice lines up with the box.
