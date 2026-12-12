@@ -655,10 +655,14 @@
         const colors = window.MailspringEmailColors;
         if (wrapper && colors && !wrapper.dataset.colorsPrepared) {
           wrapper.dataset.colorsPrepared = 'true';
-          doc.body.classList.toggle('adapts-to-dark-mode', colors.adaptsToDarkMode(wrapper));
+          const hasBackground = colors.prepareEmailColors(
+            wrapper,
+            colors.backgroundColorBehind(iframe)
+          );
+          wrapper.classList.toggle('has-background', hasBackground);
           wrapper.classList.toggle(
-            'has-background',
-            colors.prepareEmailColors(wrapper, colors.backgroundColorBehind(iframe))
+            'has-light-text',
+            hasBackground && colors.hasMostlyLightText(wrapper)
           );
         }
         if (observer) observer.disconnect();

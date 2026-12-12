@@ -7,5 +7,14 @@ export default class ConfigMigrator {
     this.config = config;
   }
 
-  migrate() {}
+  migrate() {
+    // `emailRenderMode: 'dark'` darkened emails before `adaptEmailsInDarkThemes` did.
+    const legacyRenderMode = this.config.get('core.reading.emailRenderMode');
+    if (legacyRenderMode !== undefined) {
+      if (legacyRenderMode === 'dark') {
+        this.config.set('core.appearance.adaptEmailsInDarkThemes', true);
+      }
+      this.config.unset('core.reading.emailRenderMode');
+    }
+  }
 }

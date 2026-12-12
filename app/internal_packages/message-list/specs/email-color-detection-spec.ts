@@ -1,4 +1,4 @@
-import { prepareEmailColors } from '../lib/email-color-detection';
+import { hasMostlyLightText, prepareEmailColors } from '../lib/email-color-detection';
 
 const DARK_THEME_BG: [number, number, number, number] = [33, 33, 33, 1];
 
@@ -80,5 +80,54 @@ describe('prepareEmailColors', () => {
   it('still uses a white page for a painted email when its dark-mode rules do not apply', () => {
     const wrapper = render(GOOGLE_CALENDAR_BODY, { darkMode: false });
     expect(prepareEmailColors(wrapper, DARK_THEME_BG)).toBe(true);
+  });
+});
+
+describe('hasMostlyLightText', () => {
+  let iframeEl: HTMLIFrameElement;
+
+  const render = (html: string) => {
+    const doc = iframeEl.contentDocument;
+    doc.open();
+    doc.write(`<!DOCTYPE html><div id="inbox-html-wrapper">${html}</div>`);
+    doc.close();
+    return doc.getElementById('inbox-html-wrapper');
+  };
+
+  beforeEach(() => {
+    iframeEl = document.createElement('iframe');
+    document.body.appendChild(iframeEl);
+  });
+
+  afterEach(() => {
+    iframeEl.remove();
+  });
+
+  it('is true for an email designed for a dark page', () => {
+    const wrapper = render(`
+      <table style="background: #000a8c; color: #fff"><tr><td>
+        <h1>How was your dinner?</h1>
+        <p>We would appreciate your feedback about your experience.</p>
+        <p style="color: #333">Unsubscribe</p>
+      </td></tr></table>`);
+    expect(hasMostlyLightText(wrapper)).toBe(true);
+  });
+
+  it('is false for dark text on a light page, including secondary gray text', () => {
+    const wrapper = render(`
+      <table style="background: #f4f4f4"><tr><td>
+        <h1 style="color: #222">Error has regressed</h1>
+        <p style="color: #999">Project: mailspring-client · Manage Preferences</p>
+        <a style="color: #fff; background: #3f63ff">View Issue</a>
+      </td></tr></table>`);
+    expect(hasMostlyLightText(wrapper)).toBe(false);
+  });
+
+  it('ignores hidden and transparent text', () => {
+    const wrapper = render(`
+      <div style="display: none; color: #fff">A long hidden preheader with plenty of light text in it</div>
+      <div style="color: transparent">Another long transparent preheader with lots of characters</div>
+      <p style="color: #111">Receipt</p>`);
+    expect(hasMostlyLightText(wrapper)).toBe(false);
   });
 });

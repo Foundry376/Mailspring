@@ -12,8 +12,8 @@ import {
 import { adjustImages } from './adjust-images';
 import EmailFrameStylesStore from './email-frame-styles-store';
 import {
-  adaptsToDarkMode,
   backgroundColorBehind,
+  hasMostlyLightText,
   prepareEmailColors,
 } from './email-color-detection';
 
@@ -136,12 +136,15 @@ export default class EmailFrame extends React.Component<EmailFrameProps> {
       if (htmlWrapper) {
         htmlWrapper.setAttribute('role', 'document');
         try {
-          // Exempts the email from the dark render mode's inversion (EmailFrameStylesStore).
-          doc.body.classList.toggle('adapts-to-dark-mode', adaptsToDarkMode(htmlWrapper));
           // Note: In some cases, prepareEmailColors modifies the doc, replacing
           // hardcoded black text with inherited colors for better theme support.
           const hasBackground = prepareEmailColors(htmlWrapper, backgroundColorBehind(iframeEl));
           htmlWrapper.classList.toggle('has-background', hasBackground);
+          // Exempts emails designed for a dark page from the dark-theme inversion.
+          htmlWrapper.classList.toggle(
+            'has-light-text',
+            hasBackground && hasMostlyLightText(htmlWrapper)
+          );
         } catch (e) {
           AppEnv.reportError(e);
         }

@@ -375,6 +375,13 @@ class PreferencesAppearance extends React.Component<{ config: ConfigLike; config
             keyPath="core.appearance.useSystemAccent"
             config={this.props.config}
           />
+          <ConfigSchemaItem
+            configSchema={
+              this.props.configSchema.properties.appearance.properties.adaptEmailsInDarkThemes
+            }
+            keyPath="core.appearance.adaptEmailsInDarkThemes"
+            config={this.props.config}
+          />
           <SettingsRow>
             <AppearanceScaleSlider id="change-scale" config={this.props.config} />
           </SettingsRow>

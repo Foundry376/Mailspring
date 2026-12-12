@@ -1,6 +1,6 @@
 // Also loaded by file path, outside the module system: app/src/browser/view-sessions.ts
 // (emailColorsScript) serves this file to Views as `_runtime/email-colors.js`, and
-// views/runtime/mailspring-view.js calls `prepareEmailColors`, `adaptsToDarkMode` and
+// views/runtime/mailspring-view.js calls `prepareEmailColors`, `hasMostlyLightText` and
 // `backgroundColorBehind` off `window.MailspringEmailColors`. Keep it import-free DOM code, and update both if it
 // moves or those exports are renamed.
 type RGBA = [number, number, number, number];
@@ -61,11 +61,12 @@ function isNearBlack([r, g, b]: RGBA): boolean {
   return r <= 32 && g <= 32 && b <= 32;
 }
 
-function hasOwnText(el: Element): boolean {
+function ownTextLength(el: Element): number {
+  let length = 0;
   for (const node of Array.from(el.childNodes)) {
-    if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) return true;
+    if (node.nodeType === Node.TEXT_NODE) length += node.textContent.trim().length;
   }
-  return false;
+  return length;
 }
 
 // Backgrounds on inline elements are ignored so a highlighted word or styled
@@ -166,7 +167,7 @@ export function prepareEmailColors(wrapper: HTMLElement, behind: RGBA): boolean 
   const nearBlackElements: HTMLElement[] = [];
 
   for (const el of elements) {
-    if (!hasOwnText(el) || el.closest('a')) continue;
+    if (!ownTextLength(el) || el.closest('a')) continue;
     const style = win.getComputedStyle(el);
     if (style.display === 'none') continue;
 
@@ -186,4 +187,27 @@ export function prepareEmailColors(wrapper: HTMLElement, behind: RGBA): boolean 
     el.style.color = `var(--email-text-color, ${defaultColor})`;
   }
   return false;
+}
+
+// The luminance of #aaa. Secondary gray text on a white page stays below it; text set
+// for a dark page (white, #ccc, #ddd) is above it.
+const LIGHT_TEXT_LUMINANCE = 0.4;
+
+// True when most of the email's visible text, by character count, is light: it was
+// designed for a dark page (eg. Netflix and OpenTable newsletters), so inverting it for
+// a dark theme would turn it light.
+export function hasMostlyLightText(wrapper: HTMLElement): boolean {
+  const win = wrapper.ownerDocument.defaultView;
+  if (!win) return false;
+  let light = 0;
+  let dark = 0;
+  for (const el of Array.from(wrapper.querySelectorAll<HTMLElement>('*'))) {
+    const length = ownTextLength(el);
+    if (!length || !el.getClientRects().length) continue;
+    const color = parseComputedColor(win.getComputedStyle(el).color);
+    if (!color || color[3] === 0) continue;
+    if (relativeLuminance(color) >= LIGHT_TEXT_LUMINANCE) light += length;
+    else dark += length;
+  }
+  return light > dark;
 }

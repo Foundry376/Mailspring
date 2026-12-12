@@ -42,6 +42,11 @@ export default {
             default: true,
             title: localized('Use system accent color'),
           },
+          adaptEmailsInDarkThemes: {
+            type: 'boolean',
+            default: false,
+            title: localized('Adapt light emails in dark themes'),
+          },
         },
       },
       workspace: {
@@ -194,13 +199,6 @@ export default {
             type: 'boolean',
             default: false,
             title: localized('Display conversations in descending chronological order'),
-          },
-          emailRenderMode: {
-            type: 'string',
-            default: 'light',
-            enum: ['light', 'dark'],
-            enumLabels: [localized('Light email mode'), localized('Dark email mode')],
-            title: localized('Email body appearance'),
           },
         },
       },
