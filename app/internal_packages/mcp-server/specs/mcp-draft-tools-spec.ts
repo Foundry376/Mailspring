@@ -466,6 +466,86 @@ describe('MCP draft tools', function () {
       });
     });
 
+    it('replies to the newest sent message, not to an unsent draft after it', function () {
+      const original = new Message({
+        id: 'msg-1',
+        accountId: TEST_ACCOUNT_ID,
+        threadId: 'thread-1',
+        headerMessageId: 'original@example.com',
+        from: [new Contact({ email: 'sender@example.com' })],
+        to: [new Contact({ email: TEST_ACCOUNT_EMAIL })],
+        subject: 'Question',
+        date: new Date('2026-12-01T09:00:00Z'),
+        body: '<p>Original question</p>',
+      });
+      const earlierDraft = new Message({
+        id: 'draft-1',
+        accountId: TEST_ACCOUNT_ID,
+        threadId: 'thread-1',
+        headerMessageId: 'draft-1@mailspring',
+        replyToHeaderMessageId: 'original@example.com',
+        draft: true,
+        from: [new Contact({ email: TEST_ACCOUNT_EMAIL })],
+        to: [new Contact({ email: 'sender@example.com' })],
+        subject: 'Re: Question',
+        date: new Date('2026-12-08T09:00:00Z'),
+        body: '<p>Rejected wording</p>',
+      });
+      const messagesQuery: any = {
+        include: () => messagesQuery,
+        order: () => [earlierDraft, original],
+      };
+      (DatabaseStore.findAll as jasmine.Spy).andReturn(messagesQuery);
+
+      waitsForPromise(async () => {
+        const result: any = await replyToThread(this.client, '<p>Approved wording</p>');
+        expect(result.isError).toBeFalsy();
+        const draft = queuedDraft(this.queued);
+        expect(draft.replyToHeaderMessageId).toBe('original@example.com');
+        expect(draft.body).toContain('Original question');
+        expect(draft.body).not.toContain('Rejected wording');
+      });
+    });
+
+    it('never replies to or quotes a message in a folder excluded from MCP access', function () {
+      AppEnv.config.set('core.mcp.enabledAccounts', {
+        [TEST_ACCOUNT_ID]: { enabled: true, excludedFolderIds: ['f-private'] },
+      });
+      const allowed = new Message({
+        id: 'msg-1',
+        accountId: TEST_ACCOUNT_ID,
+        threadId: 'thread-1',
+        headerMessageId: 'allowed@example.com',
+        from: [new Contact({ email: 'sender@example.com' })],
+        subject: 'Question',
+        date: new Date('2026-12-01T09:00:00Z'),
+        body: '<p>Allowed message</p>',
+        folders: { 'f-inbox': 1 },
+      });
+      const excluded = new Message({
+        id: 'msg-2',
+        accountId: TEST_ACCOUNT_ID,
+        threadId: 'thread-1',
+        headerMessageId: 'excluded@example.com',
+        from: [new Contact({ email: 'sender@example.com' })],
+        subject: 'Question',
+        date: new Date('2026-12-02T09:00:00Z'),
+        body: '<p>Private message</p>',
+        folders: { 'f-private': 1 },
+      });
+      const messagesQuery: any = { include: () => messagesQuery, order: () => [excluded, allowed] };
+      (DatabaseStore.findAll as jasmine.Spy).andReturn(messagesQuery);
+
+      waitsForPromise(async () => {
+        const result: any = await replyToThread(this.client, '<p>Reply</p>');
+        expect(result.isError).toBeFalsy();
+        const draft = queuedDraft(this.queued);
+        expect(draft.replyToHeaderMessageId).toBe('allowed@example.com');
+        expect(draft.body).toContain('Allowed message');
+        expect(draft.body).not.toContain('Private message');
+      });
+    });
+
     describe('with attachments', function () {
       const local: { dir?: string } = {};
       useLocalFiles(local);

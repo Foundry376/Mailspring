@@ -1414,10 +1414,8 @@ export function registerTools(server: McpServer) {
       const thread = await DatabaseStore.find<Thread>(Thread, threadId);
       if (!thread || !isThreadAllowed(thread)) return errorResult(`Thread '${threadId}' not found`);
 
-      const messages = await DatabaseStore.findAll<Message>(Message, { threadId })
-        .include(Message.attributes.body)
-        .order(Message.attributes.date.descending());
-      const message = messages.find((m) => !m.isHidden());
+      // The reply quotes its target, so it can't be a message in a folder excluded from MCP access.
+      const message = await DraftFactory.latestMessageForReply(threadId, isMessageAllowed);
       if (!message) return errorResult('No visible message found in thread');
 
       const draft = await DraftFactory.createDraftForReply({

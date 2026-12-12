@@ -375,11 +375,7 @@ class DraftStore extends MailspringStore {
         Message.attributes.body
       );
     } else {
-      queries.message = DatabaseStore.findAll<Message>(Message, { threadId: threadId || thread.id })
-        .order(Message.attributes.date.descending())
-        .include(Message.attributes.body)
-        .limit(10)
-        .then((messages) => messages.find((m) => !m.isHidden()));
+      queries.message = DraftFactory.latestMessageForReply(threadId || thread.id);
     }
 
     return Promise.props(queries);

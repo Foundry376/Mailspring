@@ -623,6 +623,24 @@ describe('DraftFactory', function draftFactory() {
     });
   });
 
+  describe('latestMessageForReply', () => {
+    const received = new Message({ id: 'received', threadId: 'thread-1', draft: false });
+    const unsentReply = new Message({ id: 'unsent-reply', threadId: 'thread-1', draft: true });
+    const beingDeleted = new Message({ id: 'deleted-1', threadId: 'thread-1', draft: false });
+
+    it('skips unsent drafts and hidden messages newer than the message to answer', async () => {
+      spyOn(DatabaseStore, 'run').andReturn(Promise.resolve([unsentReply, beingDeleted, received]));
+      expect(await DraftFactory.latestMessageForReply('thread-1')).toBe(received);
+    });
+
+    it('skips messages the caller does not allow', async () => {
+      const newer = new Message({ id: 'newer', threadId: 'thread-1', draft: false });
+      spyOn(DatabaseStore, 'run').andReturn(Promise.resolve([newer, received]));
+      const message = await DraftFactory.latestMessageForReply('thread-1', (m) => m !== newer);
+      expect(message).toBe(received);
+    });
+  });
+
   describe('createOrUpdateDraftForReply', () => {
     it('should throw an exception unless you provide `reply` or `reply-all`', () => {
       waitsForPromise(() =>
