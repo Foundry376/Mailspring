@@ -36,6 +36,7 @@ import {
   SanitizeTransformer,
   InlineStyleTransformer,
   imapUtf7,
+  SearchQueryParser,
   Utils,
 } from 'mailspring-exports';
 import { MetadataComposerToggleButton } from 'mailspring-component-kit';
@@ -93,15 +94,66 @@ import {
   totalAttachmentBytes,
 } from '../../../src/flux/stores/attachment-store';
 import { threadQuery } from '../../../src/services/mail-access/queries';
-import { FilterError, validateFilter } from '../../../src/services/mail-access/filter';
+import {
+  FilterError,
+  filterNamesTrashOrSpam,
+  validateFilter,
+} from '../../../src/services/mail-access/filter';
 import { countMessages, DIMS } from '../../../src/services/mail-access/counts';
 import { currentIdentity } from '../../../src/services/mail-access/identity';
 import { fetchMissingBodies } from '../../../src/services/mail-access/bodies';
+import { searchMailServers } from '../../../src/services/search/server-search';
+import { excludingTrashAndSpam } from '../../../src/services/search/trash-and-spam';
 
 const BODY_FETCH_NOTE =
   "A body that hasn't been downloaded from the mail server yet (common for older mail) is " +
   'fetched first, which can take several seconds; one that still could not be fetched is ' +
   'returned as null with `bodyDownloaded: false`.';
+
+// A server can take 10 s or more to answer (Yahoo, live 2026-10-25).
+const SERVER_SEARCH_TIMEOUT_MS = 15 * 1000;
+
+/**
+ * Runs `query` on each account's mail server as the search bar does, which downloads the bodies
+ * of older matching mail so the local query can match them. Resolves once every server is done
+ * or SERVER_SEARCH_TIMEOUT_MS has passed, with notes on the accounts it didn't fully search.
+ */
+async function searchMailServersFirst(query: string, accountIds: string[]) {
+  let ast;
+  try {
+    ast = SearchQueryParser.parse(query);
+  } catch {
+    return [];
+  }
+  const search = searchMailServers(ast, accountIds);
+  let timer: NodeJS.Timeout;
+  const timeout = new Promise((resolve) => (timer = setTimeout(resolve, SERVER_SEARCH_TIMEOUT_MS)));
+  await Promise.race([search.done, timeout]);
+  clearTimeout(timer);
+  search.cancel();
+  const results = await search.done;
+
+  const notes: string[] = [];
+  for (const accountId of accountIds) {
+    const label = AccountStore.accountForId(accountId)?.emailAddress || accountId;
+    const result = results.find((r) => r.accountId === accountId);
+    if (result?.status === 'skipped') {
+      notes.push(`${label}: the mail server could not be searched, so only stored mail was.`);
+    } else if (!result || result.status !== 'done' || result.error) {
+      notes.push(`${label}: the mail server search did not finish, so older mail may be missing.`);
+    }
+    // A folder MCP may not see goes unnamed, as its threads go unlisted.
+    const folders = (result?.errors || [])
+      .filter(({ folderId }) => isFolderAllowed(accountId, folderId))
+      .map(({ folderId }) => CategoryStore.byId(accountId, folderId)?.displayName || folderId);
+    if (folders.length) {
+      notes.push(
+        `${label}: some folders could not be searched on the server: ${folders.join(', ')}.`
+      );
+    }
+  }
+  return notes;
+}
 
 const FILTER_DESCRIPTION =
   'Structured JSON filter, an alternative to `query` that avoids search-syntax parsing. Each ' +
@@ -756,7 +808,7 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'search_mail',
-    'Search for email threads using query syntax. Keywords: from:<email>, to:<email>, subject:<text>, in:<folder> (matches a folder/label\'s standard role when it has one, e.g. "in:sent", "in:inbox", "in:trash", "in:drafts", "in:spam", "in:archive" — this works across providers without needing to look up folder names first; falls back to matching the folder/path name for custom folders/labels), is:unread|read|starred|unstarred, has:attachment, before:<date>/since:<date>/after:<date> (accepts natural language like "yesterday", "2 days ago", "last week", or an exact date like "2018/05/31"). Combine terms with AND (the default between adjacent terms), OR, and NOT; use parentheses to group and "quoted phrases" for exact matches. Examples: \'in:sent project alpha\', \'from:alice is:unread\', \'(to:bob OR to:carol) has:attachment\'.',
+    'Search for email threads using query syntax. Keywords: from:<email>, to:<email>, subject:<text>, in:<folder> (matches a folder/label\'s standard role when it has one, e.g. "in:sent", "in:inbox", "in:trash", "in:drafts", "in:spam", "in:archive" — this works across providers without needing to look up folder names first; falls back to matching the folder/path name for custom folders/labels), is:unread|read|starred|unstarred, has:attachment, before:<date>/since:<date>/after:<date> (accepts natural language like "yesterday", "2 days ago", "last week", or an exact date like "2018/05/31"). Combine terms with AND (the default between adjacent terms), OR, and NOT; use parentheses to group and "quoted phrases" for exact matches. Examples: \'in:sent project alpha\', \'from:alice is:unread\', \'(to:bob OR to:carol) has:attachment\'. As in Mailspring\'s search bar, trash and spam are left out unless the query or `filter` names them (e.g. "in:trash", "in:spam", {in: "trash"}); only a query that names them also searches them on the server. Mailspring stores message bodies for recent mail only, so a `query` first runs on each account\'s mail server, which downloads the bodies of older matching mail; this can take up to 15 s. A second text block names any account whose server could not be fully searched.',
     {
       query: z
         .string()
@@ -779,11 +831,28 @@ export function registerTools(server: McpServer) {
       }
       if (!query && !filter) return errorResult('Provide `query`, `filter`, or both.');
 
+      const accountIds = getAllowedAccountIds(AccountStore.accounts().map((a) => a.id)).filter(
+        (id) => !accountId || id === accountId
+      );
+      let search: string | undefined;
       let dbQuery;
       try {
+        const where = filter ? validateFilter(filter) : undefined;
+        // The query the search bar would run for the same text. A filter that names trash or
+        // spam asks for them as the query would.
+        if (query?.trim()) {
+          search =
+            where &&
+            filterNamesTrashOrSpam(where, {
+              accountIds,
+              excludedCategoryIds: Object.values(mcpGrant().excludedFolderIds).flat(),
+            })
+              ? query.trim()
+              : excludingTrashAndSpam(query);
+        }
         dbQuery = threadQuery(mcpGrant(), {
-          search: query,
-          filter: filter ? validateFilter(filter) : undefined,
+          search,
+          filter: where,
           accountId,
           limit: limit || 150,
           offset: offset || 0,
@@ -794,6 +863,9 @@ export function registerTools(server: McpServer) {
         throw err;
       }
 
+      const notes = search ? await searchMailServersFirst(search, accountIds) : [];
+      // dbQuery was only built above: it runs on `await`, once the servers have stored the
+      // bodies they found.
       const threads = await dbQuery;
       // Folder-level exclusion can't be pushed into this query cheaply (it's
       // not a simple equality match against a thread's categories), so it's
@@ -803,7 +875,9 @@ export function registerTools(server: McpServer) {
       const results = threads
         .map((t) => serializeThreadSummary(t, { includeMessageCount: true }))
         .filter((r): r is Record<string, any> => r !== null);
-      return textResult(results);
+      const result = textResult(results);
+      if (notes.length) result.content.push({ type: 'text', text: notes.join('\n') });
+      return result;
     }
   );
 
