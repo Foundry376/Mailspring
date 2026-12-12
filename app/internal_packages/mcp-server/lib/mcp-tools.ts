@@ -1414,12 +1414,8 @@ export function registerTools(server: McpServer) {
       const thread = await DatabaseStore.find<Thread>(Thread, threadId);
       if (!thread || !isThreadAllowed(thread)) return errorResult(`Thread '${threadId}' not found`);
 
-      const messages = await DatabaseStore.findAll<Message>(Message, { threadId })
-        .include(Message.attributes.body)
-        .order(Message.attributes.date.descending());
-      // An unsent draft in the thread, such as an earlier reply_to_thread, is not a reply target,
-      // and nor is a message in a folder excluded from MCP access, which the reply would quote.
-      const message = messages.find((m) => !m.draft && !m.isHidden() && isMessageAllowed(m));
+      // The reply quotes its target, so it can't be a message in a folder excluded from MCP access.
+      const message = await DraftFactory.latestMessageForReply(threadId, isMessageAllowed);
       if (!message) return errorResult('No visible message found in thread');
 
       const draft = await DraftFactory.createDraftForReply({

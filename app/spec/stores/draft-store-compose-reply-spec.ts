@@ -1,4 +1,4 @@
-import { Thread, Message, DraftStore } from 'mailspring-exports';
+import { Thread, Message, DraftStore, DatabaseStore } from 'mailspring-exports';
 import DraftFactory from '../../src/flux/stores/draft-factory';
 
 const flushPromises = async () => {
@@ -48,5 +48,19 @@ describe('DraftStore._onComposeReply', () => {
     DraftStore._onComposeReply(args);
     await flushPromises();
     expect((DraftFactory.createOrUpdateDraftForReply as any).callCount).toBe(2);
+  });
+});
+
+describe('DraftStore._modelifyContext', () => {
+  it('answers the newest received message, not a newer unsent reply, given only a thread', async () => {
+    const thread = new Thread({ id: 'thread-1', accountId: TEST_ACCOUNT_ID });
+    const received = new Message({ id: 'received', threadId: 'thread-1', draft: false });
+    const unsentReply = new Message({ id: 'unsent-reply', threadId: 'thread-1', draft: true });
+    spyOn(DatabaseStore, 'find').andReturn(Promise.resolve(thread));
+    spyOn(DatabaseStore, 'run').andReturn(Promise.resolve([unsentReply, received]));
+
+    const resolved = await DraftStore._modelifyContext({ threadId: 'thread-1' });
+    expect(resolved.thread).toBe(thread);
+    expect(resolved.message).toBe(received);
   });
 });

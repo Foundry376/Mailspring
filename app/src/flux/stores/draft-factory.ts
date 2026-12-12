@@ -167,6 +167,21 @@ class DraftFactory {
     return this.createDraft(Object.assign(query, await Promise.props(contacts)));
   }
 
+  /**
+   * The message to reply to or forward when given only a thread: its newest message that is
+   * neither hidden nor an unsent draft. A draft would make the reply answer, and quote, the
+   * user's own unsent text. `isAllowed` lets a caller rule out messages it may not quote.
+   */
+  async latestMessageForReply(
+    threadId: string,
+    isAllowed: (message: Message) => boolean = () => true
+  ): Promise<Message | undefined> {
+    const messages = await DatabaseStore.findAll<Message>(Message, { threadId })
+      .include(Message.attributes.body)
+      .order(Message.attributes.date.descending());
+    return messages.find((m) => !m.draft && !m.isHidden() && isAllowed(m));
+  }
+
   async createOrUpdateDraftForReply({
     message,
     thread,
