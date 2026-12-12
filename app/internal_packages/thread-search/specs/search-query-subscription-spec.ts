@@ -192,6 +192,21 @@ describe('SearchQuerySubscription', function () {
       expect(sub.update).not.toHaveBeenCalled();
       expect(sub._createResultAndTrigger).toHaveBeenCalled();
     });
+
+    it('runs the local query again for a listed thread moved to another folder', function () {
+      const moved = thread('listed');
+      moved.folders = [new Folder({ id: 'trash', accountId: 'a1', role: 'trash' })];
+      sub.applyChangeRecord(saved(moved));
+      expect(sub.update).toHaveBeenCalledWith({ mustRefetchEntireRange: true });
+    });
+
+    it('runs the local query again for a listed thread marked read', function () {
+      const read = thread('listed');
+      read.unread = true;
+      sub._set.updateModel(read);
+      sub.applyChangeRecord(saved(thread('listed')));
+      expect(sub.update).toHaveBeenCalledWith({ mustRefetchEntireRange: true });
+    });
   });
 
   it('cancels the server searches still running when it is torn down', function () {

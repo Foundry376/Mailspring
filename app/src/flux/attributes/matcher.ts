@@ -84,6 +84,19 @@ export class Matcher {
     return this.val;
   }
 
+  // False for a matcher whose evaluate() is a guess because only the database can tell, such
+  // as full-text search.
+  canEvaluate() {
+    return true;
+  }
+
+  // Whether a listed model that changed from `previous` to `updated` may have stopped matching
+  // even though evaluate() still says it matches, so a QuerySubscription must run its query
+  // again to find out.
+  mayHaveStoppedMatching(previous: Model, updated: Model) {
+    return false;
+  }
+
   evaluate(model: Model) {
     let modelValue = model[this.attr.modelKey];
     if (modelValue instanceof Function) {
@@ -297,6 +310,27 @@ class NotCompositeMatcher extends AndCompositeMatcher {
   }
 }
 
+// Search also filters on these fields (`in:`, `is:unread`, `is:starred`, `has:attachment`,
+// dates): a thread moved to the trash must leave results that exclude `in:trash`. A listed
+// thread that only gained an indexed body still matches, and while a server search runs the
+// sync engine saves the thread of every body it stores, so those saves don't run it again.
+function searchFilteredFieldsChanged(previous: any, updated: any) {
+  const categoryIds = (m: any) =>
+    (m.categories || [])
+      .map((c) => c.id)
+      .sort()
+      .join(',');
+  const time = (d: any) => (d instanceof Date ? d.getTime() : d);
+  return (
+    categoryIds(previous) !== categoryIds(updated) ||
+    previous.unread !== updated.unread ||
+    previous.starred !== updated.starred ||
+    previous.attachmentCount !== updated.attachmentCount ||
+    time(previous.firstMessageTimestamp) !== time(updated.firstMessageTimestamp) ||
+    time(previous.lastMessageReceivedTimestamp) !== time(updated.lastMessageReceivedTimestamp)
+  );
+}
+
 class StructuredSearchMatcher extends Matcher {
   _searchQuery: QueryExpression;
 
@@ -319,6 +353,14 @@ class StructuredSearchMatcher extends Matcher {
   // results (SearchQuerySubscription).
   evaluate() {
     return true;
+  }
+
+  canEvaluate() {
+    return false;
+  }
+
+  mayHaveStoppedMatching(previous: Model, updated: Model) {
+    return searchFilteredFieldsChanged(previous, updated);
   }
 
   whereSQL(klass: typeof Model) {
@@ -358,6 +400,14 @@ class SearchMatcher extends Matcher {
   // SearchQuerySubscription result set
   evaluate() {
     return true;
+  }
+
+  canEvaluate() {
+    return false;
+  }
+
+  mayHaveStoppedMatching(previous: Model, updated: Model) {
+    return searchFilteredFieldsChanged(previous, updated);
   }
 
   whereSQL(klass: typeof Model) {
