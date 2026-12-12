@@ -12,8 +12,10 @@ import {
   Contact,
   DatabaseStore,
   DraftFactory,
+  DraftStore,
   ExtensionRegistry,
   FeatureUsageStore,
+  File,
   InlineStyleTransformer,
   Message,
   SendDraftTask,
@@ -21,6 +23,7 @@ import {
   TaskQueue,
 } from 'mailspring-exports';
 import { registerTools, clearAuditLog, getAuditLog } from '../lib/mcp-tools';
+import * as MailAccessBodies from '../../../src/services/mail-access/bodies';
 import OpenTrackingComposerExtension from '../../open-tracking/lib/open-tracking-composer-extension';
 import LinkTrackingComposerExtension from '../../link-tracking/lib/link-tracking-composer-extension';
 
@@ -576,6 +579,373 @@ describe('MCP draft tools', function () {
       });
     });
   });
+  describe('update_draft', function () {
+    beforeEach(function () {
+      this.original = new Message({
+        id: 'msg-1',
+        accountId: TEST_ACCOUNT_ID,
+        threadId: 'thread-1',
+        headerMessageId: 'original@example.com',
+        from: [new Contact({ name: 'Sender', email: 'sender@example.com' })],
+        to: [new Contact({ email: TEST_ACCOUNT_EMAIL })],
+        subject: 'Question',
+        date: new Date('2026-12-01T09:00:00Z'),
+        body: '<p>Original question, long enough that a plain-text quote has to wrap it.</p>',
+      });
+      this.draft = new Message({
+        id: 'draft-1',
+        accountId: TEST_ACCOUNT_ID,
+        threadId: 'thread-1',
+        headerMessageId: 'draft-1@mailspring',
+        replyToHeaderMessageId: 'original@example.com',
+        draft: true,
+        plaintext: false,
+        from: [new Contact({ email: TEST_ACCOUNT_EMAIL })],
+        to: [new Contact({ email: 'sender@example.com' })],
+        subject: 'Re: Question',
+        body: '<p>Rejected wording</p><blockquote class="gmail_quote">old quote</blockquote>',
+        files: [new File({ id: 'file-1', filename: 'invoice.pdf', accountId: TEST_ACCOUNT_ID })],
+      });
+      this.draft.directlyAttachMetadata('link-tracking', { tracked: true });
+
+      // Each lookup sees the draft as it is at that moment, so a spec can change it mid-call.
+      this.draftInDatabase = () => this.draft;
+      spyOn(DatabaseStore, 'findBy').andCallFake((klass, where: any) => {
+        const found = where.draft
+          ? [this.draftInDatabase()].find((d) => d && d.headerMessageId === where.headerMessageId)
+          : [this.original].find((m) => m && m.headerMessageId === where.headerMessageId);
+        const query: any = Promise.resolve(found || null);
+        query.include = () => query;
+        return query;
+      });
+      // The session a composer would share, holding the draft without a database read.
+      DraftStore._createSession(this.draft.headerMessageId, this.draft);
+    });
+
+    afterEach(function () {
+      DraftStore._cleanupAllSessions();
+      delete DraftStore._draftsSending['draft-1@mailspring'];
+      DraftStore._draftsAwaitingAddsToSend.delete('draft-1@mailspring');
+    });
+
+    const updateDraft = (client: Client, args: Record<string, unknown>) =>
+      client.callTool({
+        name: 'update_draft',
+        arguments: { headerMessageId: 'draft-1@mailspring', ...args },
+      });
+
+    const expectRefused = (result: any, queued: any[], message: string) => {
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toContain(message);
+      expect(queued.length).toBe(0);
+    };
+
+    // The body reply_to_thread would have started this reply with.
+    const replyQuote = (original: Message) =>
+      DraftFactory.createDraftForReply({
+        message: original,
+        thread: { id: 'thread-1' } as any,
+        type: 'reply',
+      }).then((d) => d.body);
+
+    it('replaces the body of a reply, quoting the original as reply_to_thread does', function () {
+      waitsForPromise(async () => {
+        const result: any = await updateDraft(this.client, { body: '<p>Approved wording</p>' });
+        expect(result.isError).toBeFalsy();
+        const draft = queuedDraft(this.queued);
+        const quote = await replyQuote(this.original);
+        expect(draft.body).toBe(`${INLINED_MARKER}<p>Approved wording</p>\n\n${quote}`);
+        expect(draft.body).toContain('Original question');
+        expect(draft.body).not.toContain('Rejected wording');
+        expect(draft.body).not.toContain('old quote');
+        expect(draft.replyToHeaderMessageId).toBe('original@example.com');
+      });
+    });
+
+    it('prepares the body the way create_draft does', function () {
+      this.draft.replyToHeaderMessageId = null;
+
+      waitsForPromise(async () => {
+        await updateDraft(this.client, { body: HOSTILE_BODY });
+        expectSanitizedThenInlined(queuedDraft(this.queued).body);
+      });
+    });
+
+    it('quotes a plaintext reply in wrapped plain text, leaving the body unchanged', function () {
+      this.draft.plaintext = true;
+      this.draft.body = 'Rejected wording';
+      // On while the tool runs: the draft's own format decides how it is quoted.
+      AppEnv.config.set('core.composing.html', true);
+
+      waitsForPromise(async () => {
+        await updateDraft(this.client, { body: PLAINTEXT_BODY });
+        const { body } = queuedDraft(this.queued);
+        AppEnv.config.set('core.composing.html', false);
+        const quote = await replyQuote(this.original);
+        expect(quote).toContain('> Original question');
+        expect(body).toBe(`${PLAINTEXT_BODY}\n\n${quote}`);
+        expect((InlineStyleTransformer.run as jasmine.Spy).calls.length).toBe(0);
+      });
+    });
+
+    it('changes the subject and recipients alone, keeping the rest of the draft', function () {
+      waitsForPromise(async () => {
+        const result: any = await updateDraft(this.client, {
+          subject: 'Re: Question (revised)',
+          to: [{ name: 'Ann', email: 'ann@example.com' }],
+          cc: [{ email: 'cc@example.com' }],
+          bcc: [],
+        });
+        expect(result.isError).toBeFalsy();
+        const draft = queuedDraft(this.queued);
+        expect(draft.subject).toBe('Re: Question (revised)');
+        expect(draft.to.map((c) => [c.name, c.email])).toEqual([['Ann', 'ann@example.com']]);
+        expect(draft.cc.map((c) => c.email)).toEqual(['cc@example.com']);
+        expect(draft.bcc).toEqual([]);
+        expect(draft.body).toBe(
+          '<p>Rejected wording</p><blockquote class="gmail_quote">old quote</blockquote>'
+        );
+        expect(draft.files.map((f) => f.id)).toEqual(['file-1']);
+        expect(draft.metadataForPluginId('link-tracking')).toEqual({ tracked: true });
+
+        const { files, ...rest } = JSON.parse(result.content[0].text);
+        expect(files.map((f) => f.id)).toEqual(['file-1']);
+        expect(rest).toEqual({
+          headerMessageId: 'draft-1@mailspring',
+          accountId: TEST_ACCOUNT_ID,
+          threadId: 'thread-1',
+          subject: 'Re: Question (revised)',
+        });
+      });
+    });
+
+    it('changes the draft in the session an open composer edits', function () {
+      waitsForPromise(async () => {
+        const session = await DraftStore.sessionForClientId('draft-1@mailspring');
+        await updateDraft(this.client, { subject: 'Re: Revised' });
+        expect(session.draft().subject).toBe('Re: Revised');
+        expect(queuedDraft(this.queued)).toBe(session.draft());
+      });
+    });
+
+    it('refuses a call that changes nothing', function () {
+      waitsForPromise(async () => {
+        const result: any = await updateDraft(this.client, {});
+        expectRefused(result, this.queued, 'Give at least one of');
+      });
+    });
+
+    it('refuses an unknown draft', function () {
+      waitsForPromise(async () => {
+        const result: any = await updateDraft(this.client, {
+          headerMessageId: 'unknown@mailspring',
+          subject: 'Hi',
+        });
+        expectRefused(
+          result,
+          this.queued,
+          `Draft with headerMessageId 'unknown@mailspring' not found`
+        );
+      });
+    });
+
+    it('refuses a draft in a folder excluded from MCP access', function () {
+      this.draft.folders = { 'f-private': 1 };
+      AppEnv.config.set('core.mcp.enabledAccounts', {
+        [TEST_ACCOUNT_ID]: { enabled: true, excludedFolderIds: ['f-private'] },
+      });
+
+      waitsForPromise(async () => {
+        const result: any = await updateDraft(this.client, { subject: 'Hi' });
+        expectRefused(
+          result,
+          this.queued,
+          `Draft with headerMessageId 'draft-1@mailspring' not found`
+        );
+      });
+    });
+
+    it('refuses a draft being sent from a composer, or waiting for attachments to send', function () {
+      waitsForPromise(async () => {
+        DraftStore._draftsSending['draft-1@mailspring'] = true;
+        let result: any = await updateDraft(this.client, { body: '<p>Too late</p>' });
+        expectRefused(result, this.queued, 'is being sent');
+        delete DraftStore._draftsSending['draft-1@mailspring'];
+
+        DraftStore._draftsAwaitingAddsToSend.add('draft-1@mailspring');
+        result = await updateDraft(this.client, { body: '<p>Too late</p>' });
+        expectRefused(result, this.queued, 'is being sent');
+      });
+    });
+
+    it('refuses a draft whose send is queued, as send_draft queues it', function () {
+      spyOn(TaskQueue, 'queue').andReturn([new SendDraftTask({ draft: this.draft })]);
+
+      waitsForPromise(async () => {
+        const result: any = await updateDraft(this.client, { subject: 'Hi' });
+        expectRefused(result, this.queued, 'is being sent');
+      });
+    });
+
+    it('refuses a draft scheduled with Send Later, pointing to cancel_scheduled_send', function () {
+      this.draft.directlyAttachMetadata('send-later', { expiration: new Date('2099-01-01') });
+
+      waitsForPromise(async () => {
+        const result: any = await updateDraft(this.client, { subject: 'Hi' });
+        expectRefused(result, this.queued, 'cancel_scheduled_send');
+      });
+    });
+
+    it("refuses to change a forward's body, but not its subject", function () {
+      this.draft.replyToHeaderMessageId = null;
+      this.draft.forwardedHeaderMessageId = 'original@example.com';
+
+      waitsForPromise(async () => {
+        const result: any = await updateDraft(this.client, { body: '<p>FYI</p>' });
+        expectRefused(result, this.queued, "A forward's body can't be changed");
+
+        const subjectResult: any = await updateDraft(this.client, { subject: 'Fwd: Revised' });
+        expect(subjectResult.isError).toBeFalsy();
+        expect(queuedDraft(this.queued).subject).toBe('Fwd: Revised');
+      });
+    });
+
+    it('refuses a new body for a reply whose original is no longer available', function () {
+      this.original = null;
+
+      waitsForPromise(async () => {
+        const result: any = await updateDraft(this.client, { body: '<p>Approved wording</p>' });
+        expectRefused(result, this.queued, 'no longer available');
+      });
+    });
+
+    it('quotes an original whose body is fetched first, as get_message does', function () {
+      const fetched = new Message({ ...this.original, body: '<p>Fetched original</p>' });
+      this.original.body = null;
+      spyOn(MailAccessBodies, 'fetchMissingBodies').andReturn(Promise.resolve([fetched]));
+
+      waitsForPromise(async () => {
+        const result: any = await updateDraft(this.client, { body: '<p>Approved</p>' });
+        expect(result.isError).toBeFalsy();
+        expect(queuedDraft(this.queued).body).toContain('Fetched original');
+      });
+    });
+
+    it('refuses a new body for a reply whose original body could not be fetched', function () {
+      this.original.body = null;
+      spyOn(MailAccessBodies, 'fetchMissingBodies').andCallFake((messages) =>
+        Promise.resolve(messages)
+      );
+
+      waitsForPromise(async () => {
+        const result: any = await updateDraft(this.client, { body: '<p>Approved</p>' });
+        expectRefused(result, this.queued, "hasn't been downloaded");
+      });
+    });
+
+    describe('right after send_draft or schedule_send, before the task queue shows it', function () {
+      beforeEach(function () {
+        AppEnv.config.set('core.mcp.accessLevel', 'read-write-send');
+        // The queued task hasn't run locally, so TaskQueue.queue() and the draft don't show it.
+        this.finishLocal = null;
+        (TaskQueue.waitForPerformLocal as jasmine.Spy).andCallFake(
+          () => new Promise((resolve) => (this.finishLocal = resolve))
+        );
+      });
+
+      const expectRefusedUntilRunLocally = (spec: any, tool: string, args: object) =>
+        waitsForPromise(async () => {
+          await spec.client.callTool({
+            name: tool,
+            arguments: { headerMessageId: 'draft-1@mailspring', ...args },
+          });
+          spec.queued.length = 0;
+          const result: any = await updateDraft(spec.client, { subject: 'Hi' });
+          expectRefused(
+            result,
+            spec.queued,
+            tool === 'send_draft' ? 'is being sent' : 'cancel_scheduled_send'
+          );
+
+          spec.finishLocal();
+          await Promise.resolve();
+          (TaskQueue.waitForPerformLocal as jasmine.Spy).andReturn(Promise.resolve());
+          const later: any = await updateDraft(spec.client, { subject: 'Hi' });
+          expect(later.isError).toBeFalsy();
+        });
+
+      it('refuses a draft send_draft just queued', function () {
+        expectRefusedUntilRunLocally(this, 'send_draft', {});
+      });
+
+      it('refuses a draft schedule_send just queued', function () {
+        expectRefusedUntilRunLocally(this, 'schedule_send', { sendAt: '2099-01-01T09:00:00Z' });
+      });
+    });
+
+    it('reports an error when the draft is closed while an earlier save finishes', function () {
+      waitsForPromise(async () => {
+        const session = await DraftStore.sessionForClientId('draft-1@mailspring');
+        // An earlier save still in flight, during which the draft is discarded.
+        (session.changes as any)._commitPromise = {
+          then: (resolve) => {
+            DraftStore._cleanupAllSessions();
+            resolve();
+          },
+        };
+        const result: any = await updateDraft(this.client, { subject: 'Hi' });
+        expectRefused(result, this.queued, 'may not have been saved');
+      });
+    });
+
+    describe('when the draft changes while the body is being prepared', function () {
+      const duringBodyPreparation = (change: () => void) =>
+        (InlineStyleTransformer.run as jasmine.Spy).andCallFake((html: string) => {
+          change();
+          return Promise.resolve(INLINED_MARKER + html);
+        });
+
+      it('refuses a draft scheduled meanwhile', function () {
+        duringBodyPreparation(() =>
+          this.draft.directlyAttachMetadata('send-later', { expiration: new Date('2099-01-01') })
+        );
+        waitsForPromise(async () => {
+          const result: any = await updateDraft(this.client, { body: '<p>Approved</p>' });
+          expectRefused(result, this.queued, 'cancel_scheduled_send');
+        });
+      });
+
+      it('refuses a draft whose send started meanwhile', function () {
+        duringBodyPreparation(() => {
+          DraftStore._draftsSending['draft-1@mailspring'] = true;
+        });
+        waitsForPromise(async () => {
+          const result: any = await updateDraft(this.client, { body: '<p>Approved</p>' });
+          expectRefused(result, this.queued, 'is being sent');
+        });
+      });
+
+      it('refuses once the access level is lowered meanwhile', function () {
+        duringBodyPreparation(() => AppEnv.config.set('core.mcp.accessLevel', 'read-only'));
+        waitsForPromise(async () => {
+          const result: any = await updateDraft(this.client, { body: '<p>Approved</p>' });
+          expectRefused(result, this.queued, 'Access denied');
+        });
+      });
+
+      it('refuses a draft discarded meanwhile', function () {
+        duringBodyPreparation(() => {
+          this.draftInDatabase = () => null;
+          DraftStore._cleanupAllSessions();
+        });
+        waitsForPromise(async () => {
+          const result: any = await updateDraft(this.client, { body: '<p>Approved</p>' });
+          expectRefused(result, this.queued, 'not found');
+        });
+      });
+    });
+  });
+
   describe('tracking', function () {
     const TRACKING_IDS = ['open-tracking', 'link-tracking'];
     const OPEN_ON = { open_count: 0, open_data: [] };
