@@ -1,6 +1,7 @@
 import os from 'os';
 import _fs from 'fs';
 import path from 'path';
+import { pipeline } from 'stream/promises';
 import { shell } from 'electron';
 import MailspringStore from 'mailspring-store';
 import DraftStore from './draft-store';
@@ -189,13 +190,10 @@ class AttachmentStore extends MailspringStore {
       });
   };
 
+  // pipeline() rejects on a write error too (a full disk, a read-only folder) and resolves
+  // only once the file is fully written, not when the source has been read.
   _writeToExternalPath = (filePath, savePath) => {
-    return new Promise<void>((resolve, reject) => {
-      const stream = fs.createReadStream(filePath);
-      stream.pipe(fs.createWriteStream(savePath));
-      stream.on('error', (err) => reject(err));
-      stream.on('end', () => resolve());
-    });
+    return pipeline(fs.createReadStream(filePath), fs.createWriteStream(savePath));
   };
 
   _fetchAndSave = (file: File) => {
