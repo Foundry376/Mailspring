@@ -64,10 +64,13 @@ class TipPopoverContents extends React.Component<TipPopoverContentsProps> {
     window.requestAnimationFrame(() => {
       TipsBackgroundEl.classList.add('visible');
     });
+    // Hover tooltips, like the rail's labels, would draw over the popover.
+    document.body.classList.add('tutorial-tip-open');
   }
 
   componentWillUnmount() {
     TipsBackgroundEl.classList.remove('visible');
+    document.body.classList.remove('tutorial-tip-open');
     if (this.props.onDismissed) {
       this.props.onDismissed();
     }

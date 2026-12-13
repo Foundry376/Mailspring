@@ -1,8 +1,8 @@
 import { RetinaImg } from 'mailspring-component-kit';
 import { localized, localizedReactFragment, React } from 'mailspring-exports';
 
-export default class InitialPreferencesPage extends React.Component {
-  static displayName = 'InitialPreferencesPage';
+export default class InitialSubscriptionPage extends React.Component {
+  static displayName = 'InitialSubscriptionPage';
 
   _onFinished = () => {
     require('electron').ipcRenderer.send('account-setup-successful');
@@ -132,7 +132,7 @@ export default class InitialPreferencesPage extends React.Component {
         </div>
 
         <button className="btn btn-large" style={{ marginTop: 50 }} onClick={this._onFinished}>
-          Finish Setup
+          {localized('Finish Setup')}
         </button>
       </div>
     );

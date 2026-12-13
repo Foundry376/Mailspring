@@ -1,62 +1,101 @@
 import { localized, React } from 'mailspring-exports';
 import * as OnboardingActions from './onboarding-actions';
 
-const Steps = [
+interface Step {
+  id: string;
+  title: string;
+  image: string;
+  description: string;
+  /** Where the dot sits on app-screenshot@2x.webp, as a percentage of its width and height. */
+  xDot: number;
+  yDot: number;
+}
+
+// The magnifier draws app-screenshot@2x.webp (2880x1760) at half its pixel size, so it's sharp
+// on 2x displays. This size against the thumbnail's sets the zoom.
+const SCREENSHOT_WIDTH = 1440;
+const SCREENSHOT_HEIGHT = 880;
+// Matches .screenshot and .overlay.expanded in onboarding.less.
+const THUMBNAIL_WIDTH = 520;
+const MAGNIFIER_SIZE = 146;
+const EXPANDED_SIZE = 150;
+
+const Steps: Step[] = [
   {
-    seen: false,
-    id: 'people',
-    title: localized('Compose with context'),
-    image: 'feature-people@2x.png',
+    id: 'views',
+    title: localized('Mail that fits your work'),
+    image: 'feature-views@2x.png',
     description: localized(
-      'Mailspring shows you everything about your contacts right inside your inbox. See LinkedIn profiles, Twitter bios, message history, and more.'
+      'Describe a new way to see your mail, like a package tracker or a chart of your receipts, and Mailspring builds it as a View. Views run privately on your computer.'
     ),
-    x: 96.6,
-    y: 1.3,
-    xDot: 93.5,
-    yDot: 5.4,
+    xDot: 1.6,
+    yDot: 27.0,
   },
   {
-    seen: false,
+    id: 'calendar',
+    title: localized('Your calendar, built in'),
+    image: 'feature-calendar@2x.png',
+    description: localized(
+      "See every account's calendars side by side. Create events, drag to reschedule and answer invitations without leaving Mailspring. Your contacts sync too."
+    ),
+    xDot: 1.6,
+    yDot: 11.6,
+  },
+  {
     id: 'activity',
     title: localized('Track opens and clicks'),
     image: 'feature-activity@2x.png',
     description: localized(
       'With activity tracking, you’ll know as soon as someone reads your message. Sending to a group? Mailspring shows you which recipients opened your email so you can follow up with precision.'
     ),
-    x: 12.8,
-    y: 1,
-    xDot: 15,
-    yDot: 5.1,
+    xDot: 70.2,
+    yDot: 72.1,
   },
   {
-    seen: false,
+    id: 'people',
+    title: localized('Compose with context'),
+    image: 'feature-people@2x.png',
+    description: localized(
+      'Mailspring shows you everything about your contacts right inside your inbox. See LinkedIn profiles, Twitter bios, message history, and more.'
+    ),
+    xDot: 90.6,
+    yDot: 17.8,
+  },
+  {
     id: 'snooze',
     title: localized('Send on your own schedule'),
     image: 'feature-snooze@2x.png',
     description: localized(
       'Snooze emails to return at any time that suits you. Schedule messages to send at the ideal time. Mailspring makes it easy to control the fabric of spacetime!'
     ),
-    x: 5.5,
-    y: 23.3,
-    xDot: 10,
-    yDot: 25.9,
+    xDot: 79.8,
+    yDot: 2.6,
   },
-  // {
-  //   seen: false,
-  //   id: 'composer',
-  //   title: 'Eliminate hacky extensions',
-  //   image: 'feature-composer@2x.png',
-  //   description: "Embed calendar invitations, propose meeting times, use quick reply templates, send mass emails with mail merge, and more—all directly from Mailspring’s powerful composer.",
-  //   x: 60.95,
-  //   y: 66,
-  //   xDot: 60.3,
-  //   yDot: 65.0,
-  // },
 ];
+
+/** The background-position that centers the magnifier on a dot, given in percent. */
+function magnifierPosition(dotPercent: number, imageSize: number) {
+  const dot = (dotPercent / 100) * imageSize;
+  return ((dot - MAGNIFIER_SIZE / 2) / (imageSize - MAGNIFIER_SIZE)) * 100;
+}
+
+/** Keeps an expanded magnifier inside the screenshot, so dots on the rail aren't cut off. */
+function expandedLeft(xDot: number) {
+  const x = (xDot / 100) * THUMBNAIL_WIDTH;
+  const half = EXPANDED_SIZE / 2;
+  return `${Math.min(Math.max(x, half), THUMBNAIL_WIDTH - half)}px`;
+}
+
+interface TutorialPageState {
+  appeared: boolean;
+  current: number;
+  /** The ids of every step shown so far, which draw their dots as visited. */
+  seen: string[];
+}
 
 export default class TutorialPage extends React.Component<
   Record<string, unknown>,
-  { appeared: boolean; seen: any[]; current: any }
+  TutorialPageState
 > {
   static displayName = 'TutorialPage';
 
@@ -67,8 +106,8 @@ export default class TutorialPage extends React.Component<
 
     this.state = {
       appeared: false,
-      seen: [],
-      current: Steps[0],
+      current: 0,
+      seen: [Steps[0].id],
     };
   }
 
@@ -82,56 +121,60 @@ export default class TutorialPage extends React.Component<
     clearTimeout(this._timer);
   }
 
+  _showStep = (index: number) => {
+    const { id } = Steps[index];
+    this.setState(({ seen }) => ({
+      current: index,
+      seen: seen.includes(id) ? seen : [...seen, id],
+    }));
+  };
+
   _onBack = () => {
-    const nextItem = this.state.seen.pop();
-    if (!nextItem) {
+    if (this.state.current === 0) {
       OnboardingActions.moveToPreviousPage();
     } else {
-      this.setState({ current: nextItem });
+      this._showStep(this.state.current - 1);
     }
   };
 
-  _onNextUnseen = () => {
-    const nextSeen = [...this.state.seen, this.state.current];
-    const nextItem = Steps.find((s) => !nextSeen.includes(s));
-    if (nextItem) {
-      this.setState({ current: nextItem, seen: nextSeen });
-    } else {
+  _onNext = () => {
+    if (this.state.current === Steps.length - 1) {
       OnboardingActions.moveToPage('authenticate');
-    }
-  };
-
-  _onMouseOverOverlay = (event: React.MouseEvent<HTMLElement>) => {
-    const item = Steps.find((i) => i.id === (event.target as HTMLElement).id);
-    if (item) {
-      if (!this.state.seen.includes(item)) {
-        this.state.seen.push(item);
-      }
-      this.setState({ current: item });
+    } else {
+      this._showStep(this.state.current + 1);
     }
   };
 
   render() {
-    const { current, seen, appeared } = this.state;
+    const { seen, appeared } = this.state;
+    const current = Steps[this.state.current];
 
     return (
       <div className={`page tutorial appeared-${appeared}`}>
         <div className="tutorial-container">
           <div className="left">
             <div className="screenshot">
-              {Steps.map((step) => (
+              {Steps.map((step, index) => (
                 <div
                   key={step.id}
-                  id={step.id}
-                  className={`overlay ${seen.includes(step) ? 'seen' : ''} ${
+                  className={`overlay ${seen.includes(step.id) ? 'seen' : ''} ${
                     current === step ? 'expanded' : ''
                   }`}
-                  style={{ left: `${step.xDot}%`, top: `${step.yDot}%` }}
-                  onMouseOver={this._onMouseOverOverlay}
+                  style={{
+                    left: current === step ? expandedLeft(step.xDot) : `${step.xDot}%`,
+                    top: `${step.yDot}%`,
+                  }}
+                  onMouseEnter={() => this._showStep(index)}
                 >
                   <div
                     className="overlay-content"
-                    style={{ backgroundPosition: `${step.x}% ${step.y}%` }}
+                    style={{
+                      backgroundSize: `${SCREENSHOT_WIDTH}px ${SCREENSHOT_HEIGHT}px`,
+                      backgroundPosition: `${magnifierPosition(
+                        step.xDot,
+                        SCREENSHOT_WIDTH
+                      )}% ${magnifierPosition(step.yDot, SCREENSHOT_HEIGHT)}%`,
+                    }}
                   />
                 </div>
               ))}
@@ -151,8 +194,8 @@ export default class TutorialPage extends React.Component<
           <button key="prev" className="btn btn-large btn-prev" onClick={this._onBack}>
             {localized('Back')}
           </button>
-          <button key="next" className="btn btn-large btn-next" onClick={this._onNextUnseen}>
-            {seen.length < Steps.length ? localized('Next') : localized('Get Started')}
+          <button key="next" className="btn btn-large btn-next" onClick={this._onNext}>
+            {this.state.current < Steps.length - 1 ? localized('Next') : localized('Get Started')}
           </button>
         </div>
       </div>

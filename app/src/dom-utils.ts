@@ -51,29 +51,19 @@ const DOMUtils = {
     return text.replace(/[&<>"']/g, (m) => map[m]);
   },
 
-  // Checks to see if a particular node is visible and any of its parents
-  // are visible.
-  //
-  // WARNING. This is a fairly expensive operation and should be used
-  // sparingly.
+  // Whether the element renders with a size, and neither it nor an ancestor is
+  // display: none, visibility: hidden or opacity: 0. An ancestor's own size doesn't
+  // matter: the sheet toolbar's items overflow a wrapper that is 0px tall.
   nodeIsVisible(node: Node) {
-    while (node && node.nodeType === Node.ELEMENT_NODE) {
-      const style = window.getComputedStyle(node as Element);
-      node = node.parentNode;
-      if (style == null) {
-        continue;
-      }
-      const isInvisible =
-        [0, '0'].includes(style.opacity) ||
-        style.visibility === 'hidden' ||
-        style.display === 'none' ||
-        [0, '0', '0px'].includes(style.width) ||
-        [0, '0', '0px'].includes(style.height);
-      if (isInvisible) {
-        return false;
-      }
+    if (!(node instanceof Element) || !node.isConnected) {
+      return false;
     }
-    return true;
+    const { width, height } = node.getBoundingClientRect();
+    return (
+      width > 0 &&
+      height > 0 &&
+      node.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+    );
   },
 
   // This checks for the `offsetParent` to be null. This will work for

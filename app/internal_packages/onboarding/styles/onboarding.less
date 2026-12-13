@@ -476,26 +476,40 @@
       transition: all ease-in-out 400ms;
 
       .screenshot {
-        width: 523px;
-        height: 385px;
-        background: url(mailspring://onboarding/assets/app-screenshot@2x.png) top left no-repeat;
+        width: 520px;
+        height: 318px;
+        background: url(mailspring://onboarding/assets/app-screenshot@2x.webp) top left no-repeat;
         background-size: contain;
         margin: auto;
         position: relative;
+
+        // Dims the screenshot so the dots and the magnifier stand out from it.
+        &::before {
+          content: '';
+          position: absolute;
+          inset: 0;
+          border-radius: 10px;
+          background: rgba(24, 28, 44, 0.32);
+          pointer-events: none;
+          z-index: 1;
+        }
 
         .overlay {
           position: absolute;
           width: 40px;
           height: 40px;
-          border: 2px solid rgba(0, 0, 0, 0.7);
+          border: 2px solid rgba(255, 255, 255, 0.95);
           border-radius: 20px;
+          background: rgba(255, 255, 255, 0.18);
+          box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.35);
           transform: translate3d(-50%, -50%, 0);
           transition: all cubic-bezier(0.65, 0.05, 0.36, 1) 260ms;
+          z-index: 2;
 
           .overlay-content {
             transition: all cubic-bezier(0.65, 0.05, 0.36, 1) 260ms;
             transform: translate3d(-67px, -67px, 0) scale(0.21);
-            background: url(mailspring://onboarding/assets/app-screenshot@2x.png) top left no-repeat;
+            background: url(mailspring://onboarding/assets/app-screenshot@2x.webp) top left no-repeat;
             background-position: 10% 20%;
             border-radius: 73px;
             width: 146px;
@@ -506,15 +520,16 @@
           }
         }
         .overlay.seen {
-          border: 2px solid rgba(0, 0, 0, 0.3);
+          border-color: rgba(255, 255, 255, 0.55);
         }
         .overlay.expanded {
           width: 150px;
           height: 150px;
-          border: 2px solid rgba(0, 0, 0, 0.7);
+          border: 2px solid #fff;
           border-radius: 75px;
-          box-shadow: 0 0 15px fade(#2673d1, 50%);
-          z-index: 2;
+          background: #fff;
+          box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 12px 32px rgba(0, 0, 0, 0.45);
+          z-index: 3;
 
           .overlay-content {
             transform: scale(1);
