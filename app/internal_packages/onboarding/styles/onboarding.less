@@ -97,11 +97,28 @@
     left: 6px;
   }
 
+  // A toolbar button, so it reads on top of the tutorial's screenshots too.
   .back {
     position: fixed;
-    top: 15px;
-    left: 15px;
-    padding: 10px;
+    z-index: 100;
+    top: 12px;
+    left: 14px;
+    width: 44px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 15px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+
+    img {
+      transform: scale(0.8);
+    }
+    &:hover {
+      background: #f5f5f5;
+    }
   }
 
   .message {
@@ -450,162 +467,167 @@
 .page.tutorial {
   display: flex;
   flex-direction: column;
+  background-color: #f9f9f9;
 
-  &.appeared-false {
-    .tutorial-container .left {
-      transform: translate3d(-30px, 0, 0);
-      opacity: 0;
-    }
-    .tutorial-container .right {
-      transform: translate3d(30px, 0, 0);
-      opacity: 0;
-    }
-  }
+  @camera: cubic-bezier(0.45, 0, 0.2, 1) 800ms;
 
-  .tutorial-container {
-    background-color: #f9f9f9;
-    display: flex;
-    flex-direction: row;
-    flex: 1;
-
-    .left {
-      align-self: center;
-      flex: 2;
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
-      transition: all ease-in-out 400ms;
-
-      .screenshot {
-        width: 520px;
-        height: 318px;
-        background: url(mailspring://onboarding/assets/app-screenshot@2x.webp) top left no-repeat;
-        background-size: contain;
-        margin: auto;
-        position: relative;
-
-        // Dims the screenshot so the dots and the magnifier stand out from it.
-        &::before {
-          content: '';
-          position: absolute;
-          inset: 0;
-          border-radius: 10px;
-          background: rgba(24, 28, 44, 0.32);
-          pointer-events: none;
-          z-index: 1;
-        }
-
-        .overlay {
-          position: absolute;
-          width: 40px;
-          height: 40px;
-          border: 2px solid rgba(255, 255, 255, 0.95);
-          border-radius: 20px;
-          background: rgba(255, 255, 255, 0.18);
-          box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.35);
-          transform: translate3d(-50%, -50%, 0);
-          transition: all cubic-bezier(0.65, 0.05, 0.36, 1) 260ms;
-          z-index: 2;
-
-          .overlay-content {
-            transition: all cubic-bezier(0.65, 0.05, 0.36, 1) 260ms;
-            transform: translate3d(-67px, -67px, 0) scale(0.21);
-            background: url(mailspring://onboarding/assets/app-screenshot@2x.webp) top left no-repeat;
-            background-position: 10% 20%;
-            border-radius: 73px;
-            width: 146px;
-            height: 146px;
-            opacity: 0;
-            display: block;
-            position: absolute;
-          }
-        }
-        .overlay.seen {
-          border-color: rgba(255, 255, 255, 0.55);
-        }
-        .overlay.expanded {
-          width: 150px;
-          height: 150px;
-          border: 2px solid #fff;
-          border-radius: 75px;
-          background: #fff;
-          box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 12px 32px rgba(0, 0, 0, 0.45);
-          z-index: 3;
-
-          .overlay-content {
-            transform: scale(1);
-            opacity: 1;
-          }
-        }
-      }
-    }
-
-    .right {
-      flex: 1;
-      padding: 30px;
-      padding-left: 0;
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
-      transition: all ease-in-out 400ms;
-
-      h2 {
-        font-size: 28px;
-        font-weight: 300;
-        text-align: center;
-      }
-      p {
-        font-size: 16px;
-        line-height: 1.85em;
-        text-align: left;
-        padding: 10px 0;
-        color: #333;
-      }
-    }
-  }
-}
-
-.page.welcome {
-  display: flex;
-  flex-direction: column;
-
-  .footer {
-    background-image: linear-gradient(to right, #6061c7 0%, #4782ad 100%);
-  }
-
-  a {
-    color: white;
-    border-bottom: 1px solid white;
-    text-decoration: none;
-    font-weight: 300;
-    &:hover {
-      background-color: rgba(255, 255, 255, 0.1);
-    }
-  }
-
-  .steps-container {
+  // Full-bleed across the top of the window, like a desktop the app's window sits on.
+  .tour-frame {
     position: relative;
-    flex: 1;
-    background-image: linear-gradient(to right, #696ae8 0%, #4c9ad2 100%);
-    color: white;
+    flex-shrink: 0;
+    width: 900px;
+    height: 405px;
     overflow: hidden;
+    background: radial-gradient(circle at 18% 22%, rgba(150, 190, 255, 0.9), transparent 55%),
+      radial-gradient(circle at 85% 80%, rgba(214, 160, 232, 0.9), transparent 60%),
+      linear-gradient(135deg, #5b7fd6 0%, #7f6fd8 55%, #b07fd0 100%);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.1);
+
+    // The app's window. It's laid out at its largest zoom and scaled down by the camera, so its
+    // shadow is drawn at about 2.5x its size on screen, and its radius is set to match the zoom.
+    .tour-window {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.18), 0 30px 90px rgba(20, 20, 60, 0.45);
+      transition: transform @camera, border-radius @camera;
+
+      img {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        opacity: 0;
+        transition: opacity ease-in-out 350ms;
+      }
+      img.visible {
+        opacity: 1;
+      }
+    }
+
+    // A window onto the camera's region; its shadow dims everything around it.
+    .tour-spotlight {
+      position: absolute;
+      border-radius: 8px;
+      pointer-events: none;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.95), 0 0 0 2000px rgba(16, 20, 34, 0);
+      opacity: 0;
+      transition: left @camera, top @camera, width @camera, height @camera,
+        box-shadow ease-in-out 600ms, opacity ease-in-out 300ms;
+    }
+    .tour-spotlight.visible {
+      opacity: 1;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.95), 0 0 0 2000px rgba(16, 20, 34, 0.4);
+    }
+
+    // Positioned by the tip of the arrow.
+    .tour-cursor {
+      position: absolute;
+      left: 50%;
+      top: 110%;
+      width: 22px;
+      height: 28px;
+      margin: -2px 0 0 -2px;
+      pointer-events: none;
+      opacity: 0;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
+      transition: left @camera, top @camera, opacity ease-in-out 250ms;
+
+      svg {
+        position: relative;
+      }
+    }
+    .tour-cursor.visible {
+      opacity: 1;
+    }
+
+    .tour-click {
+      position: absolute;
+      left: -16px;
+      top: -16px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(38, 115, 209, 0.35);
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      animation: tour-click 600ms ease-out forwards;
+    }
   }
 
-  .hero-text {
-    font-size: 34px;
-    line-height: 41px;
-    font-weight: 200;
-    cursor: default;
+  @keyframes tour-click {
+    0% {
+      transform: scale(0.3);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1.4);
+      opacity: 0;
+    }
   }
 
-  .sub-text {
-    font-size: 17px;
-    font-weight: 300;
+  .tour-text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 80px;
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition: all ease-in-out 400ms;
+
+    h2 {
+      font-size: 24px;
+      font-weight: 400;
+      margin: 0 0 8px;
+    }
+    p {
+      font-size: 14px;
+      line-height: 1.6em;
+      color: #555;
+      max-width: 640px;
+      margin: 0;
+      min-height: 3.2em;
+    }
+  }
+  &.appeared-false .tour-text {
+    transform: translate3d(0, 12px, 0);
+    opacity: 0;
   }
 
-  img.icons {
+  // Over the bottom of the screenshot, on a frosted pill so it reads on any image.
+  .tour-steps {
     position: absolute;
-    top: 0;
-    left: 0;
-    pointer-events: none;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.15);
+
+    button {
+      width: 8px;
+      height: 8px;
+      padding: 0;
+      border: none;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+      transition: all ease-in-out 200ms;
+    }
+    button.active {
+      width: 22px;
+      background: #2673d1;
+    }
   }
 }
 
