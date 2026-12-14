@@ -1811,6 +1811,7 @@ export function registerTools(server: McpServer) {
 
       const task = SendDraftTask.forSending(draft, { silent: true });
       Actions.queueTask(task);
+      await TaskQueue.waitForPerformLocal(task);
 
       return textResult({ sent: true, headerMessageId });
     }
@@ -1860,6 +1861,7 @@ export function registerTools(server: McpServer) {
         undoValue: { expiration: null },
       });
       Actions.queueTask(task);
+      await TaskQueue.waitForPerformLocal(task);
 
       return textResult({ scheduled: true, headerMessageId, sendAt: sendAtDate });
     }
