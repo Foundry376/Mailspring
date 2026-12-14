@@ -759,7 +759,31 @@ body.platform-win32 {
 }
 
 //////////////////////////
-// sidebar-contact-card //
+// contact-panel        //
+//////////////////////////
+.contact-panel {
+  opacity: 0;
+  cursor: default;
+  font-size: 13px;
+  line-height: 18px;
+  color: @text-color;
+
+  a {
+    text-decoration: none;
+  }
+
+  &.visible {
+    transition: opacity 0.1s ease-out;
+    opacity: 1;
+  }
+}
+
+.sidebar-contact-card {
+  padding: 0 14px;
+}
+
+//////////////////////////
+// sidebar-section      //
 //////////////////////////
 .sidebar-section {
   opacity: 0;
@@ -774,7 +798,10 @@ body.platform-win32 {
     transition: opacity 0.1s ease-out;
     opacity: 1;
   }
+}
 
+.sidebar-section,
+.sidebar-contact-card {
   h2 {
     font-size: 11px;
     font-weight: @font-weight-semi-bold;

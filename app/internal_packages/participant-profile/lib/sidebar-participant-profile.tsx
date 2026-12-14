@@ -3,13 +3,13 @@ import {
   localized,
   IdentityStore,
   Contact,
+  DateUtils,
   FeatureUsageStore,
   DOMUtils,
   RegExpUtils,
-  Thread,
   Utils,
 } from 'mailspring-exports';
-import { RetinaImg, ContactProfilePhoto } from 'mailspring-component-kit';
+import { ContactProfilePhoto, SVGIcons } from 'mailspring-component-kit';
 import moment from 'moment-timezone';
 
 import ParticipantProfileDataSource from './participant-profile-data-source';
@@ -41,112 +41,92 @@ class TimeInTimezone extends React.Component<{ timeZone: string }, { tick: numbe
   };
 
   render() {
-    return <strong>{`Currently ${moment().tz(this.props.timeZone).format('h:mma')}`}</strong>;
+    const { timeZone } = this.props;
+    const time = moment().tz(timeZone).format(DateUtils.localeTimeFormat());
+    return <span title={timeZone.replace(/_/g, ' ')}>{localized('Currently %@', time)}</span>;
   }
 }
 
-class SocialProfileLink extends React.Component<{
-  handle: string;
-  service: string;
-  hostname: string;
-}> {
-  render() {
-    const { handle, service, hostname } = this.props;
-
-    if (!handle) {
-      return false;
-    }
-    return (
-      <a
-        className="social-profile-item"
-        title={`https://${hostname}/${handle}`}
-        href={`https://${hostname}/${handle}`}
-      >
-        <RetinaImg
-          url={`mailspring://participant-profile/assets/${service}-sidebar-icon@2x.png`}
-          mode={RetinaImg.Mode.ContentPreserve}
-        />
-      </a>
-    );
-  }
+interface ProfileLink {
+  text: string;
+  href: string;
 }
 
-class TextBlockWithAutolinkedElements extends React.Component<{ text: string; className: string }> {
-  render() {
-    if (!this.props.text) {
-      return false;
-    }
+const SOCIAL_SERVICES = [
+  { key: 'linkedin', text: 'LinkedIn', hostname: 'www.linkedin.com' },
+  { key: 'twitter', text: 'Twitter', hostname: 'twitter.com' },
+  { key: 'facebook', text: 'Facebook', hostname: 'www.facebook.com' },
+  { key: 'crunchbase', text: 'Crunchbase', hostname: 'www.crunchbase.com' },
+];
 
-    const nodes = [];
-    const hashtagOrMentionRegex = RegExpUtils.hashtagOrMentionRegex();
-
-    let remainder = this.props.text;
-    let match = null;
-    let count = 0;
-
-    while ((match = hashtagOrMentionRegex.exec(remainder))) {
-      // the first char of the match is whitespace, match[1] is # or @, match[2] is the tag itself.
-      nodes.push(remainder.substr(0, match.index + 1));
-      if (match[1] === '#') {
-        nodes.push(
-          <a key={count} href={`https://twitter.com/hashtag/${match[2]}`}>{`#${match[2]}`}</a>
-        );
-      }
-      if (match[1] === '@') {
-        nodes.push(<a key={count} href={`https://twitter.com/${match[2]}`}>{`@${match[2]}`}</a>);
-      }
-      remainder = remainder.substr(match.index + match[0].length);
-      count += 1;
-    }
-    nodes.push(remainder);
-
-    return <p className={`selectable ${this.props.className}`}>{nodes}</p>;
-  }
+function socialLinks(profiles: { [service: string]: any }): ProfileLink[] {
+  return SOCIAL_SERVICES.filter(({ key }) => profiles[key]?.handle).map(
+    ({ key, text, hostname }) => ({ text, href: `https://${hostname}/${profiles[key].handle}` })
+  );
 }
 
-class IconRow extends React.Component<{ node: React.ReactChild; icon: string }> {
-  render() {
-    const { node, icon } = this.props;
+function withAutolinkedTags(text: string) {
+  const nodes = [];
+  const hashtagOrMentionRegex = RegExpUtils.hashtagOrMentionRegex();
 
-    if (!node) {
-      return false;
+  let remainder = text;
+  let match = null;
+  let count = 0;
+
+  while ((match = hashtagOrMentionRegex.exec(remainder))) {
+    // the first char of the match is whitespace, match[1] is # or @, match[2] is the tag itself.
+    nodes.push(remainder.substr(0, match.index + 1));
+    if (match[1] === '#') {
+      nodes.push(
+        <a key={count} href={`https://twitter.com/hashtag/${match[2]}`}>{`#${match[2]}`}</a>
+      );
     }
-    return (
-      <div className={`icon-row ${icon}`}>
-        <RetinaImg
-          url={`mailspring://participant-profile/assets/${icon}-icon@2x.png`}
-          mode={RetinaImg.Mode.ContentPreserve}
-          style={{ float: 'left' }}
-        />
-        <span className="selectable" style={{ display: 'block', marginLeft: 25 }}>
-          {node}
-        </span>
+    if (match[1] === '@') {
+      nodes.push(<a key={count} href={`https://twitter.com/${match[2]}`}>{`@${match[2]}`}</a>);
+    }
+    remainder = remainder.substr(match.index + match[0].length);
+    count += 1;
+  }
+  nodes.push(remainder);
+  return nodes;
+}
+
+const IconRow = ({
+  icon,
+  detail,
+  children,
+}: {
+  icon: React.ReactNode;
+  detail?: React.ReactNode;
+  children: React.ReactNode;
+}) =>
+  children ? (
+    <div className="icon-row">
+      {icon}
+      <div className="icon-row-value selectable" dir="auto">
+        {children}
+        {detail && <div className="icon-row-detail">{detail}</div>}
       </div>
-    );
-  }
-}
+    </div>
+  ) : null;
 
-class LocationRow extends React.Component<{ location: string }> {
-  render() {
-    return (
-      <IconRow
-        icon="location"
-        node={
-          this.props.location && (
-            <span>
-              {this.props.location}
-              {' ['}
-              <a className="plain" href={`https://maps.google.com/?q=${this.props.location}`}>
-                View
-              </a>
-              {']'}
-            </span>
-          )
-        }
-      />
-    );
-  }
-}
+const LinksRow = ({ links }: { links: ProfileLink[] }) => (
+  <IconRow icon={<SVGIcons.Link />}>
+    {links.length > 0 &&
+      links.map(({ text, href }, i) => (
+        <React.Fragment key={href}>
+          {i > 0 && ', '}
+          <a href={href} title={href}>
+            {text}
+          </a>
+        </React.Fragment>
+      ))}
+  </IconRow>
+);
+
+const MapLink = ({ location }: { location: string }) => (
+  <a href={`https://maps.google.com/?q=${encodeURIComponent(location)}`}>{location}</a>
+);
 
 interface SidebarParticipantProfileProps {
   contact: Contact;
@@ -293,7 +273,7 @@ export default class SidebarParticipantProfile extends React.Component<
     }
 
     return (
-      <div style={{ textAlign: 'center', marginBottom: 20 }}>
+      <div className="profile-section find-cta">
         <p>
           {localized(
             `The contact sidebar in Mailspring Pro shows information about the people and companies you're emailing with.`
@@ -318,11 +298,6 @@ export default class SidebarParticipantProfile extends React.Component<
       description,
       location,
       timeZone,
-      logo,
-      facebook,
-      twitter,
-      linkedin,
-      crunchbase,
       type,
       ticker,
       phone,
@@ -350,140 +325,109 @@ export default class SidebarParticipantProfile extends React.Component<
       }
     }
 
+    const ownership = {
+      private: localized('Privately Held'),
+      public: localized(`Stock Symbol %@`, ticker),
+    }[type];
+    const [firstFact, ...otherFacts] = [
+      employees,
+      category && (category.industry || category.sector),
+      ownership,
+      funding,
+    ].filter(Boolean);
+
+    const links = socialLinks(this.state.company);
+    if (domain) {
+      links.unshift({
+        text: domain,
+        href: domain.startsWith('http') ? domain : `http://${domain}`,
+      });
+    }
+    const time = timeZone && <TimeInTimezone timeZone={timeZone} />;
+
     return (
-      <div className="company-profile">
-        {logo && (
-          <RetinaImg url={logo} className="company-logo" mode={RetinaImg.Mode.ContentPreserve} />
-        )}
-
-        <div className="selectable larger" onClick={this._onSelect}>
+      <div className="profile-section company-profile">
+        <IconRow
+          icon={<SVGIcons.BriefcaseOutline />}
+          detail={description && withAutolinkedTags(description)}
+        >
           {name}
-        </div>
-
-        {domain && (
-          <a className="domain" href={domain.startsWith('http') ? domain : `http://${domain}`}>
-            {domain}
-          </a>
-        )}
-
-        <div className="additional-info">
-          <TextBlockWithAutolinkedElements text={description} className="description" />
-          <LocationRow location={location} />
-          <IconRow
-            icon="timezone"
-            node={
-              timeZone && (
-                <span>
-                  {`${timeZone.replace('_', ' ')} - `}
-                  <TimeInTimezone timeZone={timeZone} />
-                </span>
-              )
-            }
-          />
-          <IconRow icon="industry" node={category && (category.industry || category.sector)} />
-          <IconRow
-            icon="holding"
-            node={
-              {
-                private: localized('Privately Held'),
-                public: localized(`Stock Symbol %@`, ticker),
-              }[type]
-            }
-          />
-          <IconRow icon="phone" node={phone} />
-          <IconRow icon="employees" node={employees} />
-          <IconRow icon="funding" node={funding} />
-
-          <div className="social-profiles-wrap">
-            <SocialProfileLink
-              service="facebook"
-              hostname="www.facebook.com"
-              handle={facebook && facebook.handle}
-            />
-            <SocialProfileLink
-              service="crunchbase"
-              hostname="www.crunchbase.com"
-              handle={crunchbase && crunchbase.handle}
-            />
-            <SocialProfileLink
-              service="linkedin"
-              hostname="www.linkedin.com"
-              handle={linkedin && linkedin.handle}
-            />
-            <SocialProfileLink
-              service="twitter"
-              hostname="twitter.com"
-              handle={twitter && twitter.handle}
-            />
-          </div>
-        </div>
+        </IconRow>
+        <LinksRow links={links} />
+        <IconRow icon={<SVGIcons.People />} detail={otherFacts.join(', ')}>
+          {firstFact}
+        </IconRow>
+        <IconRow icon={<SVGIcons.MapPin />} detail={location && time}>
+          {location ? <MapLink location={location} /> : time}
+        </IconRow>
+        <IconRow icon={<SVGIcons.Phone />}>{phone}</IconRow>
       </div>
     );
   }
 
   _renderPersonInfo() {
+    const { contact } = this.props;
     const { facebook, linkedin, twitter, employment, location, bio } =
       this.state.person || ({} as IPerson);
+    const name = contact.fullName();
+    const linkedinHandle = linkedin?.handle;
 
     return (
-      <div className="participant-profile">
-        <ContactProfilePhoto
-          loading={this.state.loading}
-          avatar={this.state.avatar}
-          contact={this.props.contact}
-        />
+      <>
         <div className="personal-info">
-          {this.props.contact.fullName() !== this.props.contact.email && (
-            <div className="selectable larger" onClick={this._onSelect}>
-              {this.props.contact.fullName()}
+          <ContactProfilePhoto
+            loading={this.state.loading}
+            avatar={this.state.avatar}
+            contact={contact}
+          />
+          <div className="personal-info-text">
+            <div
+              className={`selectable full-name ${name === contact.email ? 'email-only' : ''}`}
+              dir="auto"
+              title={name}
+              onClick={this._onSelect}
+            >
+              {name}
             </div>
-          )}
-
-          {employment && (
-            <div className="selectable current-job">
-              {employment.title && <span>{employment.title},&nbsp;</span>}
-              {employment.name}
-            </div>
-          )}
-
-          <div className="selectable email" onClick={this._onSelect}>
-            {this.props.contact.email}
-          </div>
-
-          <div className="social-profiles-wrap">
-            <SocialProfileLink
-              service="facebook"
-              hostname="www.facebook.com"
-              handle={facebook && facebook.handle}
-            />
-            <SocialProfileLink
-              service="linkedin"
-              hostname="www.linkedin.com"
-              handle={
-                linkedin &&
-                linkedin.handle &&
-                `${linkedin.handle.startsWith('in/') ? '' : 'in/'}${linkedin.handle}`
-              }
-            />
-            <SocialProfileLink
-              service="twitter"
-              hostname="twitter.com"
-              handle={twitter && twitter.handle}
-            />
+            {employment && (
+              <div className="selectable current-job" dir="auto">
+                {[employment.title, employment.name].filter(Boolean).join(', ')}
+              </div>
+            )}
+            {name !== contact.email && (
+              <div
+                className="selectable email"
+                dir="auto"
+                title={contact.email}
+                onClick={this._onSelect}
+              >
+                {contact.email}
+              </div>
+            )}
           </div>
         </div>
-
-        <div className="additional-info">
-          <TextBlockWithAutolinkedElements text={bio} className="bio" />
-          <LocationRow location={location} />
+        <div className="profile-section">
+          <IconRow icon={<SVGIcons.AlignLeft />}>{bio && withAutolinkedTags(bio)}</IconRow>
+          <IconRow icon={<SVGIcons.MapPin />}>
+            {location && <MapLink location={location} />}
+          </IconRow>
+          <LinksRow
+            links={socialLinks({
+              facebook,
+              twitter,
+              linkedin: linkedinHandle && {
+                handle: linkedinHandle.startsWith('in/') ? linkedinHandle : `in/${linkedinHandle}`,
+              },
+            })}
+          />
         </div>
-      </div>
+      </>
     );
   }
 
   render() {
     return (
-      <div>
+      <div className="participant-profile">
         {this._renderPersonInfo()}
 
         {this._renderCompanyInfo()}

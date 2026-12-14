@@ -650,27 +650,23 @@ body.is-blurred .thread-list.handler-split .list-item.selected {
   border-bottom: none;
 }
 
-// Theme related threads tabs
-.related-threads {
-  background: transparent;
-  border-top: none;
-  border-radius: 0;
-  overflow: visible;
-}
-
-// Theme related threads tabs items
-.related-threads .related-thread {
-  border-top: none;
-  background-color: @less-highlight;
+// The contact in the theme's two greys, its sections parting on space alone, as the event panel's.
+.contact-panel {
   color: @less-text;
-  margin-bottom: 8px;
-  padding: 15px 10px;
-}
 
-// Theme related threads "Show More" label overrides
-.related-threads .toggle {
-  border-top: none;
-  color: @less-text;
+  .profile-section,
+  .related-threads {
+    border-top: none;
+  }
+  .current-job,
+  .email,
+  .icon-row > svg,
+  .icon-row-detail,
+  .find-cta,
+  .related-thread-icon,
+  .timestamp {
+    color: @sidebar-text;
+  }
 }
 
 //====================================================

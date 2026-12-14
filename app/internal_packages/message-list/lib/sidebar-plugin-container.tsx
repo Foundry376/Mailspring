@@ -35,7 +35,7 @@ class FocusedContactStorePropsContainer extends React.Component<
   }
 
   render() {
-    let classname = 'sidebar-section';
+    let classname = 'contact-panel';
     let inner = null;
     if (this.state.focusedContact) {
       classname += ' visible';
