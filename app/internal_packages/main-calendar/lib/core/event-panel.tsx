@@ -3,7 +3,6 @@ import ReactDOM from 'react-dom';
 import moment from 'moment-timezone';
 import {
   localized,
-  isRTL,
   AccountStore,
   Autolink,
   Calendar,
@@ -23,7 +22,7 @@ import {
 import {
   AnswerSection,
   DatePicker,
-  RetinaImg,
+  PanelBackButton,
   ScrollRegion,
   SVGIcons,
   Switch,
@@ -646,24 +645,11 @@ export class EventPanel extends React.PureComponent<EventPanelProps, EventPanelS
   _renderHeader() {
     return (
       <div className="event-panel-header">
-        <button
-          className="btn-bare event-panel-back"
+        <PanelBackButton
+          label={localized('Agenda')}
           title={localized('Return to %@', localized('Agenda'))}
           onClick={this.props.onBack}
-        >
-          <RetinaImg
-            name="sheet-back.png"
-            mode={RetinaImg.Mode.ContentIsMask}
-            // Drawn for a 32px toolbar button; the panel's header row is 24px.
-            style={{
-              width: 24,
-              height: 24,
-              WebkitMaskSize: 'contain',
-              ...(isRTL ? { transform: `scaleX(-1)` } : {}),
-            }}
-          />
-          {localized('Agenda')}
-        </button>
+        />
         <div className="event-panel-actions">
           {this.props.headerActions}
           {this.props.onDelete && (
