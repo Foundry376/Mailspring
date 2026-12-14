@@ -894,9 +894,9 @@ body.platform-win32 {
   background-color: @background-secondary;
   border-left: 1px solid @border-color-divider;
   color: @text-color-subtle;
+  // The border above is the line between the columns.
   .flexbox-handle-horizontal div {
-    border-right: 0;
-    width: 1px;
+    box-shadow: none;
   }
 }
 
