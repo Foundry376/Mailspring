@@ -631,6 +631,52 @@
   }
 }
 
+.page.welcome {
+  display: flex;
+  flex-direction: column;
+
+  .footer {
+    background-image: linear-gradient(to right, #6061c7 0%, #4782ad 100%);
+  }
+
+  a {
+    color: white;
+    border-bottom: 1px solid white;
+    text-decoration: none;
+    font-weight: 300;
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+    }
+  }
+
+  .steps-container {
+    position: relative;
+    flex: 1;
+    background-image: linear-gradient(to right, #696ae8 0%, #4c9ad2 100%);
+    color: white;
+    overflow: hidden;
+  }
+
+  .hero-text {
+    font-size: 34px;
+    line-height: 41px;
+    font-weight: 200;
+    cursor: default;
+  }
+
+  .sub-text {
+    font-size: 17px;
+    font-weight: 300;
+  }
+
+  img.icons {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+  }
+}
+
 .page.welcome,
 .page.tutorial {
   .footer {
