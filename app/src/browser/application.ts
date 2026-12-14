@@ -1,6 +1,6 @@
 /* eslint global-require: "off" */
 
-import '../safe-shell';
+import { OpenExternalChannel } from '../safe-shell';
 import {
   BrowserWindow,
   ClipboardItem,
@@ -680,6 +680,16 @@ export default class Application extends EventEmitter {
     // Theme Error Handling
 
     let userResetTheme = false;
+
+    handleFromMailspringWindows(
+      ipcMain,
+      OpenExternalChannel,
+      (event, url: string, options?: Electron.OpenExternalOptions) =>
+        shell.openExternal(url, options).then(
+          () => null,
+          (err: Error) => err.message
+        )
+    );
 
     handleFromMailspringWindows(ipcMain, 'get-system-accent-color', () => {
       return this.systemAccentWatcher ? this.systemAccentWatcher.getCurrent() : null;

@@ -1,32 +1,46 @@
-import { shell } from 'electron';
+import { ipcRenderer, shell } from 'electron';
+
+export const OpenExternalChannel = 'open-external';
+
+// Windows lets an app take the foreground only when the process that launched it owns the
+// foreground window or received the last input: Mailspring's main process, never a renderer.
+// Electron's `shell` calls ShellExecuteEx in whichever process uses it, so a link opened from
+// a renderer loaded in the browser but left it behind Mailspring. Renderers ask the main
+// process instead, which resolves with the error message (or null) for us to reject with.
+function openExternalFromMainProcess(url: string, options?: Electron.OpenExternalOptions) {
+  return ipcRenderer
+    .invoke(OpenExternalChannel, url, options)
+    .then((errorMessage: string | null) => {
+      if (errorMessage) throw new Error(errorMessage);
+    });
+}
+
+const openExternal =
+  process.type === 'renderer' ? openExternalFromMainProcess : shell.openExternal.bind(shell);
 
 // `shell.openExternal` rejects with an OS-level error (eg. "Failed to open:
 // No application is associated with the specified file..." / MK_E_UNAVAILABLE
 // on Windows) when there's no application registered to handle the URL. That
-// error has a message but no JS stack (it's constructed in native code), so
-// when a caller doesn't add its own `.catch`, it surfaces as an unhandled
-// promise rejection that Sentry reports with no stacktrace and no way to
-// tell which of our many `shell.openExternal` call sites, or what URL, was
-// involved (see MAILSPRING-CLIENT-6E).
+// error has no useful JS stack (it's constructed in native code, or in the IPC
+// reply above), so when a caller doesn't add its own `.catch`, it surfaces as an
+// unhandled promise rejection that Sentry reports with no way to tell which of
+// our many `shell.openExternal` call sites, or what URL, was involved (see
+// MAILSPRING-CLIENT-6E).
 //
-// We capture the caller's stack synchronously (before the async native call
-// runs) and attach it to the error if it doesn't already have one, then
-// re-throw so existing `.catch` handlers keep working exactly as before —
-// this only makes the error more informative, it doesn't change control flow.
-const originalOpenExternal = shell.openExternal.bind(shell);
+// We capture the caller's stack synchronously (before the async call runs) and
+// attach it to the error, then re-throw so existing `.catch` handlers keep
+// working exactly as before — this only makes the error more informative.
 shell.openExternal = (url: string, options?: Electron.OpenExternalOptions) => {
   const callSite: { stack?: string } = {};
   Error.captureStackTrace(callSite, shell.openExternal);
 
-  return originalOpenExternal(url, options).catch((err: Error) => {
-    if (!err.stack) {
-      try {
-        const frames = (callSite.stack || '').split('\n').slice(1).join('\n');
-        err.stack = `${err.name || 'Error'}: ${err.message}\n${frames}`;
-      } catch {
-        // err.stack isn't writable on this particular error; leave it as-is
-        // rather than let this diagnostic path mask the original rejection.
-      }
+  return openExternal(url, options).catch((err: Error) => {
+    try {
+      const frames = (callSite.stack || '').split('\n').slice(1).join('\n');
+      err.stack = `${err.name || 'Error'}: ${err.message}\n${frames}`;
+    } catch {
+      // err.stack isn't writable on this particular error; leave it as-is
+      // rather than let this diagnostic path mask the original rejection.
     }
     // Re-throw unchanged: existing `.catch` handlers (eg. the link-open
     // error dialog) already report this; the global unhandled-rejection
