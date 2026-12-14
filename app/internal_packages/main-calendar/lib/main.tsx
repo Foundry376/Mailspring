@@ -112,9 +112,9 @@ const CalendarNavRailItem = () => (
 CalendarNavRailItem.displayName = 'CalendarNavRailItem';
 
 const CalendarNavRailItemWithTip = HasTutorialTip(CalendarNavRailItem, {
-  title: localized('Your calendar, built in'),
+  title: localized('View calendars & contacts'),
   instructions: localized(
-    "See every account's calendars side by side. Create events, drag to reschedule and answer invitations without leaving Mailspring."
+    "Switch between mail, calendars, and contacts in this left rail. Create events, reschedule and answer invitations without leaving Mailspring."
   ),
 });
 
