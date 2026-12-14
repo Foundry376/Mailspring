@@ -10,7 +10,6 @@ import {
 import { MessageListHiddenMessagesToggle } from './message-list-hidden-messages-toggle';
 import MessageList from './message-list';
 import { SidebarPluginContainer } from './sidebar-plugin-container';
-import { SidebarParticipantPicker } from './sidebar-participant-picker';
 import { SidebarPanels } from './sidebar-panels';
 import { ThreadPopoutToolbar } from './thread-popout-actions';
 
@@ -21,9 +20,6 @@ export function activate() {
       location: WorkspaceStore.Location.MessageList,
     });
     ComponentRegistry.register(SidebarPanels, { role: 'MessageListSidebar:Container' });
-    ComponentRegistry.register(SidebarParticipantPicker, {
-      location: WorkspaceStore.Location.MessageListSidebar,
-    });
     ComponentRegistry.register(SidebarPluginContainer, {
       location: WorkspaceStore.Location.MessageListSidebar,
     });
@@ -56,6 +52,5 @@ export function deactivate() {
   ComponentRegistry.unregister(MessageList);
   ComponentRegistry.unregister(ThreadPopoutToolbar);
   ComponentRegistry.unregister(SidebarPluginContainer);
-  ComponentRegistry.unregister(SidebarParticipantPicker);
   ComponentRegistry.unregister(SidebarPanels);
 }

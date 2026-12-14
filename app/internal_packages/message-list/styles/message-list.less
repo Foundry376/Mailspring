@@ -776,6 +776,15 @@ body.platform-win32 {
     transition: opacity 0.1s ease-out;
     opacity: 1;
   }
+
+  // The same place as the open event's.
+  .panel-back-button {
+    margin: 8px 8px 0 4px;
+
+    & + .sidebar-contact-card .personal-info {
+      padding-top: 6px;
+    }
+  }
 }
 
 .sidebar-contact-card {
@@ -828,11 +837,56 @@ body.platform-win32 {
   }
 }
 .sidebar-participant-picker {
-  padding: 10px 5px 20px 5px;
-  text-align: right;
-  select {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 8px 14px;
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 6px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+    text-align: start;
+
+    &:hover,
+    &[aria-pressed='true'] {
+      background: color-mix(in srgb, currentColor 6%, transparent);
+    }
+  }
+
+  .contact-profile-photo {
+    .contact-photo(28px, 13px);
+  }
+
+  .participant {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .name,
+  .email {
     max-width: 100%;
-    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .name {
+    line-height: 17px;
+  }
+
+  .email {
+    font-size: 12px;
+    line-height: 16px;
+    color: @text-color-very-subtle;
   }
 }
 

@@ -1,4 +1,5 @@
 @import 'ui-variables';
+@import 'ui-mixins';
 
 // Edge to edge, so the lines between sections run the panel's full width.
 .participant-profile,
@@ -10,31 +11,11 @@
   .personal-info {
     display: flex;
     gap: 10px;
-    padding: 6px 14px 12px;
+    padding: 14px 14px 12px;
   }
 
   .contact-profile-photo {
-    flex-shrink: 0;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    box-shadow: none;
-    background: transparent;
-
-    .profile-photo {
-      width: 40px;
-      height: 40px;
-
-      img,
-      .default-profile-image {
-        width: 40px;
-        height: 40px;
-      }
-      .default-profile-image {
-        line-height: 40px;
-        font-size: 17px;
-      }
-    }
+    .contact-photo(40px, 17px);
   }
 
   // Centred on the photo until there are more lines than it's tall.

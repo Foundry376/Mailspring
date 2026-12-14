@@ -1,10 +1,11 @@
 import React from 'react';
-import { localized, FocusedContactsStore, Contact, DOMUtils } from 'mailspring-exports';
-import { InjectedComponentSet } from 'mailspring-component-kit';
+import { localized, Actions, FocusedContactsStore, Contact, DOMUtils } from 'mailspring-exports';
+import { InjectedComponentSet, PanelBackButton } from 'mailspring-component-kit';
+import { SidebarParticipantPicker } from './sidebar-participant-picker';
 
 class FocusedContactStorePropsContainer extends React.Component<
   { children: React.ReactElement<any> },
-  { focusedContact: Contact }
+  { sortedContacts: Contact[]; focusedContact: Contact; picking: boolean }
 > {
   static displayName = 'FocusedContactStorePropsContainer';
 
@@ -12,7 +13,7 @@ class FocusedContactStorePropsContainer extends React.Component<
 
   constructor(props) {
     super(props);
-    this.state = this._getStateFromStores();
+    this.state = { ...this._getStateFromStores(), picking: false };
   }
 
   componentDidMount() {
@@ -24,7 +25,13 @@ class FocusedContactStorePropsContainer extends React.Component<
   }
 
   _onChange = () => {
-    this.setState(this._getStateFromStores());
+    this.setState({ ...this._getStateFromStores(), picking: false });
+  };
+
+  // Someone else shows once the store has their contact, which takes a moment.
+  _onPick = (contact: Contact) => {
+    if (contact.email === this.state.focusedContact.email) this.setState({ picking: false });
+    else Actions.focusContact(contact);
   };
 
   _getStateFromStores() {
@@ -37,9 +44,29 @@ class FocusedContactStorePropsContainer extends React.Component<
   render() {
     let classname = 'contact-panel';
     let inner = null;
-    if (this.state.focusedContact) {
+    const { sortedContacts, focusedContact, picking } = this.state;
+    if (focusedContact) {
       classname += ' visible';
-      inner = React.cloneElement(this.props.children, this.state);
+      inner = (
+        <>
+          {picking && (
+            <SidebarParticipantPicker
+              contacts={sortedContacts}
+              focusedContact={focusedContact}
+              onPick={this._onPick}
+            />
+          )}
+          <div style={{ display: picking ? 'none' : 'block' }}>
+            {sortedContacts.length > 1 && (
+              <PanelBackButton
+                label={localized('%@ participants', sortedContacts.length)}
+                onClick={() => this.setState({ picking: true })}
+              />
+            )}
+            {React.cloneElement(this.props.children, { focusedContact })}
+          </div>
+        </>
+      );
     }
     return (
       <aside className={classname} aria-label={localized('Contact information')}>
