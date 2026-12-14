@@ -19,7 +19,7 @@
   "%@ accepted": "%@ aceitou",
   "%@ accounts are offline": "%@ contas estão offline",
   "%@ after sending": "%@ após o envio",
-  "%@ already runs %@. Use it for %@ instead?": "%@ já executa %@. Utilizá-lo antes para %@?",
+  "%@ already runs %@. Use it for %@ instead?": "%@ já executa %@. Utilizá-lo para %@ em vez disso?",
   "%@ already uses %@. Use this signature instead?": "%@ já utiliza %@. Utilizar antes esta assinatura?",
   "%@ awaiting": "%@ sem resposta",
   "%@ can't be attached because it isn't a file. To attach a folder, compress it first.": "Não é possível anexar %@ porque não é um ficheiro. Para anexar uma pasta, comprima-a primeiro.",
