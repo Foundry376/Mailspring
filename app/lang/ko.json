@@ -1669,7 +1669,6 @@
   "Your Views": "내 Views",
   "Your `Sent Mail` folder could not be automatically detected. Visit Preferences > Accounts to choose a Sent folder and then try again.": "'보낸 편지함'폴더를 자동으로 검색할 수 없습니다. 환경 설정> 계정으로 이동하여 보낸 편지함 폴더를 선택한 다음 다시 시도하십시오.",
   "Your `Trash` folder could not be automatically detected. Visit Preferences > Accounts to choose a Trash folder and then try again.": "'휴지통'폴더를 자동으로 검색할 수 없습니다. 환경 설정> 계정으로 이동하여 휴지통 폴더를 선택한 다음 다시 시도하십시오.",
-  "Your custom Views of your mail, and the starters.": "메일을 보는 나만의 View와 스타터입니다.",
   "Your limit resets on %@.": "한도는 %@에 초기화됩니다.",
   "Your name": "내 이름",
   "Your next message starts a fresh chat with this View's current code.": "다음 메시지부터 이 View의 현재 코드로 새 채팅이 시작됩니다.",

@@ -25,10 +25,7 @@ const ViewsHomeNavRailItem = ({ active }: { active: boolean }) => (
   <NavRailItem
     label={localized('Views')}
     iconName="plugins.png"
-    tooltip={{
-      title: localized('Views'),
-      description: localized('Your custom Views of your mail, and the starters.'),
-    }}
+    tooltip={{ title: localized('Views') }}
     active={active}
     onClick={() => ViewsNavStore.showHome()}
   />
