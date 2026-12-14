@@ -104,6 +104,10 @@ class TipPopoverContents extends React.Component<TipPopoverContentsProps> {
   }
 }
 
+/**
+ * The tip's key is the component's displayName. Add new keys to SEEN_TUTORIAL_TIPS in
+ * playwright/helpers.ts, or the tip's backdrop intercepts clicks in the e2e tests.
+ */
 export default function HasTutorialTip(ComposedComponent, TipConfig) {
   const TipKey = ComposedComponent.displayName;
 
