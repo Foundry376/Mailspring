@@ -1,11 +1,14 @@
+import _ from 'underscore';
 import React from 'react';
-import classnames from 'classnames';
 import { localized, ComponentRegistry } from 'mailspring-exports';
 import { InjectedComponentErrorBoundary, ScrollRegion } from 'mailspring-component-kit';
+import { SidebarPanelSwitcher } from './sidebar-panel-switcher';
 
 export const SIDEBAR_PANEL_ROLE = 'MessageListSidebar:Panel';
 const CONTACT_PANEL_ID = 'contact';
-const ACTIVE_PANEL_CONFIG_KEY = 'core.messageListSidebar.panel';
+const CONFIG_KEY = 'core.messageListSidebar';
+// The panels that come with the app are never new.
+const BUILT_IN_PANEL_IDS = [CONTACT_PANEL_ID, 'calendar'];
 
 type PanelComponent = React.ComponentType<{
   active: boolean;
@@ -21,7 +24,8 @@ interface SidebarPanelsProps {
 interface SidebarPanelsState {
   panels: PanelComponent[];
   activeId: string;
-  claimedId: string | null;
+  openedIds: string[];
+  claim: { by: string; showing: string } | null;
 }
 
 /**
@@ -36,7 +40,10 @@ interface SidebarPanelsState {
  * registered, there is no switcher.
  *
  * A panel may `claimActive` for the email being read, which shows it without changing the
- * remembered choice; it lets go on the next email. Picking a tab yourself ends the claim.
+ * remembered choice; it lets go on the next email. A panel picked during a claim is shown until
+ * then too, and isn't remembered.
+ *
+ * A panel added by a View or plugin is marked "New" in the switcher until it has been picked once.
  */
 export class SidebarPanels extends React.Component<SidebarPanelsProps, SidebarPanelsState> {
   static displayName = 'SidebarPanels';
@@ -46,20 +53,26 @@ export class SidebarPanels extends React.Component<SidebarPanelsProps, SidebarPa
 
   state: SidebarPanelsState = {
     panels: this._findPanels(),
-    activeId: AppEnv.config.get(ACTIVE_PANEL_CONFIG_KEY) || CONTACT_PANEL_ID,
-    claimedId: null,
+    ...this._savedState(),
+    claim: null,
   };
 
   componentDidMount() {
     this._unlisten = ComponentRegistry.listen(() => this.setState({ panels: this._findPanels() }));
-    this._configDisposable = AppEnv.config.onDidChange(ACTIVE_PANEL_CONFIG_KEY, ({ newValue }) =>
-      this.setState({ activeId: newValue || CONTACT_PANEL_ID })
+    this._configDisposable = AppEnv.config.onDidChange(CONFIG_KEY, () =>
+      this.setState(this._savedState())
     );
   }
 
   componentWillUnmount() {
     this._unlisten();
     this._configDisposable.dispose();
+  }
+
+  _savedState() {
+    const activeId = AppEnv.config.get(`${CONFIG_KEY}.panel`) || CONTACT_PANEL_ID;
+    const openedIds = AppEnv.config.get(`${CONFIG_KEY}.openedPanels`) || BUILT_IN_PANEL_IDS;
+    return { activeId, openedIds: _.uniq([...openedIds, activeId]) };
   }
 
   _findPanels(): PanelComponent[] {
@@ -71,53 +84,46 @@ export class SidebarPanels extends React.Component<SidebarPanelsProps, SidebarPa
   }
 
   _onSelect = (id: string) => {
-    if (id === this._activeId()) return;
-    this.setState({ claimedId: null });
-    AppEnv.config.set(ACTIVE_PANEL_CONFIG_KEY, id);
+    const { claim, openedIds } = this.state;
+    AppEnv.config.set(`${CONFIG_KEY}.openedPanels`, _.uniq([...openedIds, id]));
+    if (claim) {
+      this.setState({ claim: { ...claim, showing: id } });
+    } else {
+      AppEnv.config.set(`${CONFIG_KEY}.panel`, id);
+    }
   };
 
-  _claimActive(id: string, claim: boolean) {
-    this.setState(({ claimedId }) => ({
-      claimedId: claim ? id : claimedId === id ? null : claimedId,
+  _claimActive(id: string, claiming: boolean) {
+    this.setState(({ claim }) => ({
+      claim: claiming ? { by: id, showing: id } : claim?.by === id ? null : claim,
     }));
   }
 
   _activeId() {
-    const { panels, claimedId, activeId } = this.state;
-    const id = claimedId ?? activeId;
+    const { panels, claim, activeId } = this.state;
+    const id = claim ? claim.showing : activeId;
     // A remembered panel whose provider has since been removed falls back to Participants.
     return panels.some((p) => p.sidebarPanel.id === id) ? id : CONTACT_PANEL_ID;
   }
 
   render() {
-    const { panels } = this.state;
+    const { panels, openedIds } = this.state;
     const activeId = this._activeId();
     const choices = [
       { id: CONTACT_PANEL_ID, title: localized('Participants') },
       ...panels.map((p) => p.sidebarPanel),
-    ];
+    ].map((choice) => ({
+      ...choice,
+      isNew: choice.id !== activeId && !openedIds.includes(choice.id),
+    }));
 
     return (
       <div className="sidebar-panels">
         {panels.length > 0 && (
-          <div className="sidebar-panel-switcher" role="tablist">
-            {choices.map(({ id, title }) => (
-              <button
-                key={id}
-                role="tab"
-                aria-selected={id === activeId}
-                className={classnames('sidebar-panel-tab', { active: id === activeId })}
-                onClick={() => this._onSelect(id)}
-                title={title}
-              >
-                {title}
-              </button>
-            ))}
-          </div>
+          <SidebarPanelSwitcher choices={choices} activeId={activeId} onSelect={this._onSelect} />
         )}
         <ScrollRegion
           className="sidebar-panel"
-          role="tabpanel"
           style={{ display: activeId === CONTACT_PANEL_ID ? 'block' : 'none' }}
         >
           {this.props.children}
@@ -128,7 +134,6 @@ export class SidebarPanels extends React.Component<SidebarPanelsProps, SidebarPa
             <div
               key={Panel.sidebarPanel.id}
               className="sidebar-panel"
-              role="tabpanel"
               style={{ display: active ? 'flex' : 'none' }}
             >
               <InjectedComponentErrorBoundary>

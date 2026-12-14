@@ -146,13 +146,11 @@
     .sidebar-panel-switcher {
       // Level with the reading pane card's top.
       margin-top: 0;
-      background: fade(@white, 8%);
-    }
-    .sidebar-panel-tab {
-      color: fade(@white, 60%);
-      &.active {
-        background: fade(@white, 16%);
-        color: @white;
+      color: @white;
+
+      .panel-menu {
+        background: tint(@sidebar, 6%);
+        box-shadow: 0 0 0 0.5px fade(@white, 16%), 0 6px 18px fade(@black, 40%);
       }
     }
 

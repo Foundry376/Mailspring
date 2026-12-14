@@ -830,34 +830,85 @@ body.platform-win32 {
   height: 100%;
 
   .sidebar-panel-switcher {
-    display: flex;
-    margin: 10px 5px 5px 5px;
-    padding: 2px;
-    border-radius: @border-radius-base;
-    background: fade(@text-color, 6%);
-  }
+    position: relative;
+    flex-shrink: 0;
+    margin: 8px 5px 4px;
+    color: @text-color;
+    font-size: @font-size-small;
 
-  .sidebar-panel-tab {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    padding: 3px 8px;
-    border: 0;
-    border-radius: @border-radius-small;
-    background: transparent;
-    color: @text-color-subtle;
-    font-size: 12px;
-    cursor: default;
+    button {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
 
-    &:hover {
-      color: @text-color;
+      &:hover,
+      &[aria-expanded='true'] {
+        background: color-mix(in srgb, currentColor 6%, transparent);
+      }
     }
-    &.active {
+
+    .active-panel {
+      height: 26px;
+      padding: 0 8px 0 9px;
+      font-weight: @font-weight-semi-bold;
+
+      svg {
+        flex-shrink: 0;
+      }
+    }
+
+    .panel-title {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .new-dot {
+      width: 6px;
+      height: 6px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      background: @accent-primary;
+    }
+
+    .panel-menu {
+      position: absolute;
+      top: ~'calc(100% + 4px)';
+      left: 0;
+      right: 0;
+      z-index: 10;
+      padding: 4px;
+      border-radius: 6px;
       background: @background-primary;
-      color: @text-color;
-      box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.2);
+      box-shadow: @popover-shadow;
+
+      button {
+        height: 24px;
+        padding: 0 8px;
+      }
+    }
+
+    .panel-check {
+      display: flex;
+      width: 12px;
+      flex-shrink: 0;
+    }
+
+    .new-badge {
+      flex-shrink: 0;
+      margin-left: auto;
+      padding: 0 6px;
+      border-radius: 8px;
+      background: color-mix(in srgb, @accent-primary 12%, transparent);
+      color: color-mix(in srgb, @accent-primary 70%, currentColor);
+      font-size: 11px;
+      line-height: 16px;
+      font-weight: @font-weight-semi-bold;
     }
   }
 
