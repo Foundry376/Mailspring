@@ -1,6 +1,10 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import {
   Thread,
   Actions,
+  AttachmentStore,
   Contact,
   Message,
   Account,
@@ -551,35 +555,84 @@ xdescribe('DraftStore', function draftStore() {
       });
     });
   });
+});
 
-  describe('mailfiles handling', () => {
-    it('should popout a new draft', () => {
-      const defaultMe = new Contact({} as any);
-      spyOn(DraftStore, '_onPopoutDraft');
-      spyOn(Account.prototype, 'defaultMe').andReturn(defaultMe);
-      spyOn(Actions, 'addAttachment').andCallFake(({ onCreated }) => onCreated());
-      DraftStore._onHandleMailFiles({} as any, ['/Users/ben/file1.png', '/Users/ben/file2.png']);
-      waitsFor(() => (globalThis as any).DatabaseWriter.prototype.persistModel.callCount > 0);
-      runs(() => {
-        const { body, subject, from } = (globalThis as any).DatabaseWriter.prototype.persistModel
-          .calls[0].args[0];
-        expect({ body, subject, from }).toEqual({ body: '', subject: '', from: [defaultMe] });
-        expect(DraftStore._onPopoutDraft).toHaveBeenCalled();
-      });
+describe('DraftStore files opened with the app', () => {
+  let tmpDir: string;
+  let draftFiles: { filename: string }[];
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mailspring-mailfiles-spec-'));
+    draftFiles = [];
+    spyOn(DraftFactory, 'createDraft').andReturn(Promise.resolve(new Message({})));
+    spyOn(DraftStore, '_finalizeAndPersistNewMessage').andReturn(
+      Promise.resolve({ headerMessageId: 'dropped-draft', draft: null })
+    );
+    spyOn(DraftStore, 'sessionForClientId').andReturn(
+      Promise.resolve({ draft: () => ({ files: draftFiles }) } as any)
+    );
+    spyOn(AttachmentStore, '_applySessionChanges').andCallFake(async (_id, changeFn) => {
+      draftFiles = changeFn(draftFiles);
+    });
+    spyOn(AppEnv, 'showErrorDialog');
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  const makeFile = (name: string) => {
+    const filePath = path.join(tmpDir, name);
+    fs.writeFileSync(filePath, name);
+    return filePath;
+  };
+
+  it('opens the draft with the files that attached when one cannot be attached', () => {
+    const folder = path.join(tmpDir, 'a-folder');
+    fs.mkdirSync(folder);
+    spyOn(AttachmentStore, '_copyToInternalPath').andReturn(Promise.resolve());
+    let filesWhenOpened: string[] = null;
+    spyOn(DraftStore, '_onPopoutDraft').andCallFake(async () => {
+      filesWhenOpened = draftFiles.map((f) => f.filename);
     });
 
-    it('should call addAttachment for each provided file path', () => {
-      spyOn(Actions, 'addAttachment');
-      DraftStore._onHandleMailFiles({} as any, ['/Users/ben/file1.png', '/Users/ben/file2.png']);
-      waitsFor(() => (Actions.addAttachment as unknown as jasmine.Spy).callCount === 2);
-      runs(() => {
-        expect((Actions.addAttachment as unknown as jasmine.Spy).calls[0].args[0].filePath).toEqual(
-          '/Users/ben/file1.png'
-        );
-        expect((Actions.addAttachment as unknown as jasmine.Spy).calls[1].args[0].filePath).toEqual(
-          '/Users/ben/file2.png'
-        );
-      });
+    DraftStore._onHandleMailFiles(null, [makeFile('notes.txt'), folder]);
+
+    waitsFor(() => filesWhenOpened !== null);
+    runs(() => {
+      expect(filesWhenOpened).toEqual(['notes.txt']);
+      expect(DraftStore._onPopoutDraft).toHaveBeenCalledWith('dropped-draft');
+      expect((AppEnv.showErrorDialog as jasmine.Spy).calls[0].args[0]).toContain('a-folder');
+    });
+  });
+
+  it('opens the draft only once every file has been copied', () => {
+    const copies: { [originPath: string]: () => void } = {};
+    spyOn(AttachmentStore, '_copyToInternalPath').andCallFake(
+      (originPath: string) =>
+        new Promise<void>((resolve) => {
+          copies[originPath] = resolve;
+        })
+    );
+    let filesWhenOpened: string[] = null;
+    spyOn(DraftStore, '_onPopoutDraft').andCallFake(async () => {
+      filesWhenOpened = draftFiles.map((f) => f.filename);
+    });
+    const first = makeFile('first.txt');
+    const second = makeFile('second.txt');
+
+    DraftStore._onHandleMailFiles(null, [first, second]);
+
+    waitsFor(() => !!copies[first]);
+    runs(() => copies[first]());
+    waitsFor(() => !!copies[second]);
+    runs(() => {
+      expect(filesWhenOpened).toBe(null);
+      copies[second]();
+    });
+    waitsFor(() => filesWhenOpened !== null);
+    runs(() => {
+      expect(filesWhenOpened).toEqual(['first.txt', 'second.txt']);
     });
   });
 });
