@@ -200,12 +200,15 @@ describe('SearchQuerySubscription', function () {
       expect(sub.update).toHaveBeenCalledWith({ mustRefetchEntireRange: true });
     });
 
-    it('runs the local query again for a listed thread marked read', function () {
-      const read = thread('listed');
-      read.unread = true;
-      sub._set.updateModel(read);
+    // In an `is:unread` search, running the query again would drop each thread as it is opened
+    // and marked read, and focus would move on and mark the next one read.
+    it('updates a listed thread marked read in place', function () {
+      const unread = thread('listed');
+      unread.unread = true;
+      sub._set.updateModel(unread);
       sub.applyChangeRecord(saved(thread('listed')));
-      expect(sub.update).toHaveBeenCalledWith({ mustRefetchEntireRange: true });
+      expect(sub.update).not.toHaveBeenCalled();
+      expect(sub._createResultAndTrigger).toHaveBeenCalled();
     });
   });
 

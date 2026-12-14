@@ -310,24 +310,23 @@ class NotCompositeMatcher extends AndCompositeMatcher {
   }
 }
 
-// Search also filters on these fields (`in:`, `is:unread`, `is:starred`, `has:attachment`,
-// dates): a thread moved to the trash must leave results that exclude `in:trash`. A listed
-// thread that only gained an indexed body still matches, and while a server search runs the
-// sync engine saves the thread of every body it stores, so those saves don't run it again.
+// Search also filters on these fields (`in:`, `is:starred`, `has:attachment`): a thread moved
+// to the trash must leave results that exclude `in:trash`. A listed thread that only gained an
+// indexed body still matches, and while a server search runs the sync engine saves the thread
+// of every body it stores, so those saves don't run it again.
+// `unread` is left out: opening a thread marks it read, so in an `is:unread` search each thread
+// would leave the results as it is opened, and focus would move on and mark the next one read.
+// Date filters use lastMessageReceivedTimestamp, the sort key, which already runs it again.
 function searchFilteredFieldsChanged(previous: any, updated: any) {
   const categoryIds = (m: any) =>
     (m.categories || [])
       .map((c) => c.id)
       .sort()
       .join(',');
-  const time = (d: any) => (d instanceof Date ? d.getTime() : d);
   return (
     categoryIds(previous) !== categoryIds(updated) ||
-    previous.unread !== updated.unread ||
     previous.starred !== updated.starred ||
-    previous.attachmentCount !== updated.attachmentCount ||
-    time(previous.firstMessageTimestamp) !== time(updated.firstMessageTimestamp) ||
-    time(previous.lastMessageReceivedTimestamp) !== time(updated.lastMessageReceivedTimestamp)
+    previous.attachmentCount !== updated.attachmentCount
   );
 }
 
