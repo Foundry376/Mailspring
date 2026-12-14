@@ -20,10 +20,7 @@ export function activate() {
     ComponentRegistry.register(MessageList, {
       location: WorkspaceStore.Location.MessageList,
     });
-    // Registered first so the panel switcher sits at the top of the sidebar column.
-    ComponentRegistry.register(SidebarPanels, {
-      location: WorkspaceStore.Location.MessageListSidebar,
-    });
+    ComponentRegistry.register(SidebarPanels, { role: 'MessageListSidebar:Container' });
     ComponentRegistry.register(SidebarParticipantPicker, {
       location: WorkspaceStore.Location.MessageListSidebar,
     });

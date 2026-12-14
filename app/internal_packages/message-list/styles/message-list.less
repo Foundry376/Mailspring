@@ -811,7 +811,6 @@ body.platform-win32 {
 
 .column-MessageListSidebar {
   background-color: @background-secondary;
-  overflow: auto;
   border-left: 1px solid @border-color-divider;
   color: @text-color-subtle;
   .flexbox-handle-horizontal div {
@@ -823,17 +822,12 @@ body.platform-win32 {
 //////////////////////////
 // sidebar-panels       //
 //////////////////////////
-// Switcher between the Participants panel and any `MessageListSidebar:Panel` providers. While a
-// non-Participants panel is active, every other component in the sidebar column is hidden and the
-// panel fills the column.
+// Switcher between the Participants panel and any `MessageListSidebar:Panel` providers, and the
+// chosen panel filling the rest of the column.
 .sidebar-panels {
   display: flex;
   flex-direction: column;
-
-  &.panel-active {
-    flex: 1;
-    min-height: 0;
-  }
+  height: 100%;
 
   .sidebar-panel-switcher {
     display: flex;
@@ -871,12 +865,5 @@ body.platform-win32 {
     flex: 1;
     min-height: 0;
     flex-direction: column;
-  }
-}
-
-.column-MessageListSidebar,
-.view-reading-pane-sidebar {
-  :has(> .sidebar-panels.panel-active) > :not(.sidebar-panels) {
-    display: none !important;
   }
 }
