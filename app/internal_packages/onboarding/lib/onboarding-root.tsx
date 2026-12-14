@@ -43,6 +43,12 @@ interface OnboardingRootState {
   rejectedCertificates: RejectedCertificate[];
 }
 
+// The welcome page hands off to the tutorial by sliding its artwork into place, so the two
+// share a key and switch without the cross-fade between other pages.
+function transitionKey(page: string) {
+  return page === 'welcome' ? 'tutorial' : page;
+}
+
 export default class OnboardingRoot extends React.Component<
   Record<string, unknown>,
   OnboardingRootState
@@ -96,7 +102,7 @@ export default class OnboardingRoot extends React.Component<
           allowMoveBack={!['initial-preferences', 'account-choose'].includes(this.state.page)}
         />
         <TransitionGroup component={null}>
-          <CSSTransition key={this.state.page} classNames="alpha-fade" timeout={150}>
+          <CSSTransition key={transitionKey(this.state.page)} classNames="alpha-fade" timeout={150}>
             <div className="page-container">
               <Component
                 account={this.state.account}

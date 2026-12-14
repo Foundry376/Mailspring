@@ -1,15 +1,21 @@
 import { localized, React } from 'mailspring-exports';
 import * as OnboardingActions from './onboarding-actions';
+import {
+  CameraTarget,
+  IMAGE_HEIGHT,
+  IMAGE_WIDTH,
+  Point,
+  TourImage as Image,
+  TourWindow,
+  WELCOME_CAMERA,
+  cameraFor,
+  takeWelcomeHandoff,
+  toFrame,
+} from './tour-frame';
+import { WelcomeDesktop } from './page-welcome';
 
-/** A point or area of a tour image, as fractions of its width and height. */
-interface Point {
-  x: number;
-  y: number;
-}
-interface Region extends Point {
-  w: number;
-  h: number;
-}
+// How long the artwork takes to slide up from the welcome page's layout. Matches @camera.
+const INTRO_SLIDE_MS = 800;
 
 /**
  * One moment of a step. A step plays its beats in order and holds on the last. The camera
@@ -17,7 +23,7 @@ interface Region extends Point {
  */
 interface Beat {
   image: string;
-  camera: 'window' | Region;
+  camera: CameraTarget;
   /** Dims everything around the camera's region. */
   spotlight?: boolean;
   /** Keeps a strip of desktop past the window's nearest edge, rather than filling the frame. */
@@ -39,34 +45,6 @@ interface Step {
   beats: Beat[];
 }
 
-// Matches .tour-frame in onboarding.less: the full width of the window, above the text.
-const FRAME_WIDTH = 900;
-const FRAME_HEIGHT = 405;
-// At 1x an image spans the frame's width; every tour image is a 1440x880 window.
-const IMAGE_WIDTH = FRAME_WIDTH;
-const IMAGE_HEIGHT = (FRAME_WIDTH * 880) / 1440;
-// The images are 2880px wide, enough for 2x displays up to this zoom. They're laid out at this
-// size and scaled down, so they're never drawn larger than they were rasterized.
-const MAX_ZOOM = 1.6;
-// How much room the camera leaves around a region.
-const MARGIN = 1.4;
-// How much desktop shows around the whole window. The bottom leaves room for the step dots.
-const DESKTOP_TOP = 20;
-const DESKTOP_BOTTOM = 46;
-// How much desktop a `desktop` beat keeps past the window's edge.
-const DESKTOP_EDGE = 30;
-// The window's corner radius on screen, at any zoom: a macOS window's.
-const WINDOW_RADIUS = 9;
-
-const Image = {
-  mail: 'tour-mail@2x.webp',
-  views: 'tour-views@2x.webp',
-  calendar: 'tour-calendar@2x.webp',
-  tracking: ['tour-tracking-0@2x.webp', 'tour-tracking-1@2x.webp', 'tour-tracking-2@2x.webp'],
-  receipt: 'tour-receipt@2x.webp',
-  sendLater: 'tour-send-later@2x.webp',
-};
-
 const Rail = {
   calendar: { x: 0.0167, y: 0.1159 },
   views: { x: 0.0167, y: 0.2705 },
@@ -80,10 +58,10 @@ const Steps: Step[] = [
     id: 'views',
     title: localized('Views, built around your work.'),
     description: localized(
-      'Describe a new way to see your mail, like a package tracker or a chart of your receipts, and Mailspring builds it as a View. Views run privately on your computer.'
+      'Describe a plugin, like a package tracker, a CRM sidebar, or a chart of your receipts, and Mailspring builds it. Views run privately on your computer.'
     ),
     beats: [
-      { image: Image.mail, camera: 'window', duration: 750 },
+      { image: Image.mail, camera: 'window', duration: 500 },
       { image: Image.mail, camera: 'window', cursor: { x: 0.45, y: 0.55 }, duration: 700 },
       { image: Image.mail, camera: 'window', cursor: Rail.views, duration: 1000 },
       { image: Image.views, camera: 'window', cursor: Rail.views, click: true },
@@ -130,7 +108,7 @@ const Steps: Step[] = [
   },
   {
     id: 'people',
-    title: localized('Compose with context'),
+    title: localized('Compose with context.'),
     description: localized(
       'Mailspring shows you everything about your contacts right inside your inbox. See LinkedIn profiles, Twitter bios, message history, and more.'
     ),
@@ -146,7 +124,7 @@ const Steps: Step[] = [
   },
   {
     id: 'send-later',
-    title: localized('Send on your own schedule'),
+    title: localized('Send on your own schedule.'),
     description: localized(
       'Snooze emails to return at any time that suits you. Schedule messages to send at the ideal time. Mailspring makes it easy to control the fabric of spacetime!'
     ),
@@ -157,37 +135,6 @@ const Steps: Step[] = [
 ];
 
 const Images = [...new Set(Steps.flatMap((s) => s.beats.map((b) => b.image)))];
-
-/** The zoom and offset, in frame pixels, for a beat's camera. */
-function cameraFor({ camera, desktop, zoom }: Beat) {
-  if (camera === 'window') {
-    const scale = (FRAME_HEIGHT - DESKTOP_TOP - DESKTOP_BOTTOM) / IMAGE_HEIGHT;
-    return { scale, x: (FRAME_WIDTH - IMAGE_WIDTH * scale) / 2, y: DESKTOP_TOP };
-  }
-  const fit = Math.min(
-    FRAME_WIDTH / (camera.w * IMAGE_WIDTH * MARGIN),
-    FRAME_HEIGHT / (camera.h * IMAGE_HEIGHT * MARGIN)
-  );
-  // Below 1x the image no longer fills the frame's width, which only a desktop beat allows.
-  const scale = zoom ?? Math.min(MAX_ZOOM, desktop ? fit : Math.max(1, fit));
-  // Centers the region, but stops at the window's edge, or a strip of desktop past it.
-  const edge = desktop ? DESKTOP_EDGE : 0;
-  const clamp = (offset: number, frame: number, image: number) =>
-    Math.min(edge, Math.max(frame - image * scale - edge, offset));
-  return {
-    scale,
-    x: clamp(
-      FRAME_WIDTH / 2 - (camera.x + camera.w / 2) * IMAGE_WIDTH * scale,
-      FRAME_WIDTH,
-      IMAGE_WIDTH
-    ),
-    y: clamp(
-      FRAME_HEIGHT / 2 - (camera.y + camera.h / 2) * IMAGE_HEIGHT * scale,
-      FRAME_HEIGHT,
-      IMAGE_HEIGHT
-    ),
-  };
-}
 
 const PointerIcon = () => (
   <svg width="22" height="28" viewBox="0 0 22 28" aria-hidden="true">
@@ -203,6 +150,10 @@ const PointerIcon = () => (
 
 interface TutorialPageState {
   appeared: boolean;
+  /** Still in the welcome page's layout, before sliding into this one. */
+  intro: boolean;
+  /** The welcome page's icons and title, shown until they've faded out. */
+  welcomeLayer: boolean;
   current: number;
   beat: number;
 }
@@ -214,13 +165,33 @@ export default class TutorialPage extends React.Component<
   static displayName = 'TutorialPage';
 
   _appearTimer: NodeJS.Timeout;
+  _introTimers: NodeJS.Timeout[] = [];
   _beatTimer: NodeJS.Timeout;
 
-  state: TutorialPageState = { appeared: false, current: 0, beat: 0 };
+  _arriving = takeWelcomeHandoff();
+
+  state: TutorialPageState = {
+    appeared: false,
+    intro: this._arriving,
+    welcomeLayer: this._arriving,
+    current: 0,
+    beat: 0,
+  };
 
   componentDidMount() {
     this._appearTimer = setTimeout(() => this.setState({ appeared: true }), 200);
-    this._scheduleBeat();
+    if (this.state.intro) {
+      // Starts the slide on the next frame, so the welcome page's layout is painted first.
+      this._introTimers = [
+        setTimeout(() => this.setState({ intro: false }), 50),
+        setTimeout(() => {
+          this.setState({ welcomeLayer: false });
+          this._scheduleBeat();
+        }, 50 + INTRO_SLIDE_MS),
+      ];
+    } else {
+      this._scheduleBeat();
+    }
   }
 
   componentDidUpdate(prevProps, prevState: TutorialPageState) {
@@ -231,6 +202,7 @@ export default class TutorialPage extends React.Component<
 
   componentWillUnmount() {
     clearTimeout(this._appearTimer);
+    this._introTimers.forEach(clearTimeout);
     clearTimeout(this._beatTimer);
   }
 
@@ -244,7 +216,8 @@ export default class TutorialPage extends React.Component<
   }
 
   _showStep = (current: number) => {
-    this.setState({ current, beat: 0 });
+    this._introTimers.forEach(clearTimeout);
+    this.setState({ current, beat: 0, intro: false, welcomeLayer: false });
   };
 
   _onBack = () => {
@@ -266,38 +239,18 @@ export default class TutorialPage extends React.Component<
   _renderFrame() {
     const { current, beat: beatIndex } = this.state;
     const beat = Steps[current].beats[beatIndex];
-    const camera = cameraFor(beat);
-    const toFrame = (p: Point) => ({
-      left: camera.x + p.x * IMAGE_WIDTH * camera.scale,
-      top: camera.y + p.y * IMAGE_HEIGHT * camera.scale,
-    });
+    const camera = this.state.intro ? WELCOME_CAMERA : cameraFor(beat.camera, beat);
     const region = beat.camera === 'window' ? null : beat.camera;
 
     return (
       <div className="tour-frame">
-        <div
-          className="tour-window"
-          style={{
-            width: IMAGE_WIDTH * MAX_ZOOM,
-            height: IMAGE_HEIGHT * MAX_ZOOM,
-            transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale / MAX_ZOOM})`,
-            borderRadius: (WINDOW_RADIUS * MAX_ZOOM) / camera.scale,
-          }}
-        >
-          {Images.map((image) => (
-            <img
-              key={image}
-              alt=""
-              className={image === beat.image ? 'visible' : ''}
-              src={`mailspring://onboarding/assets/${image}`}
-            />
-          ))}
-        </div>
+        {this.state.welcomeLayer && <WelcomeDesktop sprung leaving={!this.state.intro} />}
+        <TourWindow images={Images} visible={beat.image} camera={camera} />
         {region && (
           <div
             className={`tour-spotlight ${beat.spotlight ? 'visible' : ''}`}
             style={{
-              ...toFrame(region),
+              ...toFrame(camera, region),
               width: region.w * IMAGE_WIDTH * camera.scale,
               height: region.h * IMAGE_HEIGHT * camera.scale,
             }}
@@ -305,7 +258,7 @@ export default class TutorialPage extends React.Component<
         )}
         <div
           className={`tour-cursor ${beat.cursor ? 'visible' : ''}`}
-          style={beat.cursor ? toFrame(beat.cursor) : undefined}
+          style={beat.cursor ? toFrame(camera, beat.cursor) : undefined}
         >
           {beat.click && <div key={`${current}-${beatIndex}`} className="tour-click" />}
           <PointerIcon />
@@ -326,11 +279,11 @@ export default class TutorialPage extends React.Component<
   }
 
   render() {
-    const { current, appeared } = this.state;
+    const { current, appeared, intro } = this.state;
     const step = Steps[current];
 
     return (
-      <div className={`page tutorial appeared-${appeared}`}>
+      <div className={`page tutorial appeared-${appeared} ${intro ? 'intro' : ''}`}>
         {this._renderFrame()}
         <div className="tour-text">
           <h2>{step.title}</h2>
