@@ -98,7 +98,8 @@ class ThreadListStore extends MailspringStore {
       };
 
       const notInSet = function (model: Thread) {
-        if (matchers) {
+        // A search's matchers say every thread matches; its results list every thread that does.
+        if (matchers && nextQ.matchersCanEvaluate()) {
           return model.matches(matchers) === false;
         } else {
           return next.offsetOfId(model.id) === -1;

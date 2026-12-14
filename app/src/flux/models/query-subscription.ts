@@ -147,7 +147,10 @@ export class QuerySubscription<T extends Model> {
             const oldItem = this._set.modelWithId(item.id);
             this._set.updateModel(item);
 
-            if (this._itemSortOrderHasChanged(oldItem, item)) {
+            if (
+              this._itemSortOrderHasChanged(oldItem, item) ||
+              this._query.matchersMayHaveStoppedMatching(oldItem, item)
+            ) {
               unknownImpacts += 1;
             } else {
               knownImpacts += 1;

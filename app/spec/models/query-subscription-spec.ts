@@ -4,6 +4,7 @@ import { QueryRange } from '../../src/flux/models/query-range';
 import { MutableQueryResultSet } from '../../src/flux/models/mutable-query-result-set';
 import { QuerySubscription } from '../../src/flux/models/query-subscription';
 import { Thread } from '../../src/flux/models/thread';
+import { Folder } from '../../src/flux/models/folder';
 import * as Utils from '../../src/flux/models/utils';
 
 describe('QuerySubscription', function QuerySubscriptionSpecs() {
@@ -251,6 +252,34 @@ describe('QuerySubscription', function QuerySubscriptionSpecs() {
           });
         });
       }));
+
+    it('runs a search query again when a thread it lists changes folder, as it may no longer match', () => {
+      const query = DatabaseStore.findAll<Thread>(Thread).search('hannover');
+      const listed = [
+        new Thread({ accountId: 'a', id: '2', lastMessageReceivedTimestamp: 2 }),
+        new Thread({ accountId: 'a', id: '1', lastMessageReceivedTimestamp: 1 }),
+      ];
+      const subscription = new QuerySubscription(query);
+      subscription._set = new MutableQueryResultSet();
+      subscription._set.addModelsInRange(listed, new QueryRange({ start: 0, end: 2 }));
+      spyOn(subscription, 'update');
+      subscription._updateInFlight = false;
+
+      subscription.applyChangeRecord({
+        objectClass: Thread.name,
+        objects: [
+          new Thread({
+            accountId: 'a',
+            id: '2',
+            lastMessageReceivedTimestamp: 2,
+            folders: [new Folder({ id: 'trash', role: 'trash' })],
+          }),
+        ],
+        type: 'persist',
+      } as any);
+
+      expect(subscription.update).toHaveBeenCalledWith({ mustRefetchEntireRange: true });
+    });
   });
 
   describe('_fetchRange', () => {

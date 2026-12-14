@@ -208,6 +208,24 @@ describe('SearchQuerySubscription', function () {
       expect(sub.update).not.toHaveBeenCalled();
       expect(sub._createResultAndTrigger).toHaveBeenCalled();
     });
+
+    it('runs the local query again for a listed thread moved to another folder', function () {
+      const moved = thread('listed');
+      moved.folders = [new Folder({ id: 'trash', accountId: 'a1', role: 'trash' })];
+      sub.applyChangeRecord(saved(moved));
+      expect(sub.update).toHaveBeenCalledWith({ mustRefetchEntireRange: true });
+    });
+
+    // In an `is:unread` search, running the query again would drop each thread as it is opened
+    // and marked read, and focus would move on and mark the next one read.
+    it('updates a listed thread marked read in place', function () {
+      const unread = thread('listed');
+      unread.unread = true;
+      sub._set.updateModel(unread);
+      sub.applyChangeRecord(saved(thread('listed')));
+      expect(sub.update).not.toHaveBeenCalled();
+      expect(sub._createResultAndTrigger).toHaveBeenCalled();
+    });
   });
 
   it('cancels the server searches still running when it is torn down', function () {

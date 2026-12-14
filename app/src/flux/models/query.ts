@@ -547,6 +547,15 @@ export default class ModelQuery<T extends Model | Model[]> {
     return all;
   }
 
+  // False when a matcher can only be checked by running the query, like full-text search.
+  matchersCanEvaluate() {
+    return this.matchersFlattened().every((m) => m.canEvaluate());
+  }
+
+  matchersMayHaveStoppedMatching<M extends Model>(previous: M, updated: M) {
+    return this.matchersFlattened().some((m) => m.mayHaveStoppedMatching(previous, updated));
+  }
+
   matcherValueForModelKey(key: string) {
     const matcher = this._matchers.find((m) => m.attr.modelKey === key);
     return matcher ? matcher.val : null;

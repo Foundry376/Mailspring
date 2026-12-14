@@ -42,8 +42,12 @@ export class ObservableListDataSource extends ListTabular.DataSource {
       // that do not match the query. This ensures that items "removed from the view"
       // are removed from the selection.
       const query = nextResultSet.query();
-      if (query) {
+      if (query && query.matchersCanEvaluate()) {
         this.selection.removeItemsNotMatching(query.matchers());
+      } else if (query) {
+        // A search's matchers say every thread matches; its results list every thread that does.
+        const selected = this.selection.items();
+        this.selection.remove(selected.filter((item) => nextResultSet.offsetOfId(item.id) === -1));
       }
 
       this.trigger({ previous: previousResultSet, next: nextResultSet });
