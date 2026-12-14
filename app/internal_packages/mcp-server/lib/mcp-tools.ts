@@ -106,7 +106,8 @@ const SERVER_SEARCH_TIMEOUT_MS = 15 * 1000;
 /**
  * Runs `query` on each account's mail server as the search bar does, which downloads the bodies
  * of older matching mail so the local query can match them. Resolves once every server is done
- * or SERVER_SEARCH_TIMEOUT_MS has passed, with notes on the accounts it didn't fully search.
+ * or SERVER_SEARCH_TIMEOUT_MS has passed, with notes on the accounts it didn't fully search. A
+ * server still searching then goes on downloading bodies for later searches to find.
  */
 async function searchMailServersFirst(query: string, accountIds: string[]) {
   let ast;
@@ -120,7 +121,7 @@ async function searchMailServersFirst(query: string, accountIds: string[]) {
   const timeout = new Promise((resolve) => (timer = setTimeout(resolve, SERVER_SEARCH_TIMEOUT_MS)));
   await Promise.race([search.done, timeout]);
   clearTimeout(timer);
-  search.cancel();
+  search.detach();
   const results = await search.done;
 
   const notes: string[] = [];
@@ -129,6 +130,10 @@ async function searchMailServersFirst(query: string, accountIds: string[]) {
     const result = results.find((r) => r.accountId === accountId);
     if (result?.status === 'skipped') {
       notes.push(`${label}: the mail server could not be searched, so only stored mail was.`);
+    } else if (result?.status === 'detached') {
+      notes.push(
+        `${label}: the mail server is still searching, so older mail may show up in later searches.`
+      );
     } else if (!result || result.status !== 'done' || result.error) {
       notes.push(`${label}: the mail server search did not finish, so older mail may be missing.`);
     }
@@ -642,7 +647,7 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'search_mail',
-    'Search for email threads using query syntax. Keywords: from:<email>, to:<email>, subject:<text>, in:<folder> (matches a folder/label\'s standard role when it has one, e.g. "in:sent", "in:inbox", "in:trash", "in:drafts", "in:spam", "in:archive" — this works across providers without needing to look up folder names first; falls back to matching the folder/path name for custom folders/labels), is:unread|read|starred|unstarred, has:attachment, before:<date>/since:<date>/after:<date> (accepts natural language like "yesterday", "2 days ago", "last week", or an exact date like "2018/05/31"). Combine terms with AND (the default between adjacent terms), OR, and NOT; use parentheses to group and "quoted phrases" for exact matches. Examples: \'in:sent project alpha\', \'from:alice is:unread\', \'(to:bob OR to:carol) has:attachment\'. As in Mailspring\'s search bar, trash and spam are left out unless the query or `filter` names them (e.g. "in:trash", "in:spam", {in: "trash"}); only a query that names them also searches them on the server. Mailspring stores message bodies for recent mail only, so a `query` first runs on each account\'s mail server, which downloads the bodies of older matching mail; this can take up to 15 s. A second text block names any account whose server could not be fully searched.',
+    'Search for email threads using query syntax. Keywords: from:<email>, to:<email>, subject:<text>, in:<folder> (matches a folder/label\'s standard role when it has one, e.g. "in:sent", "in:inbox", "in:trash", "in:drafts", "in:spam", "in:archive" — this works across providers without needing to look up folder names first; falls back to matching the folder/path name for custom folders/labels), is:unread|read|starred|unstarred, has:attachment, before:<date>/since:<date>/after:<date> (accepts natural language like "yesterday", "2 days ago", "last week", or an exact date like "2018/05/31"). Combine terms with AND (the default between adjacent terms), OR, and NOT; use parentheses to group and "quoted phrases" for exact matches. Examples: \'in:sent project alpha\', \'from:alice is:unread\', \'(to:bob OR to:carol) has:attachment\'. As in Mailspring\'s search bar, trash and spam are left out unless the query or `filter` names them (e.g. "in:trash", "in:spam", {in: "trash"}); only a query that names them also searches them on the server. Mailspring stores message bodies for recent mail only, so a `query` first runs on each account\'s mail server, which downloads the bodies of older matching mail; this waits up to 15 s, and a server still searching then goes on downloading for later searches. A second text block names any account whose server could not be fully searched.',
     {
       query: z
         .string()

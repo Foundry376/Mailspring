@@ -95,6 +95,8 @@ describe('MCP search_mail', function () {
   });
 
   afterEach(function () {
+    // A search left running on its server leaves the queue once its sync process exits.
+    Object.values(clients).forEach((client) => Actions.mailsyncProcessExited(client));
     AppEnv.mailsyncBridge = realBridge;
     clearAuditLog();
     waitsForPromise(() => this.client.close());
@@ -164,7 +166,7 @@ describe('MCP search_mail', function () {
     });
   });
 
-  it('returns what is stored when a server does not finish in time', function () {
+  it('returns what is stored when a server does not finish in time, leaving it searching', function () {
     answer = (accountId, searchId) =>
       accountId === 'a1' ? null : { id: searchId, accountId, done: true };
     waitsForPromise(async () => {
@@ -173,11 +175,16 @@ describe('MCP search_mail', function () {
       expect(events).not.toContain('query');
       advanceClock(15 * 1000);
       const result = await call;
-      expect(events.slice(-2)).toEqual(['search-remote-cancel a1', 'query']);
+      expect(events.slice(-2)).toEqual(['done a2', 'query']);
       expect(idsOf(result)).toEqual(['t-old']);
       expect(notesOf(result)).toEqual([
-        'me@gmail.com: the mail server search did not finish, so older mail may be missing.',
+        'me@gmail.com: the mail server is still searching, so older mail may show up in later searches.',
       ]);
+      // The next search replaces it rather than wait behind it.
+      answer = (accountId, searchId) => ({ id: searchId, accountId, done: true });
+      events = [];
+      await search(this.client, { query: 'pineapple', accountId: 'a1' });
+      expect(events).toEqual(['search-remote a1', 'done a1', 'query']);
     });
   });
 

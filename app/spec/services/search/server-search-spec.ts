@@ -16,6 +16,7 @@ describe('searchMailServers', function () {
   let clients;
   let resetting: string[];
   let searches: ServerSearch[];
+  let listening: number;
 
   const search = (accountIds: string[], query = 'pineapple') => {
     const s = searchMailServers(SearchQueryParser.parse(query), accountIds);
@@ -52,10 +53,24 @@ describe('searchMailServers', function () {
     } as any;
     spyOn(AccountStore, 'accountForId').andCallFake((id) => accounts[id]);
     spyOn(CategoryStore, 'categories').andReturn([]);
+    listening = 0;
+    for (const action of [Actions.remoteSearchResultReceived, Actions.mailsyncProcessExited]) {
+      const listen = action.listen;
+      spyOn(action, 'listen').andCallFake((...args) => {
+        const unlisten = listen.apply(action, args);
+        listening++;
+        return () => {
+          listening--;
+          unlisten();
+        };
+      });
+    }
   });
 
   afterEach(function () {
     searches.forEach((s) => s.cancel());
+    // A detached search leaves the queue once its sync process exits.
+    Object.values(clients).forEach((client) => Actions.mailsyncProcessExited(client));
     AppEnv.mailsyncBridge = realBridge;
   });
 
@@ -231,6 +246,93 @@ describe('searchMailServers', function () {
       serverSends({ id: lastSearchId('a1'), done: true });
       expect(await waiting.done).toEqual([{ accountId: 'a1', status: 'skipped' }]);
       expect(sentSearches('a1').length).toBe(1);
+    });
+  });
+
+  describe('once detached', function () {
+    it('resolves at once and keeps running on its server, with no deadline', async function () {
+      const s = search(['a1', 'a2']);
+      serverSends({ id: lastSearchId('a2'), done: true });
+      s.detach();
+      expect(await s.done).toEqual([
+        { accountId: 'a2', status: 'done', error: undefined, errors: undefined },
+        { accountId: 'a1', status: 'detached' },
+      ]);
+      advanceClock(10 * 60 * 1000);
+      expect(sent.map((x) => x.packet.type)).toEqual(['search-remote', 'search-remote']);
+      serverSends({ id: lastSearchId('a1'), done: true });
+      expect((await s.done).length).toBe(2);
+      expect(listening).toBe(0);
+    });
+
+    it('leaves the queue when its sync process exits', async function () {
+      search(['a1']).detach();
+      Actions.mailsyncProcessExited(clients.a1);
+      expect(listening).toBe(0);
+      search(['a1']);
+      expect(sentSearches('a1').length).toBe(2);
+    });
+
+    it('is superseded on its server by a newer search, sent at once', async function () {
+      const detached = search(['a1']);
+      const old = lastSearchId('a1');
+      detached.detach();
+      const next = search(['a1']);
+      const successor = lastSearchId('a1');
+      expect(sentSearches('a1')).toEqual([old, successor]);
+      expect(sent.every((x) => x.packet.type === 'search-remote')).toBe(true);
+      // The engine reports the old search superseded; that ends only it.
+      serverSends({ id: old, done: true, error: 'superseded' });
+      expect(await isDone(next)).toBe(false);
+      expect(sentSearches('a1').length).toBe(2);
+      serverSends({ id: successor, done: true });
+      expect(await next.done).toEqual([
+        { accountId: 'a1', status: 'done', error: undefined, errors: undefined },
+      ]);
+    });
+
+    it('gives way to a search already waiting behind it', async function () {
+      const detached = search(['a1']);
+      const waiting = search(['a1']);
+      detached.detach();
+      expect(await detached.done).toEqual([{ accountId: 'a1', status: 'timedout' }]);
+      expect(sentSearches('a1').length).toBe(2);
+      // An engine that doesn't report the old search superseded leaves nothing waiting on it.
+      serverSends({ id: lastSearchId('a1'), done: true });
+      expect(await isDone(waiting)).toBe(true);
+    });
+
+    it('is dropped at once, never sent, when a newer search waits behind it', async function () {
+      search(['a1']);
+      const detached = search(['a1']);
+      search(['a1']);
+      detached.detach();
+      expect(await detached.done).toEqual([{ accountId: 'a1', status: 'timedout' }]);
+      serverSends({ id: lastSearchId('a1'), done: true });
+      expect(sentSearches('a1').length).toBe(2);
+    });
+
+    it('is dropped while still waiting when a newer search is asked for', async function () {
+      const running = search(['a1']);
+      const detached = search(['a1']);
+      detached.detach();
+      expect(await detached.done).toEqual([{ accountId: 'a1', status: 'detached' }]);
+      const next = search(['a1']);
+      serverSends({ id: lastSearchId('a1'), done: true });
+      expect(await isDone(running)).toBe(true);
+      expect(sentSearches('a1').length).toBe(2);
+      serverSends({ id: lastSearchId('a1'), done: true });
+      expect(await isDone(next)).toBe(true);
+    });
+
+    it('runs in its turn with no deadline when nothing newer is asked for', async function () {
+      search(['a1']);
+      const detached = search(['a1']);
+      detached.detach();
+      serverSends({ id: lastSearchId('a1'), done: true });
+      expect(sentSearches('a1').length).toBe(2);
+      advanceClock(10 * 60 * 1000);
+      expect(sent.every((x) => x.packet.type === 'search-remote')).toBe(true);
     });
   });
 });

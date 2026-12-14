@@ -11,15 +11,17 @@ const REMOTE_SEARCH_FETCH_LIMIT = 500;
 // How long an account's server search may run before it ends as 'timedout', so one the engine
 // never answers can't hold up the account's queue and the search bar's indicator for good. A
 // search matches (10 s or more on Yahoo, live 2026-10-25) and then downloads up to 500 bodies in
-// batches of up to 20 MB; two minutes leaves room for that on a slow connection.
+// batches of up to 20 MB; two minutes leaves room for that on a slow connection. A detached
+// search has none: it can't hold up the queue, as any newer search replaces it.
 const SERVER_SEARCH_DEADLINE_MS = 2 * 60 * 1000;
 
 export interface ServerSearchResult {
   accountId: string;
   // 'skipped': not sent, as the account's sync process isn't running or its server can't run
   // the query. 'exited': the sync process stopped before the server finished. 'timedout': the
-  // server had not finished within SERVER_SEARCH_DEADLINE_MS.
-  status: 'done' | 'skipped' | 'exited' | 'timedout';
+  // server had not finished within SERVER_SEARCH_DEADLINE_MS. 'detached': the caller stopped
+  // waiting while the search was still waiting or running, and it goes on without them.
+  status: 'done' | 'skipped' | 'exited' | 'timedout' | 'detached';
   // Set when the server search failed, or ended early ('superseded').
   error?: string;
   // Folders the server could not search.
@@ -28,11 +30,15 @@ export interface ServerSearchResult {
 
 export interface ServerSearch {
   // Resolves once every account's server is done, its sync process has exited, or the search
-  // was cancelled.
-  // One result per account that ended; none for one that was cancelled.
+  // was cancelled or detached.
+  // One result per account that ended or was detached; none for one that was cancelled.
   done: Promise<ServerSearchResult[]>;
   // Ends the searches still waiting or running.
   cancel: () => void;
+  // Stops waiting for the searches still waiting or running without ending them, so their
+  // servers go on downloading the bodies of what they match. Each runs until its server is
+  // done, its sync process exits, or a newer search on the account replaces it.
+  detach: () => void;
 }
 
 interface QueuedSearch {
@@ -42,12 +48,15 @@ interface QueuedSearch {
   // The sync process the search was sent to, once it has been.
   client?: SyncProcess;
   deadline?: ReturnType<typeof setTimeout>;
+  // No one waits for it any more.
+  detached?: boolean;
   end: (result: ServerSearchResult | null) => void;
 }
 
 // accountId -> its server searches in the order they were asked for. Only the first has been
 // sent: the sync engine runs one search per account and ends the running one when another
-// arrives, so each caller's search waits its turn instead.
+// arrives, so each caller's search waits its turn instead. A detached search does not hold up
+// a newer one (replaceDetached).
 const queues = new Map<string, QueuedSearch[]>();
 let unlisteners: (() => void)[] = [];
 
@@ -69,10 +78,12 @@ function runNext(accountId: string) {
     if (search.client) {
       // Set before sending: a process that has exited ends its searches while being sent one,
       // and removing the search then clears its deadline.
-      search.deadline = setTimeout(
-        () => stop(search, { accountId, status: 'timedout' }),
-        SERVER_SEARCH_DEADLINE_MS
-      );
+      if (!search.detached) {
+        search.deadline = setTimeout(
+          () => stop(search, { accountId, status: 'timedout' }),
+          SERVER_SEARCH_DEADLINE_MS
+        );
+      }
       AppEnv.mailsyncBridge.sendMessageToAccount(accountId, {
         type: 'search-remote',
         searchId: search.searchId,
@@ -122,6 +133,16 @@ const onExit = (client: SyncProcess) => {
     }
   }
 };
+
+// A detached search gives way to any search asked for after it on the account. One still
+// waiting is dropped. A running one leaves the queue, and the next is sent at once: the engine
+// ends the running search then, reporting it 'superseded', a `done` that onResult no longer
+// matches to a queued search.
+function replaceDetached(accountId: string) {
+  const queue = queues.get(accountId) || [];
+  queue.slice(0, -1).forEach((search) => search.detached && remove(search));
+  runNext(accountId);
+}
 
 // Ends a search before its server is done: `result` is null for one its caller cancelled.
 function stop(search: QueuedSearch, result: ServerSearchResult | null) {
@@ -187,7 +208,7 @@ export function searchMailServers(query: QueryExpression, accountIds: string[]):
     if (!queues.has(search.accountId)) queues.set(search.accountId, []);
     queues.get(search.accountId).push(search);
     mine.add(search);
-    runNext(search.accountId);
+    replaceDetached(search.accountId);
   }
   sending = false;
   if (mine.size === 0) resolve(results);
@@ -195,5 +216,23 @@ export function searchMailServers(query: QueryExpression, accountIds: string[]):
   return {
     done,
     cancel: () => [...mine].forEach((search) => stop(search, null)),
+    detach: () => {
+      const detached = [...mine];
+      mine.clear();
+      for (const search of detached) {
+        // One with a newer search behind it gives way at once, so it is not still searching.
+        const queue = queues.get(search.accountId);
+        const keepsRunning = queue[queue.length - 1] === search;
+        search.detached = true;
+        search.end = () => {};
+        clearTimeout(search.deadline);
+        results.push({
+          accountId: search.accountId,
+          status: keepsRunning ? 'detached' : 'timedout',
+        });
+      }
+      if (detached.length) resolve(results);
+      detached.forEach((search) => replaceDetached(search.accountId));
+    },
   };
 }
