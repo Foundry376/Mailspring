@@ -351,6 +351,7 @@ export class ViewHost extends React.Component<ViewHostProps, ViewHostState> {
     webview.addEventListener('responsive', this._onResponsive);
     this._bridge = new ViewBridge(viewId, webview, {
       mock,
+      container: this._container,
       handlers: this._guestHandlers(),
       onCallError: (method, error) =>
         this._diagnostic({

@@ -199,6 +199,25 @@ describe('ViewBridge dispatch limits', function () {
     bridge.dispose();
   });
 
+  it('gives the View the theme of the place it sits in', async () => {
+    const container = document.createElement('div');
+    container.className = 'spec-dark-column';
+    container.innerHTML = `<style>
+      .spec-dark-column .views-theme-probe [data-token='background'] { color: rgb(10, 20, 30); }
+      .spec-dark-column .btn { background-color: rgb(40, 50, 60); }
+    </style>`;
+    document.body.appendChild(container);
+    const webview = fakeWebview();
+    const bridge = new ViewBridge('spec', webview as any, { container });
+    await webview.call(1, 'theme.get', {});
+    const { mode, colors, controls } = webview.replies[0].result;
+    expect(mode).toBe('dark');
+    expect(colors.bg).toBe('rgb(10, 20, 30)');
+    expect(controls['button-background-color']).toBe('rgb(40, 50, 60)');
+    bridge.dispose();
+    container.remove();
+  });
+
   it('answers calls beyond the rate limit with a limit error', async () => {
     const webview = fakeWebview();
     const bridge = new ViewBridge('spec', webview as any);
