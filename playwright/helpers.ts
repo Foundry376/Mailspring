@@ -14,6 +14,25 @@ export const APP_ROOT = path.join(REPO_ROOT, 'app');
 const FIXTURE_DIR = '/Users/bengotow/Library/Application Support/Mailspring-dev-building-for-playwright';
 const FIXTURE_DB = path.join(FIXTURE_DIR, 'edgehill.db');
 
+/**
+ * Tutorial tip keys (the wrapped components' displayNames) marked as seen, so no
+ * tip's popover backdrop sits over the window and intercepts clicks.
+ */
+const SEEN_TUTORIAL_TIPS = [
+  'ActivityListButton',
+  'CalendarNavRailItem',
+  'GrammarCheckToggle',
+  'LinkTrackingButton',
+  'ModeToggle',
+  'OpenTrackingButton',
+  'SendLaterButton',
+  'SendRemindersComposerButton',
+  'SendRemindersPopoverButton',
+  'ThreadSearchBar',
+  'ToolbarSnooze',
+  'ViewsHomeNavRailItem',
+];
+
 // ─── Config & Launch ───────────────────────────────────────────────────────
 
 /**
@@ -52,6 +71,7 @@ export function prepareTestConfigDir(): string {
       workspace: { mode: 'split' },
       keymapTemplate: 'Gmail',
       whatsNew: { seen: '2.0' },
+      tutorial: { seen: SEEN_TUTORIAL_TIPS },
     };
     delete config['*'].identity;
     delete config['*'].credentials;
@@ -75,6 +95,7 @@ export function prepareTestConfigDir(): string {
           workspace: { mode: 'split' },
           keymapTemplate: 'Gmail',
           whatsNew: { seen: '2.0' },
+          tutorial: { seen: SEEN_TUTORIAL_TIPS },
         },
         accounts: [
           {
