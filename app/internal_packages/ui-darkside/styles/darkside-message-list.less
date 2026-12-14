@@ -51,8 +51,7 @@
     .btn-bare {
       color: inherit;
     }
-    img.content-mask,
-    .event-panel-back img.content-mask {
+    img.content-mask {
       background-color: @white;
     }
     .event-panel-subtle,
@@ -147,29 +146,43 @@
       // Level with the reading pane card's top.
       margin-top: 0;
       color: @white;
+      // The toolbar buttons' fill, as the panel below is the same colour as the column.
+      background: fade(@white, 8%);
 
-      .panel-menu {
-        background: tint(@sidebar, 6%);
-        box-shadow: 0 0 0 0.5px fade(@white, 16%), 0 6px 18px fade(@black, 40%);
+      &:hover {
+        background: fade(@white, 14%);
       }
     }
 
-    .sidebar-section,
-    .contact-profile-photo {
+    .sidebar-panel,
+    .sidebar-section {
       background: transparent;
+    }
+    .sidebar-section,
+    .profile-section,
+    .related-threads {
       border-color: fade(@white, 10%);
     }
-    .related-threads,
-    .related-thread,
-    .related-threads .toggle {
-      border-color: fade(@white, 10%);
+    .contact-panel {
+      color: @white;
+
+      a,
+      .toggle {
+        color: tint(@text-color-link, 40%);
+      }
+      .email,
+      .icon-row > svg,
+      .related-thread-icon {
+        color: fade(@white, 60%);
+      }
+      .current-job,
+      .icon-row-detail,
+      .find-cta,
+      .timestamp {
+        color: fade(@white, 75%);
+      }
     }
-    .email,
-    .timestamp,
-    .related-thread {
-      color: fade(@white, 60%);
-    }
-    select,
+    .contact-panel .btn,
     .sidebar-section .btn {
       background: fade(@white, 8%);
       border-color: fade(@white, 16%);

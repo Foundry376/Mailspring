@@ -1,9 +1,10 @@
 import React from 'react';
+import { webFrame } from 'electron';
 import { localized } from 'mailspring-exports';
-import { RovingTabIndexToolbar, SVGIcons } from 'mailspring-component-kit';
+import { SVGIcons } from 'mailspring-component-kit';
 
 interface SidebarPanelSwitcherProps {
-  choices: { id: string; title: string; isNew: boolean }[];
+  choices: { id: string; title: string }[];
   activeId: string;
   onSelect: (id: string) => void;
 }
@@ -13,54 +14,36 @@ export const SidebarPanelSwitcher = ({
   activeId,
   onSelect,
 }: SidebarPanelSwitcherProps) => {
-  const [open, setOpen] = React.useState(false);
-  const activeChoice = React.useRef<HTMLButtonElement>(null);
-
-  // Not `autoFocus`, which runs before RovingTabIndexToolbar can see which button has focus.
-  React.useEffect(() => {
-    if (open) activeChoice.current.focus();
-  }, [open]);
-
-  // Keeps Esc and the arrow keys from also leaving the email or moving to another one.
-  const onMenuKeyDown = (event: React.KeyboardEvent) => {
-    event.stopPropagation();
-    if (event.key === 'Escape') setOpen(false);
-  };
-
-  const onBlur = (event: React.FocusEvent) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false);
+  const onOpenMenu = (event: React.MouseEvent) => {
+    const { left, bottom } = event.currentTarget.getBoundingClientRect();
+    const zoom = webFrame.getZoomFactor();
+    require('@electron/remote')
+      .Menu.buildFromTemplate([
+        ...choices.map(({ id, title }) => ({
+          label: title,
+          type: 'radio',
+          checked: id === activeId,
+          click: () => onSelect(id),
+        })),
+        { type: 'separator' },
+        {
+          label: localized('Create a View'),
+          click: () => AppEnv.commands.dispatch('views:create-sidebar-view'),
+        },
+      ])
+      .popup({ x: Math.round(left * zoom), y: Math.round((bottom + 4) * zoom) });
   };
 
   return (
-    <div className="sidebar-panel-switcher" onBlur={onBlur}>
-      <button className="active-panel" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="panel-title">{choices.find((c) => c.id === activeId).title}</span>
-        <SVGIcons.ChevronDown />
-        {choices.some((c) => c.isNew) && (
-          <span className="new-dot" role="img" aria-label={localized('New')} />
-        )}
-      </button>
-      {open && (
-        <div className="panel-menu" onKeyDown={onMenuKeyDown}>
-          <RovingTabIndexToolbar label={localized('Sidebar')} orientation="vertical">
-            {choices.map(({ id, title, isNew }) => (
-              <button
-                key={id}
-                ref={id === activeId ? activeChoice : undefined}
-                aria-pressed={id === activeId}
-                onClick={() => {
-                  setOpen(false);
-                  onSelect(id);
-                }}
-              >
-                <span className="panel-check">{id === activeId && <SVGIcons.Check />}</span>
-                <span className="panel-title">{title}</span>
-                {isNew && <span className="new-badge">{localized('New')}</span>}
-              </button>
-            ))}
-          </RovingTabIndexToolbar>
-        </div>
-      )}
-    </div>
+    <button
+      className="sidebar-panel-switcher"
+      aria-haspopup="menu"
+      // A clicked button that keeps focus gets a focus ring on the next j or k.
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onOpenMenu}
+    >
+      <span className="panel-title">{choices.find((c) => c.id === activeId).title}</span>
+      <SVGIcons.ChevronDown />
+    </button>
   );
 };
