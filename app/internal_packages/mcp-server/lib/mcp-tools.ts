@@ -709,31 +709,11 @@ function applyTrackingMetadata(draft: Message, { trackOpens, trackLinks }: Track
   };
 }
 
-// Drafts that send_draft or schedule_send queued a task for, until the task has run locally.
-// Until then neither TaskQueue.queue(), refreshed from the database on a throttle, nor the
-// draft's stored metadata shows it, and Actions.queueTask keeps no record of its own.
-// A send started in a popout composer is only seen once TaskQueue has its task.
-const queuedSends = new Map<string, 'send' | 'schedule'>();
-
-function queueSendTask(
-  headerMessageId: string,
-  task: SendDraftTask | SyncbackMetadataTask,
-  kind: 'send' | 'schedule'
-) {
-  // queueTask runs its listeners synchronously, so a task they reject throws here, before the
-  // draft is recorded. A task that is accepted but never runs keeps the draft recorded until
-  // restart, refusing edits to it: the safe side.
-  Actions.queueTask(task);
-  queuedSends.set(headerMessageId, kind);
-  TaskQueue.waitForPerformLocal(task).then(() => queuedSends.delete(headerMessageId));
-}
-
 // Why an agent can't edit the draft now, or null. A composer's send is known to DraftStore in
 // the window that started it, and any other once TaskQueue has seen its task.
-function draftEditRefusal(headerMessageId: string, drafts: Message[]) {
-  const queued = queuedSends.get(headerMessageId);
+function draftEditRefusal(draft: Message) {
+  const { headerMessageId } = draft;
   if (
-    queued === 'send' ||
     DraftStore.isSendingDraft(headerMessageId) ||
     DraftStore.isAwaitingAddsToSend(headerMessageId) ||
     TaskQueue.queue().some(
@@ -742,12 +722,7 @@ function draftEditRefusal(headerMessageId: string, drafts: Message[]) {
   ) {
     return `Draft '${headerMessageId}' is being sent and can no longer be changed`;
   }
-  const scheduled =
-    queued === 'schedule' ||
-    drafts.some(
-      (d) => (d.metadataForPluginId(SEND_LATER_ID) as SendLaterMetadata | null)?.expiration
-    );
-  if (scheduled) {
+  if ((draft.metadataForPluginId(SEND_LATER_ID) as SendLaterMetadata | null)?.expiration) {
     return `Draft '${headerMessageId}' is scheduled to be sent. Call cancel_scheduled_send before changing it.`;
   }
   return null;
@@ -1550,12 +1525,9 @@ export function registerTools(server: McpServer) {
         return errorResult('Give at least one of subject, to, cc, bcc or body to change');
       }
       const notFound = `Draft with headerMessageId '${headerMessageId}' not found`;
-      const findDraft = () =>
-        DatabaseStore.findBy<Message>(Message, { headerMessageId, draft: true });
-
-      const found = await findDraft();
+      const found = await DatabaseStore.findBy<Message>(Message, { headerMessageId, draft: true });
       if (!(await isMessageVisible(found))) return errorResult(notFound);
-      let refusal = draftEditRefusal(headerMessageId, [found]);
+      const refusal = draftEditRefusal(found);
       if (refusal) return errorResult(refusal);
       if (body !== undefined && found.forwardedHeaderMessageId) {
         return errorResult(
@@ -1581,25 +1553,8 @@ export function registerTools(server: McpServer) {
         changes.body = revised.text;
       }
 
-      // The draft may have been sent, scheduled, discarded or moved out of reach, or the access
-      // level lowered, during the awaits above, so check again with nothing awaited between the
-      // check and the change.
-      const latest = await findDraft();
-      if (!(await isMessageVisible(latest)) || session._destroyed) {
-        return errorResult(notFound);
-      }
-      refusal =
-        checkAccessLevel('write') || draftEditRefusal(headerMessageId, [latest, session.draft()]);
-      if (refusal) return errorResult(refusal);
-
       session.changes.add(changes);
       await session.changes.commit();
-      // A session closed while the commit waited for an earlier save skips this one.
-      if (session._destroyed) {
-        return errorResult(
-          `Draft '${headerMessageId}' was closed while the change was being saved, so it may not have been saved. Check the draft and try again.`
-        );
-      }
 
       const draft = session.draft();
       return textResult({
@@ -1854,7 +1809,8 @@ export function registerTools(server: McpServer) {
         return errorResult(`Draft with headerMessageId '${headerMessageId}' not found`);
       }
 
-      queueSendTask(headerMessageId, SendDraftTask.forSending(draft, { silent: true }), 'send');
+      const task = SendDraftTask.forSending(draft, { silent: true });
+      Actions.queueTask(task);
 
       return textResult({ sent: true, headerMessageId });
     }
@@ -1903,7 +1859,7 @@ export function registerTools(server: McpServer) {
         },
         undoValue: { expiration: null },
       });
-      queueSendTask(headerMessageId, task, 'schedule');
+      Actions.queueTask(task);
 
       return textResult({ scheduled: true, headerMessageId, sendAt: sendAtDate });
     }

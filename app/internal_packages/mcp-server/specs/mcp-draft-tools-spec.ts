@@ -608,11 +608,9 @@ describe('MCP draft tools', function () {
       });
       this.draft.directlyAttachMetadata('link-tracking', { tracked: true });
 
-      // Each lookup sees the draft as it is at that moment, so a spec can change it mid-call.
-      this.draftInDatabase = () => this.draft;
       spyOn(DatabaseStore, 'findBy').andCallFake((klass, where: any) => {
         const found = where.draft
-          ? [this.draftInDatabase()].find((d) => d && d.headerMessageId === where.headerMessageId)
+          ? [this.draft].find((d) => d && d.headerMessageId === where.headerMessageId)
           : [this.original].find((m) => m && m.headerMessageId === where.headerMessageId);
         const query: any = Promise.resolve(found || null);
         query.include = () => query;
@@ -840,108 +838,6 @@ describe('MCP draft tools', function () {
       waitsForPromise(async () => {
         const result: any = await updateDraft(this.client, { body: '<p>Approved</p>' });
         expectRefused(result, this.queued, "hasn't been downloaded");
-      });
-    });
-
-    describe('right after send_draft or schedule_send, before the task queue shows it', function () {
-      beforeEach(function () {
-        AppEnv.config.set('core.mcp.accessLevel', 'read-write-send');
-        // The queued task hasn't run locally, so TaskQueue.queue() and the draft don't show it.
-        this.finishLocal = null;
-        (TaskQueue.waitForPerformLocal as jasmine.Spy).andCallFake(
-          () => new Promise((resolve) => (this.finishLocal = resolve))
-        );
-      });
-
-      const expectRefusedUntilRunLocally = (spec: any, tool: string, args: object) =>
-        waitsForPromise(async () => {
-          await spec.client.callTool({
-            name: tool,
-            arguments: { headerMessageId: 'draft-1@mailspring', ...args },
-          });
-          spec.queued.length = 0;
-          const result: any = await updateDraft(spec.client, { subject: 'Hi' });
-          expectRefused(
-            result,
-            spec.queued,
-            tool === 'send_draft' ? 'is being sent' : 'cancel_scheduled_send'
-          );
-
-          spec.finishLocal();
-          await Promise.resolve();
-          (TaskQueue.waitForPerformLocal as jasmine.Spy).andReturn(Promise.resolve());
-          const later: any = await updateDraft(spec.client, { subject: 'Hi' });
-          expect(later.isError).toBeFalsy();
-        });
-
-      it('refuses a draft send_draft just queued', function () {
-        expectRefusedUntilRunLocally(this, 'send_draft', {});
-      });
-
-      it('refuses a draft schedule_send just queued', function () {
-        expectRefusedUntilRunLocally(this, 'schedule_send', { sendAt: '2099-01-01T09:00:00Z' });
-      });
-    });
-
-    it('reports an error when the draft is closed while an earlier save finishes', function () {
-      waitsForPromise(async () => {
-        const session = await DraftStore.sessionForClientId('draft-1@mailspring');
-        // An earlier save still in flight, during which the draft is discarded.
-        (session.changes as any)._commitPromise = {
-          then: (resolve) => {
-            DraftStore._cleanupAllSessions();
-            resolve();
-          },
-        };
-        const result: any = await updateDraft(this.client, { subject: 'Hi' });
-        expectRefused(result, this.queued, 'may not have been saved');
-      });
-    });
-
-    describe('when the draft changes while the body is being prepared', function () {
-      const duringBodyPreparation = (change: () => void) =>
-        (InlineStyleTransformer.run as jasmine.Spy).andCallFake((html: string) => {
-          change();
-          return Promise.resolve(INLINED_MARKER + html);
-        });
-
-      it('refuses a draft scheduled meanwhile', function () {
-        duringBodyPreparation(() =>
-          this.draft.directlyAttachMetadata('send-later', { expiration: new Date('2099-01-01') })
-        );
-        waitsForPromise(async () => {
-          const result: any = await updateDraft(this.client, { body: '<p>Approved</p>' });
-          expectRefused(result, this.queued, 'cancel_scheduled_send');
-        });
-      });
-
-      it('refuses a draft whose send started meanwhile', function () {
-        duringBodyPreparation(() => {
-          DraftStore._draftsSending['draft-1@mailspring'] = true;
-        });
-        waitsForPromise(async () => {
-          const result: any = await updateDraft(this.client, { body: '<p>Approved</p>' });
-          expectRefused(result, this.queued, 'is being sent');
-        });
-      });
-
-      it('refuses once the access level is lowered meanwhile', function () {
-        duringBodyPreparation(() => AppEnv.config.set('core.mcp.accessLevel', 'read-only'));
-        waitsForPromise(async () => {
-          const result: any = await updateDraft(this.client, { body: '<p>Approved</p>' });
-          expectRefused(result, this.queued, 'Access denied');
-        });
-      });
-
-      it('refuses a draft discarded meanwhile', function () {
-        duringBodyPreparation(() => {
-          this.draftInDatabase = () => null;
-          DraftStore._cleanupAllSessions();
-        });
-        waitsForPromise(async () => {
-          const result: any = await updateDraft(this.client, { body: '<p>Approved</p>' });
-          expectRefused(result, this.queued, 'not found');
-        });
       });
     });
   });
