@@ -114,7 +114,7 @@ CalendarNavRailItem.displayName = 'CalendarNavRailItem';
 const CalendarNavRailItemWithTip = HasTutorialTip(CalendarNavRailItem, {
   title: localized('View calendars & contacts'),
   instructions: localized(
-    "Switch between mail, calendars, and contacts in this left rail. Create events, reschedule and answer invitations without leaving Mailspring."
+    'Switch between mail, calendars, and contacts in this left rail. Create events, reschedule and answer invitations without leaving Mailspring.'
   ),
 });
 
