@@ -32,8 +32,8 @@ class DraftFactory {
     return AppEnv.config.get('core.composing.html') && !forcePlaintext;
   }
 
-  async prepareBodyForQuoting(message: Message) {
-    if (!this.useHTML()) {
+  async prepareBodyForQuoting(message: Message, html = this.useHTML()) {
+    if (!html) {
       const content = message.plaintext
         ? message.body
         : convertToPlainText(convertFromHTML(message.body)).trim();
@@ -213,7 +213,7 @@ class DraftFactory {
     thread: Thread;
     type: ReplyType;
   }) {
-    const prevBody = await this.prepareBodyForQuoting(message);
+    const html = this.useHTML();
     let participants = { to: [], cc: [] };
     if (type === 'reply') {
       participants = message.participantsForReply();
@@ -229,8 +229,17 @@ class DraftFactory {
       threadId: thread.id,
       accountId: message.accountId,
       replyToHeaderMessageId: message.headerMessageId,
-      body: this.useHTML()
-        ? `
+      plaintext: !html,
+      body: await this.quotedReplyBody(message, html),
+    });
+  }
+
+  // Public: The attribution line and quoted message a reply's body ends with. Plain text is not
+  // yet wrapped: createDraft wraps a plaintext draft's whole body.
+  async quotedReplyBody(message: Message, html: boolean) {
+    const prevBody = await this.prepareBodyForQuoting(message, html);
+    return html
+      ? `
         <br/>
         <br/>
         <div class="gmail_quote_attribution">${DOMUtils.escapeHTMLCharacters(
@@ -242,8 +251,7 @@ class DraftFactory {
           <br/>
         </blockquote>
         `
-        : `\n\n${message.replyAttributionLine()}\n${prevBody}`,
-    });
+      : `\n\n${message.replyAttributionLine()}\n${prevBody}`;
   }
 
   async createDraftForForward({ thread, message }: { thread: Thread; message: Message }) {

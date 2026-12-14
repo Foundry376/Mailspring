@@ -21,6 +21,7 @@ import {
   ICSEventHelpers,
   Label,
   DraftFactory,
+  DraftStore,
   SyncbackDraftTask,
   SendDraftTask,
   SyncbackMetadataTask,
@@ -96,6 +97,7 @@ import { threadQuery } from '../../../src/services/mail-access/queries';
 import { FilterError, validateFilter } from '../../../src/services/mail-access/filter';
 import { countMessages, DIMS } from '../../../src/services/mail-access/counts';
 import { currentIdentity } from '../../../src/services/mail-access/identity';
+import { wrapPlaintext } from '../../../src/components/composer-editor/plaintext';
 import { fetchMissingBodies } from '../../../src/services/mail-access/bodies';
 
 const BODY_FETCH_NOTE =
@@ -707,6 +709,50 @@ function applyTrackingMetadata(draft: Message, { trackOpens, trackLinks }: Track
   };
 }
 
+// Why an agent can't edit the draft now, or null. A composer's send is known to DraftStore in
+// the window that started it, and any other once TaskQueue has seen its task.
+function draftEditRefusal(draft: Message) {
+  const { headerMessageId } = draft;
+  if (
+    DraftStore.isSendingDraft(headerMessageId) ||
+    DraftStore.isAwaitingAddsToSend(headerMessageId) ||
+    TaskQueue.queue().some(
+      (task) => task instanceof SendDraftTask && task.headerMessageId === headerMessageId
+    )
+  ) {
+    return `Draft '${headerMessageId}' is being sent and can no longer be changed`;
+  }
+  if ((draft.metadataForPluginId(SEND_LATER_ID) as SendLaterMetadata | null)?.expiration) {
+    return `Draft '${headerMessageId}' is scheduled to be sent. Call cancel_scheduled_send before changing it.`;
+  }
+  return null;
+}
+
+// A reply's body is the agent's text followed by the quote reply_to_thread started it with,
+// rebuilt from the original message rather than separated from the old body.
+async function revisedDraftBody(draft: Message, body: string) {
+  const text = draft.plaintext ? body : await prepareAgentHTML(body);
+  if (!draft.replyToHeaderMessageId) return { text };
+  const original = await DatabaseStore.findBy<Message>(Message, {
+    headerMessageId: draft.replyToHeaderMessageId,
+    accountId: draft.accountId,
+    draft: false,
+  }).include(Message.attributes.body);
+  if (!(await isMessageVisible(original))) {
+    return {
+      error: `The message this draft replies to is no longer available, so its body can't be rebuilt with the quote. Change the subject or recipients only, or start a new reply with reply_to_thread.`,
+    };
+  }
+  const [withBody] = await fetchMissingBodies([original]);
+  if (withBody.body === null) {
+    return {
+      error: `The message this draft replies to hasn't been downloaded from the mail server, so its body can't be rebuilt with the quote. Try again shortly, or change the subject or recipients only.`,
+    };
+  }
+  const quote = await DraftFactory.quotedReplyBody(withBody, !draft.plaintext);
+  return { text: `${text}\n\n${draft.plaintext ? wrapPlaintext(quote) : quote}` };
+}
+
 export function registerTools(server: McpServer) {
   // ── Read Tools ──
 
@@ -1315,7 +1361,7 @@ export function registerTools(server: McpServer) {
   );
 
   // ── Draft Tools ──
-  // Only create drafts: they never send, move or flag existing mail.
+  // Only create and change drafts: they never send, move or flag existing mail.
 
   defineTool(
     server,
@@ -1443,6 +1489,80 @@ export function registerTools(server: McpServer) {
         threadId: draft.threadId,
         files: draft.files.map(serializeFile),
         tracking,
+      });
+    }
+  );
+
+  defineTool(
+    server,
+    'update_draft',
+    "Change an unsent draft's subject, recipients or body. To revise a draft, for example when the user wants it worded differently, use this instead of calling create_draft or reply_to_thread again, which would leave the old draft behind. Attachments and tracking are kept. A draft scheduled with Send Later is refused until cancel_scheduled_send is called, and so is a draft being sent.",
+    {
+      headerMessageId: z.string().describe('The headerMessageId of the draft'),
+      subject: z.string().optional().describe('New subject'),
+      to: z
+        .array(z.object({ name: z.string().optional(), email: z.string() }))
+        .optional()
+        .describe('New recipients, replacing the current ones'),
+      cc: z
+        .array(z.object({ name: z.string().optional(), email: z.string() }))
+        .optional()
+        .describe('New CC recipients, replacing the current ones'),
+      bcc: z
+        .array(z.object({ name: z.string().optional(), email: z.string() }))
+        .optional()
+        .describe('New BCC recipients, replacing the current ones'),
+      body: z
+        .string()
+        .optional()
+        .describe(
+          "New body, replacing all of the draft's own text, including any signature and unsaved edits in an open composer. HTML, or plain text for a plain-text draft. A reply's quote of the message it replies to is rebuilt below it. Not accepted for a forward."
+        ),
+    },
+    'write',
+    async ({ headerMessageId, subject, to, cc, bcc, body }) => {
+      if ([subject, to, cc, bcc, body].every((value) => value === undefined)) {
+        return errorResult('Give at least one of subject, to, cc, bcc or body to change');
+      }
+      const notFound = `Draft with headerMessageId '${headerMessageId}' not found`;
+      const found = await DatabaseStore.findBy<Message>(Message, { headerMessageId, draft: true });
+      if (!(await isMessageVisible(found))) return errorResult(notFound);
+      const refusal = draftEditRefusal(found);
+      if (refusal) return errorResult(refusal);
+      if (body !== undefined && found.forwardedHeaderMessageId) {
+        return errorResult(
+          "A forward's body can't be changed, since it holds the forwarded message. Change the subject or recipients only."
+        );
+      }
+
+      // The session a composer edits, if one is open in this window, so neither overwrites the
+      // other: the composer shows these changes, and keeps its own unsaved ones to other fields.
+      const session = await DraftStore.sessionForClientId(headerMessageId);
+      if (!session.draft()) return errorResult(notFound);
+
+      const contacts = (list: { name?: string; email: string }[]) =>
+        list.map((c) => new Contact({ name: c.name || '', email: c.email }));
+      const changes: Partial<Message> = {};
+      if (subject !== undefined) changes.subject = subject;
+      if (to) changes.to = contacts(to);
+      if (cc) changes.cc = contacts(cc);
+      if (bcc) changes.bcc = contacts(bcc);
+      if (body !== undefined) {
+        const revised = await revisedDraftBody(session.draft(), body);
+        if (revised.error) return errorResult(revised.error);
+        changes.body = revised.text;
+      }
+
+      session.changes.add(changes);
+      await session.changes.commit();
+
+      const draft = session.draft();
+      return textResult({
+        headerMessageId: draft.headerMessageId,
+        accountId: draft.accountId,
+        threadId: draft.threadId,
+        subject: draft.subject,
+        files: draft.files.map(serializeFile),
       });
     }
   );
@@ -1691,6 +1811,7 @@ export function registerTools(server: McpServer) {
 
       const task = SendDraftTask.forSending(draft, { silent: true });
       Actions.queueTask(task);
+      await TaskQueue.waitForPerformLocal(task);
 
       return textResult({ sent: true, headerMessageId });
     }
@@ -1740,6 +1861,7 @@ export function registerTools(server: McpServer) {
         undoValue: { expiration: null },
       });
       Actions.queueTask(task);
+      await TaskQueue.waitForPerformLocal(task);
 
       return textResult({ scheduled: true, headerMessageId, sendAt: sendAtDate });
     }

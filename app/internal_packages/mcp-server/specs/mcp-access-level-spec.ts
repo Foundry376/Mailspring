@@ -31,6 +31,7 @@ const MUTATING_TOOLS: { name: string; args: Record<string, unknown> }[] = [
     args: { to: [{ email: 'a@example.com' }], subject: 'Hi', body: '<p>Hi</p>' },
   },
   { name: 'reply_to_thread', args: { threadId: 'thread-1', body: '<p>Hi</p>' } },
+  { name: 'update_draft', args: { headerMessageId: 'draft-1', subject: 'Hi' } },
   { name: 'create_folder', args: { accountId: 'account-1', name: 'Receipts' } },
   { name: 'rename_folder', args: { accountId: 'account-1', folderId: 'folder-1', name: 'R' } },
   { name: 'create_label', args: { accountId: 'account-1', name: 'Receipts' } },
