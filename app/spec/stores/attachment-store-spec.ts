@@ -303,6 +303,45 @@ describe('AttachmentStore', function () {
     });
   });
 
+  describe('_writeToExternalPath', () => {
+    let tmpDir: string;
+    let source: string;
+
+    beforeEach(() => {
+      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mailspring-save-spec-'));
+      source = path.join(tmpDir, 'source.txt');
+      fs.writeFileSync(source, 'attachment bytes');
+    });
+
+    afterEach(() => {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    });
+
+    it('resolves once the whole file is written', async () => {
+      const target = path.join(tmpDir, 'saved.txt');
+      await AttachmentStore._writeToExternalPath(source, target);
+      expect(fs.readFileSync(target, 'utf8')).toEqual('attachment bytes');
+    });
+
+    it('rejects when the destination cannot be written', async () => {
+      let error: Error = null;
+      await AttachmentStore._writeToExternalPath(
+        source,
+        path.join(tmpDir, 'missing', 'saved.txt')
+      ).catch((e) => (error = e));
+      expect(error).not.toBe(null);
+    });
+
+    it('rejects when the source cannot be read', async () => {
+      let error: Error = null;
+      await AttachmentStore._writeToExternalPath(
+        path.join(tmpDir, 'missing.txt'),
+        path.join(tmpDir, 'saved.txt')
+      ).catch((e) => (error = e));
+      expect(error).not.toBe(null);
+    });
+  });
+
   describe('adding a file from disk', () => {
     let tmpDir: string;
     let originalFilesDirectory: string;
