@@ -12,7 +12,7 @@ import * as ThreadListExtension from './send-reminders-thread-list-extension';
 import * as AccountSidebarExtension from './send-reminders-account-sidebar-extension';
 
 const ComposerButtonWithTip = HasTutorialTip(SendRemindersComposerButton, {
-  title: localized('Get reminded!'),
+  title: localized('Re-surface it later'),
   instructions: localized(
     "Get reminded if you don't receive a reply for this message within a specified time."
   ),

@@ -6,7 +6,7 @@ import OpenTrackingMessageStatus from './open-tracking-message-status';
 import OpenTrackingComposerExtension from './open-tracking-composer-extension';
 
 const OpenTrackingButtonWithTutorialTip = HasTutorialTip(OpenTrackingButton, {
-  title: localized('See when recipients open this email'),
+  title: localized('See when recipients open'),
   instructions: localized(
     'When enabled, Mailspring will notify you as soon as someone reads this message. Sending to a group? Mailspring shows you which recipients opened your email so you can follow up with precision.'
   ),
