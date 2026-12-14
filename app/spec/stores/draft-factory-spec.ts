@@ -240,6 +240,40 @@ describe('DraftFactory', function draftFactory() {
         });
       });
 
+      it('should build the same reply body as always, in HTML and in plain text', () => {
+        const message = new Message({
+          ...fakeMessage1,
+          body: '<p>A sentence long enough that quoting it has to wrap it onto a second line.</p>',
+        });
+        // replyAttributionLine formats the date in the local timezone.
+        const line = message.replyAttributionLine();
+        const htmlLine = line.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        expect(line).toMatch(
+          /^On \w{3} \d{1,2} 1970, at \d{1,2}:\d{2} [ap]m, Customer <customer@example\.com> wrote:$/
+        );
+        waitsForPromise(async () => {
+          const reply = () =>
+            DraftFactory.createDraftForReply({ thread: fakeThread, message, type: 'reply' });
+          const html = await reply();
+          AppEnv.config.set('core.composing.html', false);
+          const plain = await reply();
+          expect(html.plaintext).toBe(false);
+          expect(html.body).toBe(
+            '\n        <br/>\n        <br/>\n' +
+              `        <div class="gmail_quote_attribution">${htmlLine}</div>\n` +
+              '        <blockquote class="gmail_quote"\n' +
+              '          style="margin:0 0 0 .8ex;border-left:1px #ccc solid;padding-left:1ex;">\n' +
+              '          <p>A sentence long enough that quoting it has to wrap it onto a second line.</p>\n' +
+              '          <br/>\n        </blockquote>\n        '
+          );
+          expect(plain.plaintext).toBe(true);
+          expect(plain.body).toBe(
+            `\n\n${line}\n\n` +
+              '> A sentence long enough that quoting it has to wrap it onto a second\n\u200B> line.'
+          );
+        });
+      });
+
       it("should address the message to the previous message's sender", () => {
         waitsForPromise(() => {
           return DraftFactory.createDraftForReply({
@@ -349,6 +383,21 @@ describe('DraftFactory', function draftFactory() {
           }).then((draft) => {
             expect(draft.subject).toEqual('Re: This is my DRAFT');
           });
+        });
+      });
+    });
+
+    describe('quotedReplyBody', () => {
+      it('quotes in the format asked for, whatever new drafts currently use', () => {
+        AppEnv.config.set('core.composing.html', false);
+        waitsForPromise(async () => {
+          const html = await DraftFactory.quotedReplyBody(fakeMessage1, true);
+          expect(html).toContain('<blockquote class="gmail_quote"');
+          expect(html).toContain(fakeMessage1.body);
+
+          const plain = await DraftFactory.quotedReplyBody(fakeMessage1, false);
+          expect(plain).not.toContain('<blockquote');
+          expect(plain).toContain(`> ${fakeMessage1.body}`);
         });
       });
     });
