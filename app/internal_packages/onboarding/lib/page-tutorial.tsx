@@ -217,7 +217,11 @@ export default class TutorialPage extends React.Component<
 
   _showStep = (current: number) => {
     this._introTimers.forEach(clearTimeout);
-    this.setState({ current, beat: 0, intro: false, welcomeLayer: false });
+    // Schedules the beat itself: showing the step that's already at its first beat, such as
+    // the first step during the intro, changes no state for componentDidUpdate to see.
+    this.setState({ current, beat: 0, intro: false, welcomeLayer: false }, () =>
+      this._scheduleBeat()
+    );
   };
 
   _onBack = () => {
