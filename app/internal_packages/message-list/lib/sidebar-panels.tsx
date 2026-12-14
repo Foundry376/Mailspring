@@ -1,3 +1,4 @@
+import _ from 'underscore';
 import React from 'react';
 import { localized, ComponentRegistry } from 'mailspring-exports';
 import { InjectedComponentErrorBoundary, ScrollRegion } from 'mailspring-component-kit';
@@ -68,10 +69,9 @@ export class SidebarPanels extends React.Component<SidebarPanelsProps, SidebarPa
   }
 
   _savedState() {
-    return {
-      activeId: AppEnv.config.get(`${CONFIG_KEY}.panel`) || CONTACT_PANEL_ID,
-      openedIds: AppEnv.config.get(`${CONFIG_KEY}.openedPanels`) || BUILT_IN_PANEL_IDS,
-    };
+    const activeId = AppEnv.config.get(`${CONFIG_KEY}.panel`) || CONTACT_PANEL_ID;
+    const openedIds = AppEnv.config.get(`${CONFIG_KEY}.openedPanels`) || BUILT_IN_PANEL_IDS;
+    return { activeId, openedIds: _.uniq([...openedIds, activeId]) };
   }
 
   _findPanels(): PanelComponent[] {
@@ -84,12 +84,9 @@ export class SidebarPanels extends React.Component<SidebarPanelsProps, SidebarPa
 
   _onSelect = (id: string) => {
     if (id === this._activeId()) return;
-    const { openedIds } = this.state;
     this.setState({ claimedId: null });
+    AppEnv.config.set(`${CONFIG_KEY}.openedPanels`, _.uniq([...this.state.openedIds, id]));
     AppEnv.config.set(`${CONFIG_KEY}.panel`, id);
-    if (!openedIds.includes(id)) {
-      AppEnv.config.set(`${CONFIG_KEY}.openedPanels`, [...openedIds, id]);
-    }
   };
 
   _claimActive(id: string, claim: boolean) {

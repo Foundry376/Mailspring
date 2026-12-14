@@ -75,4 +75,14 @@ describe('SidebarPanels', function () {
     open();
     expect(rendered().newPanels).toEqual(['view:notes']);
   });
+
+  it('counts the remembered panel as opened when no opened panels were saved', function () {
+    saved = { 'core.messageListSidebar.panel': 'view:crm' };
+    open();
+    rendered().claimActive(true);
+    expect(rendered().newPanels).toEqual(['view:notes']);
+
+    rendered().select('contact');
+    expect(rendered().newPanels).toEqual(['view:notes']);
+  });
 });
