@@ -954,6 +954,7 @@
   "Needs libappindicator or libayatana-appindicator. Turning it off takes effect after a restart.": "Needs libappindicator or libayatana-appindicator. Turning it off takes effect after a restart.",
   "Never forget to follow up! Mailspring reminds you if your messages haven't received replies.": "Never forget to follow up! Mailspring reminds you if your messages haven't received replies.",
   "Never translate %@": "Never translate %@",
+  "New": "New",
   "New %@": "New %@",
   "New Contact": "New Contact",
   "New Event": "New Event",

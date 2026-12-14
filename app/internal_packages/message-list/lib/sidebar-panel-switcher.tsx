@@ -3,7 +3,7 @@ import { localized } from 'mailspring-exports';
 import { RovingTabIndexToolbar, SVGIcons } from 'mailspring-component-kit';
 
 interface SidebarPanelSwitcherProps {
-  choices: { id: string; title: string }[];
+  choices: { id: string; title: string; isNew: boolean }[];
   activeId: string;
   onSelect: (id: string) => void;
 }
@@ -36,11 +36,14 @@ export const SidebarPanelSwitcher = ({
       <button className="active-panel" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="panel-title">{choices.find((c) => c.id === activeId).title}</span>
         <SVGIcons.ChevronDown />
+        {choices.some((c) => c.isNew) && (
+          <span className="new-dot" role="img" aria-label={localized('New')} />
+        )}
       </button>
       {open && (
         <div className="panel-menu" onKeyDown={onMenuKeyDown}>
           <RovingTabIndexToolbar label={localized('Sidebar')} orientation="vertical">
-            {choices.map(({ id, title }) => (
+            {choices.map(({ id, title, isNew }) => (
               <button
                 key={id}
                 ref={id === activeId ? activeChoice : undefined}
@@ -52,6 +55,7 @@ export const SidebarPanelSwitcher = ({
               >
                 <span className="panel-check">{id === activeId && <SVGIcons.Check />}</span>
                 <span className="panel-title">{title}</span>
+                {isNew && <span className="new-badge">{localized('New')}</span>}
               </button>
             ))}
           </RovingTabIndexToolbar>

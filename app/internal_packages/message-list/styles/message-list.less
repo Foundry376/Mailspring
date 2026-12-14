@@ -868,6 +868,14 @@ body.platform-win32 {
       white-space: nowrap;
     }
 
+    .new-dot {
+      width: 6px;
+      height: 6px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      background: @accent-primary;
+    }
+
     .panel-menu {
       position: absolute;
       top: ~'calc(100% + 4px)';
@@ -889,6 +897,18 @@ body.platform-win32 {
       display: flex;
       width: 12px;
       flex-shrink: 0;
+    }
+
+    .new-badge {
+      flex-shrink: 0;
+      margin-left: auto;
+      padding: 0 6px;
+      border-radius: 8px;
+      background: color-mix(in srgb, @accent-primary 12%, transparent);
+      color: color-mix(in srgb, @accent-primary 70%, currentColor);
+      font-size: 11px;
+      line-height: 16px;
+      font-weight: @font-weight-semi-bold;
     }
   }
 
