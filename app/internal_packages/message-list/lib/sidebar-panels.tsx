@@ -1,6 +1,7 @@
 import React from 'react';
 import classnames from 'classnames';
 import { localized, ComponentRegistry } from 'mailspring-exports';
+import { InjectedComponentErrorBoundary, ScrollRegion } from 'mailspring-component-kit';
 
 export const SIDEBAR_PANEL_ROLE = 'MessageListSidebar:Panel';
 const CONTACT_PANEL_ID = 'contact';
@@ -13,6 +14,10 @@ type PanelComponent = React.ComponentType<{
   sidebarPanel: { id: string; title: string };
 };
 
+interface SidebarPanelsProps {
+  children?: React.ReactNode;
+}
+
 interface SidebarPanelsState {
   panels: PanelComponent[];
   activeId: string;
@@ -20,21 +25,21 @@ interface SidebarPanelsState {
 }
 
 /**
- * The switcher at the top of the thread sidebar. The default "Participants" panel is everything
- * registered at the MessageListSidebar location (participant picker, contact cards, card-mode
- * Views). Anything registered for the `MessageListSidebar:Panel` role with a static
- * `sidebarPanel = { id, title }` becomes another choice that fills the whole sidebar instead.
+ * The thread sidebar: a switcher, with the chosen panel below it. The default "Participants"
+ * panel scrolls its `children`, everything registered at the MessageListSidebar location
+ * (participant picker, contact cards, card-mode Views). Anything registered for the
+ * `MessageListSidebar:Panel` role with a static `sidebarPanel = { id, title }` becomes another
+ * choice, and does its own scrolling.
  *
  * Every panel stays mounted while the sidebar is open and receives `active`, so a panel with
  * expensive state (a View's webview) survives switching away and back. With no extra panels
- * registered, nothing renders and the sidebar looks exactly as it did before.
+ * registered, there is no switcher.
  *
  * A panel may `claimActive` for the email being read, which shows it without changing the
  * remembered choice; it lets go on the next email. Picking a tab yourself ends the claim.
  */
-export class SidebarPanels extends React.Component<Record<string, unknown>, SidebarPanelsState> {
+export class SidebarPanels extends React.Component<SidebarPanelsProps, SidebarPanelsState> {
   static displayName = 'SidebarPanels';
-  static containerStyles = { flexShrink: 0 };
 
   _unlisten: () => void;
   _configDisposable: { dispose: () => void };
@@ -86,8 +91,6 @@ export class SidebarPanels extends React.Component<Record<string, unknown>, Side
 
   render() {
     const { panels } = this.state;
-    if (panels.length === 0) return null;
-
     const activeId = this._activeId();
     const choices = [
       { id: CONTACT_PANEL_ID, title: localized('Participants') },
@@ -95,23 +98,30 @@ export class SidebarPanels extends React.Component<Record<string, unknown>, Side
     ];
 
     return (
-      <div
-        className={classnames('sidebar-panels', { 'panel-active': activeId !== CONTACT_PANEL_ID })}
-      >
-        <div className="sidebar-panel-switcher" role="tablist">
-          {choices.map(({ id, title }) => (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={id === activeId}
-              className={classnames('sidebar-panel-tab', { active: id === activeId })}
-              onClick={() => this._onSelect(id)}
-              title={title}
-            >
-              {title}
-            </button>
-          ))}
-        </div>
+      <div className="sidebar-panels">
+        {panels.length > 0 && (
+          <div className="sidebar-panel-switcher" role="tablist">
+            {choices.map(({ id, title }) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={id === activeId}
+                className={classnames('sidebar-panel-tab', { active: id === activeId })}
+                onClick={() => this._onSelect(id)}
+                title={title}
+              >
+                {title}
+              </button>
+            ))}
+          </div>
+        )}
+        <ScrollRegion
+          className="sidebar-panel"
+          role="tabpanel"
+          style={{ display: activeId === CONTACT_PANEL_ID ? 'block' : 'none' }}
+        >
+          {this.props.children}
+        </ScrollRegion>
         {panels.map((Panel) => {
           const active = Panel.sidebarPanel.id === activeId;
           return (
@@ -121,10 +131,12 @@ export class SidebarPanels extends React.Component<Record<string, unknown>, Side
               role="tabpanel"
               style={{ display: active ? 'flex' : 'none' }}
             >
-              <Panel
-                active={active}
-                claimActive={(claim) => this._claimActive(Panel.sidebarPanel.id, claim)}
-              />
+              <InjectedComponentErrorBoundary>
+                <Panel
+                  active={active}
+                  claimActive={(claim) => this._claimActive(Panel.sidebarPanel.id, claim)}
+                />
+              </InjectedComponentErrorBoundary>
             </div>
           );
         })}

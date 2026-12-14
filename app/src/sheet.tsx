@@ -2,6 +2,7 @@ import React, { CSSProperties } from 'react';
 
 import { localized, Utils, ComponentRegistry, WorkspaceStore } from 'mailspring-exports';
 import { InjectedComponentSet } from './components/injected-component-set';
+import InjectedComponentErrorBoundary from './components/injected-component-error-boundary';
 import { ResizableRegion } from './components/resizable-region';
 import { Flexbox } from './components/flexbox';
 import { SheetDeclaration } from './flux/stores/workspace-store';
@@ -46,6 +47,8 @@ interface SheetColumn {
   handle: any;
   location: SheetLocation;
   width: number;
+  /** Registered for the `<location>:Container` role, it lays out the column's contents itself. */
+  Container?: React.ComponentType<{ children: React.ReactNode }>;
 }
 
 interface SheetState {
@@ -100,12 +103,18 @@ export default class Sheet extends React.Component<SheetProps, SheetState> {
 
   _columnFlexboxElements() {
     return this.state.columns.map((column, idx) => {
-      const { maxWidth, minWidth, handle, location, width } = column;
+      const { maxWidth, minWidth, handle, location, width, Container } = column;
       const meta = COLUMN_META[location.id];
       const ariaRole = meta ? meta.role : undefined;
       const ariaLabel = meta ? meta.label() : undefined;
 
       if (minWidth !== maxWidth && maxWidth < FLEX) {
+        const contents = (
+          <InjectedComponentSet
+            direction="column"
+            matching={{ location: location, mode: this.state.mode }}
+          />
+        );
         return (
           <ResizableRegion
             key={idx}
@@ -121,10 +130,13 @@ export default class Sheet extends React.Component<SheetProps, SheetState> {
             maxWidth={maxWidth}
             handle={handle}
           >
-            <InjectedComponentSet
-              direction="column"
-              matching={{ location: location, mode: this.state.mode }}
-            />
+            {Container ? (
+              <InjectedComponentErrorBoundary>
+                <Container>{contents}</Container>
+              </InjectedComponentErrorBoundary>
+            ) : (
+              contents
+            )}
           </ResizableRegion>
         );
       }
@@ -204,7 +216,10 @@ export default class Sheet extends React.Component<SheetProps, SheetState> {
         }, 0);
 
         const width = AppEnv.getColumnWidth(columnWidthKey(location.id));
-        const col = { maxWidth, minWidth, location, width };
+        const [Container] = ComponentRegistry.findComponentsMatching({
+          role: `${location.id}:Container`,
+        });
+        const col = { maxWidth, minWidth, location, width, Container };
         state.columns.push(col);
 
         if (maxWidth > widestWidth) {
