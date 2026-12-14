@@ -52,17 +52,27 @@ describe('SidebarPanels', function () {
     expect(rendered().active).toBe('contact');
   });
 
-  it('ends the claim when a panel is picked', function () {
+  it('shows a panel picked during a claim only until the claim ends', function () {
     rendered().claimActive(true);
     rendered().select('contact');
-    expect(rendered().active).toBe('contact');
-
-    // Picking the panel already shown keeps the claim, and the remembered panel with it.
-    rendered().claimActive(true);
     rendered().select('calendar');
-    expect(saved['core.messageListSidebar.panel']).toBe('contact');
+    expect(rendered().active).toBe('calendar');
+    rendered().select('view:crm');
+    expect(rendered().active).toBe('view:crm');
+
     rendered().claimActive(false);
     expect(rendered().active).toBe('contact');
+    expect(saved['core.messageListSidebar.panel']).toBe('contact');
+
+    rendered().select('view:crm');
+    expect(saved['core.messageListSidebar.panel']).toBe('view:crm');
+  });
+
+  it('shows the claiming panel again for a new claim after another panel was picked', function () {
+    rendered().claimActive(true);
+    rendered().select('contact');
+    rendered().claimActive(true);
+    expect(rendered().active).toBe('calendar');
   });
 
   it('marks an added panel as new until it is picked, and remembers that it was', function () {
@@ -82,6 +92,7 @@ describe('SidebarPanels', function () {
     rendered().claimActive(true);
     expect(rendered().newPanels).toEqual(['view:notes']);
 
+    rendered().claimActive(false);
     rendered().select('contact');
     expect(rendered().newPanels).toEqual(['view:notes']);
   });

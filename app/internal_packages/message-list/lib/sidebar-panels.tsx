@@ -25,7 +25,7 @@ interface SidebarPanelsState {
   panels: PanelComponent[];
   activeId: string;
   openedIds: string[];
-  claimedId: string | null;
+  claim: { by: string; showing: string } | null;
 }
 
 /**
@@ -40,7 +40,8 @@ interface SidebarPanelsState {
  * registered, there is no switcher.
  *
  * A panel may `claimActive` for the email being read, which shows it without changing the
- * remembered choice; it lets go on the next email. Picking a panel yourself ends the claim.
+ * remembered choice; it lets go on the next email. A panel picked during a claim is shown until
+ * then too, and isn't remembered.
  *
  * A panel added by a View or plugin is marked "New" in the switcher until it has been picked once.
  */
@@ -53,7 +54,7 @@ export class SidebarPanels extends React.Component<SidebarPanelsProps, SidebarPa
   state: SidebarPanelsState = {
     panels: this._findPanels(),
     ...this._savedState(),
-    claimedId: null,
+    claim: null,
   };
 
   componentDidMount() {
@@ -83,21 +84,24 @@ export class SidebarPanels extends React.Component<SidebarPanelsProps, SidebarPa
   }
 
   _onSelect = (id: string) => {
-    if (id === this._activeId()) return;
-    this.setState({ claimedId: null });
-    AppEnv.config.set(`${CONFIG_KEY}.openedPanels`, _.uniq([...this.state.openedIds, id]));
-    AppEnv.config.set(`${CONFIG_KEY}.panel`, id);
+    const { claim, openedIds } = this.state;
+    AppEnv.config.set(`${CONFIG_KEY}.openedPanels`, _.uniq([...openedIds, id]));
+    if (claim) {
+      this.setState({ claim: { ...claim, showing: id } });
+    } else {
+      AppEnv.config.set(`${CONFIG_KEY}.panel`, id);
+    }
   };
 
-  _claimActive(id: string, claim: boolean) {
-    this.setState(({ claimedId }) => ({
-      claimedId: claim ? id : claimedId === id ? null : claimedId,
+  _claimActive(id: string, claiming: boolean) {
+    this.setState(({ claim }) => ({
+      claim: claiming ? { by: id, showing: id } : claim?.by === id ? null : claim,
     }));
   }
 
   _activeId() {
-    const { panels, claimedId, activeId } = this.state;
-    const id = claimedId ?? activeId;
+    const { panels, claim, activeId } = this.state;
+    const id = claim ? claim.showing : activeId;
     // A remembered panel whose provider has since been removed falls back to Participants.
     return panels.some((p) => p.sidebarPanel.id === id) ? id : CONTACT_PANEL_ID;
   }
