@@ -1,7 +1,7 @@
 import React from 'react';
 import { ipcRenderer } from 'electron';
 import { Actions, WorkspaceStore, ComponentRegistry, localized } from 'mailspring-exports';
-import { NavRailItem } from 'mailspring-component-kit';
+import { HasTutorialTip, NavRailItem } from 'mailspring-component-kit';
 import {
   QuickEventButton,
   openQuickEventWhenShown,
@@ -111,6 +111,13 @@ const CalendarNavRailItem = () => (
 );
 CalendarNavRailItem.displayName = 'CalendarNavRailItem';
 
+const CalendarNavRailItemWithTip = HasTutorialTip(CalendarNavRailItem, {
+  title: localized('View calendars & contacts'),
+  instructions: localized(
+    "Switch between mail, calendars, and contacts in this left rail. Create events, reschedule and answer invitations without leaving Mailspring."
+  ),
+});
+
 export function activate() {
   WorkspaceStore.defineSheet(
     'Calendar',
@@ -130,7 +137,7 @@ export function activate() {
   ComponentRegistry.register(CalendarHeader, {
     location: WorkspaceStore.Location.CalendarContent.Toolbar,
   });
-  ComponentRegistry.register(CalendarNavRailItem, { role: 'NavRail:Item' });
+  ComponentRegistry.register(CalendarNavRailItemWithTip, { role: 'NavRail:Item' });
   ComponentRegistry.register(SidebarCalendarPanel, { role: 'MessageListSidebar:Panel' });
 
   ipcRenderer.on('show-calendar', onShowCalendar);
@@ -143,7 +150,7 @@ export function deactivate() {
   ComponentRegistry.unregister(MailspringCalendar);
   ComponentRegistry.unregister(QuickEventButton);
   ComponentRegistry.unregister(CalendarHeader);
-  ComponentRegistry.unregister(CalendarNavRailItem);
+  ComponentRegistry.unregister(CalendarNavRailItemWithTip);
   ComponentRegistry.unregister(SidebarCalendarPanel);
 
   ipcRenderer.removeListener('show-calendar', onShowCalendar);

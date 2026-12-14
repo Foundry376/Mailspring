@@ -64,10 +64,13 @@ class TipPopoverContents extends React.Component<TipPopoverContentsProps> {
     window.requestAnimationFrame(() => {
       TipsBackgroundEl.classList.add('visible');
     });
+    // Hover tooltips, like the rail's labels, would draw over the popover.
+    document.body.classList.add('tutorial-tip-open');
   }
 
   componentWillUnmount() {
     TipsBackgroundEl.classList.remove('visible');
+    document.body.classList.remove('tutorial-tip-open');
     if (this.props.onDismissed) {
       this.props.onDismissed();
     }
@@ -89,7 +92,9 @@ class TipPopoverContents extends React.Component<TipPopoverContentsProps> {
 
     return (
       <div style={{ width: 250, padding: 20, paddingTop: 0 }}>
-        <h2>{this.props.title}</h2>
+        <h2 style={{ fontWeight: `var(--font-weight-semi-bold)`, fontSize: '15.96px' }}>
+          {this.props.title}
+        </h2>
         {content}
         <button className="btn" onClick={this.onDone}>
           {localized('Got it!')}

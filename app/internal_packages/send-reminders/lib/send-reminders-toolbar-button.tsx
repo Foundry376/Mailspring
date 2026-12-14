@@ -4,7 +4,7 @@ import { HasTutorialTip } from 'mailspring-component-kit';
 import SendRemindersPopoverButton from './send-reminders-popover-button';
 
 const SendRemindersPopoverButtonWithTip = HasTutorialTip(SendRemindersPopoverButton, {
-  title: localized('Get reminded!'),
+  title: localized('Re-surface it later'),
   instructions: localized(
     "Get reminded if you don't receive a reply for this message within a specified time."
   ),

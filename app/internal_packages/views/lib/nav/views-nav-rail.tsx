@@ -1,6 +1,6 @@
 import React from 'react';
 import { localized } from 'mailspring-exports';
-import { NavRailItem, NavRailSection } from 'mailspring-component-kit';
+import { HasTutorialTip, NavRailItem, NavRailSection } from 'mailspring-component-kit';
 import { ViewManifest, ViewRegistryEvents, allViews } from '../view-registry';
 import { ViewIcon } from '../view-icon';
 import { ViewsNavStore } from '../views-nav';
@@ -20,6 +20,27 @@ export function tooltipFor(view: ViewManifest) {
   if (typeof description === 'string' && description.trim()) parts.push(description.trim());
   return { title: view.name, description: parts.join(' ') || undefined };
 }
+
+const ViewsHomeNavRailItem = ({ active }: { active: boolean }) => (
+  <NavRailItem
+    label={localized('Views')}
+    iconName="plugins.png"
+    tooltip={{
+      title: localized('Views'),
+      description: localized('Your custom Views of your mail, and the starters.'),
+    }}
+    active={active}
+    onClick={() => ViewsNavStore.showHome()}
+  />
+);
+ViewsHomeNavRailItem.displayName = 'ViewsHomeNavRailItem';
+
+const ViewsHomeNavRailItemWithTip = HasTutorialTip(ViewsHomeNavRailItem, {
+  title: localized('Make Mailspring your own'),
+  instructions: localized(
+    'Describe a new way to see your mail, like a package tracker or a chart of your receipts, and Mailspring builds it as a View. Views run privately on your computer.'
+  ),
+});
 
 interface State {
   views: ViewManifest[];
@@ -66,16 +87,7 @@ export class ViewsNavRailSection extends React.Component<Record<string, never>, 
     const viewHasItem = views.some((v) => v.id === viewId);
     return (
       <NavRailSection label={localized('Views')}>
-        <NavRailItem
-          label={localized('Views')}
-          iconName="plugins.png"
-          tooltip={{
-            title: localized('Views'),
-            description: localized('Your custom Views of your mail, and the starters.'),
-          }}
-          active={showing && !viewHasItem}
-          onClick={() => ViewsNavStore.showHome()}
-        />
+        <ViewsHomeNavRailItemWithTip active={showing && !viewHasItem} />
         {views.map((view) => (
           <NavRailItem
             key={view.id}
