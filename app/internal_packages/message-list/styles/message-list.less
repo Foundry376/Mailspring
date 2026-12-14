@@ -911,35 +911,26 @@ body.platform-win32 {
   height: 100%;
 
   .sidebar-panel-switcher {
-    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
     flex-shrink: 0;
+    height: 26px;
     margin: 8px 5px 4px;
+    padding: 0 8px 0 9px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
     color: @text-color;
     font-size: @font-size-small;
+    font-weight: @font-weight-semi-bold;
 
-    button {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      width: 100%;
-      border: 0;
-      border-radius: 4px;
-      background: transparent;
-
-      &:hover,
-      &[aria-expanded='true'] {
-        background: color-mix(in srgb, currentColor 6%, transparent);
-      }
+    &:hover {
+      background: color-mix(in srgb, currentColor 6%, transparent);
     }
 
-    .active-panel {
-      height: 26px;
-      padding: 0 8px 0 9px;
-      font-weight: @font-weight-semi-bold;
-
-      svg {
-        flex-shrink: 0;
-      }
+    svg {
+      flex-shrink: 0;
     }
 
     .panel-title {
@@ -947,49 +938,6 @@ body.platform-win32 {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-    }
-
-    .new-dot {
-      width: 6px;
-      height: 6px;
-      flex-shrink: 0;
-      border-radius: 50%;
-      background: @accent-primary;
-    }
-
-    .panel-menu {
-      position: absolute;
-      top: ~'calc(100% + 4px)';
-      left: 0;
-      right: 0;
-      z-index: 10;
-      padding: 4px;
-      border-radius: 6px;
-      background: @background-primary;
-      box-shadow: @popover-shadow;
-
-      button {
-        height: 24px;
-        padding: 0 8px;
-      }
-    }
-
-    .panel-check {
-      display: flex;
-      width: 12px;
-      flex-shrink: 0;
-    }
-
-    .new-badge {
-      flex-shrink: 0;
-      margin-left: auto;
-      padding: 0 6px;
-      border-radius: 8px;
-      background: color-mix(in srgb, @accent-primary 12%, transparent);
-      color: color-mix(in srgb, @accent-primary 70%, currentColor);
-      font-size: 11px;
-      line-height: 16px;
-      font-weight: @font-weight-semi-bold;
     }
   }
 
