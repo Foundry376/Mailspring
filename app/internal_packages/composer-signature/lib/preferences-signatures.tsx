@@ -165,7 +165,12 @@ class SignatureEditor extends React.Component<SignatureEditorProps> {
             <Tag type="warning" className="signature-preview-tag" aria-hidden="true">
               {localized('Preview')}
             </Tag>
-            <div dangerouslySetInnerHTML={{ __html: signature.body }} />
+            {/* Sanitized as the composer renders it (uneditable-plugins.tsx). */}
+            <div
+              dangerouslySetInnerHTML={{
+                __html: SanitizeTransformer.runSync(signature.body || ''),
+              }}
+            />
           </div>
         </SettingsGroup>
 
