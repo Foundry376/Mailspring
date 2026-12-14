@@ -14,10 +14,10 @@ describe('SidebarPanels', function () {
   const rendered = () => {
     const tree = panels.render();
     const tabs = tree.props.children[0].props.children;
-    const calendar = tree.props.children[1][0];
+    const calendar = tree.props.children[2][0];
     return {
       active: tabs.find((t: React.ReactElement) => t.props['aria-selected']).key,
-      claimActive: calendar.props.children.props.claimActive,
+      claimActive: calendar.props.children.props.children.props.claimActive,
       select: (id: string) => tabs.find((t: React.ReactElement) => t.key === id).props.onClick(),
     };
   };
