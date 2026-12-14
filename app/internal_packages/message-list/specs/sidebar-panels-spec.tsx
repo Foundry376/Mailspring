@@ -13,12 +13,12 @@ describe('SidebarPanels', function () {
   // The panel the switcher shows, and the claim it hands that panel.
   const rendered = () => {
     const tree = panels.render();
-    const tabs = tree.props.children[0].props.children;
+    const { activeId, onSelect } = tree.props.children[0].props;
     const calendar = tree.props.children[2][0];
     return {
-      active: tabs.find((t: React.ReactElement) => t.props['aria-selected']).key,
+      active: activeId,
       claimActive: calendar.props.children.props.children.props.claimActive,
-      select: (id: string) => tabs.find((t: React.ReactElement) => t.key === id).props.onClick(),
+      select: onSelect,
     };
   };
 
@@ -44,13 +44,13 @@ describe('SidebarPanels', function () {
     expect(rendered().active).toBe('contact');
   });
 
-  it('ends the claim when a tab is picked', function () {
+  it('ends the claim when a panel is picked', function () {
     rendered().claimActive(true);
     rendered().select('contact');
     expect(AppEnv.config.set).toHaveBeenCalledWith('core.messageListSidebar.panel', 'contact');
     expect(rendered().active).toBe('contact');
 
-    // Picking the tab already shown keeps the claim, and the remembered tab with it.
+    // Picking the panel already shown keeps the claim, and the remembered panel with it.
     rendered().claimActive(true);
     rendered().select('calendar');
     expect(saved).toBe('contact');

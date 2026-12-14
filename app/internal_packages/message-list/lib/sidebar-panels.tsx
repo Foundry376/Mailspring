@@ -1,7 +1,7 @@
 import React from 'react';
-import classnames from 'classnames';
 import { localized, ComponentRegistry } from 'mailspring-exports';
 import { InjectedComponentErrorBoundary, ScrollRegion } from 'mailspring-component-kit';
+import { SidebarPanelSwitcher } from './sidebar-panel-switcher';
 
 export const SIDEBAR_PANEL_ROLE = 'MessageListSidebar:Panel';
 const CONTACT_PANEL_ID = 'contact';
@@ -36,7 +36,7 @@ interface SidebarPanelsState {
  * registered, there is no switcher.
  *
  * A panel may `claimActive` for the email being read, which shows it without changing the
- * remembered choice; it lets go on the next email. Picking a tab yourself ends the claim.
+ * remembered choice; it lets go on the next email. Picking a panel yourself ends the claim.
  */
 export class SidebarPanels extends React.Component<SidebarPanelsProps, SidebarPanelsState> {
   static displayName = 'SidebarPanels';
@@ -100,24 +100,10 @@ export class SidebarPanels extends React.Component<SidebarPanelsProps, SidebarPa
     return (
       <div className="sidebar-panels">
         {panels.length > 0 && (
-          <div className="sidebar-panel-switcher" role="tablist">
-            {choices.map(({ id, title }) => (
-              <button
-                key={id}
-                role="tab"
-                aria-selected={id === activeId}
-                className={classnames('sidebar-panel-tab', { active: id === activeId })}
-                onClick={() => this._onSelect(id)}
-                title={title}
-              >
-                {title}
-              </button>
-            ))}
-          </div>
+          <SidebarPanelSwitcher choices={choices} activeId={activeId} onSelect={this._onSelect} />
         )}
         <ScrollRegion
           className="sidebar-panel"
-          role="tabpanel"
           style={{ display: activeId === CONTACT_PANEL_ID ? 'block' : 'none' }}
         >
           {this.props.children}
@@ -128,7 +114,6 @@ export class SidebarPanels extends React.Component<SidebarPanelsProps, SidebarPa
             <div
               key={Panel.sidebarPanel.id}
               className="sidebar-panel"
-              role="tabpanel"
               style={{ display: active ? 'flex' : 'none' }}
             >
               <InjectedComponentErrorBoundary>
