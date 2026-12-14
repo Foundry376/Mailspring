@@ -245,6 +245,12 @@ describe('DraftFactory', function draftFactory() {
           ...fakeMessage1,
           body: '<p>A sentence long enough that quoting it has to wrap it onto a second line.</p>',
         });
+        // replyAttributionLine formats the date in the local timezone.
+        const line = message.replyAttributionLine();
+        const htmlLine = line.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        expect(line).toMatch(
+          /^On \w{3} \d{1,2} 1970, at \d{1,2}:\d{2} [ap]m, Customer <customer@example\.com> wrote:$/
+        );
         waitsForPromise(async () => {
           const reply = () =>
             DraftFactory.createDraftForReply({ thread: fakeThread, message, type: 'reply' });
@@ -254,7 +260,7 @@ describe('DraftFactory', function draftFactory() {
           expect(html.plaintext).toBe(false);
           expect(html.body).toBe(
             '\n        <br/>\n        <br/>\n' +
-              '        <div class="gmail_quote_attribution">On Jan 17 1970, at 3:16 am, Customer &lt;customer@example.com&gt; wrote:</div>\n' +
+              `        <div class="gmail_quote_attribution">${htmlLine}</div>\n` +
               '        <blockquote class="gmail_quote"\n' +
               '          style="margin:0 0 0 .8ex;border-left:1px #ccc solid;padding-left:1ex;">\n' +
               '          <p>A sentence long enough that quoting it has to wrap it onto a second line.</p>\n' +
@@ -262,7 +268,7 @@ describe('DraftFactory', function draftFactory() {
           );
           expect(plain.plaintext).toBe(true);
           expect(plain.body).toBe(
-            '\n\nOn Jan 17 1970, at 3:16 am, Customer <customer@example.com> wrote:\n\n' +
+            `\n\n${line}\n\n` +
               '> A sentence long enough that quoting it has to wrap it onto a second\n\u200B> line.'
           );
         });
