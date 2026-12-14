@@ -531,6 +531,11 @@ class AttachmentStore extends MailspringStore {
     return !!this._pendingAddsByDraft[headerMessageId];
   }
 
+  // Public: Resolves once every add queued for the draft has settled, attached or not.
+  whenAddsSettle(headerMessageId: string): Promise<void> {
+    return Promise.resolve(this._pendingAddsByDraft[headerMessageId]);
+  }
+
   // Public: Resolves once every add queued for the draft has settled, or after `timeoutMs` if one
   // is still running (say, a copy from an unresponsive network volume): 'failed' if any of them
   // failed while waiting (the user has been shown why).

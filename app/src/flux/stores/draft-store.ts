@@ -481,21 +481,12 @@ class DraftStore extends MailspringStore {
     const draft = await DraftFactory.createDraft();
     const { headerMessageId } = await this._finalizeAndPersistNewMessage(draft);
 
-    let remaining = paths.length;
-    const callback = () => {
-      remaining -= 1;
-      if (remaining === 0) {
-        this._onPopoutDraft(headerMessageId);
-      }
-    };
+    paths.forEach((filePath) => Actions.addAttachment({ filePath, headerMessageId }));
 
-    paths.forEach((path) => {
-      Actions.addAttachment({
-        filePath: path,
-        headerMessageId: headerMessageId,
-        onCreated: callback,
-      });
-    });
+    // A file that can't be attached (a folder, one over 25MB) has been explained in a dialog,
+    // so open the draft with the files that did attach.
+    await AttachmentStore.whenAddsSettle(headerMessageId);
+    await this._onPopoutDraft(headerMessageId);
   };
 
   _onDestroyDraft = ({
