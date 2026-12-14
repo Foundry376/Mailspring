@@ -2,21 +2,12 @@ import _ from 'underscore';
 import {
   Actions,
   Thread,
-  Utils,
-  AccountStore,
-  CategoryStore,
   DatabaseStore,
   SearchQueryParser,
   ComponentRegistry,
   MutableQuerySubscription,
-  RemoteSearchQueryBackend,
 } from 'mailspring-exports';
-
-type SyncProcess = ReturnType<typeof AppEnv.mailsyncBridge.clients>[string];
-
-// Matched messages per server search whose bodies the sync engine downloads: repeat searches
-// find most of them stored already, and many searches span recent mail.
-const REMOTE_SEARCH_FETCH_LIMIT = 500;
+import { searchMailServers, ServerSearch } from '../../../src/services/search/server-search';
 
 class SearchQuerySubscription extends MutableQuerySubscription<Thread> {
   _searchQuery: string;
@@ -26,9 +17,11 @@ class SearchQuerySubscription extends MutableQuerySubscription<Thread> {
   _searching = false;
   _haveLocalResults = false;
   _parsedQuery = null;
-  // searchId -> the account and the sync process the request went to
-  _remoteSearches = new Map<string, { accountId: string; client: SyncProcess }>();
-  _remoteUnlisteners: (() => void)[] = [];
+  // The server searches not yet done
+  _serverSearch: ServerSearch = null;
+  // Set once the last view stops listening. A search that ends later must not start a server
+  // search, update the results or turn off the indicator of the search that replaced it.
+  _tornDown = false;
 
   constructor(searchQuery: string, accountIds: string[]) {
     super(null, { emitResultSet: true });
@@ -43,6 +36,7 @@ class SearchQuerySubscription extends MutableQuerySubscription<Thread> {
   };
 
   performSearch() {
+    if (this._tornDown) return;
     this._searching = true;
     let parsedQuery = null;
     try {
@@ -82,61 +76,18 @@ class SearchQuerySubscription extends MutableQuerySubscription<Thread> {
     if (!this._parsedQuery || !AppEnv.mailsyncBridge) {
       return;
     }
-    this._remoteUnlisteners = [
-      Actions.remoteSearchResultReceived.listen(this._onRemoteSearchResult),
-      Actions.mailsyncProcessExited.listen(this._onSyncProcessExited),
-    ];
-    for (const accountId of this._accountIds) {
-      const account = AccountStore.accountForId(accountId);
-      // sendMessageToAccount shows the "unable to sync" dialog for an account whose sync
-      // process is not running; a search is silent about it and skips the account.
-      const client = this.runningSyncProcess(accountId);
-      if (!account || !client) {
-        continue;
+    const search = searchMailServers(this._parsedQuery, this._accountIds);
+    this._serverSearch = search;
+    search.done.then(() => {
+      if (this._serverSearch === search) {
+        this._serverSearch = null;
+        this._completeWhenAnswered();
       }
-      const request = RemoteSearchQueryBackend.compile(
-        this._parsedQuery,
-        account,
-        CategoryStore.categories(accountId)
-      );
-      if (!request) {
-        continue;
-      }
-      const searchId = Utils.generateTempId();
-      this._remoteSearches.set(searchId, { accountId, client });
-      AppEnv.mailsyncBridge.sendMessageToAccount(accountId, {
-        type: 'search-remote',
-        searchId,
-        fetchLimit: REMOTE_SEARCH_FETCH_LIMIT,
-        ...request,
-      });
-    }
+    });
   }
-
-  runningSyncProcess(accountId: string): SyncProcess | null {
-    const client = AppEnv.mailsyncBridge.clients()[accountId];
-    return client && client.spawned ? client : null;
-  }
-
-  _onRemoteSearchResult = (result: { id: string; done: boolean }) => {
-    if (result.done && this._remoteSearches.delete(result.id)) {
-      this._completeWhenAnswered();
-    }
-  };
-
-  // A process that exited answers none of the searches it was sent, or the searching
-  // indicator would stay on. Matched by process: a replaced one may exit after its successor
-  // has been sent a search.
-  _onSyncProcessExited = (client: SyncProcess) => {
-    for (const [searchId, sent] of this._remoteSearches) {
-      if (sent.client === client) {
-        this._remoteSearches.delete(searchId);
-      }
-    }
-    this._completeWhenAnswered();
-  };
 
   _createResultAndTrigger() {
+    if (this._tornDown) return;
     super._createResultAndTrigger();
     this._haveLocalResults = true;
     this._completeWhenAnswered();
@@ -154,12 +105,8 @@ class SearchQuerySubscription extends MutableQuerySubscription<Thread> {
   // 2026-10-25), and the threads of the last bodies it stores run the query again just before
   // it reports done.
   _completeWhenAnswered() {
-    if (
-      this._searching &&
-      this._haveLocalResults &&
-      !this._updateInFlight &&
-      this._remoteSearches.size === 0
-    ) {
+    if (this._tornDown) return;
+    if (this._searching && this._haveLocalResults && !this._updateInFlight && !this._serverSearch) {
       this._searching = false;
       Actions.searchCompleted();
     }
@@ -193,20 +140,13 @@ class SearchQuerySubscription extends MutableQuerySubscription<Thread> {
   }
 
   onLastCallbackRemoved() {
+    this._tornDown = true;
     this._connections.forEach((conn) => conn.end());
     this._extDisposables.forEach((disposable) => disposable.dispose());
-    this._remoteUnlisteners.forEach((unlisten) => unlisten());
-    this._remoteUnlisteners = [];
-    for (const [searchId, { accountId }] of this._remoteSearches) {
-      if (!this.runningSyncProcess(accountId)) {
-        continue;
-      }
-      AppEnv.mailsyncBridge.sendMessageToAccount(accountId, {
-        type: 'search-remote-cancel',
-        searchId,
-      });
+    if (this._serverSearch) {
+      this._serverSearch.cancel();
+      this._serverSearch = null;
     }
-    this._remoteSearches.clear();
   }
 }
 
