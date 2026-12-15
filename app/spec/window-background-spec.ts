@@ -15,7 +15,7 @@ describe('initialWindowBackground', () => {
   });
 
   it('is dark for ui-dark and white for other themes before their first load', () => {
-    expect(background({ 'core.theme': 'ui-dark' })).toBe('#212121');
+    expect(background({ 'core.theme': 'ui-dark' })).toBe('#161616');
     expect(background({ 'core.theme': 'ui-taiga' })).toBe('#fff');
   });
 });

@@ -215,14 +215,18 @@
 //== Account Sidebar
 @panel-background-color: @gray-lighter;
 @source-list-bg: @panel-background-color;
-@source-list-active-bg: @panel-background-color;
+@source-list-active-bg: transparent;
 @source-list-active-color: @component-active-color;
 @source-list-inset-bg: mix(@source-list-bg, @background-primary, 50%);
+
+//== Right-hand panels beside mail and the calendar
+@side-panel-bg: @background-primary;
 
 //== Thread List (e.g, `.list-group-item`, `.list-item`)
 @list-bg: @white;
 @list-border: #ddd;
 @list-hover-bg: darken(@list-bg, 4%);
+@list-unread-bg: @background-primary;
 @list-focused-color: @list-bg;
 @list-focused-bg: @component-active-color;
 @list-focused-border: @list-focused-bg;

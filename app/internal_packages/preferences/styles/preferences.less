@@ -283,9 +283,18 @@
     }
 
     .appearance-tray-style {
-      img {
+      padding-top: 7px;
+
+      .appearance-tray-icon {
+        flex-shrink: 0;
         width: 16px;
         height: 16px;
+
+        &.follows-theme {
+          background-color: currentColor;
+          -webkit-mask-size: contain;
+          -webkit-mask-repeat: no-repeat;
+        }
       }
 
       // Past the tray icon too.

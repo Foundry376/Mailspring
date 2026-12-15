@@ -13,9 +13,9 @@
 // it from @accent-primary via color-mix (10% darker). Override here only if
 // a different shade is desired for this theme.
 
-@background-primary: #212121;
-@background-off-primary: #212121;
-@background-secondary: #121212;
+@background-primary: #161616;
+@background-off-primary: #161616;
+@background-secondary: #0b0b0b;
 @background-tertiary: #6d7987;
 
 @border-color-primary: lighten(@background-primary, 10%);
@@ -43,18 +43,21 @@
 @popover-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 6px 16px rgba(0, 0, 0, 0.5);
 @dropdown-default-bg-color: #404040;
 
-@input-bg: #2e2e2e;
+@input-bg: #222;
 @input-border: @border-color-divider;
 
-@list-bg: #333;
-@list-border: #383838;
+@list-bg: #262626;
+@list-border: #2c2c2c;
+@list-unread-bg: #222;
 @list-selected-color: @text-color-inverse;
 @list-focused-color: @text-color;
 
-@toolbar-background-color: #121212;
-@panel-background-color: #121212;
+@toolbar-background-color: #0b0b0b;
+@panel-background-color: #0b0b0b;
+// Context beside the content, so it recedes like the sidebar.
+@side-panel-bg: @source-list-inset-bg;
 
-// A white or #212121 wash reads as a gray haze over dark content; dim it instead.
+// A white or @background-primary wash reads as a gray haze over dark content; dim it instead.
 @modal-backdrop-color: fade(#000, 55%);
 
 .thread-icon:not(.thread-icon-unread):not(.thread-icon-star) {
@@ -110,4 +113,28 @@ body.is-blurred .sheet-toolbar-container {
 // macOS keeps the flat toolbar color when the window is blurred.
 body.platform-darwin.is-blurred .sheet-toolbar-container {
   background: @panel-background-color;
+}
+
+// With no thread or several threads selected, the column stays as dark as it is around a message.
+.column-MessageList {
+  background-color: @background-secondary;
+}
+
+// The panel and the switcher above it share a background, so a line separates them.
+.column-MessageListSidebar {
+  background-color: @side-panel-bg;
+
+  .sidebar-panel-switcher {
+    margin-bottom: 8px;
+  }
+  .sidebar-panel-switcher ~ .sidebar-panel {
+    border-top: 1px solid @border-color-divider;
+  }
+}
+
+// Only the selected mailbox has a solid count, so a column of accounts doesn't compete with it.
+.outline-view .item:not(.selected) .item-count-box.alt-count {
+  color: @text-color-very-subtle;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px fade(@text-color, 22%);
 }
