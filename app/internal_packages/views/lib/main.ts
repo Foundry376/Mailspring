@@ -61,10 +61,23 @@ function registerViews() {
   );
 }
 
+function firstSidebarPanel() {
+  return sidebarComponents.map((component) => component.sidebarPanel).find(Boolean);
+}
+
+// The user's first panel View replaces whichever sidebar panel they had chosen, so it shows
+// beside the next thread they open. Later ones leave their choice alone.
+function registerChangedViews() {
+  const hadPanel = !!firstSidebarPanel();
+  registerViews();
+  const panel = firstSidebarPanel();
+  if (panel && !hadPanel) AppEnv.config.set('core.messageListSidebar.panel', panel.id);
+}
+
 // Structural changes may add, remove or re-place Views; re-registering a sidebar component
 // remounts it, so it loads the new code by itself. Everything else reloads in place.
-function onViewsChanged({ viewIds, structural }: ViewsChange) {
-  if (structural) registerViews();
+export function onViewsChanged({ viewIds, structural }: ViewsChange) {
+  if (structural) registerChangedViews();
   viewIds.forEach((id) => reloadMountedView(id));
 }
 

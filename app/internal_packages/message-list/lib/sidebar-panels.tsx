@@ -11,7 +11,7 @@ type PanelComponent = React.ComponentType<{
   active: boolean;
   claimActive: (claim: boolean) => void;
 }> & {
-  sidebarPanel: { id: string; title: string };
+  sidebarPanel: { id: string; title: string; preferred?: boolean };
 };
 
 interface SidebarPanelsProps {
@@ -20,20 +20,23 @@ interface SidebarPanelsProps {
 
 interface SidebarPanelsState {
   panels: PanelComponent[];
-  activeId: string;
+  rememberedId: string | null;
   claim: { by: string; showing: string } | null;
 }
 
 /**
- * The thread sidebar: a switcher, with the chosen panel below it. The default "Participants"
- * panel scrolls its `children`, everything registered at the MessageListSidebar location
- * (participant picker, contact cards, card-mode Views). Anything registered for the
+ * The thread sidebar: a switcher, with the chosen panel below it. The "Participants" panel
+ * scrolls its `children`, everything registered at the MessageListSidebar location (participant
+ * picker, contact cards, card-mode Views). Anything registered for the
  * `MessageListSidebar:Panel` role with a static `sidebarPanel = { id, title }` becomes another
  * choice, and does its own scrolling.
  *
  * Every panel stays mounted while the sidebar is open and receives `active`, so a panel with
  * expensive state (a View's webview) survives switching away and back. With no extra panels
  * registered, there is no switcher.
+ *
+ * Until the user picks a panel, or when the one they picked is gone, the first `preferred` panel
+ * shows, or Participants if there is none.
  *
  * A panel may `claimActive` for the email being read, which shows it without changing the
  * remembered choice; it lets go on the next email. A panel picked during a claim is shown until
@@ -47,14 +50,14 @@ export class SidebarPanels extends React.Component<SidebarPanelsProps, SidebarPa
 
   state: SidebarPanelsState = {
     panels: this._findPanels(),
-    activeId: AppEnv.config.get(ACTIVE_PANEL_CONFIG_KEY) || CONTACT_PANEL_ID,
+    rememberedId: AppEnv.config.get(ACTIVE_PANEL_CONFIG_KEY) || null,
     claim: null,
   };
 
   componentDidMount() {
     this._unlisten = ComponentRegistry.listen(() => this.setState({ panels: this._findPanels() }));
     this._configDisposable = AppEnv.config.onDidChange(ACTIVE_PANEL_CONFIG_KEY, ({ newValue }) =>
-      this.setState({ activeId: newValue || CONTACT_PANEL_ID })
+      this.setState({ rememberedId: newValue || null })
     );
   }
 
@@ -87,10 +90,11 @@ export class SidebarPanels extends React.Component<SidebarPanelsProps, SidebarPa
   }
 
   _activeId() {
-    const { panels, claim, activeId } = this.state;
-    const id = claim ? claim.showing : activeId;
-    // A remembered panel whose provider has since been removed falls back to Participants.
-    return panels.some((p) => p.sidebarPanel.id === id) ? id : CONTACT_PANEL_ID;
+    const { claim, rememberedId } = this.state;
+    const panels = this.state.panels.map((p) => p.sidebarPanel);
+    const id = claim ? claim.showing : rememberedId;
+    if (id === CONTACT_PANEL_ID || panels.some((p) => p.id === id)) return id;
+    return panels.find((p) => p.preferred)?.id || CONTACT_PANEL_ID;
   }
 
   render() {
