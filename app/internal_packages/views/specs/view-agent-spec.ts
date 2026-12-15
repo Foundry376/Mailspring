@@ -1114,8 +1114,29 @@ describe('Views agent: session store', function () {
     it('shows the View when a revision applies with the chat open', async () => {
       await start();
       await applyRevision(1, 'one');
-      expect(showView).toHaveBeenCalledWith(VIEW);
+      expect(showView).toHaveBeenCalledWith(VIEW, REVISION.manifest);
       expect(disk.code).toBe('one');
+    });
+
+    it('shows a View where its first revision puts it, not where its placeholder was', async () => {
+      installed = null;
+      await start();
+      const input = {
+        ...REVISION,
+        manifest: { ...REVISION.manifest, placement: 'thread-sidebar' },
+      };
+      AgentSessionStore.onEvent(VIEW, {
+        id: 'rev-sidebar',
+        type: 'tool_request' as const,
+        toolUseId: 'tu-sidebar',
+        name: 'preview_revision',
+        input,
+        signature: keys.sign(input),
+      });
+      await flush();
+      await flush();
+      expect(applyAndWait).toHaveBeenCalled();
+      expect(showView).toHaveBeenCalledWith(VIEW, input.manifest);
     });
 
     it('holds revisions while the chat is closed and the View is off screen', async () => {
@@ -1129,7 +1150,7 @@ describe('Views agent: session store', function () {
       AgentSessionStore.setActive(VIEW);
       await flush();
       await flush();
-      expect(showView).toHaveBeenCalledWith(VIEW);
+      expect(showView).toHaveBeenCalledWith(VIEW, REVISION.manifest);
       expect(disk.code).toBe('one');
       expect(AgentSessionStore.session(VIEW).revisions[0].status).toBe('ok');
     });
