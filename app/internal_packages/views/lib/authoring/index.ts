@@ -1,4 +1,5 @@
-import { allViews, placementOf } from '../view-registry';
+import { Actions, FocusedPerspectiveStore, WorkspaceStore } from 'mailspring-exports';
+import { allViews } from '../view-registry';
 import { ViewsNavStore } from '../views-nav';
 import { reloadMountedView } from './hosts';
 import { ViewRevision, revisionOf, writeView } from './revisions';
@@ -33,15 +34,34 @@ function consentMessage(consent: Exclude<ConsentOutcome, 'approved'>, usesAI: bo
 }
 
 /**
- * Brings a page View on screen. Sidebar Views show whenever a thread is open. Pass `json`
- * when a manifest about to be written replaces the one on disk.
+ * Brings a page View on screen. Sidebar Views show whenever a thread is open. Pass `json` when a
+ * manifest about to be written replaces the one on disk.
  */
 export function openView(viewId: string, json?: any) {
   const view = allViews().find((v) => v.id === viewId);
   if (!view) throw new Error(`No View "${viewId}".`);
-  if (placementOf(json || view.json) !== 'page') return false;
+  if ((json || view.json).placement === 'thread-sidebar') return false;
   ViewsNavStore.showView(view.id);
   return true;
+}
+
+/**
+ * Takes the user to their mail with the View chosen in the sidebar's switcher, so it and any
+ * consent card it needs answered are visible beside a thread. Card Views are in Participants.
+ */
+export function showSidebarView(
+  viewId: string,
+  json: any = allViews().find((v) => v.id === viewId)?.json
+) {
+  AppEnv.config.set(
+    'core.messageListSidebar.panel',
+    json?.sidebar?.mode === 'panel' ? `view:${viewId}` : 'contact'
+  );
+  const sidebar = WorkspaceStore.Location.MessageListSidebar;
+  if (WorkspaceStore.hiddenLocations().some((l: { id: string }) => l.id === sidebar.id)) {
+    Actions.toggleWorkspaceLocationHidden(sidebar);
+  }
+  FocusedPerspectiveStore.showMail();
 }
 
 /**

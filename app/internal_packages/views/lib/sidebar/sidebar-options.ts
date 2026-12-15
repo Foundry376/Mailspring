@@ -10,7 +10,7 @@ export interface SidebarOptions {
 }
 
 /** Reads the manifest's optional `sidebar` block. Anything malformed falls back to a card. */
-export function sidebarOptionsFor(view: Pick<ViewManifest, 'json'>): SidebarOptions {
+export function sidebarOptionsFor(view: ViewManifest): SidebarOptions {
   const sidebar = view.json && view.json.sidebar;
   const mode = sidebar && sidebar.mode === 'panel' ? 'panel' : 'card';
   const title =

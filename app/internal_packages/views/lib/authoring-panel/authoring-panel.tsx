@@ -1,6 +1,6 @@
 import React from 'react';
 import classnames from 'classnames';
-import { DragDropTypes, MessageStore, WorkspaceStore, localized } from 'mailspring-exports';
+import { DragDropTypes, MessageStore, localized } from 'mailspring-exports';
 import { SVGIcons } from 'mailspring-component-kit';
 import { panelSource } from './store';
 import { Markdown } from './markdown';
@@ -23,8 +23,7 @@ import {
 } from './types';
 import { editButtonRect, viewById } from './launch';
 import { NewViewForm } from './new-view-form';
-import { ViewRegistryEvents } from '../view-registry';
-import { ViewsNavStore, isShowingConversation } from '../views-nav';
+import { ViewsNavStore } from '../views-nav';
 import { HostCardEvents, hostCardShowing } from '../authoring/hosts';
 
 const GEOMETRY_KEY = 'views-authoring-panel-geometry';
@@ -170,17 +169,6 @@ function shuffledLineOrder(session: AgentSessionState) {
   return lines;
 }
 
-/**
- * Whether the user has to open a conversation to see what the agent built: a sidebar View can't
- * ask for consent or render without one. False for a revision that failed, which the agent is
- * fixing.
- */
-export function needsConversation(session: AgentSessionState) {
-  const rev = latestRevision(session);
-  if (!rev || rev.status === 'failed' || rev.status === 'rejected') return false;
-  return !isShowingConversation() && viewById(session.viewId)?.placement === 'thread-sidebar';
-}
-
 // The turn opens on a plain description of what's happening, then rotates through `lines`.
 // Distinct lines in a fixed cycle never repeat back to back, including across the wrap.
 function busyLabel(session: AgentSessionState, elapsedMs: number, lines: string[]) {
@@ -258,6 +246,25 @@ function statusTone(session: AgentSessionState) {
   return 'muted';
 }
 
+/** A sidebar View can't ask for consent or render until a conversation is open beside it. */
+function OpenConversationPrompt({ viewId, onShow }: { viewId: string; onShow: () => void }) {
+  const [threadOpen, setThreadOpen] = React.useState(!!MessageStore.thread());
+  React.useEffect(() => {
+    const unlisten = MessageStore.listen(() => setThreadOpen(!!MessageStore.thread()));
+    return () => void unlisten();
+  }, []);
+  const show = !threadOpen && viewById(viewId)?.placement === 'thread-sidebar';
+  React.useEffect(() => {
+    if (show) onShow();
+  }, [show]);
+  if (!show) return null;
+  return (
+    <div className="ap-banner ap-request" role="status">
+      {localized('Click a relevant conversation to see this View beside it.')}
+    </div>
+  );
+}
+
 function Chip({ chip, onRemove }: { chip: ExampleChip; onRemove?: () => void }) {
   return (
     <div className="ap-chip" title={`${chip.from} — ${chip.subject}`}>
@@ -302,7 +309,6 @@ interface State {
   now: number;
   morph: Morph | null;
   accountUsage: AccountUsage | null;
-  needsConversation: boolean;
 }
 
 /**
@@ -315,7 +321,6 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
   static displayName = 'ViewsAuthoringPanel';
 
   _unlisten: () => void = null;
-  _unlistenNavigation: () => void = null;
   _transcriptEl: HTMLDivElement = null;
   _pointer: { mode: 'move' | 'resize'; x: number; y: number; start: Geometry } = null;
   _exitTimer: ReturnType<typeof setTimeout> = null;
@@ -348,27 +353,18 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
     now: Date.now(),
     morph: null,
     accountUsage: null,
-    needsConversation: false,
   };
 
   componentDidMount() {
     this._subscribe();
     window.addEventListener('resize', this._onWindowResize);
     HostCardEvents.on('changed', this._onHostCard);
-    ViewRegistryEvents.on('changed', this._refreshNeedsConversation);
-    const unlisteners = [
-      WorkspaceStore.listen(this._refreshNeedsConversation),
-      MessageStore.listen(this._refreshNeedsConversation),
-    ];
-    this._unlistenNavigation = () => unlisteners.forEach((u) => u());
   }
 
   componentWillUnmount() {
     if (this._unlisten) this._unlisten();
     window.removeEventListener('resize', this._onWindowResize);
     HostCardEvents.removeListener('changed', this._onHostCard);
-    ViewRegistryEvents.removeListener('changed', this._refreshNeedsConversation);
-    this._unlistenNavigation();
     this._endPointer();
     clearTimeout(this._exitTimer);
     clearInterval(this._ticker);
@@ -441,12 +437,6 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
     }
   }
 
-  _refreshNeedsConversation = () => {
-    const { session, needsConversation: was } = this.state;
-    const now = !!session && needsConversation(session);
-    if (now !== was) this.setState({ needsConversation: now }, now ? this._scrollToEnd : undefined);
-  };
-
   _scrollToEnd = () => {
     if (this._transcriptEl) this._transcriptEl.scrollTop = this._transcriptEl.scrollHeight;
   };
@@ -518,7 +508,7 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
         busyLines: busy && wasBusy ? s.busyLines : busy ? shuffledLineOrder(session) : [],
         now: Date.now(),
       };
-    }, this._refreshNeedsConversation);
+    });
   };
 
   _actions(): SessionActionsLike | null {
@@ -821,10 +811,8 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
         {session.transcript.map((entry) => this._renderEntry(session, entry))}
         {this._pendingWithoutEntry(session) && this._renderPending(session, true)}
         {this._renderBusy(session)}
-        {this.state.needsConversation && (
-          <div className="ap-banner ap-request" role="status">
-            {localized('Click a relevant conversation to see this View beside it.')}
-          </div>
+        {session.revisions.length > 0 && (
+          <OpenConversationPrompt viewId={session.viewId} onShow={this._scrollToEnd} />
         )}
         {this._renderBanners(session)}
       </div>

@@ -3,7 +3,6 @@ import { ViewManifest, ViewRegistryEvents, ViewsChange, allViews } from './view-
 import { ViewsNavStore } from './views-nav';
 import { ViewPageRoot, ViewsRoot } from './views-root';
 import { createSidebarViewComponent } from './sidebar-view';
-import { ACTIVE_PANEL_CONFIG_KEY, showSidebarView } from './sidebar/show-sidebar-view';
 import { ViewsNavRailSection } from './nav/views-nav-rail';
 import { PinViewButton } from './nav/pin-view-button';
 import { ShareViewButton, registerInstallLinks, unregisterInstallLinks } from './sharing';
@@ -72,23 +71,13 @@ function registerChangedViews() {
   const hadPanel = !!firstSidebarPanel();
   registerViews();
   const panel = firstSidebarPanel();
-  if (panel && !hadPanel) AppEnv.config.set(ACTIVE_PANEL_CONFIG_KEY, panel.id);
-}
-
-// A sidebar View has no thread to show on the ViewPage sheet, so it would be blank there.
-function leavePageOfSidebarView() {
-  const viewId = ViewsNavStore.viewId();
-  const view = viewId && allViews().find((v) => v.id === viewId);
-  if (view && view.placement === 'thread-sidebar') showSidebarView(view.id);
+  if (panel && !hadPanel) AppEnv.config.set('core.messageListSidebar.panel', panel.id);
 }
 
 // Structural changes may add, remove or re-place Views; re-registering a sidebar component
 // remounts it, so it loads the new code by itself. Everything else reloads in place.
 export function onViewsChanged({ viewIds, structural }: ViewsChange) {
-  if (structural) {
-    registerChangedViews();
-    leavePageOfSidebarView();
-  }
+  if (structural) registerChangedViews();
   viewIds.forEach((id) => reloadMountedView(id));
 }
 

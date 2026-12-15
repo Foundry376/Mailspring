@@ -1,5 +1,5 @@
 import { nativeImage } from 'electron';
-import { ViewPlacement } from '../view-registry';
+import { ViewPlacement } from '../view-host';
 import { LIGHT_THEME_TOKENS } from '../theme-tokens';
 import { renderMockScreenshot } from '../mock/mock-render';
 import { PAGE_RENDER, SIDEBAR_RENDER, frameSidebar } from '../home/starter-posters';

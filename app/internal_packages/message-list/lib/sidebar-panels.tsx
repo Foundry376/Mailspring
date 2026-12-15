@@ -40,8 +40,7 @@ interface SidebarPanelsState {
  *
  * A panel may `claimActive` for the email being read, which shows it without changing the
  * remembered choice; it lets go on the next email. A panel picked during a claim is shown until
- * then too, and isn't remembered. A new remembered choice, such as a View the user is building,
- * ends a claim.
+ * then too, and isn't remembered.
  */
 export class SidebarPanels extends React.Component<SidebarPanelsProps, SidebarPanelsState> {
   static displayName = 'SidebarPanels';
@@ -58,7 +57,7 @@ export class SidebarPanels extends React.Component<SidebarPanelsProps, SidebarPa
   componentDidMount() {
     this._unlisten = ComponentRegistry.listen(() => this.setState({ panels: this._findPanels() }));
     this._configDisposable = AppEnv.config.onDidChange(ACTIVE_PANEL_CONFIG_KEY, ({ newValue }) =>
-      this.setState({ rememberedId: newValue || null, claim: null })
+      this.setState({ rememberedId: newValue || null })
     );
   }
 

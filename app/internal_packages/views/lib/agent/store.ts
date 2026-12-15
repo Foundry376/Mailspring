@@ -1,9 +1,8 @@
 import _ from 'underscore';
 import MailspringStore from 'mailspring-store';
 import { FeatureUsageStore, localized } from 'mailspring-exports';
-import { ViewAuthoring, openView } from '../authoring';
+import { ViewAuthoring, openView, showSidebarView } from '../authoring';
 import { hostsFor } from '../authoring/hosts';
-import { showSidebarView } from '../sidebar/show-sidebar-view';
 import { ViewsNavStore } from '../views-nav';
 import { MOCK_DATA_FILE } from '../mock/mock-data';
 import {

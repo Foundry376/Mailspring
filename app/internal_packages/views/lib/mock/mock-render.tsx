@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
-import { ViewPlacement, allViews } from '../view-registry';
-import { ViewHost } from '../view-host';
+import { allViews } from '../view-registry';
+import { ViewHost, ViewPlacement } from '../view-host';
 import { MockSource } from './mock-bridge';
 import { loadMockData } from './mock-data';
 import { ViewTheme } from '../theme-tokens';
