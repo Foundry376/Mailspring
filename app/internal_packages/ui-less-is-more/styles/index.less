@@ -28,6 +28,7 @@
 @less-divider: #dddddd; //lighter-gray
 @less-top-inset: calc(3em + 24px); // where the columns start, under the floating toolbar
 @less-side-inset: 2em; // the thread list's sides
+@less-toolbar-gap: 8px; // core's @toolbar-gap
 @minimize: #fbd852; //yellow
 @maximize: #8dd07d; //green
 @close: #ff5f56; //red
@@ -57,9 +58,9 @@
   padding-top: calc(@less-top-inset + 2.5px);
 }
 
-// Message List padding
+// Message List padding. The subject is level with the first thread's sender.
 .column-MessageList {
-  padding: 2.5em 2em 0;
+  padding: calc(@less-top-inset - 4px) 2em 0;
 }
 
 // Window Control Button transforms
@@ -105,6 +106,15 @@
   border: none;
   box-shadow: none;
 }
+// Their groups have no capsule or dividers either, in focused and blurred windows.
+.sheet-toolbar .button-group,
+body.is-blurred .sheet-toolbar-container .button-group {
+  box-shadow: none;
+
+  .btn.btn-toolbar:not(:first-child) {
+    border-left: none;
+  }
+}
 // Toolbar text and icons in the titles' colour. A pressed ghost button keeps its accent.
 .sheet-toolbar {
   .btn-toolbar {
@@ -130,11 +140,15 @@
   background-color: @less-background;
 }
 
-// Create divider line for message list sidebar toolbar
+// The sidebar sits beside the message on space rather than a divider
 .toolbar-MessageListSidebar {
-  border-left: 1px solid @less-divider;
   height: 40px;
-  margin-left: -0.5px;
+}
+
+// Line the search field up with the rows below it. Toolbar items carry their own gap on the left.
+.toolbar-ThreadList > .item-container {
+  padding-left: calc(@less-side-inset - @less-toolbar-gap);
+  padding-right: @less-side-inset;
 }
 
 // Make top toolbar mask our searchbar with white background
@@ -480,7 +494,7 @@ mailspring-workspace {
 // Thread list overrides
 .column-ThreadList,
 .list-container .list-item,
-.list-container .list-item:hover {
+.list-container .list-item:hover:where(:not(.focused)) {
   cursor: pointer !important;
   box-sizing: border-box;
   border: 0 !important;
@@ -502,9 +516,10 @@ body.is-blurred .thread-list.handler-split .list-item.selected {
   font-weight: bold;
 }
 
-// Thread list turns gray on hover
+// Thread list turns gray on hover, except the open thread, which keeps its accent fill. `:where()`
+// keeps the split view's selected rows, whose core rule ranks just above this one, doing the same.
 .list-container .list-item.selected,
-.list-container .list-item:hover {
+.list-container .list-item:hover:where(:not(.focused)) {
   background: @less-highlight;
   color: @less-text;
 }
@@ -628,6 +643,7 @@ body.is-blurred .thread-list.handler-split .list-item.selected {
 // Re-center message list in sidebar with padding
 .column-MessageListSidebar {
   padding: @less-top-inset 1em 0;
+  border-left: none;
 }
 
 // Remove border line surrounding on message list sidebar

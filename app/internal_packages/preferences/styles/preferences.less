@@ -263,10 +263,36 @@
       .appearance-scale-track {
         position: relative;
 
+        // Drawn here because Chromium makes the native track near-black beside a light accent.
         input[type='range'] {
+          appearance: none;
           position: relative;
           display: block;
+          height: 16px;
           margin: 0;
+          background: transparent;
+
+          &::-webkit-slider-runnable-track {
+            @filled: calc(8px + (100% - 16px) * var(--at));
+            height: 6px;
+            border-radius: 3px;
+            background: linear-gradient(
+              to right,
+              @accent-primary @filled,
+              fade(@text-color, 15%) @filled
+            );
+          }
+          &::-webkit-slider-thumb {
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            margin-top: -5px;
+            border-radius: 50%;
+            background: @accent-primary;
+          }
+          &:focus-visible::-webkit-slider-thumb {
+            box-shadow: 0 0 0 3px color-mix(in srgb, @accent-primary 35%, transparent);
+          }
         }
       }
 

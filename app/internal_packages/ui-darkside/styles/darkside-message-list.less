@@ -14,6 +14,12 @@
   border-left: 1px solid @border-color;
 }
 
+// The resize handles draw no line in this theme, so the column beside the list draws the edge.
+.column-ContactsDetail,
+.toolbar-ContactsDetail {
+  border-left: 1px solid @border-color;
+}
+
 // The agenda and event panel on a dark column: the thread view's sidebar and the calendar's
 // agenda.
 .dark-calendar-panels() {

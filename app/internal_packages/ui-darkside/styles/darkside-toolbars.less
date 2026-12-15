@@ -26,8 +26,8 @@
   height: 100%;
 }
 
-// The dark sidebar's edge shows in the toolbar, so its items keep the gap from it too.
-.sheet-toolbar-container > [data-column='0'] > .item-container {
+// Every column's edge shows in the toolbar, so its items keep the gap from it too.
+.sheet-toolbar-container > [role='toolbar'] > .item-container {
   padding-right: @toolbar-gap;
 }
 

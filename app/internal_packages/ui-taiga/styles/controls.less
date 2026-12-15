@@ -38,6 +38,16 @@
   }
 }
 
+// The toolbar's search fields share the buttons' outline, except on Windows, where they have none.
+:where(body:not(.platform-win32)) {
+  .thread-search-bar,
+  .event-search-bar,
+  .contact-search-bar {
+    box-shadow: inset 0 0 0 1px @taiga-light;
+    border-radius: @base-border-radius;
+  }
+}
+
 .composer-action-bar-content {
   .btn-toolbar {
     border: 0 !important;
@@ -63,7 +73,11 @@ body.platform-win32 {
   }
 }
 
-// The calendar's accent fills take white text too: this theme's inverse text is a grey.
+// Accent fills take white text too: this theme's inverse text is a grey.
+.activity-toolbar .segmented-control .segment.active,
+.views-home .views-home-badge.count {
+  color: @white;
+}
 .mailspring-calendar {
   .legend-text.current-time-label,
   .month-view .month-view-day-cell.is-today .month-view-day-number.is-today,

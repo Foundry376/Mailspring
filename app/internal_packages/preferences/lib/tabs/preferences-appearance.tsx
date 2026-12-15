@@ -30,6 +30,13 @@ const MIN_ZOOM = 0.8;
 const MAX_ZOOM = 1.4;
 const STANDARD_ZOOM = 1;
 
+// `--at`, how far along the slider a scale sits, from 0 to 1. Zooming from the View menu can pass
+// either end.
+const trackPosition = (zoom: number) => {
+  const at = (zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM);
+  return { ['--at' as string]: Math.min(1, Math.max(0, at)) } as React.CSSProperties;
+};
+
 export class AppearanceScaleSlider extends React.Component<
   { id: string; config: ConfigLike },
   { value: string }
@@ -99,10 +106,7 @@ export class AppearanceScaleSlider extends React.Component<
           </div>
         </div>
         <div className="appearance-scale-track">
-          <span
-            className="appearance-scale-default"
-            style={{ ['--at' as string]: (STANDARD_ZOOM - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM) }}
-          />
+          <span className="appearance-scale-default" style={trackPosition(STANDARD_ZOOM)} />
           <input
             id="interface-zoom-slider"
             type="range"
@@ -110,6 +114,7 @@ export class AppearanceScaleSlider extends React.Component<
             max={MAX_ZOOM}
             step={0.05}
             value={this.state.value}
+            style={trackPosition(Number(this.state.value))}
             ref={this._input}
             onChange={this._onInput}
             onPointerUp={this._onRelease}
