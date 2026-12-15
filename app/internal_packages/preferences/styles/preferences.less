@@ -715,15 +715,9 @@
   }
 
   .container-ai {
-    // As tall above and below as a row's label.
-    .ai-local-model {
-      flex: 1;
-      margin: 7px 0;
-    }
-
-    .ai-model-name {
-      font-weight: @font-weight-semi-bold;
-      margin-bottom: 6px;
+    // The row's hint already leaves space under it.
+    .settings-row-hint .local-model-settings > :last-child {
+      margin-bottom: 0;
     }
 
     .settings-notice,

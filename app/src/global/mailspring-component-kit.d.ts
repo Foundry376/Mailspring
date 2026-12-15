@@ -14,7 +14,7 @@ export * from '../components/flexbox';
 
 export * from '../components/retina-img';
 export { NavRailItem, NavRailSection } from '../components/nav-rail';
-export { LocalModelSettings } from '../components/local-model-settings';
+export { LocalModelSettings, onUseSystemModel } from '../components/local-model-settings';
 export { setAIEnabled } from '../components/ai-enabled-switch';
 export { EnableAIPrompt } from '../components/enable-ai-prompt';
 export const SwipeContainer: typeof import('../components/swipe-container').default;
