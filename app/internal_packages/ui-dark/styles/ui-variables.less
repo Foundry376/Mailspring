@@ -120,6 +120,21 @@ body.platform-darwin.is-blurred .sheet-toolbar-container {
   background-color: @background-secondary;
 }
 
+// The sidebar's color, so its cards stand out.
+.views-home {
+  background-color: @source-list-inset-bg;
+}
+
+// The title and tabs take the sidebar's color, darker than the tab's content. Scoped to the app,
+// since a report shared to the web takes these styles with it and has no tabs.
+mailspring-workspace .activity-dashboard {
+  background-color: @source-list-inset-bg;
+
+  .activity-tab-panel {
+    background-color: @background-primary;
+  }
+}
+
 // The panel and the switcher above it share a background, so a line separates them.
 .column-MessageListSidebar {
   background-color: @side-panel-bg;
