@@ -41,7 +41,7 @@ export function createSidebarViewComponent(view: ViewManifest) {
     static displayName = `SidebarView:${view.id}`;
     static containerStyles = { flexShrink: 0 };
     static sidebarPanel = isPanel
-      ? { id: `view:${view.id}`, title: options.title || view.name }
+      ? { id: `view:${view.id}`, title: options.title || view.name, preferred: true }
       : undefined;
 
     _host: ViewHost;
