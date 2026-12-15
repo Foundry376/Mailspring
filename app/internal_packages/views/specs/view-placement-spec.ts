@@ -6,13 +6,15 @@ import { ViewsNavStore } from '../lib/views-nav';
 const VIEW = 'spec-placement';
 
 describe('showing a View whose revision is about to be written', function () {
-  const { Location } = WorkspaceStore;
+  const { Location, Sheet } = WorkspaceStore;
+  const { Thread } = Sheet;
   const { MessageListSidebar } = Location;
   const sidebar = { id: 'MessageListSidebar' } as any;
 
   beforeEach(function () {
     // Defined only in the main window.
     Location.MessageListSidebar = sidebar;
+    Sheet.Thread = { id: 'Thread' } as any;
     spyOn(ViewsNavStore, 'showView');
     spyOn(FocusedPerspectiveStore, 'showMail');
     spyOn(Actions, 'toggleWorkspaceLocationHidden');
@@ -22,6 +24,7 @@ describe('showing a View whose revision is about to be written', function () {
 
   afterEach(function () {
     Location.MessageListSidebar = MessageListSidebar;
+    Sheet.Thread = Thread;
     deleteViewFiles(VIEW);
   });
 
@@ -39,6 +42,12 @@ describe('showing a View whose revision is about to be written', function () {
     expect(AppEnv.config.set).toHaveBeenCalledWith('core.messageListSidebar.panel', 'contact');
     expect(FocusedPerspectiveStore.showMail).toHaveBeenCalled();
     expect(Actions.toggleWorkspaceLocationHidden).not.toHaveBeenCalled();
+  });
+
+  it('keeps a thread opened from another section on screen', function () {
+    spyOn(WorkspaceStore, 'topSheet').andReturn(Sheet.Thread);
+    showSidebarView(VIEW, {});
+    expect(FocusedPerspectiveStore.showMail).not.toHaveBeenCalled();
   });
 
   it('opens the sidebar if the user had closed it', function () {

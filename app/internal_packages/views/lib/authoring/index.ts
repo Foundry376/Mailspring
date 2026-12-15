@@ -61,7 +61,8 @@ export function showSidebarView(
   if (WorkspaceStore.hiddenLocations().some((l: { id: string }) => l.id === sidebar.id)) {
     Actions.toggleWorkspaceLocationHidden(sidebar);
   }
-  FocusedPerspectiveStore.showMail();
+  // A thread opened from a page View has the sidebar too; leaving for the mailbox would close it.
+  if (WorkspaceStore.topSheet() !== WorkspaceStore.Sheet.Thread) FocusedPerspectiveStore.showMail();
 }
 
 /**

@@ -98,8 +98,9 @@ export function createSidebarViewComponent(view: ViewManifest) {
 
     _pushContext = (bridge: ViewBridge) => {
       if (!bridge) {
-        // A View waiting for consent has no page to push to, but its card shows with a thread.
-        const hasContext = this.state.awaitingConsent && !!MessageStore.thread();
+        // There's no page to push to, but the host shows with a thread: for its consent card, and
+        // once that's answered, because a webview never loads while it's hidden.
+        const hasContext = !!MessageStore.thread();
         if (hasContext !== this.state.hasContext) this.setState({ hasContext });
         return;
       }
