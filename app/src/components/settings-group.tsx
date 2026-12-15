@@ -148,8 +148,17 @@ export const SettingsRemoveButton = ({
 );
 
 /** The page's name, drawn like a box heading. For pages whose first box has no heading. */
-export const SettingsPageHeading = ({ children }: { children: React.ReactNode }) => (
-  <h1 className="settings-group-heading">{children}</h1>
+export const SettingsPageHeading = ({
+  description,
+  children,
+}: {
+  description?: React.ReactNode;
+  children: React.ReactNode;
+}) => (
+  <>
+    <h1 className="settings-group-heading">{children}</h1>
+    {description && <div className="settings-group-description">{description}</div>}
+  </>
 );
 
 /** Returns from an item's page to its list, above the page's first box. */
