@@ -182,8 +182,31 @@
         color: fade(@white, 75%);
       }
     }
+    // The colors a View in this column is given, in place of the light ones in views.less.
+    .views-theme-probe {
+      [data-token='background'] {
+        color: @sidebar;
+      }
+      [data-token='background-secondary'] {
+        color: tint(@sidebar, 6%);
+      }
+      [data-token='text'],
+      [data-token='text-heading'] {
+        color: @white;
+      }
+      [data-token='text-subtle'] {
+        color: fade(@white, 75%);
+      }
+      [data-token='link'] {
+        color: tint(@text-color-link, 40%);
+      }
+      [data-token='border'] {
+        color: fade(@white, 10%);
+      }
+    }
     .contact-panel .btn,
-    .sidebar-section .btn {
+    .sidebar-section .btn,
+    .sidebar-section input {
       background: fade(@white, 8%);
       border-color: fade(@white, 16%);
       color: @white;
