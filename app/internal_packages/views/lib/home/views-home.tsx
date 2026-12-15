@@ -4,8 +4,20 @@ import { openManageCredentials } from '../credentials/credential-sheet';
 import React from 'react';
 import classnames from 'classnames';
 import { IdentityStore, WorkspaceStore, localized } from 'mailspring-exports';
-import { KeyCommandsRegion, RetinaImg, SVGIcons, ScrollRegion } from 'mailspring-component-kit';
-import { ViewManifest, ViewRegistryEvents, allViews } from '../view-registry';
+import {
+  KeyCommandsRegion,
+  RetinaImg,
+  SVGIcons,
+  ScrollRegion,
+  Switch,
+} from 'mailspring-component-kit';
+import {
+  ViewManifest,
+  ViewRegistryEvents,
+  allViews,
+  examplesEnabled,
+  setExamplesEnabled,
+} from '../view-registry';
 import { isPinned, onPinsChanged, pinnedViewIds, setPinned } from '../nav/pins';
 import { ViewBadgeEvents, badgeFor } from '../nav/badges';
 import { openView } from '../authoring';
@@ -645,6 +657,23 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     );
   }
 
+  _renderExamples(examples: ViewManifest[]) {
+    const enabled = examplesEnabled();
+    return (
+      <>
+        <div className="views-home-section-header views-home-examples-header">
+          <h2 id="views-home-examples-title">{localized('Developer Examples')}</h2>
+          <Switch
+            checked={enabled}
+            labelledBy="views-home-examples-title"
+            onChange={() => setExamplesEnabled(!enabled)}
+          />
+        </div>
+        {examples.length > 0 && this._renderViewGrid(examples, localized('Developer Examples'))}
+      </>
+    );
+  }
+
   render() {
     const { notice } = this.state;
     const { yours, examples } = this._orderedViews();
@@ -674,12 +703,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
             <hr className="views-home-divider" />
             {this._renderStarters()}
 
-            {examples.length > 0 && (
-              <>
-                <h2>{localized('Developer Examples')}</h2>
-                {this._renderViewGrid(examples, localized('Developer Examples'))}
-              </>
-            )}
+            {AppEnv.inDevMode() && this._renderExamples(examples)}
           </KeyCommandsRegion>
         </div>
       </ScrollRegion>
