@@ -3,6 +3,7 @@ import React from 'react';
 import fs from 'fs';
 import { localized } from 'mailspring-exports';
 import { SettingsGroup } from 'mailspring-component-kit';
+import ConfigSchemaItem from './config-schema-item';
 import { ResetRow } from './reset-row';
 import WorkspaceSection from './workspace-section';
 import LanguageSection from './language-section';
@@ -48,6 +49,11 @@ class PreferencesGeneral extends React.Component<{
           <LanguageSection config={this.props.config} configSchema={this.props.configSchema} />
         </WorkspaceSection>
         <SettingsGroup heading={localized('Local Data')}>
+          <ConfigSchemaItem
+            configSchema={this.props.configSchema.properties.sync.properties.bodySyncDays}
+            keyPath="core.sync.bodySyncDays"
+            config={this.props.config}
+          />
           <ResetRow label={localized('Cache')} onReset={this._onResetEmailCache} />
           <ResetRow
             label={localized('Accounts and Settings')}

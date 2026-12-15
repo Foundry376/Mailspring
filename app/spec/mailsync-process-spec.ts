@@ -1,3 +1,4 @@
+import childProcess from 'child_process';
 import { EventEmitter } from 'events';
 import { lastJSONResponse, lastLoggedException, MailsyncProcess } from '../src/mailsync-process';
 
@@ -138,5 +139,36 @@ describe('interpreting a mailsync exit', function () {
     const err = await errorFromTest('terminate called\n{"offline":true,"retryable":true', 134);
     expect(err.message).toContain('mailsync: 134');
     expect(err.isNetworkError).toBe(undefined);
+  });
+});
+
+describe('MailsyncProcess launch arguments', function () {
+  let spawn: jasmine.Spy;
+
+  beforeEach(function () {
+    const child: any = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    spawn = spyOn(childProcess, 'spawn').andReturn(child);
+  });
+
+  const launchArgs = (bodySyncDays?: number) => {
+    const proc = new MailsyncProcess({
+      configDirPath: '/tmp',
+      resourcePath: '/tmp',
+      verbose: false,
+      bodySyncDays,
+    });
+    (proc as any)._spawnProcess('sync');
+    return spawn.mostRecentCall.args[1] as string[];
+  };
+
+  it('passes the body sync window, including 0 for every message', function () {
+    expect(launchArgs(365)).toEqual(['--mode', 'sync', '--body-sync-days', '365']);
+    expect(launchArgs(0)).toEqual(['--mode', 'sync', '--body-sync-days', '0']);
+  });
+
+  it('leaves the window to the engine when none is set', function () {
+    expect(launchArgs(undefined)).toEqual(['--mode', 'sync']);
   });
 });
