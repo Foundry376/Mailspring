@@ -799,6 +799,7 @@ export default class Application extends EventEmitter {
       'maximize',
       'minimize',
       'setFullScreen',
+      'setBackgroundColor',
     ]);
     const ALLOWED_WEBCONTENTS_METHODS = new Set(
       developerToolsAvailable() ? ['reload', 'openDevTools', 'toggleDevTools'] : ['reload']
