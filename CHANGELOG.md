@@ -1,5 +1,155 @@
 # Mailspring Changelog
 
+## 2.0.2 (12/15/2026)
+
+Welcome to Mailspring 2! This is our biggest update yet, with two major additions: **Views**, custom pages and panels that reshape Mailspring around your work, and a full **Calendar and Contacts** experience built into the main window. Mail, Calendar, Contacts, Activity, Views and Preferences now live side by side, one click apart in a new navigation rail. Take the full tour at https://www.getmailspring.com/mailspring-2.0.
+
+### Views
+
+Describe what you need, like a package tracker, a chart of what you spend on takeout, or a HubSpot panel beside each email, and Mailspring builds it for you.
+
+- **Built with AI in the cloud, run on your computer.** Mailspring's cloud AI builds the View with you in a chat panel. It sees only your request, the example emails you choose to share, and screenshots of the View as it takes shape. The finished View runs on your computer, against the mail already synced there.
+- **Local AI keeps your mail private.** Views can summarize mail and pull out details like tracking numbers and totals using Apple Intelligence on supported Macs, or a small Qwen model that Mailspring downloads once. AI is off until you turn it on in Preferences > AI. If you'd rather use a larger hosted model, you can add your own OpenRouter key.
+- **Sandboxed with granular permissions.** Views can't access your files, other apps or other Views. Mailspring asks before a View can read message bodies, change your mail or calendar, or connect to a website, and asks again if a revision wants more access. Views can't send mail, and calendar changes that would email someone always ask first. When a View moves, labels or archives mail, you can undo it.
+- **Ten starters to try or remix:** Daily Briefing, Week Ahead, Board, Newsletters, Packages, People, Rides & Receipts, Sender Context, Family Plans and HubSpot.
+- **Share a View with a link.** Teammates install it in one click and it runs on their own mail. A shared View contains its code and sample data, never your mail.
+- Pin your favorite Views to the navigation rail, or open them in the sidebar beside a conversation.
+- Custom Views are a Mailspring Pro feature, and you can build your first one for free.
+
+### Calendar and Contacts
+
+Our longest-standing feature request is here. Huge thanks to @manilabui and @brhellman, who built much of the new calendar!
+
+- **All your accounts in one calendar.** Google, Office 365, Outlook.com, iCloud, Fastmail and any CalDAV server share one grid. Outlook.com and Office 365 calendars and contacts now sync through Microsoft Graph.
+- **Day, Week and Month views.** scroll continuously, with multi-day events drawn as a single bar and an agenda panel you can open alongside.
+- **Create and edit events in place.** Drag across empty space to create an event and drag events to reschedule them. A new event panel edits the time, time zone, repeat, guests, alerts and Show As, including for repeating events.
+- **Better invitations.** Answer from the email, the event panel or the calendar's right-click menu, see what an invitation conflicts with, propose a new time, and accept times your guests propose.
+- **Your agenda beside your mail.** The mail sidebar can show your upcoming events, and opens to the event when you read an invitation.
+- Event alerts arrive as desktop notifications, calendar changes can be undone, and the arrow keys move between events.
+- **Contacts** is now a section of the main window, where you can browse, search and edit address books from Google, Office 365, Outlook.com and any CardDAV server.
+
+### Everything else
+
+Features:
+
+- Search now searches your mail server too, so it finds older mail whose body was never downloaded to your computer. Matching messages are downloaded and join your results as they arrive. (#2996, #2309, #1784, #383) Thanks @brhellman!
+- New and reconnected Outlook.com and Office 365 accounts send through Microsoft Graph, which works for organizations that have turned off SMTP AUTH. Existing accounts keep using SMTP until you reconnect them. Graph sends one copy of a message to all its recipients, so tracking on those messages can't tell which recipient opened or clicked. (#2993)
+- Added Daybreak and Nightfall, two colorful new themes. (#3171)
+- Zoom the interface with Cmd/Ctrl + and -. (#3096) Thanks @mattflo!
+- The Shortcuts page is easier to use: add several shortcuts to a command, remove or reset them, and search by name or by pressing keys. Mailspring warns you about conflicts, and you can turn off single-key shortcuts. (#2952, #2953, #2955, #2956, #2957, #2958, #3139, #3141) Thanks @brhellman and @manilabui!
+- Popped-out thread windows have Archive, Spam, Trash, Star and Mark as Unread in their toolbar. (#3097, #3107, #3110) Thanks @mattflo!
+- Added a Clear Formatting button to the composer that keeps your links. (#3039, #603) Thanks @badigit!
+- Added an option to remove read threads from the Unread view when you open another thread. (#3072) Thanks @prostopasta!
+- Account setup finds IMAP and SMTP servers from DNS SRV records before guessing hostnames. (#2945) Thanks @Alintya!
+- The mouse Back button returns to the thread list. (#3010) Thanks @ssevban!
+- The macOS Dock menu and the system tray menu open each section and can start a new message or event. (#3126)
+- `mailspring://open-calendar` and a new Linux launcher action open Mailspring to the calendar. (#3071) Thanks @prostopasta!
+- You can turn off automatic update checks in Preferences.
+- The MCP server can do much more:
+  - List, create, update and delete calendar events. (#3085) Thanks @prostopasta!
+  - Search the mail server, download the bodies of older messages, and revise drafts with `update_draft`. (#3111, #3113, #3148) Thanks @SirMacke!
+  - Attach local files to drafts. (#3108) Thanks @eastagile-tracker!
+  - Create and rename folders and labels, and apply your open and link tracking defaults to drafts. (#3015, #3119)
+  - Access levels are now Read Only, Organize & Draft, and Full Access. (#3015, #3037) Thanks @dansleboby!
+
+Security:
+
+- When an IMAP or SMTP server's certificate fails validation, Mailspring shows you the certificate and why it failed. If you accept it, Mailspring trusts exactly that certificate and asks again if it changes. ProtonMail Bridge and self-signed servers can connect this way. (#2998)
+- On Linux, the sync engine now checks that a certificate matches the mail server's hostname.
+- Calendar and contacts server discovery only uses encrypted connections, and ignores redirects to unencrypted addresses. Thanks @brhellman!
+- Gmail sign-in uses PKCE and validates the OAuth state value. (#2933, #2939)
+- Disconnecting a Google account revokes Mailspring's access at Google, and removing your last account deletes its stored passwords and tokens. (#2936, #2962)
+- Developer tools are disabled in release builds, and the main process ignores messages from windows and webviews that aren't Mailspring's own. (#2968, #2969)
+- Draft bodies written by AI assistants through the MCP server are sanitized. (#3038)
+- Connection logs keep only the first 4 KB of each block of data sent to a server. Thanks @manilabui!
+- Updated libetpan with upstream fixes for crashes, hangs and memory-safety issues when parsing malformed messages and server responses.
+
+Bug Fixes:
+
+- Fixed the app freezing when replying to some messages, commonly ones written in CKEditor. (#3120)
+- Fixed misspelled words not being underlined in the composer, and spellcheck interfering with Chinese, Japanese and Korean input. (#2990) Thanks @AlexandreAgrn!
+- Fixed emails with their own dark mode styles being inverted or unreadable in dark themes, and printing from a dark theme. (#3027)
+- Fixed images being left out of a message when you press Send right after pasting them.
+- Fixed attachments with unusual file names being sent as empty files. (#3023)
+- Forwarded drafts get their own copies of the original's attachments. (#3020)
+- Fixed two reply drafts being created when you click Reply twice quickly.
+- Replies are sent from your alias when the message's address differs only in case or `+tag`.
+- Fixed Send and Archive not archiving the thread when you click "Send now instead". (#3099) Thanks @brhellman!
+- Fixed a popped-out thread showing a sent reply as sending forever. (#3091) Thanks @SirMacke!
+- Threads you marked unread stay unread when Mailspring advances to them automatically. (#3092) Thanks @SirMacke!
+- Deleted threads are removed from search results. (#3118) Thanks @matinthesun!
+- Fixed searches that never finished when a query failed or a date couldn't be read.
+- `from:` and `to:` with a whole address match only that address, and `in:` matches a folder or label exactly. (#3003)
+- Autocomplete finds people whose address starts like many others, such as `info@` or `support@`.
+- Name suffixes such as "Smith, Jr." are no longer read as "Last, First". (#3002) Thanks @Pharex38!
+- URLs followed by a closing parenthesis or punctuation are linked correctly. (#2995) Thanks @Pharex38!
+- Copying from a message's context menu keeps its formatting.
+- The subject in a message's detailed header can be selected and copied. (#3100) Thanks @brhellman!
+- Fixed failed attachment saves not being reported, and one-click unsubscribe waiting forever on a server that doesn't answer. (#3135, #3149) Thanks @ofri-peretz!
+- Fixed garbled non-English text in attachment previews. (#3116) Thanks @badigit!
+- Grammar check no longer hides mistakes such as "a honest man" and "could of". (#3137)
+- View on GitHub opens the newest comment or event in the thread. (#3124)
+- Dropping files on the app icon opens the composer even when one of them can't be attached. (#3153)
+- Launching Mailspring while it's already running no longer attaches the launcher's own files to a draft. (#3058, #3073) Thanks @brhellman!
+- Mailspring tells you when a folder or label can't be deleted.
+- The Outlook shortcut preset has a key for Mark as Spam. (#3090) Thanks @SirMacke!
+- Windows keep their position on displays above or to the left of the main one. (#3050) Thanks @manilabui!
+- On Windows, links open with your browser in front of Mailspring. (#3155)
+- On Windows, the tray icon stays pinned across updates. (#2938) Thanks @Mylosis!
+- On Windows, fixed the Inbox not being recognized with a Turkish or Azeri regional format, and SMTP sign-in failing when Mailspring is installed in a folder with non-ASCII characters in its name. Thanks @ssevban!
+- On Windows, improved recovery from graphics driver problems that left the window blank or relaunching in a loop. (#3006)
+- Calendar fixes:
+  - Events are read in their own time zone, using the same current time zone data on every platform, so meetings no longer land hours early or late. (#3012) Thanks @brhellman!
+  - Times follow your locale's clock instead of always showing AM/PM. (#3014) Thanks @brhellman!
+  - Editing an event keeps conference rooms, the organizer's role and guests' RSVP settings intact. (#2919) Thanks @brhellman!
+  - Answering an invitation on Google sends one reply instead of two. (#3032) Thanks @manilabui!
+  - Edits to CalDAV events made in quick succession are no longer lost.
+  - Fixed free/busy showing meetings at the wrong time on SabreDAV and Baïkal servers. (#2966) Thanks @brhellman!
+- Sync fixes:
+  - A rejected login is retried before Mailspring asks you to sign in again, so brief outages at your provider no longer flag your account. (#2989)
+  - When a mail server reports that logins are temporarily unavailable, Mailspring shows the account as offline and keeps retrying instead of asking you to sign in again. (#3103) Thanks @brhellman!
+  - Fixed duplicate Sent copies on Outlook.com. Thanks @AlexandreAgrn!
+  - Deleting a folder also deletes its subfolders. Previously, Fastmail refused and Dovecot left them behind.
+  - Fixed flag and folder changes from the server being ignored for up to a day on some messages.
+  - Fixed new mail that arrives just as the server goes idle not appearing right away.
+  - Fixed a rare bug where lines could swap between two messages' stored bodies.
+  - Attachments of old messages are deleted along with their bodies when the message cache is trimmed. Thanks @brhellman!
+  - Calendar sync keeps running when contact sync fails, and contact sync retries after a network failure.
+  - CardDAV uses your own address book instead of the last one the server lists.
+  - Fixed calendars being skipped when a server redirects DAV discovery, and repeated change requests on Gmail and iCloud. Thanks @brhellman!
+
+Improvements:
+
+- Preferences is a section of the main window with a sidebar, and each account, signature, template and mail rule has its own page. Themes are now on the Appearance page. (#2970, #3084, #3098, #3105, #3109, #3112, #3147) Thanks @manilabui!
+- The mail sidebar has a redesigned contact panel and one menu for switching between panels. (#3156, #3161) Thanks @manilabui!
+- The dark theme has darker surfaces, and every bundled theme has improved spacing, separators and accent colors. (#3164, #3166)
+- A single "Adapt message contents in dark themes" option replaces the light and dark email render modes. (#3146)
+- Windows open in your theme's background color instead of flashing white. (#3163)
+- The composer suggests up to ten recipients instead of five, and includes people who write to you, ranked below the people you write to. (#3011) Thanks @brhellman!
+- Search covers up to 15,000 characters of each message's body.
+- Mailspring is faster on large mailboxes, long threads and large address books. (#3004)
+- Moving the mouse uses less CPU, and the interface and thread list render faster. (#3067, #3068, #3069) Thanks @prostopasta!
+- New users see a tour of Mailspring 2 during setup. (#3152)
+- Removed account setup presets for providers that no longer exist. (#3106, #3122) Thanks @emailshelp!
+
+Localization:
+
+- Calendar, Views and Contacts are translated into every supported language, and most other new text into 18 of them. (#3128, #3158)
+- Dates and times in the thread list, snooze, send later and reminders follow your language's own format. (#3121, #3123, #3127)
+- Fixed stray words in dates shown without a year in Japanese, Chinese, Korean, Spanish, Russian and Hungarian. (#3115) Thanks @farisbasha!
+- Updated Japanese translations. (#3114, #3117) Thanks @rogervokma-stack and @ebiryo!
+
+Developer:
+
+- Updated Electron to 45.6.1 and better-sqlite3 to 13.2.0.
+- The active theme's stylesheets reload live when they change on disk. (#2803) Thanks @0xApotheosis!
+- Plugins can add sections to the navigation rail.
+- CI now uses Node 24.
+- Added a CalDAV and CardDAV test suite for the sync engine, which runs on Linux and macOS in CI.
+- The sync engine reports superseded and cancelled searches as done. Thanks @SirMacke!
+- The sync engine's CMake build has a `STATIC_RUNTIME` option, and unused Linux code was removed. Thanks @LinusDierheimer!
+- The sync engine no longer fails to build when Homebrew's `berkeley-db` is installed.
+
 ## 1.26.2 (10/22/2026)
 
 Bug Fixes:
