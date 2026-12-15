@@ -102,7 +102,7 @@ export class SignatureAddresses extends React.Component<
 
     return (
       <SettingsGroup
-        heading={localized('Addresses')}
+        heading={localized('Default For')}
         description={localized('New messages from these addresses start with this signature.')}
       >
         {addresses.map((email) => (

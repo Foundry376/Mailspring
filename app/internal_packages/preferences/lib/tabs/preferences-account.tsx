@@ -321,11 +321,13 @@ export class PreferencesAccount extends Component<
         <SettingsRow
           label={
             <div className="account-problem">
-              {status.icon}
-              {status.label}
+              <span className="account-problem-icon">{status.icon}</span>
+              <div>
+                {status.label}
+                <div className="settings-row-hint">{this._problemMessage(account)}</div>
+              </div>
             </div>
           }
-          hint={this._problemMessage(account)}
         >
           <div className="settings-row-controls">
             {account.hasSyncStateError() ? (
