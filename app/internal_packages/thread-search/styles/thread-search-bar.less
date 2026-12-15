@@ -35,7 +35,8 @@
 
     .suggestion {
       color: @text-color-very-subtle;
-      padding: @padding-small-vertical @padding-small-horizontal;
+      line-height: 1.4;
+      padding: (@padding-small-vertical + 2px) @padding-small-horizontal;
 
       &.selected {
         background-color: @accent-primary;
@@ -110,5 +111,10 @@
   .suggestions {
     top: (@toolbar-btn-height-darwin + 4px);
     border-radius: @border-radius-large;
+
+    .suggestion {
+      padding-top: @padding-small-vertical + 5px;
+      padding-bottom: @padding-small-vertical + 5px;
+    }
   }
 }
