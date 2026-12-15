@@ -19,6 +19,7 @@ import {
   isPublicAddress,
   servableResourceType,
   APPROVALS_CONFIG_KEY,
+  EXAMPLES_CONFIG_KEY,
   approvedSubset,
 } from './view-sandbox-policy';
 import { registerViewCredentialIPCHandlers } from './view-credentials';
@@ -75,11 +76,11 @@ interface ViewPaths {
 }
 
 function viewPaths(): ViewPaths {
-  const { resourcePath, configDirPath, devMode } = global.application;
+  const { resourcePath, configDirPath, devMode, config } = global.application;
   const packageDir = path.join(resourcePath, 'internal_packages', 'views');
   // Same precedence as viewBundleRoots() in the views package.
   const bundleDirs = [path.join(configDirPath, 'views')];
-  if (devMode) {
+  if (devMode && config.get(EXAMPLES_CONFIG_KEY)) {
     bundleDirs.push(path.join(packageDir, 'examples'));
   }
   return {

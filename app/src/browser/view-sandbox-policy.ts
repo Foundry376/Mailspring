@@ -88,6 +88,12 @@ export function networkGrantsFromManifest(manifest: any): string[] {
  */
 export const APPROVALS_CONFIG_KEY = 'core.views.approvals';
 
+/**
+ * Whether dev builds also load the Views in the package's examples/ folder. Off by default, so
+ * a dev build shows what users see. Ignored outside dev mode.
+ */
+export const EXAMPLES_CONFIG_KEY = 'core.views.developerExamples';
+
 /** The entries of `declared` the user approved under `field` in `approvals[viewId]`. */
 export function approvedSubset(
   declared: string[],
