@@ -9,7 +9,7 @@ const DARK_THEME_NAME = 'ui-dark';
 
 // `@background-primary` in ui-dark, for the first launch. Other themes' colors are known once
 // they have loaded.
-const DEFAULT_BACKGROUNDS = { [DARK_THEME_NAME]: '#212121' };
+const DEFAULT_BACKGROUNDS = { [DARK_THEME_NAME]: '#161616' };
 
 /**
  * The color a new window shows until its page renders. Themes define their colors in LESS, which

@@ -27,7 +27,7 @@ export const SidebarPanelSwitcher = ({
         })),
         { type: 'separator' },
         {
-          label: localized('Create a View'),
+          label: localized('Create a View…'),
           click: () => AppEnv.commands.dispatch('views:create-sidebar-view'),
         },
       ])
