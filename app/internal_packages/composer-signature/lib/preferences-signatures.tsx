@@ -157,8 +157,6 @@ class SignatureEditor extends React.Component<SignatureEditorProps> {
           </SettingsRow>
         </SettingsGroup>
 
-        <SignatureAddresses addresses={addresses} available={available} onAdd={onAddAddress} />
-
         <SettingsGroup>
           <SignatureTemplatePicker resolvedData={resolvedData} onChange={this._onDataFieldChange} />
           <div className="signature-preview">
@@ -191,6 +189,7 @@ class SignatureEditor extends React.Component<SignatureEditorProps> {
                     className="text-field"
                     id={item.key}
                     aria-label={item.label}
+                    placeholder={localized('Optional')}
                     value={data[item.key] || ''}
                     onChange={this._onDataFieldChange}
                   />
@@ -222,6 +221,8 @@ class SignatureEditor extends React.Component<SignatureEditorProps> {
             />
           </SettingsGroup>
         )}
+
+        <SignatureAddresses addresses={addresses} available={available} onAdd={onAddAddress} />
       </>
     );
   }

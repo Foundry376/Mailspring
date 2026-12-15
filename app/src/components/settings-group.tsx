@@ -56,10 +56,28 @@ interface SettingsRowProps {
   children?: React.ReactNode;
 }
 
+const ROW_FIELD = ".text-field, input[type='password']";
+const ROW_CONTROLS = 'input, textarea, select, button, a, [role="button"], [role="switch"]';
+
+// A row's text field is drawn as plain text, so pressing anywhere else on the row edits it too, and
+// a double-click selects its text.
+const focusRowField = (event: React.MouseEvent<HTMLDivElement>) => {
+  const field = event.currentTarget.querySelector<HTMLInputElement>(ROW_FIELD);
+  if (!field || event.button !== 0 || (event.target as Element).closest(ROW_CONTROLS)) return;
+  // The press would otherwise take the focus back off the field.
+  event.preventDefault();
+  if (event.detail > 1) {
+    field.select();
+  } else if (document.activeElement !== field) {
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+  }
+};
+
 export const SettingsRow = ({ label, hint, onFocus, onBlur, children }: SettingsRowProps) => {
   const { type, message } = isHintObject(hint) ? hint : { type: undefined, message: hint };
   return (
-    <div className="settings-row" onFocus={onFocus} onBlur={onBlur}>
+    <div className="settings-row" onMouseDown={focusRowField} onFocus={onFocus} onBlur={onBlur}>
       <div className="settings-row-main">
         {label && <div className="settings-row-label">{label}</div>}
         {children}

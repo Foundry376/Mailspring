@@ -83,10 +83,23 @@
   color: @text-color-very-subtle;
 }
 
+// The message is part of the label, so it wraps beside the row's buttons rather than under them.
 .account-problem {
   display: flex;
-  align-items: center;
   gap: 8px;
+
+  .settings-row-hint {
+    margin: 0;
+    padding: 0;
+  }
+}
+
+// Centered on the title's line.
+.account-problem-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 1lh;
 }
 
 .preferences-wrap {
@@ -161,7 +174,7 @@
     [role='radiogroup'] {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
     }
 
     label {
@@ -180,7 +193,7 @@
 
     // Lines up with the choice's text.
     [role='radiogroup'] .settings-row-hint {
-      margin: 2px 0 0 21px;
+      margin: 0 0 0 21px;
       padding: 0;
     }
   }
