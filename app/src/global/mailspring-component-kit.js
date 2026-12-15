@@ -104,6 +104,7 @@ lazyLoadFrom('SettingsGroup', 'settings-group');
 lazyLoadFrom('SettingsRow', 'settings-group');
 lazyLoadFrom('SettingsLinkRow', 'settings-group');
 lazyLoadFrom('SettingsAddRow', 'settings-group');
+lazyLoadFrom('SettingsPageHeading', 'settings-group');
 lazyLoadFrom('SettingsBackLink', 'settings-group');
 lazyLoadFrom('SettingsNotice', 'settings-group');
 lazyLoadFrom('SettingsCallout', 'settings-group');

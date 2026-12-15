@@ -2,6 +2,7 @@ import {
   RetinaImg,
   RovingTabIndexToolbar,
   SettingsGroup,
+  SettingsPageHeading,
   SettingsRow,
   TextSelect,
 } from 'mailspring-component-kit';
@@ -385,6 +386,7 @@ class PreferencesAppearance extends React.Component<{ config: ConfigLike; config
   render() {
     return (
       <div className="container-appearance">
+        <SettingsPageHeading>{localized('Appearance')}</SettingsPageHeading>
         <SettingsGroup>
           <SettingsRow label={localized('Layout')}>
             <AppearanceModeSwitch config={this.props.config} />

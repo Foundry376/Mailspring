@@ -1,6 +1,11 @@
 import React from 'react';
 import { localized, AccountStore, Actions } from 'mailspring-exports';
-import { SettingsGroup, SettingsRow, TextField } from 'mailspring-component-kit';
+import {
+  SettingsGroup,
+  SettingsPageHeading,
+  SettingsRow,
+  TextField,
+} from 'mailspring-component-kit';
 import ConfigSchemaItem from './config-schema-item';
 import SendingSection from './sending-section';
 import { ResetRow } from './reset-row';
@@ -18,6 +23,7 @@ const PreferencesMail = ({
   configSchema: ConfigSchemaLike;
 }) => (
   <div className="container-mail">
+    <SettingsPageHeading>{localized('Mail')}</SettingsPageHeading>
     <SettingsGroup>
       <ConfigSchemaItem
         configSchema={configSchema.properties.workspace.properties.showImportant}

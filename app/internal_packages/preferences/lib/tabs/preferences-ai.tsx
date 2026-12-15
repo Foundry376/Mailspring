@@ -7,6 +7,7 @@ import {
   LocalModelSettings,
   SettingsGroup,
   SettingsNotice,
+  SettingsPageHeading,
   SettingsRow,
   Switch,
   Tag,
@@ -342,6 +343,7 @@ export default function PreferencesAI() {
 
   return (
     <div className="container-ai">
+      <SettingsPageHeading>{localized('AI')}</SettingsPageHeading>
       <SettingsGroup>
         <SettingsRow>
           <AIChoice />

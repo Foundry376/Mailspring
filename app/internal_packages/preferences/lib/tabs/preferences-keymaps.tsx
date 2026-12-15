@@ -6,6 +6,7 @@ import {
   Flexbox,
   SettingsGroup,
   SettingsNotice,
+  SettingsPageHeading,
   SettingsRow,
   Switch,
   TextSelect,
@@ -340,6 +341,7 @@ export default class PreferencesKeymaps extends React.Component<
 
     return (
       <div className="container-keymaps">
+        <SettingsPageHeading>{localized('Shortcuts')}</SettingsPageHeading>
         {this.state.keymapReadable ? (
           <SettingsNotice>
             {localizedReactFragment(
