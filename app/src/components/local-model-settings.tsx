@@ -22,7 +22,8 @@ export function confirm(message: string, detail: string, action: string) {
   return choice === 0;
 }
 
-async function onUseSystemModel(status: LocalModelStatus) {
+/** Switches to the model built into macOS, offering to delete the downloaded one. */
+export async function onUseSystemModel(status: LocalModelStatus) {
   LocalModelStore.setProvider('auto');
   if (status.bytesOnDisk === 0) return;
   const ok = confirm(
@@ -173,40 +174,20 @@ function StateDetails({ status, intro }: { status: LocalModelStatus; intro: Reac
   }
 }
 
-function ProviderChoice({ status }: { status: LocalModelStatus }) {
-  if (!status.system.available || status.state.kind === 'disabled') return null;
-  if (status.provider === 'qwen') {
-    return (
-      <button className="local-model-link" onClick={() => onUseSystemModel(status)}>
-        {localized('Use %@ instead', status.system.name)}
-      </button>
-    );
-  }
-  return (
-    <button className="local-model-link" onClick={() => LocalModelStore.setProvider('qwen')}>
-      {localized('Use %@ instead', status.downloadable.label)}
-    </button>
-  );
-}
-
 /**
  * The on-device model's state and download. `intro` explains what the model is used for in
- * that place. Only Preferences > AI passes `showModelChoice`: elsewhere (the Views badge, the
- * enable prompt) changing the model is left to Preferences, so there's one place for it.
+ * that place. Changing the model is left to Preferences > AI, so there's one place for it.
  */
 export function LocalModelSettings({
   status,
   intro,
-  showModelChoice = false,
 }: {
   status: LocalModelStatus;
   intro: React.ReactNode;
-  showModelChoice?: boolean;
 }) {
   return (
     <div className="local-model-settings">
       <StateDetails status={status} intro={intro} />
-      {showModelChoice && <ProviderChoice status={status} />}
     </div>
   );
 }

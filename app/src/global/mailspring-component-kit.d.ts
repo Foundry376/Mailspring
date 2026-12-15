@@ -14,7 +14,7 @@ export * from '../components/flexbox';
 
 export * from '../components/retina-img';
 export { NavRailItem, NavRailSection } from '../components/nav-rail';
-export { LocalModelSettings } from '../components/local-model-settings';
+export { LocalModelSettings, onUseSystemModel } from '../components/local-model-settings';
 export { setAIEnabled } from '../components/ai-enabled-switch';
 export { EnableAIPrompt } from '../components/enable-ai-prompt';
 export const SwipeContainer: typeof import('../components/swipe-container').default;
@@ -63,6 +63,7 @@ export const SettingsGroup: typeof import('../components/settings-group').Settin
 export const SettingsRow: typeof import('../components/settings-group').SettingsRow;
 export const SettingsLinkRow: typeof import('../components/settings-group').SettingsLinkRow;
 export const SettingsAddRow: typeof import('../components/settings-group').SettingsAddRow;
+export const SettingsPageHeading: typeof import('../components/settings-group').SettingsPageHeading;
 export const SettingsBackLink: typeof import('../components/settings-group').SettingsBackLink;
 export const SettingsNotice: typeof import('../components/settings-group').SettingsNotice;
 export const SettingsCallout: typeof import('../components/settings-group').SettingsCallout;

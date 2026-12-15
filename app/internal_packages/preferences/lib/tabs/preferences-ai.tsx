@@ -2,16 +2,18 @@ import React from 'react';
 import { shell } from 'electron';
 import classnames from 'classnames';
 import { AIStore, LocalModelStore, localized } from 'mailspring-exports';
-import type { AIBackendId } from 'mailspring-exports';
+import type { AIBackendId, LocalModelStatus } from 'mailspring-exports';
 import {
   LocalModelSettings,
   SettingsGroup,
   SettingsNotice,
+  SettingsPageHeading,
   SettingsRow,
   Switch,
   Tag,
   TextField,
   TextSelect,
+  onUseSystemModel,
   setAIEnabled,
 } from 'mailspring-component-kit';
 
@@ -23,26 +25,41 @@ function useStoreVersion(...stores: { listen: (cb: () => void) => () => void }[]
   }, []);
 }
 
+/** Apple Intelligence or the model Mailspring downloads, on Macs that have both. */
+function LocalModelChoice({ status }: { status: LocalModelStatus }) {
+  if (!status.system.available || status.state.kind === 'disabled') {
+    return <span className="settings-row-value">{status.state.label}</span>;
+  }
+  const onChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    if (e.target.value === 'qwen') {
+      LocalModelStore.setProvider('qwen');
+    } else {
+      onUseSystemModel(status);
+    }
+  };
+  return (
+    <TextSelect aria-label={localized('Model')} value={status.provider} onChange={onChange}>
+      <option value="auto">{status.system.name}</option>
+      <option value="qwen">{status.downloadable.label}</option>
+    </TextSelect>
+  );
+}
+
 function LocalModelSection() {
   const status = LocalModelStore.status();
   return (
-    <SettingsGroup>
+    <SettingsGroup
+      heading={localized('On this computer')}
+      description={localized(
+        'Uses Apple Intelligence if your Mac has it. Otherwise, downloads a small model that runs locally.'
+      )}
+    >
       {status ? (
-        <SettingsRow>
-          <div className="ai-local-model">
-            <div className="ai-model-name">{status.state.label}</div>
-            <LocalModelSettings
-              status={status}
-              showModelChoice
-              intro={
-                <p className="local-model-intro">
-                  {localized(
-                    "Mailspring runs AI on this computer: Apple Intelligence on Macs that have it, or a small model it downloads. Your mail isn't sent anywhere."
-                  )}
-                </p>
-              }
-            />
-          </div>
+        <SettingsRow
+          label={localized('Model')}
+          hint={<LocalModelSettings status={status} intro={null} />}
+        >
+          <LocalModelChoice status={status} />
         </SettingsRow>
       ) : (
         <SettingsRow label={localized('Checking…')} />
@@ -113,18 +130,14 @@ function AIChoice() {
         {localized('Use AI features')}
       </div>
       <div className="settings-row-hint">
-        {localized(
-          'Mailspring can use AI to summarize mail and pull out details, in your mailbox and in Views.'
-        )}
+        {localized('Uses AI to summarize mail and pull out details, in your mailbox and in Views.')}
       </div>
       <div role="radiogroup" aria-labelledby="ai-choice-label" onKeyDown={onKeyDown}>
         {option(OFF, localized('Off'))}
         {option(
           'local',
           localized('On this computer'),
-          localized(
-            'Private: your mail never leaves this computer. Summarizes mail and pulls out details.'
-          )
+          localized('Private: your mail never leaves this computer.')
         )}
         {option(
           'openrouter',
@@ -342,6 +355,7 @@ export default function PreferencesAI() {
 
   return (
     <div className="container-ai">
+      <SettingsPageHeading>{localized('AI')}</SettingsPageHeading>
       <SettingsGroup>
         <SettingsRow>
           <AIChoice />

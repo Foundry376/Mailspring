@@ -6,6 +6,7 @@ import {
   Flexbox,
   SettingsGroup,
   SettingsNotice,
+  SettingsPageHeading,
   SettingsRow,
   Switch,
   TextSelect,
@@ -340,31 +341,35 @@ export default class PreferencesKeymaps extends React.Component<
 
     return (
       <div className="container-keymaps">
-        {this.state.keymapReadable ? (
-          <SettingsNotice>
-            {localizedReactFragment(
-              'Pick a default set of shortcuts to start from, then add keys with %@ or remove them with %@. For commands not listed here, or keys like Esc, %@.',
-              <strong>+ {localized('Add')}</strong>,
-              <strong>×</strong>,
-              <a onClick={this._onShowUserKeymaps}>{localized('edit the shortcuts file')}</a>
-            )}
-          </SettingsNotice>
-        ) : (
-          <SettingsNotice type="warning">
-            <strong>{localized(`Mailspring can't read your shortcuts file`)}</strong>
-            <div className="unreadable-keymap-fixes">
-              <button className="btn" onClick={this._onShowUserKeymaps}>
-                {localized('Edit the Shortcuts File')}
-              </button>
-              <button
-                className="btn reset-unreadable-keymap"
-                onClick={() => confirmReset(resetMessage, resetUserKeymap)}
-              >
-                {localized('Reset Custom Shortcuts...')}
-              </button>
-            </div>
-          </SettingsNotice>
-        )}
+        <SettingsPageHeading
+          description={
+            this.state.keymapReadable ? (
+              localizedReactFragment(
+                'Pick a default set of shortcuts to start from, then add keys with %@ or remove them with %@. For commands not listed here, or keys like Esc, %@.',
+                <strong>+ {localized('Add')}</strong>,
+                <strong>×</strong>,
+                <a onClick={this._onShowUserKeymaps}>{localized('edit the shortcuts file')}</a>
+              )
+            ) : (
+              <SettingsNotice type="warning">
+                <strong>{localized(`Mailspring can't read your shortcuts file`)}</strong>
+                <div className="unreadable-keymap-fixes">
+                  <button className="btn" onClick={this._onShowUserKeymaps}>
+                    {localized('Edit the Shortcuts File')}
+                  </button>
+                  <button
+                    className="btn reset-unreadable-keymap"
+                    onClick={() => confirmReset(resetMessage, resetUserKeymap)}
+                  >
+                    {localized('Reset Custom Shortcuts...')}
+                  </button>
+                </div>
+              </SettingsNotice>
+            )
+          }
+        >
+          {localized('Shortcuts')}
+        </SettingsPageHeading>
         <SettingsGroup>
           <SettingsRow
             label={setLabel}
