@@ -25,6 +25,8 @@ const INTERNAL_THEME_ORDER = [
   'ui-ubuntu',
   'ui-taiga',
   'ui-darkside',
+  'ui-nightfall',
+  'ui-daybreak',
   DARK_THEME_NAME,
   LIGHT_THEME_NAME,
   AUTOMATIC_THEME_NAME,

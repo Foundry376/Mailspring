@@ -1,0 +1,25 @@
+// Paints the sky and colored icons on the theme picker's miniature preview (theme-option.less).
+
+.window .toolbar,
+.window .sidebar {
+  background-color: @sky-base;
+  background-image: @sky;
+  background-attachment: fixed;
+  box-shadow: none;
+}
+
+// Three rows of colored icons.
+.window .sidebar::after {
+  content: '';
+  position: absolute;
+  left: 22%;
+  top: 12%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: @hue-blue;
+  box-shadow:
+    0 9px 0 @hue-amber,
+    0 18px 0 @hue-green,
+    0 27px 0 @hue-pink;
+}

@@ -1,0 +1,41 @@
+@import 'ui-variables';
+@import '../../ui-daybreak/styles/sky-frame';
+@import '../../ui-daybreak/styles/sky-icons';
+@import '../../ui-daybreak/styles/sky-sidebar';
+@import '../../ui-daybreak/styles/sky-side-panel';
+@import '../../ui-daybreak/styles/sky-content';
+
+// The selected row stays dark, so its dark icons are inverted as in every other row.
+.thread-list .focused,
+.draft-list .focused,
+.thread-list.handler-split .list-item.selected {
+  .thread-icon:not(.thread-icon-unread):not(.thread-icon-star) {
+    filter: invert(100%);
+  }
+}
+
+// Dark's read rows are a neutral gray.
+.thread-list .list-item:not(.unread):not(.selected):not(.focused),
+.contact-list .list-item:not(.selected):not(.focused) {
+  color: #c9c7dc;
+}
+
+.thread-list .list-item .draft-icon {
+  filter: brightness(1.6);
+}
+
+// A purple drawn for light backgrounds.
+.activity-dashboard .activity-icon {
+  filter: brightness(1.9);
+}
+
+// Dark gives these the sidebar's color, which is blue here.
+.views-home,
+mailspring-workspace .activity-dashboard {
+  background-color: @background-secondary;
+}
+
+// Dark glyphs on light tiles otherwise.
+.thread-list .list-item:not(.focused, .selected) .list-column-HoverActions .action {
+  filter: invert(100%);
+}

@@ -1,0 +1,100 @@
+// ============================
+//  Left sidebars
+// ============================
+
+.column-RootSidebar,
+.column-CalendarSidebar,
+.column-ContactsSidebar,
+.column-PreferencesSidebar {
+  .flexbox-handle-horizontal div {
+    box-shadow: none;
+  }
+}
+
+.account-sidebar,
+.contacts-perspective-list,
+.calendar-source-list,
+.preferences-sidebar {
+  background: transparent;
+  color: @on-sky-text;
+}
+
+.outline-view {
+  .heading,
+  .heading .text {
+    color: @on-sky-text-subtle;
+  }
+
+  .item-container {
+    margin: 0 8px 0 2px;
+    border-radius: 7px;
+
+    &:hover {
+      background: @on-sky-row-hover;
+    }
+    &.dropping {
+      background: @on-sky-fill-hover;
+
+      .item {
+        color: @on-sky-text;
+      }
+    }
+    &:has(> .item.selected) {
+      background: @on-sky-fill-raised;
+      box-shadow: 0 1px 3px fade(#1c1a3a, 14%);
+    }
+  }
+
+  .item,
+  .item.selected {
+    color: @on-sky-text;
+    padding-right: 8px;
+  }
+  .item.selected {
+    font-weight: @font-weight-semi-bold;
+  }
+
+  // Counts line up at the end of the row, before the menu button that shows on hover.
+  .item .item-count-box ~ .item-action-button {
+    margin-left: 6px;
+  }
+  .item .item-count-box {
+    margin-left: auto;
+    color: @on-sky-text-subtle;
+    box-shadow: none;
+  }
+  .item .item-count-box.alt-count,
+  .item:not(.selected) .item-count-box.alt-count {
+    background: @new-color;
+    color: @new-color-text;
+    box-shadow: none;
+    border-radius: 9px;
+    padding: 0 6px;
+  }
+}
+
+.notifications,
+.sidebar-activity {
+  background: transparent;
+  box-shadow: none;
+}
+.sidebar-activity {
+  border-top: 1px solid @on-sky-line;
+  color: @on-sky-text;
+}
+.offline-indicator .offline-indicator-retry {
+  color: @on-sky-link;
+}
+
+.disclosure-triangle div {
+  border-left-color: fade(@on-sky-text, 60%);
+}
+
+.calendar-source-list .mini-month-view {
+  .legend .weekday {
+    opacity: 0.75;
+  }
+  .day-grid .day:not(.cur-month, .cur-day) {
+    opacity: 0.6;
+  }
+}

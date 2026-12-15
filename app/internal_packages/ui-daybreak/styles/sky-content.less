@@ -1,0 +1,145 @@
+// ============================
+//  Thread list
+// ============================
+
+.thread-list,
+.draft-list,
+.contact-list {
+  .list-item:not(.focused, .selected, .thread-list-reminder-item) {
+    background-color: @list-bg;
+    border-bottom-color: @list-border;
+
+    &.unread {
+      background-color: @list-unread-bg;
+    }
+    &:hover {
+      background-color: @list-hover-bg;
+    }
+  }
+}
+
+// Fades into the hovered row's color behind its quick actions.
+.thread-list .list-item:not(.focused, .selected):hover .list-column-HoverActions .inner {
+  background-image: linear-gradient(to right, fade(@list-hover-bg, 0%) 0%, @list-hover-bg 50%);
+}
+
+.thread-list,
+.draft-list {
+  .snippet,
+  .details .snippet,
+  .timestamp {
+    opacity: 0.75;
+  }
+}
+
+.list-tabular .list-tabular-item:not(.selected) .checkmark .inner {
+  border-color: @list-checkbox-border;
+}
+
+// The selected row is a tint with an edge in the accent, where core expects a dark fill and turns
+// everything on it white.
+.thread-list .focused,
+.draft-list .focused,
+.thread-list.handler-split .list-item.selected {
+  color: @list-focused-color;
+
+  .thread-icon,
+  .draft-icon,
+  .mail-important-icon,
+  .mail-label,
+  .personal-level-icon img {
+    filter: none;
+  }
+  // Labels set their hue as an inline text color; core's !important replaces their background.
+  .mail-label {
+    background: ~'hsl(from currentColor h 62% 87%)' !important;
+  }
+  .timestamp.send-reminders-thread-timestamp {
+    color: @text-color-subtle;
+
+    img {
+      background-color: @text-color-subtle;
+    }
+  }
+}
+.thread-list .list-item.focused:hover .list-column-HoverActions .inner .action,
+.thread-list.handler-split .list-item.selected:hover .list-column-HoverActions .inner .action {
+  filter: @selected-row-action-filter;
+}
+
+.list-tabular .list-tabular-item {
+  border-left-width: 3px;
+
+  &.focused,
+  &.selected,
+  &.keyboard-cursor {
+    border-left: 3px solid @accent-primary;
+  }
+}
+
+// Checked rows have the same edge, so the cursor's row is also darker.
+.list-tabular .list-tabular-item.keyboard-cursor {
+  background-color: @list-focused-bg;
+}
+
+.thread-list .thread-icon.thread-icon-unread {
+  background-image: radial-gradient(circle, @new-color 4.5px, fade(@new-color, 0%) 5px);
+  background-size: 100%;
+}
+
+.list-item.focused,
+.list-item.selected {
+  .open-tracking-icon img.content-mask.opened {
+    background-color: @hue-violet;
+  }
+  .open-tracking-icon img.content-mask.unopened {
+    background-color: fade(@text-color, 30%);
+  }
+}
+
+// ============================
+//  Buttons
+// ============================
+
+// Core's is a fixed blue gradient.
+.btn.btn-emphasis,
+.button-dropdown.btn-emphasis .primary-item,
+.button-dropdown.btn-emphasis .only-item,
+.button-dropdown.btn-emphasis .secondary-picker {
+  background: @accent-primary;
+  border-color: @accent-primary;
+
+  &:before {
+    background: transparent;
+  }
+  &:hover,
+  &:active {
+    background: @accent-primary-dark;
+  }
+}
+
+.slide-switch .handle {
+  background-color: #ffffff;
+}
+
+// ============================
+//  Calendar
+// ============================
+
+.mailspring-calendar .weekday-header.is-today {
+  color: @text-color-link;
+}
+.mailspring-calendar .weekday-header.is-today .weekday-header-date,
+.mini-month-view .day-grid .week .day.today {
+  color: #ffffff;
+  background: @accent-primary;
+}
+.mailspring-calendar .weekday-header.is-today .weekday-header-date {
+  padding: 2px 7px;
+  border-radius: 10px;
+}
+
+// Invitations without an answer, and canceled events, are outlines rather than fills.
+.mailspring-calendar .calendar-event:not(.selected, .cancelled, .pending, .awaiting-response) {
+  background-color: ~'color-mix(in srgb, var(--event-band-color) @{event-fill}, transparent)' !important;
+}
