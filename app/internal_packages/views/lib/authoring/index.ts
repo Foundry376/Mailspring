@@ -1,4 +1,4 @@
-import { allViews } from '../view-registry';
+import { allViews, placementOf } from '../view-registry';
 import { ViewsNavStore } from '../views-nav';
 import { reloadMountedView } from './hosts';
 import { ViewRevision, revisionOf, writeView } from './revisions';
@@ -32,11 +32,14 @@ function consentMessage(consent: Exclude<ConsentOutcome, 'approved'>, usesAI: bo
     : 'The user has not yet allowed the permissions or network hosts this revision asks for.';
 }
 
-/** Brings a page View on screen. Sidebar Views show whenever a thread is open. */
-export function openView(viewId: string) {
+/**
+ * Brings a page View on screen. Sidebar Views show whenever a thread is open. Pass `json`
+ * when a manifest about to be written replaces the one on disk.
+ */
+export function openView(viewId: string, json?: any) {
   const view = allViews().find((v) => v.id === viewId);
   if (!view) throw new Error(`No View "${viewId}".`);
-  if (view.placement !== 'page') return false;
+  if (placementOf(json || view.json) !== 'page') return false;
   ViewsNavStore.showView(view.id);
   return true;
 }

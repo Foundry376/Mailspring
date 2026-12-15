@@ -1,5 +1,11 @@
 import MailspringStore from 'mailspring-store';
-import { Actions, FocusedContentStore, WorkspaceStore } from 'mailspring-exports';
+import {
+  Actions,
+  FocusedContentStore,
+  FocusedPerspectiveStore,
+  MessageStore,
+  WorkspaceStore,
+} from 'mailspring-exports';
 
 /**
  * Where the user is within Views. The Views root sheet is the Views home; a View is the
@@ -88,6 +94,31 @@ class _ViewsNavStore extends MailspringStore {
       this.trigger();
     }
   };
+}
+
+/** Whether a conversation is on screen, with the sidebar that sidebar Views live in. */
+export function isShowingConversation() {
+  const { Sheet } = WorkspaceStore;
+  if (WorkspaceStore.topSheet() === Sheet.Thread) return true;
+  return (
+    WorkspaceStore.topSheet() === Sheet.Threads &&
+    WorkspaceStore.layoutMode() !== 'list' &&
+    !!MessageStore.thread()
+  );
+}
+
+/**
+ * Brings the user to their mail, where opening a conversation shows their sidebar Views. Stays
+ * put if a conversation is already open, whichever section it was opened from.
+ */
+export function showMailForSidebarView() {
+  if (isShowingConversation()) return;
+  if (FocusedPerspectiveStore.current().sheet() === WorkspaceStore.Sheet.Threads) {
+    FocusedPerspectiveStore.showMail();
+  } else {
+    // Drafts are mail too, but list no conversations to open.
+    Actions.focusDefaultMailboxPerspectiveForAccounts(FocusedPerspectiveStore.sidebarAccountIds());
+  }
 }
 
 // A thread a View opened would otherwise reappear over the next View or the home.

@@ -11,7 +11,7 @@ import {
   compatibility,
   rebuildRequest,
 } from './api-version';
-import { ViewRegistryEvents, ViewsChange, allViews } from './view-registry';
+import { ViewPlacement, ViewRegistryEvents, ViewsChange, allViews } from './view-registry';
 import {
   AIBlock,
   CONSENTED_PERMISSIONS,
@@ -26,8 +26,6 @@ import {
 } from './consent';
 import { credentialsFromManifest } from '../../../src/browser/view-credential-policy';
 import { MockSource } from './mock/mock-bridge';
-
-export type ViewPlacement = 'page' | 'thread-sidebar';
 
 type HostStatus = 'running' | 'unresponsive' | 'crashed' | 'closed';
 

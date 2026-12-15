@@ -3,6 +3,7 @@ import MailspringStore from 'mailspring-store';
 import { FeatureUsageStore, localized } from 'mailspring-exports';
 import { ViewAuthoring, openView } from '../authoring';
 import { hostsFor } from '../authoring/hosts';
+import { showSidebarView } from '../sidebar/show-sidebar-view';
 import { ViewsNavStore } from '../views-nav';
 import { MOCK_DATA_FILE } from '../mock/mock-data';
 import {
@@ -121,8 +122,9 @@ export interface AgentStoreDeps {
   /** Writes a revision as the View without waiting for it to render. */
   writeRevision: (viewId: string, revision: Parameters<ToolDeps['applyAndWait']>[1]) => void;
   capturePreview: ToolDeps['capturePreview'];
-  /** Brings a page View on screen. */
-  showView: (viewId: string) => void;
+  /** Brings a page View on screen, or the user's mail with a sidebar View chosen in its sidebar.
+   * `manifest` overrides the one on disk. */
+  showView: (viewId: string, manifest?: object) => void;
   /** Whether the View is on screen, and a subscription to changes in what is. */
   onScreen: (viewId: string) => boolean;
   listenToScreen: (callback: () => void) => () => void;
@@ -160,8 +162,8 @@ function defaultDeps(): AgentStoreDeps {
       ViewAuthoring.applyRevision(viewId, revision);
     },
     capturePreview: captureSettled,
-    showView: (viewId) => {
-      openView(viewId);
+    showView: (viewId, manifest) => {
+      if (!openView(viewId, manifest)) showSidebarView(viewId, manifest);
     },
     onScreen: (viewId) => ViewsNavStore.viewId() === viewId || hostsFor(viewId).length > 0,
     listenToScreen: (callback) => ViewsNavStore.listen(callback),
@@ -802,7 +804,7 @@ class AgentSessionStoreImpl extends MailspringStore {
       this.d.writeRevision(viewId, revision);
       return { status: 'ok' as const, diagnostics: [] };
     }
-    await this.whenPresentable(viewId);
+    await this.whenPresentable(viewId, revision.manifest);
     try {
       return await this.d.applyAndWait(viewId, revision);
     } finally {
@@ -814,9 +816,13 @@ class AgentSessionStoreImpl extends MailspringStore {
    * Resolves once the user is following this View: its chat is open or it's on screen. Until
    * then the agent's revisions and screenshots wait, so a closed chat never navigates to the
    * View or puts a consent card in front of the user. With the chat open, a page View is
-   * brought on screen. Rejects if the View is removed meanwhile.
+   * brought on screen, and a sidebar View is chosen in the sidebar of the user's mail. Rejects
+   * if the View is removed meanwhile.
+   *
+   * `manifest` is that of the revision about to be applied. A View the agent hasn't built yet
+   * is a page on disk whatever it turns out to be.
    */
-  private whenPresentable(viewId: string): Promise<void> {
+  private whenPresentable(viewId: string, manifest?: object): Promise<void> {
     return new Promise((resolve, reject) => {
       const unlisteners: (() => void)[] = [];
       const check = () => {
@@ -828,7 +834,7 @@ class AgentSessionStoreImpl extends MailspringStore {
         const active = this.active === viewId;
         if (!active && !this.d.onScreen(viewId)) return false;
         unlisteners.forEach((u) => u());
-        if (active) this.d.showView(viewId);
+        if (active) this.d.showView(viewId, manifest);
         resolve();
         return true;
       };

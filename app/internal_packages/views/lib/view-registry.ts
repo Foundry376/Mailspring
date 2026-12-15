@@ -5,10 +5,12 @@ import { apiVersionOf } from './api-version';
 
 export type ViewSource = 'user' | 'example';
 
+export type ViewPlacement = 'page' | 'thread-sidebar';
+
 export interface ViewManifest {
   id: string;
   name: string;
-  placement: 'page' | 'thread-sidebar';
+  placement: ViewPlacement;
   permissions: string[];
   /** The View API the View was written against (lib/api-version.ts). */
   apiVersion: string;
@@ -44,6 +46,11 @@ export function viewBundleRoots(): { root: string; source: ViewSource }[] {
   return roots;
 }
 
+/** Where a manifest.json puts its View. Anything but `thread-sidebar` is a page. */
+export function placementOf(json: { placement?: unknown } | null): ViewPlacement {
+  return json?.placement === 'thread-sidebar' ? 'thread-sidebar' : 'page';
+}
+
 export function readManifest(dir: string, id: string, source: ViewSource): ViewManifest {
   const json = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
   return {
@@ -53,7 +60,7 @@ export function readManifest(dir: string, id: string, source: ViewSource): ViewM
     json,
     built: fs.existsSync(path.join(dir, 'View.jsx')),
     name: json.name || id,
-    placement: json.placement === 'thread-sidebar' ? 'thread-sidebar' : 'page',
+    placement: placementOf(json),
     permissions: Array.isArray(json.permissions) ? json.permissions : [],
     apiVersion: apiVersionOf(json),
   };

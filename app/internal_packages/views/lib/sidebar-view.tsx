@@ -5,6 +5,7 @@ import { ViewBridge } from './view-bridge';
 import { serializeThreadSummary, serializeMessageSummary } from './bridge/serializers';
 import { ViewManifest } from './view-registry';
 import { sidebarOptionsFor } from './sidebar/sidebar-options';
+import { sidebarPanelId } from './sidebar/show-sidebar-view';
 import { EditViewButton } from './authoring-panel/edit-view-button';
 
 const MIN_HEIGHT = 32;
@@ -41,7 +42,7 @@ export function createSidebarViewComponent(view: ViewManifest) {
     static displayName = `SidebarView:${view.id}`;
     static containerStyles = { flexShrink: 0 };
     static sidebarPanel = isPanel
-      ? { id: `view:${view.id}`, title: options.title || view.name, preferred: true }
+      ? { id: sidebarPanelId(view.id), title: options.title || view.name, preferred: true }
       : undefined;
 
     _host: ViewHost;
