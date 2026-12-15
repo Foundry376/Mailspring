@@ -207,8 +207,13 @@
   background: none;
 }
 
-// Tinted and sized like the PNG icons beside it, which are 16px masks.
-.view-pin-button {
+// Tinted and sized like the PNG icons beside it, which are 16px masks. Flex-centered
+// because off macOS the toolbar button is a line-height box that sets an inline SVG
+// on the text baseline, above center.
+.btn.view-pin-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: fade(@text-color-heading, 80%);
   &:active {
     color: fade(@text-color-heading, 90%);
