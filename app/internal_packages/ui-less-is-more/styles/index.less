@@ -146,6 +146,7 @@ body.is-blurred .sheet-toolbar-container .button-group {
 }
 
 // Line the search field up with the rows below it. Toolbar items carry their own gap on the left.
+// In the list layout this column ends at the window's edge, where core's gap outranks the right one.
 .toolbar-ThreadList > .item-container {
   padding-left: calc(@less-side-inset - @less-toolbar-gap);
   padding-right: @less-side-inset;
