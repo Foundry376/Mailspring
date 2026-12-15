@@ -1,0 +1,100 @@
+@import 'base/ui-variables';
+
+// ============================
+//  Sky: the gradient behind the window's frame and sidebars
+// ============================
+// Linear gradients only: rtlcss mirrors their angles, but not a radial gradient's position.
+
+@sky-base: #cfd3fb;
+@sky: linear-gradient(225deg, #ffd9b8 0%, fade(#ffd9b8, 0%) 42%),
+  linear-gradient(112deg, #a3c9ff 0%, #b9c8ff 22%, #d2c4fd 46%, #f0c7ee 72%, #ffccd6 100%);
+
+// What sits on the sky: translucent fills, so the sky's color shows through them.
+@on-sky-text: #262350;
+@on-sky-fill: fade(#ffffff, 60%);
+@on-sky-fill-hover: fade(#ffffff, 85%);
+@on-sky-fill-raised: #ffffff;
+@on-sky-row-hover: fade(#ffffff, 35%);
+@on-sky-text-subtle: fade(@on-sky-text, 76%);
+@on-sky-line: fade(@on-sky-text, 12%);
+@on-sky-link: #2349cf;
+
+// Toolbar buttons and search fields.
+@toolbar-control-bg: @on-sky-fill;
+@toolbar-control-bg-hover: @on-sky-fill-hover;
+@toolbar-control-bg-active: fade(@on-sky-text, 16%);
+@toolbar-control-text-subtle: fade(@on-sky-text, 72%);
+
+// The button that starts something new, at the top of the sidebar.
+@compose-bg: @accent-primary;
+@compose-bg-hover: @accent-primary-dark;
+@compose-text: #ffffff;
+
+// ============================
+//  Hues: one color per kind of place or action, wherever its icon appears
+// ============================
+
+@hue-blue: #1f62ea;
+@hue-sky: #0272b3;
+@hue-teal: #017a70;
+@hue-green: #047e41;
+@hue-amber: #a36000;
+@hue-orange: #bd4701;
+@hue-red: #ce2b42;
+@hue-pink: #c02d98;
+@hue-violet: #7a44e6;
+@hue-indigo: #4d57cf;
+@hue-slate: #58618f;
+
+// Icon fills keep their outline's hue at this strength.
+@icon-fill-saturation: 100%;
+@icon-fill-lightness: 85%;
+
+// Anything new or waiting for you: unread dots and counts.
+@new-color: #d12832;
+@new-color-text: #ffffff;
+
+// ============================
+//  Core variables
+// ============================
+
+@accent-primary: #2f5be8;
+@accent-primary-dark: #2449c4;
+
+@black: #1c1a3a;
+@text-color: #1c1a3a;
+@text-color-very-subtle: fade(@text-color, 64%);
+@text-color-heading: @on-sky-text;
+@text-color-link: #2a56e0;
+@text-color-link-hover: #1d40b4;
+@text-color-link-active: #1d40b4;
+
+@background-secondary: #f6f6fe;
+@background-off-primary: #fcfcff;
+@border-color-primary: #dfdff1;
+@border-color-secondary: #dfdff1;
+@border-color-divider: #e4e4f4;
+
+@toolbar-background-color: #c3cdfc;
+@panel-background-color: #d3dbfd;
+@source-list-inset-bg: @panel-background-color;
+@side-panel-bg: #fbdde6;
+
+@list-border: #e8e8f5;
+@list-checkbox-border: #c5c5dc;
+@list-hover-bg: #f4f4fd;
+@list-focused-bg: #e6ebfe;
+@list-focused-color: @text-color;
+@list-focused-border: #d7defb;
+@list-selected-bg: #eff2ff;
+@list-selected-border: #d7defb;
+@selected-row-action-filter: none;
+
+// How much of a calendar's color fills its events.
+@event-fill: 20%;
+
+@btn-emphasis-bg-color: @accent-primary;
+@open-tracking-color: @hue-violet;
+@link-tracking-color: @hue-pink;
+@border-radius-base: 6px;
+@border-radius-large: 9px;

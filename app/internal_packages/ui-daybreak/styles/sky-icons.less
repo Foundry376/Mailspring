@@ -1,0 +1,135 @@
+@import 'sky-icon-paths';
+
+// ============================
+//  Icon colors
+// ============================
+// Core draws these icons as masks over a single background color. Each is matched by its file name
+// and redrawn in an outline and a fill, so Archive is the same green in the sidebar, the toolbar
+// and the rail.
+
+.redraw(@file; @color; @icon) {
+  @line: escape('@{color}');
+  @fill: escape('@{fill-color}');
+  @fill-color: hsl(
+    hue(@color),
+    min(saturation(@color), @icon-fill-saturation),
+    @icon-fill-lightness
+  );
+  @fill-path: extract(@icon, 1);
+  @line-path: extract(@icon, 2);
+  @solid-path: extract(@icon, 3);
+
+  body .outline-view .item .icon img.content-mask[src*='/@{file}@'],
+  body .nav-rail .nav-rail-item img.content-mask[src*='/@{file}@'],
+  body .sheet-toolbar .btn-toolbar img.content-mask[src*='/@{file}@'] {
+    background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='@{line}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='@{fill-path}' fill='@{fill}' fill-rule='evenodd' stroke='none'/><path d='@{line-path}'/><path d='@{solid-path}' fill='@{line}' stroke='none'/></svg>")
+      center / contain no-repeat;
+    // Over RetinaImg's inline mask.
+    -webkit-mask-image: none !important;
+  }
+}
+
+// Mailboxes
+.redraw('inbox'; @hue-blue; @icon-inbox);
+.redraw('unread'; @new-color; @icon-unread);
+.redraw('starred'; @hue-amber; @icon-star);
+.redraw('important'; @hue-amber; @icon-important);
+.redraw('reminders'; @hue-teal; @icon-hourglass);
+.redraw('snoozed'; @hue-violet; @icon-clock);
+.redraw('sent'; @hue-sky; @icon-send);
+.redraw('archive'; @hue-green; @icon-archive);
+.redraw('spam'; @hue-orange; @icon-thumbs-down);
+.redraw('trash'; @hue-red; @icon-trash);
+.redraw('drafts'; @hue-indigo; @icon-page);
+.redraw('folder'; @hue-slate; @icon-folder);
+.redraw('label'; @hue-slate; @icon-tag);
+.redraw('tag'; @hue-slate; @icon-tag);
+.redraw('people'; @hue-green; @icon-people);
+.redraw('person'; @hue-green; @icon-person);
+
+// Message actions, in the color of where they send mail
+.redraw('toolbar-archive'; @hue-green; @icon-archive);
+.redraw('toolbar-spam'; @hue-orange; @icon-thumbs-down);
+.redraw('toolbar-not-spam'; @hue-green; @icon-thumbs-up);
+.redraw('toolbar-trash'; @hue-red; @icon-trash);
+.redraw('toolbar-star'; @hue-amber; @icon-star);
+.redraw('toolbar-star-selected'; @hue-amber; @icon-star-filled);
+.redraw('toolbar-markasunread'; @new-color; @icon-unread);
+.redraw('toolbar-markasread'; @hue-blue; @icon-read);
+.redraw('toolbar-movetofolder'; @hue-indigo; @icon-move);
+.redraw('toolbar-tag'; @hue-pink; @icon-tag);
+.redraw('toolbar-snooze'; @hue-violet; @icon-clock);
+.redraw('ic-toolbar-native-reminder'; @hue-teal; @icon-hourglass);
+.redraw('ic-toolbar-native-share'; @hue-sky; @icon-share);
+
+// Sections in the rail
+.redraw('ic-calendar-month'; @hue-orange; @icon-calendar);
+.redraw('icon-toolbar-activity'; @hue-pink; @icon-pulse);
+.redraw('plugins'; @hue-violet; @icon-cube);
+.redraw('settings'; @hue-slate; @icon-gear);
+
+.nav-rail .nav-rail-item .view-icon {
+  background-color: @hue-violet;
+}
+
+// ============================
+//  Composer
+// ============================
+
+.composer-action-bar-wrap .btn.btn-toolbar:not(.btn-emphasis) {
+  .tint(@file; @color) {
+    img.content-mask[src*='/icon-composer-@{file}@'] {
+      background-color: @color;
+    }
+  }
+  .tint('sendlater'; @hue-sky);
+  .tint('grammar'; @hue-green);
+  .tint('reminders'; @hue-teal);
+  .tint('attachment'; @hue-indigo);
+  .tint('trash'; @hue-red);
+
+  &.btn-templates svg {
+    color: @hue-orange;
+  }
+}
+
+// ============================
+//  Details and Preferences
+// ============================
+// These draw inline SVGs in the text color, with nothing to match on, so colors follow position.
+
+.cycle-hues(@selector) {
+  @{selector}:nth-child(6n + 1) {
+    --hue: @hue-blue;
+  }
+  @{selector}:nth-child(6n + 2) {
+    --hue: @hue-pink;
+  }
+  @{selector}:nth-child(6n + 3) {
+    --hue: @hue-orange;
+  }
+  @{selector}:nth-child(6n + 4) {
+    --hue: @hue-teal;
+  }
+  @{selector}:nth-child(6n + 5) {
+    --hue: @hue-violet;
+  }
+  @{selector}:nth-child(6n + 6) {
+    --hue: @hue-green;
+  }
+}
+.cycle-hues(~".preferences-sidebar [role='treeitem']");
+.cycle-hues(~'.participant-profile .icon-row');
+.cycle-hues(~'.event-panel .event-panel-section');
+.cycle-hues(~'.contact-card .contact-detail-row');
+
+.preferences-sidebar .item .icon svg,
+.participant-profile .icon-row > svg,
+.event-panel .event-panel-section svg.event-panel-icon,
+.contact-card .contact-detail-row-icon svg {
+  color: var(--hue, @hue-blue);
+  stroke-width: 2;
+}
+.related-threads .related-thread-icon {
+  color: @hue-blue;
+}

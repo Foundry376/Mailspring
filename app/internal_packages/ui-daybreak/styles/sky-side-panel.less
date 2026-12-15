@@ -1,0 +1,94 @@
+// ============================
+//  Right-hand panels, at the warm end of the sky
+// ============================
+
+.column-MessageListSidebar {
+  background: transparent;
+  border: none;
+
+  .sidebar-panels .sidebar-panel {
+    background: transparent;
+    border: none;
+  }
+  .sidebar-panel-switcher {
+    border-radius: 7px;
+
+    &:hover {
+      background: @on-sky-fill;
+    }
+  }
+
+  // What a View here is told its colors are. A View fills itself, so it gets a solid color.
+  .views-theme-probe {
+    [data-token='background'] {
+      color: @side-panel-bg;
+    }
+    [data-token='background-secondary'] {
+      color: mix(#ffffff, @side-panel-bg, 12%);
+    }
+    [data-token='link'] {
+      color: @on-sky-link;
+    }
+  }
+}
+
+.column-MessageListSidebar,
+.calendar-right-panel {
+  .profile-section,
+  .related-threads,
+  .event-panel-title,
+  .event-panel-section {
+    border-color: @on-sky-line;
+  }
+
+  .contact-panel a,
+  .contact-panel .toggle,
+  .event-panel a {
+    color: @on-sky-link;
+  }
+
+  .contact-panel .email,
+  .contact-panel .current-job,
+  .contact-panel .icon-row-detail,
+  .contact-panel .timestamp {
+    color: @on-sky-text-subtle;
+  }
+
+  .mailspring-calendar,
+  .agenda-panel,
+  .event-panel {
+    background: transparent;
+    border: none;
+  }
+
+  .event-panel .event-panel-answer,
+  .agenda-in-this-email {
+    background: @on-sky-fill;
+    border-color: transparent;
+  }
+
+  // Sticky. The sky can't be repeated here, where the scrolling container is transformed, so
+  // events that scroll under a heading blur away instead.
+  .agenda-panel .agenda-day-header {
+    background: transparent;
+    backdrop-filter: blur(14px);
+    color: @on-sky-text-subtle;
+
+    &.is-today {
+      color: @on-sky-link;
+    }
+  }
+  .agenda-panel .agenda-event:not(.selected) .agenda-event-duration,
+  .event-panel .event-panel-subtle,
+  .event-panel .answer-section-note,
+  .event-panel .placeholder,
+  .event-panel ::placeholder {
+    color: @on-sky-text-subtle;
+  }
+  .event-panel .answer-section-buttons .btn:not(.ACCEPTED, .TENTATIVE, .DECLINED) {
+    background: @toolbar-control-bg;
+  }
+  .agenda-panel .agenda-event:hover:not(.selected) {
+    background: @on-sky-fill;
+  }
+}
