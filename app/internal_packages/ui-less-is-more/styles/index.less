@@ -866,3 +866,8 @@ body.is-blurred .sheet-toolbar-container {
 .thread-list-vertical #message-list  {
   padding-top: 30px;
 }
+
+// This toolbar has no height or background of its own, so its divider would double the one above.
+.sheet-container .thread-list-vertical .sheet-toolbar {
+  border-bottom: none;
+}
