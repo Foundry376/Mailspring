@@ -23,7 +23,7 @@ export async function markFileAsFromInternet(filePath: string) {
       return;
     }
     await fs.promises.writeFile(`${filePath}:Zone.Identifier`, INTERNET_ZONE_IDENTIFIER);
-  } catch (err) {
+  } catch {
     // Opening or saving the file matters more than marking it.
   }
 }

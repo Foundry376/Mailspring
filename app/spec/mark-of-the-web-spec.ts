@@ -28,7 +28,7 @@ describe('markFileAsFromInternet', () => {
   const zoneIdentifier = () => {
     try {
       return fs.readFileSync(`${filePath}:Zone.Identifier`, 'utf8');
-    } catch (err) {
+    } catch {
       return null;
     }
   };
