@@ -12,6 +12,30 @@ and we have many custom plugins that need to be re-built and re-tested.
 */
 delete HTMLElement.prototype.onbeforeinput;
 
+// Slate 0.21's Content.onEvent can call updateSelection before the plugin
+// chain sees onSelect. It clamps the DOM offset to the committed text length,
+// moving the caret back over the preedit. Component updates do the same.
+// Keep the native selection until the IME commits or cancels.
+interface SlateContent {
+  element: HTMLElement;
+  updateSelection: () => void;
+}
+
+export function guardIMESelection(content: SlateContent | null) {
+  if (!content) return;
+
+  const element = content.element;
+  const updateSelection = content.updateSelection;
+  let composing = false;
+
+  element.addEventListener('compositionstart', () => (composing = true));
+  element.addEventListener('compositionend', () => (composing = false));
+
+  content.updateSelection = () => {
+    if (!composing) updateSelection();
+  };
+}
+
 /*
 This block fixes a bug in Chrome where blurring / moving selection away from the composition
 dropdown "commits" the composition but does NOT fire a textInput event to tell Slate.

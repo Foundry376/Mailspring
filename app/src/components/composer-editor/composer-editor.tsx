@@ -1,3 +1,5 @@
+// Slate detects beforeinput support once, when its modules load.
+import { guardIMESelection } from './patch-chrome-ime';
 import React from 'react';
 import ReactDOM from 'react-dom';
 import * as Immutable from 'immutable';
@@ -67,8 +69,12 @@ function isSelectionBroken(value: Value, operations: Immutable.List<Operation>):
 }
 
 const AEditor = SlateEditorComponent as any as React.ComponentType<
-  EditorProps & { ref: any; propsForPlugins: any }
+  EditorProps & { ref: any; propsForPlugins: any; renderEditor: typeof renderEditor }
 >;
+
+function renderEditor(_props, _editor, next) {
+  return React.cloneElement(next(), { ref: guardIMESelection });
+}
 
 export function normalizePlainTextForPaste(text: string) {
   return text.replace(/\r\n?/g, '\n');
@@ -371,6 +377,7 @@ export class ComposerEditor extends React.Component<ComposerEditorProps> {
               <p.topLevelComponent key={idx} value={value} editor={this.editor} />
             ))}
           <AEditor
+            renderEditor={renderEditor}
             ref={(editor) => (this.editor = editor)}
             schema={schema}
             readOnly={readOnly}
