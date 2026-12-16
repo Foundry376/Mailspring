@@ -28,6 +28,19 @@ Full-featured day, week and month views live alongside your mail, with support f
 
 ![Mailspring's calendar in week view, with an event being edited in the side panel](screenshots/calendar.webp)
 
+### Themes
+
+Mailspring 2.0 adds two colorful new themes, Daybreak and Nightfall, alongside Light, Dark, Darkside, Taiga, Ubuntu and Less Is More. You can also install [community themes](docs/community-themes.md) or [build your own](#building-a-theme).
+
+<table>
+  <tr>
+    <td width="25%" align="center"><img src="screenshots/themes/daybreak.webp" alt="Mailspring's Daybreak theme"><br>Daybreak</td>
+    <td width="25%" align="center"><img src="screenshots/themes/nightfall.webp" alt="Mailspring's Nightfall theme"><br>Nightfall</td>
+    <td width="25%" align="center"><img src="screenshots/themes/dark.webp" alt="Mailspring's Dark theme"><br>Dark</td>
+    <td width="25%" align="center"><img src="screenshots/themes/darkside.webp" alt="Mailspring's Darkside theme"><br>Darkside</td>
+  </tr>
+</table>
+
 ## Features
 
 Mailspring comes packed with powerful features like Unified Inbox, Snooze, Send
