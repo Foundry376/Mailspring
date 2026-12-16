@@ -323,6 +323,16 @@ describe('AttachmentStore', function () {
       expect(fs.readFileSync(target, 'utf8')).toEqual('attachment bytes');
     });
 
+    it('marks the saved file as downloaded from the internet on Windows', async () => {
+      if (process.platform !== 'win32') {
+        return;
+      }
+      spyOn(AppEnv.config, 'get').andReturn(true);
+      const target = path.join(tmpDir, 'saved.txt');
+      await AttachmentStore._writeToExternalPath(source, target);
+      expect(fs.readFileSync(`${target}:Zone.Identifier`, 'utf8')).toContain('ZoneId=3');
+    });
+
     it('rejects when the destination cannot be written', async () => {
       let error: Error = null;
       await AttachmentStore._writeToExternalPath(
