@@ -13,7 +13,9 @@
 @light: rgb(246, 246, 246);
 
 .sheet-container {
-  .sheet-toolbar {
+  // The toolbar above a bottom reading pane sits on a light background, so it keeps the
+  // default dark icons.
+  .sheet-toolbar:where(:not(.thread-list-vertical *)) {
     .btn-toolbar img.content-mask,
     .btn-ghost:not([aria-pressed='true']) img.content-mask,
     .btn-bare img.content-mask,
