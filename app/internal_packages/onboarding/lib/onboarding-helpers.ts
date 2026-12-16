@@ -546,12 +546,31 @@ export function buildO365AuthURL({ withGraphSend = true }: { withGraphSend?: boo
   })}`;
 }
 
+// A CalDAV server is optional, and can be a bare host. The account's password goes to it, so a URL
+// must be https.
+export function isValidCalDAVServer(value: string | undefined) {
+  const server = (value || '').trim();
+  if (!server) return true;
+  // Chromium's URL parser accepts and escapes a space in the host.
+  if (/\s/.test(server)) return false;
+  try {
+    const url = new URL(server.includes('://') ? server : `https://${server}`);
+    return url.protocol === 'https:' && !!url.hostname && !url.username && !url.password;
+  } catch (err) {
+    return false;
+  }
+}
+
 export async function finalizeAndValidateAccount(account: Account) {
   if (account.settings.imap_host) {
     account.settings.imap_host = account.settings.imap_host.trim();
   }
   if (account.settings.smtp_host) {
     account.settings.smtp_host = account.settings.smtp_host.trim();
+  }
+  if (account.settings.caldav_url) {
+    // The sync engine matches the scheme in lower case.
+    account.settings.caldav_url = account.settings.caldav_url.trim().replace(/^https:/i, 'https:');
   }
 
   account.id = idForAccount(account.emailAddress, account.settings);

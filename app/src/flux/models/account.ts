@@ -119,6 +119,9 @@ export class Account extends ModelWithMetadata {
     // when the user granted Mail.Send; accounts authorized earlier get it by reconnecting.
     graph_send?: boolean;
     container_folder: string;
+    // The CalDAV server the user entered, as an https URL or a bare host. The sync engine
+    // discovers one when this is empty.
+    caldav_url?: string;
   };
   public label: string;
   public autoaddress: AccountAutoaddress;

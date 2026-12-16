@@ -111,4 +111,20 @@ describe('IMAP settings page', function imapSettingsPageTests() {
     expect(page.state.account.settings.imap_certificate_sha256).toEqual('aa');
     expect(page.state.account.settings.smtp_certificate_sha256).toEqual('aa');
   });
+
+  it('accepts an empty, https or bare-host calendar server and rejects the rest', () => {
+    const page = pageWithPins();
+    page.onFieldChange({ target: { id: 'settings.imap_username', value: 'user' } });
+    page.onFieldChange({ target: { id: 'settings.imap_password', value: 'secret' } });
+    const errorsFor = (value: string) => {
+      page.onFieldChange({ target: { id: 'settings.caldav_url', value } });
+      return page.state.errorFieldNames;
+    };
+    for (const server of ['', 'https://dav.example.test/servlet/dav/', 'dav.example.test']) {
+      expect(errorsFor(server)).toEqual([]);
+    }
+    for (const server of ['http://dav.example.test/', 'https://', 'not a host']) {
+      expect(errorsFor(server)).toEqual(['settings.caldav_url']);
+    }
+  });
 });

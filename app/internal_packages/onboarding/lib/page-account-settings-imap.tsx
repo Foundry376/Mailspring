@@ -3,7 +3,7 @@ import React from 'react';
 import { localized, Account } from 'mailspring-exports';
 import CreatePageForForm from './decorators/create-page-for-form';
 import FormField from './form-field';
-import { serversOutsideDomain } from './onboarding-helpers';
+import { isValidCalDAVServer, serversOutsideDomain } from './onboarding-helpers';
 
 const StandardIMAPPorts = [143, 993];
 const StandardSMTPPorts = [25, 465, 587];
@@ -84,6 +84,11 @@ class AccountIMAPSettingsForm extends React.Component<AccountIMAPSettingsFormPro
         errorMessage = localized('Please provide a valid port number.');
         errorFieldNames.push(`${type}_port`);
       }
+    }
+
+    if (!isValidCalDAVServer(account.settings.caldav_url)) {
+      errorMessage = localized('Please provide a valid https:// address for the calendar server.');
+      errorFieldNames.push('settings.caldav_url');
     }
 
     return { errorMessage, errorFieldNames, populated: true };
@@ -257,6 +262,14 @@ class AccountIMAPSettingsForm extends React.Component<AccountIMAPSettingsFormPro
           <FormField
             field={`settings.container_folder`}
             title={localized('Custom Container Folder')}
+            {...this.props}
+          />
+        )}
+        {/* In the shorter column, so the window keeps room for the buttons. */}
+        {type === 'smtp' && (
+          <FormField
+            field={`settings.caldav_url`}
+            title={localized('Calendar Server (CalDAV, optional)')}
             {...this.props}
           />
         )}
