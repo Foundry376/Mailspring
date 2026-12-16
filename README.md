@@ -12,7 +12,7 @@
 
 Views are a new plugin system with granular permissions built on Chromium sandboxing, paired with a built-in authoring agent. You can ask for anything - a HubSpot sidebar, a package tracker, a graph of your Lyft receipts - and Mailspring drops it into the app on the fly.
 
-![A View that sorts email threads into To do, Waiting and Done columns, with the chat used to build it](screenshots/views.webp)
+[![Building a View in Mailspring: a one-sentence request becomes a board of email threads, and a follow-up message adds a to-do list to each card](screenshots/views-demo.webp)](https://www.getmailspring.com/mailspring-2.0)
 
 - **Built with AI in the cloud, run on your computer.** The authoring agent sees your conversation, plus the example emails and screenshots you choose to share. The finished View runs locally, against the mail already synced to your computer.
 - **Local AI reads your mail.** When a View needs to extract data or summarize a message, it uses Apple Intelligence on supported Macs or a small Qwen 3.5 model that Mailspring downloads once. AI is off until you turn it on, and you can use your own OpenRouter key instead if you'd prefer a larger hosted model.
@@ -48,8 +48,6 @@ check out [getmailspring.com](https://getmailspring.com/).
 Mailspring's UI is open source (GPLv3) and written in TypeScript with [Electron](https://github.com/electron/electron) and [React](https://react.dev/) - it's built on a plugin architecture and was designed to be easy to extend. Check out [CONTRIBUTING.md](https://github.com/Foundry376/Mailspring/blob/master/CONTRIBUTING.md) to get started!
 
 Mailspring's sync engine is spawned by the Electron application and runs locally on your computer. [It is open source (GPLv3) and written in C++ and C](https://github.com/Foundry376/Mailspring-Sync), based on [Mailcore2](https://github.com/MailCore/mailcore2). For convenience, when you set up your development environment, Mailspring uses the latest version of the sync engine we've shipped for your platform so you don't need to pull sources or install its compile-time dependencies.
-
-Mailspring began in 2017 as a fork of Nylas Mail, maintained by one of its original authors.
 
 ## Download Mailspring
 
@@ -124,10 +122,6 @@ The Mailspring user interface is styled using CSS, which means it's easy to
 modify and extend. Mailspring comes stock with a few beautiful themes, and
 there are many more which have been built by community developers. To start
 creating a theme, [clone the theme starter](https://github.com/Foundry376/Mailspring-Theme-Starter)!
-
-If you are updating an existing Nylas theme for Mailspring here is a
-[step by step tutorial](https://community.getmailspring.com/t/updating-an-n1-nylas-mail-theme-for-mailspring/195).
-Notice: as part of the update process you will probably need to [import mailspring base variables](https://github.com/Foundry376/Mailspring/issues/326#issuecomment-343757775).
 
 You can share and browse Mailspring Themes, and discuss theme development with other developers, on our [Discourse](https://community.getmailspring.com/).
 
