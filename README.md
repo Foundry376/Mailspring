@@ -1,6 +1,6 @@
 # 💌 Mailspring
 
-**Mailspring is an open source email client for Mac, Windows and Linux that you can reshape with a sentence.** It brings your email, calendar and contacts together in one app, syncs directly with your mail provider, and lets you build the custom sidebars, dashboards and workflows you need by describing them. Mailspring has been in active development since 2017, has been used by more than 800,000 people, and works with Gmail, Office 365, Outlook.com, iCloud, Yahoo, Fastmail and any other IMAP provider.
+**Mailspring is an open source email client for Mac, Windows and Linux that you can reshape with a sentence.** It brings your email, calendar and contacts together in one app, syncs directly with your mail provider, and lets you build the custom sidebars, dashboards and workflows you need by describing them. The project started in 2017, has been used by more than 800,000 people, and works with Gmail, Office 365, Outlook.com, iCloud, Yahoo, Fastmail and any other IMAP provider.
 
 [Download](https://getmailspring.com/download) · [What's new in 2.0](https://www.getmailspring.com/mailspring-2.0) · [Changelog](CHANGELOG.md) · [Community](https://community.getmailspring.com/)
 
