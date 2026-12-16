@@ -145,7 +145,7 @@ export default {
             type: 'boolean',
             default: true,
             title: localized(
-              'Mark opened and saved attachments as downloaded from the internet (Windows security warnings)'
+              'Mark attachments as downloaded from the internet (Windows security warnings)'
             ),
             platforms: ['win32'],
           },

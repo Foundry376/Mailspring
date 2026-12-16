@@ -324,13 +324,17 @@ describe('AttachmentStore', function () {
     });
 
     it('marks the saved file as downloaded from the internet on Windows', async () => {
-      if (process.platform !== 'win32') {
-        return;
+      // Off Windows the stream path is an ordinary sibling file, so this also runs in CI.
+      const originalPlatform = process.platform;
+      Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+      try {
+        spyOn(AppEnv.config, 'get').andReturn(true);
+        const target = path.join(tmpDir, 'saved.txt');
+        await AttachmentStore._writeToExternalPath(source, target);
+        expect(fs.readFileSync(`${target}:Zone.Identifier`, 'utf8')).toContain('ZoneId=3');
+      } finally {
+        Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true });
       }
-      spyOn(AppEnv.config, 'get').andReturn(true);
-      const target = path.join(tmpDir, 'saved.txt');
-      await AttachmentStore._writeToExternalPath(source, target);
-      expect(fs.readFileSync(`${target}:Zone.Identifier`, 'utf8')).toContain('ZoneId=3');
     });
 
     it('rejects when the destination cannot be written', async () => {
