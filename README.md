@@ -18,7 +18,7 @@ Views are a new plugin system with granular permissions built on Chromium sandbo
 - **Local AI reads your mail.** When a View needs to extract data or summarize a message, it uses Apple Intelligence on supported Macs or a small Qwen 3.5 model that Mailspring downloads once. AI is off until you turn it on, and you can use your own OpenRouter key instead if you'd prefer a larger hosted model.
 - **Sandboxed.** Each View runs in its own sandboxed webview and session, with no access to your files, other apps or other Views. Network access is denied unless you approve specific hosts, and local and private network addresses can never be approved.
 - **Granular permissions.** Views ask before reading message bodies, changing your mail or calendar, or connecting to a website. They can draft messages with your permission, but can never send mail.
-- **Shareable.** Send a View to your team with a link. A shared View contains its code and sample data, never your mail.
+- **Shareable.** Send a View to your team with a link so everyone can use it, or remix a View that someone else has shared by installing it and simply asking for changes.
 
 Building Views requires a free Mailspring ID. Your first custom View is free, and Mailspring Pro includes 10 new ones every month.
 
