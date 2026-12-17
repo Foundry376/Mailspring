@@ -289,14 +289,17 @@ export default class ThreadListContextMenu {
   }
 
   markAsSpamItem(): TemplateItem | null {
-    const allInSpam = this.threads.every((item) => item.folders.some((c) => c.role === 'spam'));
-    const dir = allInSpam ? localized('Not Spam') : localized('Spam');
+    const inSpam = TaskFactory.threadsAreInSpam({
+      threads: this.threads,
+      perspective: this.perspective,
+    });
+    const dir = inSpam ? localized('Not Spam') : localized('Spam');
 
     return {
       label: localized(`Mark as %@`, dir),
       click: () => {
         Actions.queueTasks(
-          allInSpam
+          inSpam
             ? TaskFactory.tasksForMarkingNotSpam({
                 source: this.source,
                 threads: this.threads,

@@ -117,7 +117,7 @@ export class ThreadPopoutActions extends React.Component<{ thread?: Thread }> {
     const { thread } = this.props;
     const canArchive = !!account.canArchiveThreads();
     const canTrash = !!account.canTrashThreads();
-    const inSpam = (thread.folders || []).some((f) => f.role === 'spam');
+    const inSpam = TaskFactory.threadsAreInSpam({ threads: [thread] });
     const canSpam = !inSpam && !!CategoryStore.getSpamCategory(account);
     const starred = thread.starred;
 

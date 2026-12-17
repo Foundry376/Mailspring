@@ -37,6 +37,31 @@ export const TaskFactory = {
     return tasks;
   },
 
+  // Whether the spam action for `threads` is Not Spam rather than Mark as Spam. A thread's
+  // folders are the union of its messages', so a conversation marked as spam whose follow-up
+  // the server let into the Inbox is in both: viewed from Spam it offers Not Spam, from
+  // anywhere else Mark as Spam, which moves every copy. Without a view (a popout) a thread
+  // is in Spam when Spam is its only folder apart from Sent and Drafts, which hold the
+  // user's own replies rather than mail a filter could have let through.
+  threadsAreInSpam({
+    threads,
+    perspective,
+  }: {
+    threads: Thread[];
+    perspective?: { categoriesSharedRole(): string } | null;
+  }) {
+    if (perspective && perspective.categoriesSharedRole() === 'spam') {
+      return true;
+    }
+    return threads.every((thread) => {
+      const folders = thread.folders || [];
+      return (
+        folders.some((f) => f.role === 'spam') &&
+        folders.every((f) => ['spam', 'sent', 'drafts'].includes(f.role))
+      );
+    });
+  },
+
   tasksForMarkingAsSpam({ threads, source }: { threads: Thread[]; source: string }) {
     return this.tasksForThreadsByAccountId(threads, (accountThreads, accountId) => {
       const folder = CategoryStore.getSpamCategory(accountId);

@@ -79,6 +79,55 @@ describe('TaskFactory', function taskFactory() {
     });
   });
 
+  describe('threadsAreInSpam', () => {
+    const inbox = new Folder({ id: 'f-inbox', accountId: 'ac-1', role: 'inbox' } as any);
+    const spam = new Folder({ id: 'f-spam', accountId: 'ac-1', role: 'spam' } as any);
+    const sent = new Folder({ id: 'f-sent', accountId: 'ac-1', role: 'sent' } as any);
+    const threadIn = (...folders: Folder[]) => new Thread({ id: 't', accountId: 'ac-1', folders });
+    const viewing = (role: string | null) => ({ categoriesSharedRole: () => role });
+
+    it('is false for a thread with a copy outside Spam, Sent and Drafts', () => {
+      expect(TaskFactory.threadsAreInSpam({ threads: [threadIn(inbox, spam)] })).toBe(false);
+      expect(
+        TaskFactory.threadsAreInSpam({
+          threads: [threadIn(inbox, spam)],
+          perspective: viewing('inbox'),
+        })
+      ).toBe(false);
+    });
+
+    it('is true for every thread when the view is Spam', () => {
+      expect(
+        TaskFactory.threadsAreInSpam({
+          threads: [threadIn(inbox, spam)],
+          perspective: viewing('spam'),
+        })
+      ).toBe(true);
+    });
+
+    it("ignores the user's own replies in Sent", () => {
+      expect(TaskFactory.threadsAreInSpam({ threads: [threadIn(spam, sent)] })).toBe(true);
+      expect(TaskFactory.threadsAreInSpam({ threads: [threadIn(sent)] })).toBe(false);
+    });
+
+    it('is true only when every thread is in Spam', () => {
+      const threads = [threadIn(spam), threadIn(inbox)];
+      expect(TaskFactory.threadsAreInSpam({ threads, perspective: viewing(null) })).toBe(false);
+      expect(TaskFactory.threadsAreInSpam({ threads: [threadIn(spam)] })).toBe(true);
+    });
+  });
+
+  describe('tasksForMarkingAsSpam', () => {
+    it('moves every copy, so a follow-up in the Inbox goes to Spam with the rest', () => {
+      const [task] = TaskFactory.tasksForMarkingAsSpam({
+        threads: [this.threads[0]],
+        source: 'Toolbar Button: Thread List',
+      });
+      expect(task.folder.id).toBe('f-spam');
+      expect(task.sourceFolderIds).toEqual([]);
+    });
+  });
+
   describe('tasksForMarkingNotSpam', () => {
     it('moves only the Spam copies back to the Inbox', () => {
       const [task] = TaskFactory.tasksForMarkingNotSpam({
