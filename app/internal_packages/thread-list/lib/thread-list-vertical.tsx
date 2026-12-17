@@ -25,7 +25,7 @@ class ThreadListVertical extends React.Component<
         </ResizableRegion>
         <div style={{ flex: '1 1 0%' }}>
           <div className="thread-list-vertical">
-            <div className="sheet-toolbar" style={{ borderBottom: '0' }}>
+            <div className="sheet-toolbar">
               <InjectedComponentSet
                 matching={{
                   location: WorkspaceStore.Location.MessageList.Toolbar,

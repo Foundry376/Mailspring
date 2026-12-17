@@ -55,11 +55,22 @@
   }
 }
 
-body.platform-win32 {
-  .sheet-toolbar-container {
-    .btn-toolbar {
-      border: 0 !important;
-    }
+// Core leaves Linux groups stretched to the bar's height, which only shows once they have an
+// outline. The buttons' negative margins make room for it, so groups match single buttons.
+body.platform-linux .sheet-toolbar .button-group {
+  align-self: flex-start;
+  margin-top: 5px;
+  .btn.btn-toolbar {
+    margin-top: -1px;
+    margin-bottom: -1px;
+  }
+}
+
+// Windows toolbar buttons are flat, alone or in a group.
+body.platform-win32 .sheet-toolbar {
+  .btn-toolbar,
+  .button-group {
+    border: 0 !important;
   }
 }
 

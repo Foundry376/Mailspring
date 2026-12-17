@@ -556,8 +556,12 @@ body.is-blurred {
   height: 100%;
   width: 100%;
   border-top: 1px solid @border-color-divider;
-  .sheet-toolbar { 
+  .sheet-toolbar {
     -webkit-app-region: none;
+    // Outranks the window toolbar's borders, which platforms restyle and some themes remove.
+    .sheet-container & {
+      border-bottom: 1px solid @border-color-divider;
+    }
   }
 }
 
