@@ -352,7 +352,13 @@ const start = () => {
   // Since Chromium 146 (Electron 41), spellcheck ignores edits made by script, to stop pages
   // probing the user's dictionary (crbug.com/415712674, chromium 291d50cbac). Slate inserts
   // every keystroke itself, so without this the composer body is never spellchecked.
-  app.commandLine.appendSwitch('enable-features', 'UnrestrictSpellingAndGrammarForTesting');
+  // Appending replaces the launcher's --enable-features, which is how the Flatpak turns on the
+  // secret portal its saved passwords depend on, so the launcher's features are kept.
+  const launcherFeatures = app.commandLine.getSwitchValue('enable-features');
+  app.commandLine.appendSwitch(
+    'enable-features',
+    [launcherFeatures, 'UnrestrictSpellingAndGrammarForTesting'].filter(Boolean).join(',')
+  );
 
   const options = parseCommandLine(process.argv);
   global.errorLogger = setupErrorLogger(options);
