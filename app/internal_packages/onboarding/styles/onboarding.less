@@ -393,9 +393,40 @@
   .logo-container {
     display: none;
   }
+  // Scrolls on screens shorter than the window, so the buttons stay in reach.
+  overflow-y: auto;
   .twocol {
-    padding-top: 20px;
-    padding-bottom: 20px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  .calendar-row {
+    width: 700px;
+    margin: 0 auto;
+    padding: 10px 20px 16px;
+    border-top: 1px solid #ddd;
+  }
+  .calendar-row.closed {
+    border-top: none;
+    padding: 0 20px 10px;
+    text-align: left;
+  }
+  .calendar-open {
+    border: none;
+    background: none;
+    padding: 0;
+    color: @text-color-link;
+    cursor: pointer;
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+  .calendar-fields {
+    display: flex;
+    gap: 16px;
+    > * {
+      flex: 1;
+      min-width: 0;
+    }
   }
 }
 .page.account-setup.AccountCertificatePage {

@@ -572,6 +572,9 @@ export async function finalizeAndValidateAccount(account: Account) {
     // The sync engine matches the scheme in lower case.
     account.settings.caldav_url = account.settings.caldav_url.trim().replace(/^https:/i, 'https:');
   }
+  if (account.settings.caldav_username) {
+    account.settings.caldav_username = account.settings.caldav_username.trim();
+  }
 
   account.id = idForAccount(account.emailAddress, account.settings);
 

@@ -127,4 +127,17 @@ describe('IMAP settings page', function imapSettingsPageTests() {
       expect(errorsFor(server)).toEqual(['settings.caldav_url']);
     }
   });
+
+  it('asks for the calendar password when a calendar username is entered', () => {
+    const page = pageWithPins();
+    page.onFieldChange({ target: { id: 'settings.imap_username', value: 'user' } });
+    page.onFieldChange({ target: { id: 'settings.imap_password', value: 'secret' } });
+    page.onFieldChange({ target: { id: 'settings.caldav_username', value: 'calendar-user' } });
+    expect(page.state.errorFieldNames).toEqual(['settings.caldav_password']);
+    page.onFieldChange({ target: { id: 'settings.caldav_password', value: 'calendar-pass' } });
+    expect(page.state.errorFieldNames).toEqual([]);
+    // A password alone is fine: it goes with the IMAP username.
+    page.onFieldChange({ target: { id: 'settings.caldav_username', value: '' } });
+    expect(page.state.errorFieldNames).toEqual([]);
+  });
 });

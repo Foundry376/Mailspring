@@ -34,8 +34,9 @@ Verify an item against the code before planning from it, and delete it here when
   lists, links) into lines, and only bare URLs come back as links. Showing the formatting, from
   sanitized HTML or from Markdown in a plain-text description, is open.
 - **CardDAV server address.** Hosts are discovered through the identity server
-  (`DAVWorker.cpp`, `resolve-dav-hosts`). A CalDAV server can be entered on the IMAP settings page
-  (`settings.caldav_url`); there is no such setting for contacts.
+  (`DAVWorker.cpp`, `resolve-dav-hosts`). A CalDAV server, and a login for it, can be entered on
+  the IMAP settings page (`settings.caldav_url`, `caldav_username`, `caldav_password`); there is no
+  such setting for contacts, which keep the mail login.
 
 ## Not built
 
