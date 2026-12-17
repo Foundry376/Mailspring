@@ -28,7 +28,8 @@ export function guardIMESelection(content: SlateContent | null) {
   const updateSelection = content.updateSelection;
   let composing = false;
 
-  element.addEventListener('compositionstart', () => (composing = true));
+  // Let Slate delete selected text and restore the caret on compositionstart.
+  element.addEventListener('compositionupdate', () => (composing = true));
   element.addEventListener('compositionend', () => (composing = false));
 
   content.updateSelection = () => {

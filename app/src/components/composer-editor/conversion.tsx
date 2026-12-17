@@ -1,5 +1,3 @@
-// Draft conversion can load Slate plugins before the composer mounts.
-import './patch-chrome-ime';
 import Html from 'slate-html-serializer';
 import {
   TextJSON,
@@ -26,6 +24,7 @@ import EmojiPlugins, { EMOJI_TYPE } from './emoji-plugins';
 import GrammarCheckPlugins from './grammar-check-plugins';
 import { Rule, ComposerEditorPlugin } from './types';
 
+import './patch-chrome-ime';
 import './patch-slate-normalizing';
 import { deepenPlaintextQuote } from './plaintext';
 

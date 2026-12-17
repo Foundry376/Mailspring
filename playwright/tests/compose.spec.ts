@@ -255,9 +255,10 @@ test('a slow IME composition arrives intact', async () => {
   // CDP can commit a candidate even after Slate has moved the caret back.
   // Check the native selection during preedit as well as the committed text.
   const textBeforeCaret = () =>
-    bodyEditable.evaluate(element => {
+    bodyEditable.evaluate((element) => {
       const selection = window.getSelection();
-      if (!selection?.isCollapsed || !element.contains(selection.anchorNode)) return '';
+      if (!selection?.isCollapsed || !selection.anchorNode) return '';
+      if (!element.contains(selection.anchorNode)) return '';
       const range = document.createRange();
       range.selectNodeContents(element);
       range.setEnd(selection.anchorNode, selection.anchorOffset);
@@ -290,17 +291,35 @@ test('a slow IME composition arrives intact', async () => {
   await expect(bodyEditable).toContainText('ok 你好');
   await expect.poll(textBeforeCaret).toMatch(/你好$/);
 
-  for (const text of ["da'su", "da'suan"]) {
+  const checkPreedit = async (prefix: string, text: string) => {
     await cdp.send('Input.imeSetComposition', {
       text,
       selectionStart: text.length,
       selectionEnd: text.length,
     });
     await composerPage!.waitForTimeout(250);
-    expect((await textBeforeCaret()).endsWith('你好' + text)).toBe(true);
-  }
+    expect((await textBeforeCaret()).slice(-(prefix.length + text.length))).toBe(prefix + text);
+  };
+
+  await checkPreedit('你好', "da'su");
+  await checkPreedit('你好', "da'suan");
   await cdp.send('Input.insertText', { text: '打算' });
   await expect.poll(textBeforeCaret).toMatch(/你好打算$/);
+
+  // Replace a selected word, preserving the text on both sides of the preedit.
+  const keyboard = composerPage!.keyboard;
+  await keyboard.press('Enter');
+  await keyboard.type('ok hello world');
+  for (const _ of ' world') await keyboard.press('ArrowLeft');
+  for (const _ of 'hello') await keyboard.press('Shift+ArrowLeft');
+  expect(await bodyEditable.evaluate(() => window.getSelection()?.toString())).toBe('hello');
+
+  await checkPreedit('ok ', 'n');
+  await checkPreedit('ok ', 'nihao');
+  await cdp.send('Input.insertText', { text: '你好' });
+  await expect.poll(textBeforeCaret).toMatch(/ok 你好$/);
+  await keyboard.type('x');
+  await expect(bodyEditable).toContainText('ok 你好x world');
 
   await cdp.detach();
 });

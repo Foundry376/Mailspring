@@ -1,5 +1,3 @@
-// Slate detects beforeinput support once, when its modules load.
-import { guardIMESelection } from './patch-chrome-ime';
 import React from 'react';
 import ReactDOM from 'react-dom';
 import * as Immutable from 'immutable';
@@ -18,6 +16,7 @@ import { schema, plugins, convertFromHTML, convertToHTML, convertToPlainText } f
 import { lastUnquotedNode, removeQuotedText, isQuoteNode } from './base-block-plugins';
 import { UNEDITABLE_TYPE } from './uneditable-plugins';
 import { changes as InlineAttachmentChanges } from './inline-attachment-plugins';
+import { guardIMESelection } from './patch-chrome-ime';
 
 // Returns a reason string if the document needs recovery, or null if it's fine.
 function getDocumentBrokenReason(value: Value): string | null {
