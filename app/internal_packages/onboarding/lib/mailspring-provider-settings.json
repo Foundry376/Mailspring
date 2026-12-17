@@ -885,20 +885,7 @@
     "enable_steps": []
   },
   "centurytel.net": {
-    "display_name": "CenturyTel.net",
-    "display_short_name": "CenturyTel",
-    "imap_host": "",
-    "imap_port": "",
-    "imap_security": "SSL / TLS",
-    "imap_user_format": "email",
-    "smtp_host": "smtpauth.centurytel.net",
-    "smtp_port": "587",
-    "smtp_security": "STARTTLS",
-    "smtp_user_format": "email",
-    "smtp_authentication": [
-      "password-cleartext"
-    ],
-    "enable_steps": []
+    "alias": "centurylink.net"
   },
   "cgl.ucsf.edu": {
     "display_name": "UCSF CGL email",
@@ -976,7 +963,7 @@
     "alias": "mail.telenor.dk"
   },
   "clds.net": {
-    "alias": "centurytel.net"
+    "alias": "centurylink.net"
   },
   "clerk.com": {
     "alias": "mail.com"
@@ -1096,10 +1083,10 @@
     "enable_steps": []
   },
   "coastalnow.net": {
-    "alias": "centurytel.net"
+    "alias": "centurylink.net"
   },
   "cochill.net": {
-    "alias": "centurytel.net"
+    "alias": "centurylink.net"
   },
   "cocoa.plala.or.jp": {
     "display_name": "ぷらら",
@@ -1293,7 +1280,7 @@
     "alias": "aol.com"
   },
   "cswnet.com": {
-    "alias": "centurytel.net"
+    "alias": "centurylink.net"
   },
   "cty-net.com": {
     "alias": "cty-net.ne.jp"
@@ -1610,10 +1597,10 @@
     "alias": "mail.com"
   },
   "emadisonriver.com": {
-    "alias": "centurytel.net"
+    "alias": "centurylink.net"
   },
   "emadisonriver.net": {
-    "alias": "centurytel.net"
+    "alias": "centurylink.net"
   },
   "email.com": {
     "alias": "mail.com"
@@ -1921,7 +1908,7 @@
     "alias": "mail.telenor.dk"
   },
   "gallatinriver.net": {
-    "alias": "centurytel.net"
+    "alias": "centurylink.net"
   },
   "gandi.net": {
     "display_name": "Gandi Mail",
@@ -2289,7 +2276,7 @@
     "enable_steps": []
   },
   "grics.net": {
-    "alias": "centurytel.net"
+    "alias": "centurylink.net"
   },
   "grin.dk": {
     "alias": "mail.telenor.dk"
@@ -2298,7 +2285,7 @@
     "alias": "mail.telenor.dk"
   },
   "gulftel.com": {
-    "alias": "centurytel.net"
+    "alias": "centurylink.net"
   },
   "hackermail.com": {
     "alias": "mail.com"
@@ -3396,7 +3383,7 @@
     "alias": "mail.com"
   },
   "madisonriver.biz": {
-    "alias": "centurytel.net"
+    "alias": "centurylink.net"
   },
   "madonnafan.com": {
     "alias": "mail.com"
@@ -3661,7 +3648,7 @@
     "enable_steps": []
   },
   "mebtel.net": {
-    "alias": "centurytel.net"
+    "alias": "centurylink.net"
   },
   "mein.gmx": {
     "alias": "gmx.net"
@@ -3798,6 +3785,16 @@
   },
   "moscowmail.com": {
     "alias": "mail.com"
+  },
+  "movistar.es": {
+    "imap_host": "imap.movistar.es",
+    "imap_security": "SSL / TLS",
+    "imap_port": "993",
+    "imap_user_format": "email",
+    "smtp_host": "smtp.movistar.es",
+    "smtp_port": "25",
+    "smtp_security": "STARTTLS",
+    "smtp_user_format": "email"
   },
   "msn.com": {
     "alias": "hotmail.com"
@@ -4997,6 +4994,9 @@
   "quicknet.nl": {
     "alias": "ziggo.nl"
   },
+  "qwest.net": {
+    "alias": "centurylink.net"
+  },
   "rainbow.plala.or.jp": {
     "display_name": "ぷらら",
     "display_short_name": "ぷらら",
@@ -5876,12 +5876,12 @@
   },
   "telefonica.net": {
     "imap_host": "imap.telefonica.net",
-    "imap_security": "none",
-    "imap_port": "143",
+    "imap_security": "SSL / TLS",
+    "imap_port": "993",
     "imap_user_format": "email",
     "smtp_host": "smtp.telefonica.net",
     "smtp_port": "25",
-    "smtp_security": "none",
+    "smtp_security": "STARTTLS",
     "smtp_user_format": "email"
   },
   "telenet.be": {
