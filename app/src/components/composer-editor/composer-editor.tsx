@@ -16,6 +16,7 @@ import { schema, plugins, convertFromHTML, convertToHTML, convertToPlainText } f
 import { lastUnquotedNode, removeQuotedText, isQuoteNode } from './base-block-plugins';
 import { UNEDITABLE_TYPE } from './uneditable-plugins';
 import { changes as InlineAttachmentChanges } from './inline-attachment-plugins';
+import { guardIMESelection } from './patch-chrome-ime';
 
 // Returns a reason string if the document needs recovery, or null if it's fine.
 function getDocumentBrokenReason(value: Value): string | null {
@@ -67,8 +68,12 @@ function isSelectionBroken(value: Value, operations: Immutable.List<Operation>):
 }
 
 const AEditor = SlateEditorComponent as any as React.ComponentType<
-  EditorProps & { ref: any; propsForPlugins: any }
+  EditorProps & { ref: any; propsForPlugins: any; renderEditor: typeof renderEditor }
 >;
+
+function renderEditor(_props, _editor, next) {
+  return React.cloneElement(next(), { ref: guardIMESelection });
+}
 
 export function normalizePlainTextForPaste(text: string) {
   return text.replace(/\r\n?/g, '\n');
@@ -371,6 +376,7 @@ export class ComposerEditor extends React.Component<ComposerEditorProps> {
               <p.topLevelComponent key={idx} value={value} editor={this.editor} />
             ))}
           <AEditor
+            renderEditor={renderEditor}
             ref={(editor) => (this.editor = editor)}
             schema={schema}
             readOnly={readOnly}
