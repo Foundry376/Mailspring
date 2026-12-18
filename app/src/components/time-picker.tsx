@@ -177,9 +177,9 @@ export default class TimePicker extends React.Component<TimePickerProps, TimePic
     return parsed.isValid() && !leftover ? parsed : null;
   }
 
-  // moment's LT uses h for a 12-hour clock and H for a 24-hour one. Test the hour token rather
-  // than the meridiem: lb writes "H:mm [Auer]" and si writes "a h:mm".
-  _isTwelveHourLocale() {
+  // localeTimeFormat uses h for a 12-hour clock and H for a 24-hour one. Test the hour token
+  // rather than the meridiem: lb writes "H:mm [Auer]" and si writes "a h:mm".
+  _usesTwelveHourClock() {
     return /h/.test(DateUtils.localeTimeFormat());
   }
 
@@ -189,7 +189,7 @@ export default class TimePicker extends React.Component<TimePickerProps, TimePic
    * (no meridiem indicators) and very basic use cases.
    */
   _shouldAddTwelve(rawText) {
-    if (!this._isTwelveHourLocale()) {
+    if (!this._usesTwelveHourClock()) {
       return false;
     }
     const simpleDigitMatch = rawText.match(/^(\d{1,2})(:\d{1,2})?$/);

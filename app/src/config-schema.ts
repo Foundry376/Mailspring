@@ -91,7 +91,6 @@ export default {
           },
           use24HourClock: {
             type: 'boolean',
-            // The locale's own clock until someone picks one: on in Germany, off in the US.
             default: DateUtils.localeUses24HourClock(),
             title: localized('Use 24-hour clock'),
           },

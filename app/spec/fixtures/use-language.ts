@@ -10,15 +10,10 @@ import DateUtils from '../../src/date-utils';
 export function useLanguage(language: string) {
   Object.defineProperty(navigator, 'language', { value: language, configurable: true });
   moment.locale(language);
-  defaultToLocaleClock();
+  AppEnv.config.setDefaults('core.workspace.use24HourClock', DateUtils.localeUses24HourClock());
 }
 
 export function resetLanguage() {
   delete (navigator as any).language;
   moment.locale('en');
-  defaultToLocaleClock();
-}
-
-function defaultToLocaleClock() {
-  AppEnv.config.setDefaults('core.workspace.use24HourClock', DateUtils.localeUses24HourClock());
 }

@@ -286,15 +286,11 @@ function expandDateLikeString(dateLikeString: string) {
   return dateLikeString; // Return original string if no match
 }
 
-/**
- * "Use 24-hour clock" on or off, as in DateUtils.localeTimeFormat. Off is a 12-hour clock even in
- * German: the setting's default is already the locale's own clock.
- */
+/** Off is a 12-hour clock even in German: the setting's default already follows the locale. */
 function hourCycle(): Intl.DateTimeFormatOptions['hourCycle'] {
   return AppEnv.config.get('core.workspace.use24HourClock') ? 'h23' : 'h12';
 }
 
-/** Applies `edit` to a moment format outside its bracketed literals (gom-latn's "[vazta]"). */
 function editOutsideLiterals(format: string, edit: (tokens: string) => string): string {
   return format
     .split(/(\[[^\]]*\])/)
@@ -521,10 +517,6 @@ const DateUtils = {
     return moment(date);
   },
 
-  /**
-   * Whether the locale writes times on a 24-hour clock, by Intl's data: moment's LT disagrees in
-   * a few locales, such as zh-TW and ar.
-   */
   localeUses24HourClock(): boolean {
     return !new Intl.DateTimeFormat(navigator.language, { hour: 'numeric' }).resolvedOptions()
       .hour12;
@@ -547,8 +539,6 @@ const DateUtils = {
     if (/h/.test(lt)) {
       return lt;
     }
-    // After the time even where Intl puts it first (ja's "午後3:04"): TimePicker's parse drops a
-    // leading meridiem.
     return `${editOutsideLiterals(lt, (tokens) => tokens.replace(/H+/g, 'h'))} A`;
   },
 

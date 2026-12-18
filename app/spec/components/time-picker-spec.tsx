@@ -39,6 +39,14 @@ describe('TimePicker', function timePicker() {
     return moment(onChange.mostRecentCall.args[0]);
   }
 
+  function typeTime(text: string) {
+    const { onChange, input } = renderPicker();
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: text } });
+    fireEvent.blur(input);
+    return lastEmitted(onChange).format('HH:mm');
+  }
+
   it('keeps the edited day when a new time is typed', () => {
     const { onChange, input } = renderPicker();
 
@@ -271,19 +279,8 @@ describe('TimePicker', function timePicker() {
     });
   });
 
-  // A meridiem test would get both of these wrong: lb is 24-hour but its LT carries a
-  // bracketed "Auer", and si's LT, on a 12-hour clock, has a lowercase marker. Electron has no
-  // Intl data for lb, so its clock is set by hand.
-  describe('picking the clock a locale uses', () => {
+  describe("reading a locale's own time format", () => {
     afterEach(resetLanguage);
-
-    const typeBareFive = () => {
-      const { onChange, input } = renderPicker();
-      fireEvent.focus(input);
-      fireEvent.change(input, { target: { value: '5' } });
-      fireEvent.blur(input);
-      return lastEmitted(onChange).format('HH:mm');
-    };
 
     it('accepts the words a locale writes around the time', () => {
       use24HourClock(true);
@@ -298,28 +295,25 @@ describe('TimePicker', function timePicker() {
     });
 
     it('reads a meridiem typed before the time', () => {
-      const typeAndRead = (language: string, text: string) => {
-        useLanguage(language);
-        const { onChange, input } = renderPicker();
-        fireEvent.focus(input);
-        fireEvent.change(input, { target: { value: text } });
-        fireEvent.blur(input);
-        return lastEmitted(onChange).format('HH:mm');
-      };
-      expect(typeAndRead('ko', '오후 4:30')).toBe('16:30');
-      expect(typeAndRead('zh-TW', '下午4:30')).toBe('16:30');
+      useLanguage('ko');
+      expect(typeTime('오후 4:30')).toBe('16:30');
+      useLanguage('zh-TW');
+      expect(typeTime('下午4:30')).toBe('16:30');
     });
 
+    // Testing for a meridiem instead would misread both of these: lb's 24-hour LT has a bracketed
+    // "Auer", and si's 12-hour one a lowercase marker. Electron has no Intl data for lb, so its
+    // clock is set by hand.
     it('reads a 24-hour clock from the hour token, not a bracketed word', () => {
       use24HourClock(true);
       useLanguage('lb');
-      expect(typeBareFive()).toBe('05:00');
+      expect(typeTime('5')).toBe('05:00');
     });
 
     it('reads a 12-hour clock from the hour token, not a lowercase marker', () => {
       use24HourClock(false);
       useLanguage('si');
-      expect(typeBareFive()).toBe('17:00');
+      expect(typeTime('5')).toBe('17:00');
     });
   });
 
@@ -343,13 +337,7 @@ describe('TimePicker', function timePicker() {
 
     it('reads a bare hour as pm, as in a 12-hour locale', () => {
       useLanguage('de');
-      const { onChange, input } = renderPicker();
-
-      fireEvent.focus(input);
-      fireEvent.change(input, { target: { value: '5' } });
-      fireEvent.blur(input);
-
-      expect(lastEmitted(onChange).format('HH:mm')).toBe('17:00');
+      expect(typeTime('5')).toBe('17:00');
     });
   });
 
