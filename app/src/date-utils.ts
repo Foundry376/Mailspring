@@ -514,6 +514,15 @@ const DateUtils = {
   },
 
   /**
+   * Whether the locale writes times on a 24-hour clock, by Intl's data: moment's LT disagrees in
+   * a few locales, such as zh-TW and ar.
+   */
+  localeUses24HourClock(): boolean {
+    return !new Intl.DateTimeFormat(navigator.language, { hour: 'numeric' }).resolvedOptions()
+      .hour12;
+  },
+
+  /**
    * The locale's time format (moment's LT), as a 24-hour clock when "Use 24-hour clock" is on:
    * the meridiem goes, with any suffix it carries (ne's "Aको"), and the hour becomes HH, as in
    * getTimeFormat. Bracketed literals (gom-latn's "[vazta]") are kept. A moment format rather than

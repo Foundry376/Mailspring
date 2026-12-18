@@ -1,4 +1,5 @@
 import { localized } from './intl';
+import DateUtils from './date-utils';
 
 export default {
   core: {
@@ -90,7 +91,8 @@ export default {
           },
           use24HourClock: {
             type: 'boolean',
-            default: false,
+            // The locale's own clock until someone picks one: on in Germany, off in the US.
+            default: DateUtils.localeUses24HourClock(),
             title: localized('Use 24-hour clock'),
           },
           menubarStyle: {

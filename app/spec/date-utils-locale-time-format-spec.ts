@@ -1,15 +1,36 @@
 import moment from 'moment';
 import 'moment/locale/de';
+import 'moment/locale/en-gb';
 import 'moment/locale/gom-latn';
 import 'moment/locale/ko';
 import 'moment/locale/ne';
 import 'moment/locale/sw';
+import 'moment/locale/zh-tw';
 import DateUtils from '../src/date-utils';
 import { use24HourClock } from './fixtures/use-24-hour-clock';
 import { useLanguage, resetLanguage } from './fixtures/use-language';
 
 // Each moment/locale import above switches the global locale as it loads.
 moment.locale('en');
+
+describe('DateUtils.localeUses24HourClock', function () {
+  afterEach(resetLanguage);
+
+  it('is true where the locale writes 24-hour times', function () {
+    useLanguage('de');
+    expect(DateUtils.localeUses24HourClock()).toBe(true);
+    useLanguage('en-GB');
+    expect(DateUtils.localeUses24HourClock()).toBe(true);
+  });
+
+  it("is false where it writes AM/PM, even where moment's LT is 24-hour", function () {
+    useLanguage('en-US');
+    expect(DateUtils.localeUses24HourClock()).toBe(false);
+    useLanguage('zh-TW');
+    expect(moment.localeData().longDateFormat('LT')).toBe('HH:mm');
+    expect(DateUtils.localeUses24HourClock()).toBe(false);
+  });
+});
 
 describe('DateUtils.localeTimeFormat', function () {
   afterEach(resetLanguage);
