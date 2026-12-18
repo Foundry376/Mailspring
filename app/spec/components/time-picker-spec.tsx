@@ -2,8 +2,10 @@ import React from 'react';
 import moment from 'moment';
 import 'moment/locale/de';
 import 'moment/locale/ja';
+import 'moment/locale/ko';
 import 'moment/locale/lb';
 import 'moment/locale/si';
+import 'moment/locale/zh-tw';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 
 import TimePicker from '../../src/components/time-picker';
@@ -293,6 +295,19 @@ describe('TimePicker', function timePicker() {
       fireEvent.blur(input);
 
       expect(lastEmitted(onChange).format('HH:mm')).toBe('16:30');
+    });
+
+    it('reads a meridiem typed before the time', () => {
+      const typeAndRead = (language: string, text: string) => {
+        useLanguage(language);
+        const { onChange, input } = renderPicker();
+        fireEvent.focus(input);
+        fireEvent.change(input, { target: { value: text } });
+        fireEvent.blur(input);
+        return lastEmitted(onChange).format('HH:mm');
+      };
+      expect(typeAndRead('ko', '오후 4:30')).toBe('16:30');
+      expect(typeAndRead('zh-TW', '下午4:30')).toBe('16:30');
     });
 
     it('reads a 24-hour clock from the hour token, not a bracketed word', () => {

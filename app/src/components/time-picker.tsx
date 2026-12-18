@@ -168,11 +168,11 @@ export default class TimePicker extends React.Component<TimePickerProps, TimePic
     this.setState({ rawText: this._valToTimeString(this.props.value) });
   }
 
-  // Locale-aware am/pm parsing. moment's forgiving parse stops at the first time it reads, so a
-  // digit left over ("10:15 PM1:00 AM") makes the entry invalid. Words are not: many locales
-  // write them around the time ("15:30 Auer", "오후 3:30") and 'h:ma' leaves them unread.
+  // Locale-aware am/pm parsing, with the meridiem after the time or before it ("오후 3:30"). moment's
+  // forgiving parse stops at the first time it reads, so a digit left over ("10:15 PM1:00 AM")
+  // makes the entry invalid. Words are not: some locales write them around the time ("15:30 Auer").
   _parse(rawText: string): Moment | null {
-    const parsed = moment(rawText, 'h:ma');
+    const parsed = moment(rawText, ['h:ma', 'ah:m']);
     const leftover = parsed.parsingFlags().unusedInput.some((s) => /\p{Nd}/u.test(s));
     return parsed.isValid() && !leftover ? parsed : null;
   }
