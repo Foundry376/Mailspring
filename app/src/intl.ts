@@ -47,6 +47,7 @@ const VERIFIED_LANGS = [
   'uk',
   'hu',
   'he',
+  'sv',
 ];
 
 const LANG_NAMES = {
