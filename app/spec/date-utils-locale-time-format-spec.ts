@@ -35,9 +35,21 @@ describe('DateUtils.localeUses24HourClock', function () {
 describe('DateUtils.localeTimeFormat', function () {
   afterEach(resetLanguage);
 
-  it("is the locale's own format when Use 24-hour clock is off", function () {
-    use24HourClock(false);
-    expect(DateUtils.localeTimeFormat()).toBe('h:mm A');
+  describe('with Use 24-hour clock off', function () {
+    beforeEach(() => use24HourClock(false));
+
+    it("is a 12-hour locale's own format", function () {
+      expect(DateUtils.localeTimeFormat()).toBe('h:mm A');
+      useLanguage('ko');
+      expect(DateUtils.localeTimeFormat()).toBe('A h:mm');
+    });
+
+    it("turns a 24-hour locale's hour into h, with a meridiem after the time", function () {
+      useLanguage('de');
+      expect(DateUtils.localeTimeFormat()).toBe('h:mm A');
+      useLanguage('zh-TW');
+      expect(DateUtils.localeTimeFormat()).toBe('h:mm A');
+    });
   });
 
   describe('with Use 24-hour clock on', function () {
