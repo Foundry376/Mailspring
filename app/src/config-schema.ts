@@ -190,6 +190,13 @@ export default {
             default: false,
             title: localized('Move to trash (not archive) on swipe / backspace'),
           },
+          moveFollowUpsToSpam: {
+            type: 'boolean',
+            default: false,
+            title: localized(
+              'Move new messages to Spam when their conversation is already in Spam'
+            ),
+          },
           swipeDisabled: {
             type: 'boolean',
             default: false,
