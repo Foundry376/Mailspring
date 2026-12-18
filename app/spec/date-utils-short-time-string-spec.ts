@@ -81,10 +81,10 @@ describe('DateUtils.shortTimeString ranges', function () {
       expect(DateUtils.shortTimeString(lastYear)).toBe('Jan 15, 2025');
     });
 
-    it("uses the locale's own clock", function () {
+    it('uses a 12-hour clock even in a 24-hour locale', function () {
       useLanguage('de');
-      expect(DateUtils.shortTimeString(earlierToday)).toBe('0:01');
-      expect(DateUtils.shortTimeString(monday)).toBe('Mo., 15:04');
+      expect(DateUtils.shortTimeString(earlierToday)).toBe('12:01 AM');
+      expect(DateUtils.shortTimeString(monday)).toBe('Mo. 3:04 PM');
     });
 
     it('reads values that are not Dates, and gives "" for an invalid one', function () {

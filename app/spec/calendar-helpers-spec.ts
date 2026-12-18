@@ -349,9 +349,15 @@ describe('formatShortTimeRange', function () {
     expect(formatShortTimeRange(at(19, 0), at(20, 30))).toBe('19:00\u2009–\u200920:30');
   });
 
-  it("leaves a locale's literal text and a meridiem joined to a word alone", function () {
+  it("leaves a locale's literal text alone", function () {
+    // Electron has no Intl data for lb, whose own clock is 24-hour.
+    use24HourClock(true);
     useLanguage('lb');
     expect(formatShortTimeRange(at(9, 0), at(10, 30))).toBe('9:00 Auer\u2009–\u200910:30 Auer');
+  });
+
+  it('leaves a meridiem joined to a word alone', function () {
+    use24HourClock(false);
     useLanguage('ne');
     expect(formatShortTimeRange(at(9, 0), at(10, 30))).toBe(
       `${formatShortTime(at(9, 0))}\u2009–\u2009${formatShortTime(at(10, 30))}`
