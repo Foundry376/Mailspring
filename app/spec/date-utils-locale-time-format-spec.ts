@@ -30,6 +30,24 @@ describe('DateUtils.localeUses24HourClock', function () {
     expect(moment.localeData().longDateFormat('LT')).toBe('HH:mm');
     expect(DateUtils.localeUses24HourClock()).toBe(false);
   });
+
+  it('is the default of Use 24-hour clock in the language the app starts in', function () {
+    const path = require.resolve('../src/config-schema');
+    const cached = require.cache[path];
+    const schemaDefault = () => {
+      delete require.cache[path];
+      return require('../src/config-schema').default.core.properties.workspace.properties
+        .use24HourClock.default;
+    };
+    try {
+      useLanguage('de');
+      expect(schemaDefault()).toBe(true);
+      useLanguage('en-US');
+      expect(schemaDefault()).toBe(false);
+    } finally {
+      require.cache[path] = cached;
+    }
+  });
 });
 
 describe('DateUtils.localeTimeFormat', function () {
