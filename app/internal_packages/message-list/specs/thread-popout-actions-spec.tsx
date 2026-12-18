@@ -155,6 +155,18 @@ describe('ThreadPopoutActions', function () {
       expect(AppEnv.close).toHaveBeenCalled();
     });
 
+    it('offers Mark as Spam for a conversation whose follow-up is in the Inbox', function () {
+      const mixed = new Thread({}).fromJSON({
+        id: 'thread_mixed',
+        account_id: TEST_ACCOUNT_ID,
+        folders: [inbox.toJSON(), spam.toJSON()],
+      });
+      const container = render({ thread: mixed });
+      expect(button(container, 'Not Spam')).toBe(null);
+      ReactTestUtils.Simulate.click(button(container, 'Mark as Spam'));
+      expect(Actions.queueTasks).toHaveBeenCalledWith(['spam-task']);
+    });
+
     it('marks the thread unread and closes the window, so reading it does not undo that', function () {
       ReactTestUtils.Simulate.click(button(render(), 'Mark as Unread'));
       const args = (TaskFactory.taskForSettingUnread as any).mostRecentCall.args[0];
