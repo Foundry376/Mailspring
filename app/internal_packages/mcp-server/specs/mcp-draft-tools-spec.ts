@@ -7,6 +7,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
+  AccountStore,
   Actions,
   AttachmentStore,
   Contact,
@@ -418,6 +419,120 @@ describe('MCP draft tools', function () {
         expect(this.queued.length).toBe(0);
       });
     });
+
+    describe('with from', function () {
+      // AccountStore caches its lookups, which outlive the accounts each spec starts with.
+      beforeEach(() => ((AccountStore as any)._caches = {}));
+      afterEach(() => ((AccountStore as any)._caches = {}));
+
+      const createFrom = (client: Client, from: string, accountId?: string) =>
+        client.callTool({
+          name: 'create_draft',
+          arguments: {
+            to: [{ email: 'a@example.com' }],
+            subject: 'Hi',
+            body: 'Hi',
+            from,
+            accountId,
+          },
+        });
+
+      it("sends from the alias it names, matched as the composer's From menu offers it", function () {
+        waitsForPromise(async () => {
+          const result: any = await createFrom(
+            this.client,
+            ` ${TEST_ACCOUNT_ALIAS_EMAIL.toUpperCase()} `,
+            TEST_ACCOUNT_ID
+          );
+          expect(result.isError).toBeFalsy();
+          const [sender] = queuedDraft(this.queued).from;
+          expect([sender.name, sender.email]).toEqual([
+            'Mailspring Test Alternate',
+            TEST_ACCOUNT_ALIAS_EMAIL,
+          ]);
+          expect(JSON.parse(result.content[0].text).from).toBe(TEST_ACCOUNT_ALIAS_EMAIL);
+        });
+      });
+
+      it('creates the draft in the account the address belongs to when no accountId is given', function () {
+        waitsForPromise(async () => {
+          const result: any = await createFrom(this.client, 'second+alternate@gmail.com');
+          expect(result.isError).toBeFalsy();
+          const fields = (DraftFactory.createDraft as jasmine.Spy).calls[0].args[0];
+          expect(fields.accountId).toBe('second-test-account-id');
+          expect(fields.from.map((c) => [c.name, c.email])).toEqual([
+            ['Second Alternate', 'second+alternate@gmail.com'],
+          ]);
+        });
+      });
+
+      it("prefers the account's own name for an alias that shares its address", function () {
+        waitsForPromise(async () => {
+          await createFrom(this.client, 'second@gmail.com');
+          const fields = (DraftFactory.createDraft as jasmine.Spy).calls[0].args[0];
+          expect(fields.from.map((c) => [c.name, c.email])).toEqual([
+            ['Second', 'second@gmail.com'],
+          ]);
+        });
+      });
+
+      it("refuses an address that isn't the named account's, listing the ones it has", function () {
+        waitsForPromise(async () => {
+          const result: any = await createFrom(this.client, 'second@gmail.com', TEST_ACCOUNT_ID);
+          expect(result.isError).toBe(true);
+          expect(result.content[0].text).toContain(
+            `Use one of: ${TEST_ACCOUNT_EMAIL}, ${TEST_ACCOUNT_ALIAS_EMAIL}.`
+          );
+          expect(DraftFactory.createDraft).not.toHaveBeenCalled();
+          expect(this.queued.length).toBe(0);
+        });
+      });
+
+      it("refuses an alias that is another account's address, as sending would", function () {
+        // An alias that is also the second account's own address: SendDraftTask attributes it
+        // to that account, so a draft in this one couldn't be sent from it.
+        const account = AccountStore.accountForId(TEST_ACCOUNT_ID);
+        account.aliases = [...account.aliases, 'Mailspring Test <second@gmail.com>'];
+        (AccountStore as any)._caches = {};
+
+        waitsForPromise(async () => {
+          for (const from of ['second@gmail.com', 'tester+unconfigured@mailspring.com']) {
+            const result: any = await createFrom(this.client, from, TEST_ACCOUNT_ID);
+            expect(result.isError).toBe(true);
+            expect(result.content[0].text).toContain(
+              `Use one of: ${TEST_ACCOUNT_EMAIL}, ${TEST_ACCOUNT_ALIAS_EMAIL}.`
+            );
+          }
+          expect(DraftFactory.createDraft).not.toHaveBeenCalled();
+
+          await createFrom(this.client, 'second@gmail.com');
+          const fields = (DraftFactory.createDraft as jasmine.Spy).calls[0].args[0];
+          expect(fields.accountId).toBe('second-test-account-id');
+        });
+      });
+
+      it('refuses an address of no account, or of one excluded from MCP access', function () {
+        AppEnv.config.set('core.mcp.enabledAccounts', {
+          [TEST_ACCOUNT_ID]: { enabled: true, excludedFolderIds: [] },
+          'second-test-account-id': { enabled: false, excludedFolderIds: [] },
+        });
+        waitsForPromise(async () => {
+          for (const from of ['stranger@example.com', 'second+alternate@gmail.com']) {
+            const result: any = await createFrom(this.client, from);
+            expect(result.isError).toBe(true);
+            expect(result.content[0].text).toContain('is not an address of any account');
+          }
+          const named: any = await createFrom(
+            this.client,
+            'x@example.com',
+            'second-test-account-id'
+          );
+          expect(named.content[0].text).toContain('Access denied');
+          expect(named.content[0].text).not.toContain('second+alternate');
+          expect(DraftFactory.createDraft).not.toHaveBeenCalled();
+        });
+      });
+    });
   });
 
   describe('reply_to_thread', function () {
@@ -455,6 +570,32 @@ describe('MCP draft tools', function () {
         const { body } = queuedDraft(this.queued);
         expectSanitizedThenInlined(body);
         expect(body).toContain('<blockquote>Original</blockquote>');
+      });
+    });
+
+    it('replies from the address `from` names, refusing one of another account', function () {
+      stubReplyDraft({ plaintext: false, body: '<blockquote>Original</blockquote>' });
+
+      waitsForPromise(async () => {
+        const refused: any = await this.client.callTool({
+          name: 'reply_to_thread',
+          arguments: { threadId: 'thread-1', body: 'Hi', from: 'second@gmail.com' },
+        });
+        expect(refused.isError).toBe(true);
+        expect(refused.content[0].text).toContain(
+          `'second@gmail.com' is not an address of account`
+        );
+        expect(this.queued.length).toBe(0);
+
+        const result: any = await this.client.callTool({
+          name: 'reply_to_thread',
+          arguments: { threadId: 'thread-1', body: 'Hi', from: TEST_ACCOUNT_ALIAS_EMAIL },
+        });
+        expect(result.isError).toBeFalsy();
+        expect(queuedDraft(this.queued).from.map((c) => c.email)).toEqual([
+          TEST_ACCOUNT_ALIAS_EMAIL,
+        ]);
+        expect(JSON.parse(result.content[0].text).from).toBe(TEST_ACCOUNT_ALIAS_EMAIL);
       });
     });
 
@@ -712,8 +853,38 @@ describe('MCP draft tools', function () {
           headerMessageId: 'draft-1@mailspring',
           accountId: TEST_ACCOUNT_ID,
           threadId: 'thread-1',
+          from: TEST_ACCOUNT_EMAIL,
           subject: 'Re: Question (revised)',
         });
+      });
+    });
+
+    it('changes the sender to an alias of the account, keeping the rest of the draft', function () {
+      waitsForPromise(async () => {
+        const result: any = await updateDraft(this.client, { from: TEST_ACCOUNT_ALIAS_EMAIL });
+        expect(result.isError).toBeFalsy();
+        const draft = queuedDraft(this.queued);
+        expect(draft.from.map((c) => [c.name, c.email])).toEqual([
+          ['Mailspring Test Alternate', TEST_ACCOUNT_ALIAS_EMAIL],
+        ]);
+        expect(draft.subject).toBe('Re: Question');
+        expect(draft.files.map((f) => f.id)).toEqual(['file-1']);
+        expect(JSON.parse(result.content[0].text).from).toBe(TEST_ACCOUNT_ALIAS_EMAIL);
+      });
+    });
+
+    it("refuses a sender that isn't an address of the draft's account", function () {
+      waitsForPromise(async () => {
+        const result: any = await updateDraft(this.client, {
+          from: 'second+alternate@gmail.com',
+          subject: 'Re: Changed',
+        });
+        expectRefused(
+          result,
+          this.queued,
+          `Use one of: ${TEST_ACCOUNT_EMAIL}, ${TEST_ACCOUNT_ALIAS_EMAIL}.`
+        );
+        expect(this.draft.subject).toBe('Re: Question');
       });
     });
 
