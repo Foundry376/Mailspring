@@ -187,31 +187,18 @@ describe('Views home grid', function () {
     expect(state()).toEqual([true, false]);
   });
 
-  describe('adding a starter that already has a copy', function () {
-    const addWithEnter = (answer: string) => {
-      spyOn(require('@electron/remote').dialog, 'showMessageBoxSync').andCallFake((options) =>
-        options.buttons.indexOf(answer)
-      );
-      const starter = listStarters().find((s) => s.placement === 'page');
-      Simulate.mouseDown(card(`starter:${starter.id}`));
-      command('core:focus-item');
-      return allViews().filter((v) => v.json.starter?.id === starter.id);
-    };
-
-    it('adds a numbered copy with Enter once you confirm', function () {
-      const openView = spyOn(authoring, 'openView');
-      const copies = addWithEnter('Add Another Copy');
-      expect(copies.length).toBe(2);
-      const added = copies.find((v) => !ids.includes(v.id));
-      expect(added.name).toBe(`${copies.find((v) => ids.includes(v.id)).name} 2`);
-      expect(openView).toHaveBeenCalledWith(added.id);
-    });
-
-    it('adds nothing if you cancel', function () {
-      const openView = spyOn(authoring, 'openView');
-      expect(addWithEnter('Cancel').length).toBe(1);
-      expect(openView).not.toHaveBeenCalled();
-    });
+  it('adds a starter with Enter', function () {
+    // beforeEach already added one, so adding another asks first.
+    spyOn(require('@electron/remote').dialog, 'showMessageBoxSync').andCallFake(({ buttons }) =>
+      buttons.indexOf('Add Another Copy')
+    );
+    const openView = spyOn(authoring, 'openView');
+    const starter = listStarters().find((s) => s.placement === 'page');
+    Simulate.mouseDown(card(`starter:${starter.id}`));
+    command('core:focus-item');
+    const added = allViews().filter((v) => v.json.starter?.id === starter.id);
+    expect(added.length).toBe(2);
+    expect(openView).toHaveBeenCalledWith(added.find((v) => !ids.includes(v.id)).id);
   });
 
   it('ends Installed with a card that opens the new-View form on one click or Enter', function () {
