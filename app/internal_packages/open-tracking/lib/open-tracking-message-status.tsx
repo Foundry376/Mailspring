@@ -43,13 +43,9 @@ export default class OpenTrackingMessageStatus extends React.Component<{ message
     const { hasMetadata, openCount, opened } = this._getDataFromMessage();
 
     if (!hasMetadata) return false;
-    const noun = openCount === 1 ? localized('Open') : localized('Opens');
-    let count = openCount;
-    if (openCount > 999) {
-      count = '999+';
-    }
-
-    const text = opened ? `${count} ${noun.toLocaleLowerCase()}` : localized('No opens');
+    const count = openCount > 999 ? '999+' : openCount;
+    const opensText = openCount === 1 ? localized('1 open') : localized('%@ opens', count);
+    const text = opened ? opensText : localized('No opens');
     return (
       <span
         className={`open-tracking-message-status ${opened ? 'opened' : 'unopened'}`}
