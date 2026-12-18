@@ -17,15 +17,16 @@ import {
   allViews,
   examplesEnabled,
   setExamplesEnabled,
+  uniqueViewName,
 } from '../view-registry';
 import { isPinned, onPinsChanged, pinnedViewIds, setPinned } from '../nav/pins';
 import { ViewBadgeEvents, badgeFor } from '../nav/badges';
 import { openView } from '../authoring';
 import { openPanelForNewView, openPanelForView } from '../authoring-panel';
-import { Starter, installStarter, listStarters } from './starters';
+import { Starter, installStarter, installedFromStarter, listStarters } from './starters';
 import { ScrollingSection } from './scrolling-section';
 import { ThumbnailEvents, thumbnailPath } from './thumbnails';
-import { removeView } from './view-actions';
+import { confirmAddAnother, removeView } from './view-actions';
 import { ModelBadge } from '../local-model/model-badge';
 import { canShare, openShareSheet } from '../sharing';
 import { AgentActions, AgentSessionStore } from '../agent/store';
@@ -354,15 +355,16 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
 
   _onAddStarter = (starter: Starter) => {
     try {
+      const name = uniqueViewName(starter.name);
+      if (installedFromStarter(starter.id).length && !confirmAddAnother(starter.name, name)) {
+        return;
+      }
       const viewId = installStarter(starter);
       if (starter.placement === 'page') {
         openView(viewId);
       } else {
         this.setState({
-          notice: localized(
-            'Added “%@”. It appears beside conversations when you open one.',
-            starter.name
-          ),
+          notice: localized('Added “%@”. It appears beside conversations when you open one.', name),
         });
       }
     } catch (err) {
