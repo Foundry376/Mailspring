@@ -7,6 +7,7 @@ import { buildExample, chipFor } from '../lib/agent/examples';
 import { checkPreviewRevision, relayableDiagnostics } from '../lib/agent/tools';
 import { AgentSessionStore, responseText } from '../lib/agent/store';
 import { AgentAPIError, Example } from '../lib/agent/types';
+import { ViewLabel } from '../lib/authoring/revisions';
 
 const VIEW = 'receipts-abc123';
 
@@ -221,7 +222,12 @@ describe('Views agent: session store', function () {
   let screenListeners: (() => void)[];
   let accepted: { [viewId: string]: number };
   // The View on disk, by its View.jsx text, and the checkpoints saved from it.
-  let disk: { code: string | null; checkpoints: string[]; agentCode: string | null };
+  let disk: {
+    code: string | null;
+    checkpoints: string[];
+    agentCode: string | null;
+    agentLabel: ViewLabel | null;
+  };
   let keys: ReturnType<typeof keypair>;
   const examples: Example[] = [
     {
@@ -243,7 +249,7 @@ describe('Views agent: session store', function () {
     showView = jasmine.createSpy('showView');
     onScreen = false;
     screenListeners = [];
-    disk = { code: 'existing', checkpoints: [], agentCode: null };
+    disk = { code: 'existing', checkpoints: [], agentCode: null, agentLabel: null };
     installed = null;
     writeRevision = jasmine.createSpy('writeRevision');
     applyAndWait = jasmine.createSpy('applyAndWait').andCallFake(async (viewId, revision) => {
@@ -287,6 +293,8 @@ describe('Views agent: session store', function () {
       currentRevision: () => disk.code,
       agentCode: () => disk.agentCode,
       setAgentCode: (viewId, hash) => (disk.agentCode = hash),
+      agentLabel: () => disk.agentLabel,
+      setAgentLabel: (viewId, label) => (disk.agentLabel = label),
       saveCheckpoint: () => !!disk.code && !!disk.checkpoints.push(disk.code),
       hasCheckpoint: () => disk.checkpoints.length > 0,
       revertView: () => {
@@ -683,6 +691,59 @@ describe('Views agent: session store', function () {
     expect(body.toolUseId).toBe('tu1');
     expect(JSON.parse(body.content[0].text).status).toBe('ok');
     expect(AgentSessionStore.session(VIEW).revisions[0].status).toBe('ok');
+  });
+
+  describe('revising a View the user may have renamed', () => {
+    const starter = { id: 'hubspot', version: '1.0.0' };
+    const named = (name: string) => ({
+      name,
+      sidebar: { mode: 'panel', title: name },
+      permissions: [] as string[],
+    });
+    const rename = (name: string) => {
+      const { title, ...sidebar } = (installed.manifest as any).sidebar;
+      installed = { ...installed, manifest: { ...installed.manifest, name, sidebar } };
+    };
+    let revision: number;
+    const revise = async (manifest: object) => {
+      const input = { revision: ++revision, manifest, files: REVISION.files };
+      AgentSessionStore.onEvent(VIEW, {
+        id: `r${revision}`,
+        type: 'tool_request',
+        toolUseId: `tr${revision}`,
+        name: 'preview_revision',
+        input,
+        signature: keys.sign(input),
+      });
+      await flush();
+      await flush();
+      const [, applied] = applyAndWait.mostRecentCall.args;
+      installed = { manifest: applied.manifest, files: applied.files };
+      return applied.manifest;
+    };
+
+    beforeEach(async () => {
+      revision = 0;
+      installed = { manifest: { ...named('Receipts'), starter }, files: REVISION.files };
+      await start();
+    });
+
+    it("keeps the user's name and where the View came from", async () => {
+      rename('Spending');
+      expect(await revise(named('Receipts'))).toEqual({
+        name: 'Spending',
+        sidebar: { mode: 'panel' },
+        permissions: [],
+        starter,
+      });
+    });
+
+    it('takes a name the agent changed, until the user renames the View again', async () => {
+      expect(await revise(named('Expenses'))).toEqual({ ...named('Expenses'), starter });
+      expect((await revise(named('Expenses'))).name).toBe('Expenses');
+      rename('Mine');
+      expect((await revise(named('Expenses'))).name).toBe('Mine');
+    });
   });
 
   it('refuses an unsigned revision without applying it', async () => {
