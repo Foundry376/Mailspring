@@ -10,6 +10,7 @@ import { File } from '../models/file';
 import { Message } from '../models/message';
 import * as Utils from '../models/utils';
 import { localized } from '../../intl';
+import { markFileAsFromInternet } from '../../mark-of-the-web';
 import {
   generatePreview,
   canPossiblyPreviewExtension,
@@ -183,7 +184,10 @@ class AttachmentStore extends MailspringStore {
 
   _fetchAndOpen = (file: File) => {
     return this._prepareAndResolveFilePath(file)
-      .then((filePath) => shell.openPath(filePath))
+      .then(async (filePath) => {
+        await markFileAsFromInternet(filePath);
+        return shell.openPath(filePath);
+      })
       .catch(this._catchFSErrors)
       .catch((error) => {
         this._presentError({ file, error });
@@ -192,8 +196,9 @@ class AttachmentStore extends MailspringStore {
 
   // pipeline() rejects on a write error too (a full disk, a read-only folder) and resolves
   // only once the file is fully written, not when the source has been read.
-  _writeToExternalPath = (filePath, savePath) => {
-    return pipeline(fs.createReadStream(filePath), fs.createWriteStream(savePath));
+  _writeToExternalPath = async (filePath, savePath) => {
+    await pipeline(fs.createReadStream(filePath), fs.createWriteStream(savePath));
+    await markFileAsFromInternet(savePath);
   };
 
   _fetchAndSave = (file: File) => {
