@@ -62,11 +62,11 @@ describe('DateUtils.localeTimeFormat', function () {
       expect(DateUtils.localeTimeFormat()).toBe('A h:mm');
     });
 
-    it("turns a 24-hour locale's hour into h, with a meridiem after the time", function () {
+    it("turns a 24-hour locale's hour into h, with a meridiem where Intl puts it", function () {
       useLanguage('de');
       expect(DateUtils.localeTimeFormat()).toBe('h:mm A');
       useLanguage('zh-TW');
-      expect(DateUtils.localeTimeFormat()).toBe('h:mm A');
+      expect(DateUtils.localeTimeFormat()).toBe('Ah:mm');
     });
   });
 

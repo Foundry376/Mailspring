@@ -326,7 +326,7 @@ describe('TimePicker', function timePicker() {
       const { onChange, input } = renderPicker(
         moment(`${EVENT_DAY} 17:30`, 'YYYY-MM-DD HH:mm').valueOf()
       );
-      expect(input.value).toBe('5:30午後');
+      expect(input.value).toBe('午後5:30');
 
       fireEvent.focus(input);
       fireEvent.change(input, { target: { value: input.value.replace('5:30', '6:30') } });

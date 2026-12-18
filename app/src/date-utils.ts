@@ -298,6 +298,19 @@ function editOutsideLiterals(format: string, edit: (tokens: string) => string): 
     .join('');
 }
 
+/** Adds a meridiem to a moment time format where Intl puts it: ja's "午後3:04", tr's "ÖS 3:04". */
+function withLocaleMeridiem(format: string): string {
+  const [first, second] = cachedDateTimeFormat({
+    hour: 'numeric',
+    minute: '2-digit',
+    hourCycle: 'h12',
+  }).formatToParts();
+  if (first.type !== 'dayPeriod') {
+    return `${format} A`;
+  }
+  return second.type === 'literal' ? `A ${format}` : `A${format}`;
+}
+
 /** mediumTimeString and fullTimeString: the date in full and the time to the second. */
 function longDateTimeString(value: DateLike, weekday: boolean) {
   const datetime = value instanceof Date ? value : toDate(value);
@@ -525,9 +538,9 @@ const DateUtils = {
   /**
    * The locale's time format (moment's LT) on the clock "Use 24-hour clock" picks. On, the
    * meridiem goes, with any suffix it carries (ne's "Aको"), and the hour becomes HH, as in
-   * getTimeFormat. Off, a 24-hour locale's hour becomes h with a meridiem after the time. Bracketed
-   * literals (gom-latn's "[vazta]") are kept. A moment format rather than Intl because the time
-   * pickers parse what is typed with it too.
+   * getTimeFormat. Off, a 24-hour locale's hour becomes h and gains a meridiem. Bracketed literals
+   * (gom-latn's "[vazta]") are kept. A moment format rather than Intl because the time pickers
+   * parse what is typed with it too.
    */
   localeTimeFormat(): string {
     const lt = moment.localeData().longDateFormat('LT');
@@ -539,7 +552,7 @@ const DateUtils = {
     if (/h/.test(lt)) {
       return lt;
     }
-    return `${editOutsideLiterals(lt, (tokens) => tokens.replace(/H+/g, 'h'))} A`;
+    return withLocaleMeridiem(editOutsideLiterals(lt, (tokens) => tokens.replace(/H+/g, 'h')));
   },
 
   /** localeTimeFormat with no space before a trailing meridiem: "1:30AM". */
