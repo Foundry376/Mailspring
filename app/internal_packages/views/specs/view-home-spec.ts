@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { allViews, uniqueViewName, VIEW_ID_REGEXP } from '../lib/view-registry';
-import { createUnbuiltView, saveCheckpoint } from '../lib/authoring/revisions';
+import { createUnbuiltView, renameView, saveCheckpoint } from '../lib/authoring/revisions';
 import { isPinned, setPinned } from '../lib/nav/pins';
 import {
   listStarters,
@@ -87,6 +87,30 @@ describe('Views home', function () {
       createUnbuiltView(newViewId('board'), 'board');
       expect(uniqueViewName('Board')).toBe('Board 2');
       expect(uniqueViewName('Boards')).toBe('Boards');
+    });
+  });
+
+  describe('renameView', function () {
+    it('saves the trimmed name and drops the sidebar title, so the label follows it', function () {
+      const hubspot = listStarters().find((s) => s.id === 'hubspot');
+      const viewId = installStarter(hubspot);
+
+      expect(renameView(viewId, '  Sales CRM ')).toBe('Sales CRM');
+      const view = allViews().find((v) => v.id === viewId);
+      expect(view.name).toBe('Sales CRM');
+      expect(view.json.sidebar).toEqual({ mode: 'panel' });
+      expect(view.json.starter).toEqual({ id: 'hubspot', version: '1.0.0' });
+      expect(fs.readFileSync(path.join(view.dir, 'View.jsx'), 'utf8')).toBe(
+        fs.readFileSync(path.join(startersDir(), 'hubspot', 'View.jsx'), 'utf8')
+      );
+    });
+
+    it('keeps 60 characters, and leaves the View alone for a blank name', function () {
+      const viewId = installStarter(listStarters().find((s) => s.id === 'kanban'));
+      expect(renameView(viewId, '   ')).toBe(null);
+      expect(allViews().find((v) => v.id === viewId).name).toBe('Board');
+
+      expect(renameView(viewId, 'x'.repeat(80))).toBe('x'.repeat(60));
     });
   });
 

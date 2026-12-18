@@ -135,6 +135,25 @@ export function writeView(viewId: string, revision: ViewRevision) {
   return revisionOf(revision.files['View.jsx']);
 }
 
+/**
+ * Renames the View, trimmed to 60 characters, and returns the name saved, or null for a blank
+ * name. Its sidebar title goes too, so the label beside emails follows the new name.
+ */
+export function renameView(viewId: string, name: string) {
+  const trimmed = name.trim().slice(0, 60);
+  if (!trimmed) return null;
+  const dir = viewDirFor(viewId);
+  const { manifest, files } = readBundle(dir);
+  const next: ViewRevision['manifest'] = { ...manifest, name: trimmed };
+  if (next.sidebar) {
+    const { title, ...sidebar } = next.sidebar;
+    next.sidebar = sidebar;
+  }
+  writeBundle(dir, { manifest: next, files });
+  notifyViewsChanged([viewId], true);
+  return trimmed;
+}
+
 /** The hash of the View's View.jsx as it is on disk, or null if the View doesn't exist. */
 export function currentRevisionOf(viewId: string) {
   try {
