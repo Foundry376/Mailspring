@@ -155,6 +155,7 @@ class _AccountStore extends MailspringStore {
       delete a.settings.imap_password;
       delete a.settings.smtp_password;
       delete a.settings.refresh_token;
+      delete a.settings.caldav_password;
     });
     AppEnv.config.set(configAccountsKey, configAccounts);
     AppEnv.config.set(configVersionKey, this._version);

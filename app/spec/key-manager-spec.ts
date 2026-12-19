@@ -1,3 +1,4 @@
+import { Account } from 'mailspring-exports';
 import KeyManager, { secureStorage } from '../src/key-manager';
 
 const CREDENTIALS_KEY = 'credentials';
@@ -198,6 +199,39 @@ describe('KeyManager', function () {
         await KeyManager._writeKeyHash({ 'a-imap': 'secret' });
         expect(this.config[CREDENTIALS_KEY]).toEqual(Buffer.from('v11keyring'));
       });
+    });
+  });
+
+  describe('account secrets', function () {
+    const account = () =>
+      new Account({
+        emailAddress: 'a@example.test',
+        settings: { imap_password: 'mail', smtp_password: 'mail', caldav_password: 'calendar' },
+      } as any);
+
+    beforeEach(function () {
+      this.keys = {};
+      spyOn(KeyManager, '_getKeyHash').andCallFake(() => Promise.resolve({ ...this.keys }));
+      spyOn(KeyManager, '_writeKeyHash').andCallFake((keys) => {
+        this.keys = keys;
+        return Promise.resolve();
+      });
+    });
+
+    it('keeps the calendar password in the keychain, not in the account', async function () {
+      const stripped = await KeyManager.extractAndStoreAccountSecrets(account());
+      expect(stripped.settings.caldav_password).toBeUndefined();
+      expect(this.keys['a@example.test-caldav']).toEqual('calendar');
+
+      const restored = await KeyManager.insertAccountSecrets(stripped);
+      expect(restored.settings.caldav_password).toEqual('calendar');
+      expect(restored.settings.imap_password).toEqual('mail');
+    });
+
+    it('deletes the calendar password with the account', async function () {
+      await KeyManager.extractAndStoreAccountSecrets(account());
+      await KeyManager.deleteAccountSecrets(account());
+      expect(this.keys).toEqual({});
     });
   });
 

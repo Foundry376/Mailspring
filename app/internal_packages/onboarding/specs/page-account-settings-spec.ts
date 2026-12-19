@@ -1,6 +1,7 @@
 import dns from 'dns';
 import { Account, AccountStore } from 'mailspring-exports';
 import * as OnboardingActions from '../lib/onboarding-actions';
+import * as OnboardingHelpers from '../lib/onboarding-helpers';
 import { AccountBasicSettingsForm } from '../lib/page-account-settings';
 import AccountIMAPSettingsPage from '../lib/page-account-settings-imap';
 
@@ -110,5 +111,61 @@ describe('IMAP settings page', function imapSettingsPageTests() {
     page.onFieldChange({ target: { id: 'settings.smtp_host', value: '127.0.0.1' } });
     expect(page.state.account.settings.imap_certificate_sha256).toEqual('aa');
     expect(page.state.account.settings.smtp_certificate_sha256).toEqual('aa');
+  });
+
+  it('accepts an empty, https or bare-host calendar server and rejects the rest', () => {
+    const page = pageWithPins();
+    page.onFieldChange({ target: { id: 'settings.imap_username', value: 'user' } });
+    page.onFieldChange({ target: { id: 'settings.imap_password', value: 'secret' } });
+    const errorsFor = (value: string) => {
+      page.onFieldChange({ target: { id: 'settings.caldav_url', value } });
+      return page.state.errorFieldNames;
+    };
+    for (const server of ['', 'https://dav.example.test/servlet/dav/', 'dav.example.test']) {
+      expect(errorsFor(server)).toEqual([]);
+    }
+    for (const server of ['http://dav.example.test/', 'https://', 'not a host']) {
+      expect(errorsFor(server)).toEqual(['settings.caldav_url']);
+    }
+  });
+
+  it('asks for the calendar password when a calendar username is entered', () => {
+    const page = pageWithPins();
+    page.onFieldChange({ target: { id: 'settings.imap_username', value: 'user' } });
+    page.onFieldChange({ target: { id: 'settings.imap_password', value: 'secret' } });
+    page.onFieldChange({ target: { id: 'settings.caldav_username', value: 'calendar-user' } });
+    expect(page.state.errorFieldNames).toEqual(['settings.caldav_password']);
+    page.onFieldChange({ target: { id: 'settings.caldav_password', value: 'calendar-pass' } });
+    expect(page.state.errorFieldNames).toEqual([]);
+    // A password alone is fine: it goes with the IMAP username.
+    page.onFieldChange({ target: { id: 'settings.caldav_username', value: '' } });
+    expect(page.state.errorFieldNames).toEqual([]);
+  });
+  describe('when the calendar server check fails', () => {
+    const failWith = async (message: string) => {
+      const err = Object.assign(new Error(message), { rawLog: 'log', errorService: 'caldav' });
+      spyOn(OnboardingHelpers, 'finalizeAndValidateAccount').andReturn(Promise.reject(err));
+      const page = pageWithPins();
+      page.onConnect();
+      // The spec runner fakes timers; the rejection settles within a few microtasks.
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+      return page;
+    };
+
+    it('marks the calendar login when it was refused', async () => {
+      const page = await failWith(
+        'Authentication Error - Check your username and password. (CALDAV)'
+      );
+      expect(page.state.errorFieldNames).toEqual([
+        'settings.caldav_username',
+        'settings.caldav_password',
+      ]);
+      expect(page.state.submitting).toBe(false);
+    });
+
+    it('marks the calendar server for any other failure', async () => {
+      const page = await failWith('No calendar was found at this address. (CALDAV)');
+      expect(page.state.errorFieldNames).toEqual(['settings.caldav_url']);
+    });
   });
 });
