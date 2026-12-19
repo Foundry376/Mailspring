@@ -1,8 +1,9 @@
 import moment, { Moment } from 'moment-timezone';
-import { localized } from './intl';
+import { localized, getDateLocale } from './intl';
 
-// Init locale for moment
-moment.locale(navigator.language);
+// Init locale for moment. This decides date formats and the first day of the week, so it
+// follows the language chosen in Preferences before the system's.
+moment.locale(getDateLocale());
 
 // Building an Intl.DateTimeFormat is far slower than formatting with one, and the thread
 // list formats a timestamp for every row on every render.
