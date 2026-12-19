@@ -6,6 +6,7 @@ import {
   Contact,
   ContactGroup,
   ContactBook,
+  ContactStore,
   MutableQuerySubscription,
   localized,
 } from 'mailspring-exports';
@@ -53,7 +54,24 @@ class ContactsSectionStore extends MailspringStore {
       this._books = books;
       this.trigger();
     });
+
+    AppEnv.config.onDidChange(
+      'core.contacts.removedSuggestions',
+      this._onRemovedSuggestionsChanged
+    );
   }
+
+  _onRemovedSuggestionsChanged = () => {
+    // The contacts removed or restored leave the list, and a selection would go on holding them.
+    this._listSource.selection.clear();
+    if (this._perspective.type !== 'removed-suggestions') {
+      this.repopulate();
+    } else if (ContactStore.removedSuggestions().length === 0) {
+      this.setPerspective({ type: 'unified' });
+    } else {
+      this._contactsSubscription.replaceQuery(this._queryForPerspective(this._perspective));
+    }
+  };
 
   books() {
     return this._books;
@@ -112,6 +130,9 @@ class ContactsSectionStore extends MailspringStore {
     if (perspective.type === 'group') {
       q.where(Contact.attributes.contactGroups.contains(perspective.groupId));
     }
+    if (perspective.type === 'removed-suggestions') {
+      q.where(Contact.attributes.email.in(ContactStore.removedSuggestions()));
+    }
     return q;
   }
 
@@ -158,11 +179,16 @@ class ContactsSectionStore extends MailspringStore {
     const perspective = this._perspective;
     let filtered = [...this._contacts];
 
-    if (perspective.type !== 'unified') {
+    if (perspective.type === 'removed-suggestions') {
+      filtered = contactsForRemovedSuggestions(ContactStore.removedSuggestions(), filtered);
+    } else if (perspective.type !== 'unified') {
+      const removed = new Set(ContactStore.removedSuggestions());
       filtered = filtered.filter((c) => {
         if (c.accountId !== perspective.accountId) return false;
         if (c.source !== 'mail' && perspective.type === 'found-in-mail') return false;
         if (c.source === 'mail' && perspective.type !== 'found-in-mail') return false;
+        // An address found in mail is stored in lower case, as the removed ones are.
+        if (perspective.type === 'found-in-mail' && removed.has(c.email)) return false;
         return true;
       });
     }
@@ -200,6 +226,7 @@ export type ContactsPerspective =
       accountId: string;
       type: 'found-in-mail';
     }
+  | { label: string; type: 'removed-suggestions' }
   | ContactsPerspectiveForGroup;
 
 export function accountContactsPerspective(account: Account): ContactsPerspective {
@@ -208,6 +235,36 @@ export function accountContactsPerspective(account: Account): ContactsPerspectiv
     accountId: account.id,
     label: `${localized('Contacts')} (${account.label})`,
   };
+}
+
+export function foundInMailPerspective(account: Account): ContactsPerspective {
+  return {
+    type: 'found-in-mail',
+    accountId: account.id,
+    label: `${localized('Found in Mail')} (${account.label})`,
+  };
+}
+
+export function removedSuggestionsPerspective() {
+  return {
+    type: 'removed-suggestions' as const,
+    label: localized('Removed from Suggestions'),
+  };
+}
+
+/** One row for each removed address: an address book entry that has it, else the contact found
+in mail, else the bare address - a removed address must stay listed to be restorable after its
+contacts are gone. */
+export function contactsForRemovedSuggestions(removed: string[], contacts: Contact[]) {
+  const byEmail = new Map<string, Contact>();
+  for (const contact of contacts) {
+    if (!byEmail.has(contact.email) || contact.source !== 'mail') {
+      byEmail.set(contact.email, contact);
+    }
+  }
+  return removed.map(
+    (email) => byEmail.get(email) || new Contact({ id: `removed-${email}`, email, name: email })
+  );
 }
 
 export const Store = new ContactsSectionStore();

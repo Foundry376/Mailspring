@@ -13,6 +13,7 @@ import {
   DestroyContactTask,
   Actions,
   Contact,
+  ContactStore,
   ChangeContactGroupMembershipTask,
 } from 'mailspring-exports';
 import { showGPeopleReadonlyNotice } from './GoogleSupport';
@@ -92,6 +93,14 @@ class ContactDetailToolbarWithData extends React.Component<ContactDetailToolbarP
     }
   };
 
+  _onRemoveSuggestions = () => {
+    ContactStore.removeSuggestions(this.actionSet().map((c) => c.email));
+  };
+
+  _onSuggestAgain = () => {
+    ContactStore.restoreSuggestions(this.actionSet().map((c) => c.email));
+  };
+
   actionSet() {
     const { listSource, focusedId } = this.props;
     const focused = focusedId && listSource.getById(focusedId);
@@ -108,8 +117,13 @@ class ContactDetailToolbarWithData extends React.Component<ContactDetailToolbarP
     if (perspective.type === 'group' && actionSet.length > 0) {
       commands['core:remove-from-view'] = this._onRemoveFromSource;
     }
+    const inFoundInMail = perspective.type === 'found-in-mail';
+    const inRemovedSuggestions = perspective.type === 'removed-suggestions';
+    const deleteLabel = inFoundInMail ? localized('Remove from Suggestions') : localized('Delete');
+    if (actionSet.length > 0 && !inRemovedSuggestions) {
+      commands['core:delete-item'] = inFoundInMail ? this._onRemoveSuggestions : this._onDelete;
+    }
     if (actionSet.length > 0) {
-      commands['core:delete-item'] = this._onDelete;
       commands['contacts:export-vcf-selected'] = () => exportContactsToFile(actionSet);
     }
     if (editable) {
@@ -137,15 +151,28 @@ class ContactDetailToolbarWithData extends React.Component<ContactDetailToolbarP
                 {localized('Remove from Group')}
               </button>
             )}
+          {actionSet.length > 0 &&
+            inRemovedSuggestions &&
+            fadeIn(
+              'suggest-again',
+              <button
+                tabIndex={-1}
+                title={localized('Suggest Again')}
+                className="btn btn-toolbar"
+                onClick={this._onSuggestAgain}
+              >
+                {localized('Suggest Again')}
+              </button>
+            )}
           {commands['core:delete-item'] &&
             fadeIn(
               'delete',
               <button
                 tabIndex={-1}
-                title={localized('Delete')}
-                aria-label={localized('Delete')}
+                title={deleteLabel}
+                aria-label={deleteLabel}
                 className="btn btn-toolbar"
-                onClick={this._onDelete}
+                onClick={commands['core:delete-item']}
               >
                 <RetinaImg
                   name="toolbar-trash.png"
