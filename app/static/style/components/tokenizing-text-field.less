@@ -65,6 +65,102 @@
     border: 0;
   }
 
+  // The notice takes the place the suggestions start at, and they start below it.
+  @completions-notice-height: 32px;
+
+  &.has-completions-notice {
+    .footer-container {
+      position: absolute;
+      z-index: 3;
+      width: 100%;
+      margin-top: -1px;
+    }
+    .content-container:not(.empty) {
+      margin-top: @completions-notice-height - 2px;
+      border-top-left-radius: 0;
+      border-top-right-radius: 0;
+    }
+    .content-container:not(.empty) + .footer-container .completions-notice {
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+      box-shadow: none;
+    }
+  }
+
+  .completions-notice {
+    display: flex;
+    align-items: center;
+    height: @completions-notice-height;
+    padding: 0 @padding-base-horizontal;
+    border: 1px solid @border-color-secondary;
+    border-radius: @border-radius-small;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    background-color: @background-secondary;
+    color: @text-color-subtle;
+    font-size: @font-size-small;
+    cursor: default;
+
+    .message {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    button {
+      flex-shrink: 0;
+      margin-left: @padding-base-horizontal;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: @text-color-link;
+      font-size: inherit;
+      cursor: pointer;
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .recipient-suggestion {
+    display: flex;
+    align-items: center;
+
+    > span:first-child {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .remove-suggestion {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      margin: 0 8px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: inherit;
+      opacity: 0;
+    }
+  }
+  .item:hover .remove-suggestion,
+  .item.selected .remove-suggestion {
+    opacity: 0.55;
+  }
+  .item .remove-suggestion:hover {
+    opacity: 1;
+    background: fade(@text-color, 12%);
+  }
+  .item.selected .remove-suggestion:hover {
+    background: fade(@text-color-inverse, 22%);
+  }
+
   .token-editing-input {
     max-width: 100%;
     font-size: 14px;
