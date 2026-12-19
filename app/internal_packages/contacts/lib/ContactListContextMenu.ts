@@ -1,4 +1,4 @@
-import { localized, Actions, Contact, WorkspaceStore } from 'mailspring-exports';
+import { localized, Actions, Contact, ContactStore, WorkspaceStore } from 'mailspring-exports';
 import { Store } from './Store';
 import { exportContactsToFile } from './VCFImportExport';
 import { showGPeopleReadonlyNotice } from './GoogleSupport';
@@ -27,6 +27,24 @@ export class ContactListContextMenu {
     };
   }
 
+  suggestionItem(): TemplateItem | null {
+    const emails = this.contacts.map((c) => c.email);
+    const { type } = Store.perspective();
+    if (type === 'found-in-mail') {
+      return {
+        label: localized('Remove from Suggestions'),
+        click: () => ContactStore.removeSuggestions(emails),
+      };
+    }
+    if (type === 'removed-suggestions') {
+      return {
+        label: localized('Suggest Again'),
+        click: () => ContactStore.restoreSuggestions(emails),
+      };
+    }
+    return null;
+  }
+
   exportItem(): TemplateItem {
     const count = this.contacts.length;
     return {
@@ -41,6 +59,7 @@ export class ContactListContextMenu {
   template(): TemplateItem[] {
     const items: (TemplateItem | null)[] = [
       this.editItem(),
+      this.suggestionItem(),
       { type: 'separator' },
       this.exportItem(),
     ];
