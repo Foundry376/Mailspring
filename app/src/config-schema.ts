@@ -362,6 +362,13 @@ export default {
               type: 'string', // accountIds
             },
           },
+          removedSuggestions: {
+            type: 'array',
+            default: [],
+            items: {
+              type: 'string', // lowercased email addresses
+            },
+          },
         },
       },
       notifications: {

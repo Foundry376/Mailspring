@@ -32,6 +32,17 @@ class FoundInMailEnabledBarWithData extends React.Component<FoundInMailEnabledBa
 
   render() {
     const { perspective } = this.props;
+    if (perspective && perspective.type === 'removed-suggestions') {
+      return (
+        <div className="found-in-mail-enabled-bar">
+          <div className="notice">
+            {localized(
+              `Mailspring doesn't suggest these addresses when you compose a message. Choose "Suggest Again" to bring one back.`
+            )}
+          </div>
+        </div>
+      );
+    }
     if (!perspective || perspective.type !== 'found-in-mail') {
       return false;
     }

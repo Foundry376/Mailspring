@@ -44,6 +44,82 @@ describe('ContactStore.searchContacts', () => {
   });
 });
 
+describe('ContactStore removed suggestions', () => {
+  const KEY = 'core.contacts.removedSuggestions';
+  let removed: string[];
+  let query: any;
+  let rows: Contact[];
+
+  const emailClauses = () =>
+    query.where.calls.map((call) => call.args[0]).filter((m) => m.attr.modelKey === 'email');
+
+  beforeEach(() => {
+    removed = [];
+    rows = [];
+    query = {
+      search: () => query,
+      background: () => query,
+      limit: () => query,
+      order: () => query,
+      where: jasmine.createSpy('where').andCallFake(() => query),
+      then: (callback) => Promise.resolve(rows).then(callback),
+    };
+    spyOn(DatabaseStore, 'findAll').andReturn(query);
+    spyOn(AccountStore, 'accounts').andReturn([{ id: 'a' }]);
+    spyOn(AppEnv.config, 'get').andCallFake((key) => (key === KEY ? removed : []));
+    spyOn(AppEnv.config, 'set').andCallFake((key, value) => {
+      if (key === KEY) removed = value;
+    });
+    spyOn(console, 'warn');
+  });
+
+  it('remembers each removed address once, in lower case', () => {
+    ContactStore.removeSuggestions(['Jane@Old.com', 'sam@old.com']);
+    ContactStore.removeSuggestions(['jane@old.com']);
+    expect(removed).toEqual(['jane@old.com', 'sam@old.com']);
+  });
+
+  it('forgets restored addresses however they are capitalised', () => {
+    removed = ['jane@old.com', 'sam@old.com', 'kim@old.com'];
+    ContactStore.restoreSuggestions(['JANE@old.com', 'kim@old.com']);
+    expect(removed).toEqual(['sam@old.com']);
+  });
+
+  const suggestionQueries: [string, () => PromiseLike<any>][] = [
+    ['searchContacts', () => ContactStore.searchContacts('ja')],
+    ['topContacts', () => ContactStore.topContacts()],
+  ];
+
+  for (const [name, run] of suggestionQueries) {
+    describe(name, () => {
+      it('keeps removed addresses out of the query, where they would use up its limit', async () => {
+        removed = ['jane@old.com', 'sam@old.com'];
+        await run();
+        const [clause, ...others] = emailClauses();
+        expect(others).toEqual([]);
+        expect(clause.comparator).toBe('not in');
+        expect(clause.val).toEqual(['jane@old.com', 'sam@old.com']);
+      });
+
+      it('asks nothing about addresses while none are removed', async () => {
+        await run();
+        expect(emailClauses()).toEqual([]);
+        expect(console.warn).not.toHaveBeenCalled();
+      });
+
+      it('drops a removed address the address book holds in capitals', async () => {
+        removed = ['jane@old.com'];
+        rows = [
+          new Contact({ id: '1', email: 'Jane@Old.com', name: 'Jane', source: 'carddav' }),
+          new Contact({ id: '2', email: 'sam@new.com', name: 'Sam', source: 'mail' }),
+        ];
+        const results = await run();
+        expect(results.map((c) => c.email)).toEqual(['sam@new.com']);
+      });
+    });
+  }
+});
+
 xdescribe('ContactStore', function () {
   beforeEach(function () {
     spyOn(AppEnv, 'isMainWindow').andReturn(true);
