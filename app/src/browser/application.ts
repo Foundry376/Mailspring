@@ -503,9 +503,10 @@ export default class Application extends EventEmitter {
       this.windowManager.get(WindowManager.MAIN_WINDOW)?.sendMessage('show-activity');
     });
 
-    this.on('application:show-contacts', () => {
+    // `show` names a list to open; the menu item passes none.
+    this.on('application:show-contacts', (show?: unknown) => {
       this.ensureWindowsForTokenState();
-      this.windowManager.get(WindowManager.MAIN_WINDOW)?.sendMessage('show-contacts');
+      this.windowManager.get(WindowManager.MAIN_WINDOW)?.sendMessage('show-contacts', show);
     });
 
     // Only the main window's MailsyncBridge has sync clients, so other windows route a
