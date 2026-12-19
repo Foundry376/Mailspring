@@ -149,6 +149,13 @@ export default class ParticipantsTextField extends React.Component<
           label: localized('Remove from Suggestions'),
           click: () => this._textfieldEl.dismissCompletion(suggestion),
         },
+        {
+          label: localized('Manage Suggestions...'),
+          click: () =>
+            ipcRenderer.send('command', 'application:show-contacts', {
+              foundInMailAccountId: this.props.draft?.accountId,
+            }),
+        },
       ])
       .popup({});
   };

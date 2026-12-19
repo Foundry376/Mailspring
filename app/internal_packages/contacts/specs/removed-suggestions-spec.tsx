@@ -7,6 +7,7 @@ import {
   Contact,
   ContactStore,
   FocusedContentStore,
+  WorkspaceStore,
 } from 'mailspring-exports';
 import {
   Store,
@@ -18,6 +19,7 @@ import { ContactDetailToolbar } from '../lib/ContactDetailToolbar';
 import { ContactListContextMenu } from '../lib/ContactListContextMenu';
 import { ContactPerspectivesList } from '../lib/ContactPerspectivesList';
 import { FoundInMailEnabledBar } from '../lib/FoundInMailEnabledBar';
+import { onShowContacts } from '../lib/main';
 
 const work = new Account({ id: 'work', label: 'Work' } as any);
 const foundInMail = foundInMailPerspective(work);
@@ -288,6 +290,30 @@ describe('Removed suggestions in Contacts', function () {
       Store._perspective = foundInMail;
       const { container } = render(<FoundInMailEnabledBar />);
       expect(container.querySelector('.btn').textContent).toBe('Disable');
+    });
+  });
+
+  describe('opening Contacts from a composer', function () {
+    beforeEach(function () {
+      spyOn(WorkspaceStore, 'rootSheet').andReturn(WorkspaceStore.Sheet.Contacts);
+      spyOn(AccountStore, 'accountForId').andCallFake((id) => (id === work.id ? work : undefined));
+      spyOn(Store, 'start');
+      spyOn(Store, 'setPerspective');
+    });
+
+    it("shows the Found in Mail of the draft's account, starting the store first", function () {
+      (Store.start as jasmine.Spy).andCallFake(() =>
+        expect(Store.setPerspective).not.toHaveBeenCalled()
+      );
+      onShowContacts({}, { foundInMailAccountId: work.id });
+      expect(Store.start).toHaveBeenCalled();
+      expect(Store.setPerspective).toHaveBeenCalledWith(foundInMail);
+    });
+
+    it('leaves the list that is showing when no account is named or known', function () {
+      onShowContacts({});
+      onShowContacts({}, { foundInMailAccountId: 'deleted-account' });
+      expect(Store.setPerspective).not.toHaveBeenCalled();
     });
   });
 });
