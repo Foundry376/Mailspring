@@ -107,6 +107,7 @@ import {
 } from '../../../src/services/mail-access/filter';
 import { countMessages, DIMS } from '../../../src/services/mail-access/counts';
 import { applySignature, currentSignature } from '../../../src/services/draft-signature';
+import { AttachmentAcquisitionError } from '../../../src/flux/stores/attachment-store';
 import { currentIdentity } from '../../../src/services/mail-access/identity';
 import { wrapPlaintext } from '../../../src/components/composer-editor/plaintext';
 import { fetchMissingBodies } from '../../../src/services/mail-access/bodies';
@@ -258,15 +259,6 @@ function attachmentResourceUri(messageId: string, fileId: string): string {
   return `${ATTACHMENT_URI_SCHEME}://${encodeURIComponent(messageId)}/${encodeURIComponent(fileId)}`;
 }
 
-// The sync engine writes attachment files to disk as part of fetching a
-// message's body. When the body hasn't been synced yet we request it and
-// poll for the file to appear; a large attachment on a slow connection
-// needs a generous deadline. When the body is already local, the file
-// should appear almost immediately (or never will), so give up quickly.
-const ATTACHMENT_DOWNLOAD_TIMEOUT_MS = 30 * 1000;
-const ATTACHMENT_RECHECK_TIMEOUT_MS = 5 * 1000;
-const ATTACHMENT_POLL_INTERVAL_MS = 500;
-
 // Fallback types for files without a usable contentType: files attached to
 // local drafts are created with `contentType: null`, and some providers
 // declare everything as application/octet-stream.
@@ -325,31 +317,19 @@ function isTextMimeType(mimeType: string): boolean {
   );
 }
 
-async function fileExists(filePath: string): Promise<boolean> {
+// Runs fn with the attachment's bytes on disk, downloading them from the mail server first when
+// needed. Failures are reported to the MCP client with the reason, instead of a polling timeout.
+async function withAttachmentFile<T>(
+  file: File,
+  action: string,
+  fn: (filePath: string) => Promise<T>
+): Promise<T> {
   try {
-    await fs.promises.access(filePath);
-    return true;
-  } catch {
-    return false;
+    return await AttachmentStore.withFile(file, fn);
+  } catch (err) {
+    if (!(err instanceof AttachmentAcquisitionError)) throw err;
+    throw new Error(`Attachment '${file.displayName()}' could not be ${action}: ${err.message}`);
   }
-}
-
-// Where the sync engine saved this attachment on disk, or null if it hasn't
-// been downloaded yet. Mirrors AttachmentStore._prepareAndResolveFilePath:
-// when the exact path is missing but the file's directory holds exactly one
-// entry, the sync engine saved the file under an altered name — use it.
-async function attachmentPathOnDisk(file: File): Promise<string | null> {
-  const filePath = AttachmentStore.pathForFile(file);
-  if (!filePath) return null;
-  if (await fileExists(filePath)) return filePath;
-  try {
-    const dir = path.dirname(filePath);
-    const items = (await fs.promises.readdir(dir)).filter((i) => i !== '.DS_Store');
-    if (items.length === 1) return path.join(dir, items[0]);
-  } catch {
-    // The directory doesn't exist — the file hasn't been downloaded.
-  }
-  return null;
 }
 
 function delay(ms: number) {
@@ -722,14 +702,9 @@ export function registerResources(server: McpServer) {
         if (!file) {
           throw new Error(`Message '${messageId}' has no attachment with id '${fileId}'`);
         }
-        const filePath = await attachmentPathOnDisk(file);
-        if (!filePath) {
-          throw new Error(
-            `Attachment '${file.displayName()}' has not been downloaded — call the get_attachment tool first.`
-          );
-        }
-
-        const buffer = await fs.promises.readFile(filePath);
+        const buffer = await withAttachmentFile(file, 'downloaded', (filePath) =>
+          fs.promises.readFile(filePath)
+        );
         audit('ok');
         return {
           contents: [
@@ -914,6 +889,77 @@ function signedDraftBody(draft: Message, { from, body }: Partial<Message>, signe
     signature = currentSignature(draft.body);
   }
   return applySignature(body ?? draft.body, signature);
+}
+
+// The result for get_attachment. The path leaves the process, so the copy stays pinned for the session.
+async function describeAttachment(message: Message, file: File, filePath: string) {
+  await AttachmentStore.pinForSession(file);
+  const { size } = await fs.promises.stat(filePath);
+  const mimeType = mimeTypeForFile(file);
+  const metadata = {
+    id: file.id,
+    filename: file.displayName(),
+    contentType: mimeType,
+    size,
+    isInline: !!file.contentId,
+    messageId: message.id,
+    threadId: message.threadId,
+    accountId: message.accountId,
+    // The server only accepts loopback connections (see mcp-http-server),
+    // so every client runs on this machine and can use the path directly.
+    path: filePath,
+    resourceUri: attachmentResourceUri(message.id, file.id),
+  };
+
+  if (size <= MAX_INLINE_ATTACHMENT_BYTES) {
+    if (isTextMimeType(mimeType)) {
+      const buffer = await fs.promises.readFile(filePath);
+      return textResult({ ...metadata, data: buffer.toString('utf8') });
+    }
+    if (VIEWABLE_IMAGE_MIME_TYPES.has(mimeType)) {
+      const buffer = await fs.promises.readFile(filePath);
+      return {
+        content: [
+          {
+            type: 'text' as const,
+            text: JSON.stringify(
+              { ...metadata, note: 'The image follows this JSON as an image content block.' },
+              null,
+              2
+            ),
+          },
+          { type: 'image' as const, data: buffer.toString('base64'), mimeType },
+        ],
+      };
+    }
+  }
+
+  // Binary and oversized attachments are deliberately never base64'd into
+  // the tool result — the payload would inflate by ~33% and reach the
+  // model as unusable text. Following the pattern other MCP servers use
+  // for binary content, return a resource_link (fetchable on demand via
+  // resources/read) alongside the local path in the metadata.
+  return {
+    content: [
+      {
+        type: 'text' as const,
+        text: JSON.stringify(
+          {
+            ...metadata,
+            note: 'Content is not returned inline for this type/size. Read the file at `path` with local tools, or fetch `resourceUri` via resources/read.',
+          },
+          null,
+          2
+        ),
+      },
+      {
+        type: 'resource_link' as const,
+        uri: metadata.resourceUri,
+        name: file.displayName(),
+        mimeType,
+      },
+    ],
+  };
 }
 
 export function registerTools(server: McpServer) {
@@ -1188,11 +1234,7 @@ export function registerTools(server: McpServer) {
     },
     'read',
     async ({ messageId, fileId }) => {
-      // Body is included so the download wait below can distinguish
-      // "body never synced" from "body synced but file missing".
-      const message = await DatabaseStore.find<Message>(Message, messageId).include(
-        Message.attributes.body
-      );
+      const message = await DatabaseStore.find<Message>(Message, messageId);
       if (!(await isMessageVisible(message))) {
         return errorResult(`Message '${messageId}' not found`);
       }
@@ -1207,91 +1249,16 @@ export function registerTools(server: McpServer) {
         );
       }
 
-      let filePath = await attachmentPathOnDisk(file);
-      if (!filePath) {
-        // Attachments are written to disk when the sync engine fetches the
-        // message body, so request the body and wait for the file to appear.
-        Actions.fetchBodies([message]);
-        const deadline =
-          Date.now() +
-          (message.body ? ATTACHMENT_RECHECK_TIMEOUT_MS : ATTACHMENT_DOWNLOAD_TIMEOUT_MS);
-        while (!filePath && Date.now() < deadline) {
-          await delay(ATTACHMENT_POLL_INTERVAL_MS);
-          filePath = await attachmentPathOnDisk(file);
-        }
-      }
-      if (!filePath) {
+      try {
+        return await AttachmentStore.withFile(file, (filePath) =>
+          describeAttachment(message, file, filePath)
+        );
+      } catch (err) {
+        if (!(err instanceof AttachmentAcquisitionError)) throw err;
         return errorResult(
-          `Attachment '${file.displayName()}' is not available locally and could not be downloaded. Open the message in Mailspring to download it, then try again.`
+          `Attachment '${file.displayName()}' could not be downloaded: ${err.message}`
         );
       }
-
-      const { size } = await fs.promises.stat(filePath);
-      const mimeType = mimeTypeForFile(file);
-      const metadata = {
-        id: file.id,
-        filename: file.displayName(),
-        contentType: mimeType,
-        size,
-        isInline: !!file.contentId,
-        messageId: message.id,
-        threadId: message.threadId,
-        accountId: message.accountId,
-        // The server only accepts loopback connections (see mcp-http-server),
-        // so every client runs on this machine and can use the path directly.
-        path: filePath,
-        resourceUri: attachmentResourceUri(message.id, file.id),
-      };
-
-      if (size <= MAX_INLINE_ATTACHMENT_BYTES) {
-        if (isTextMimeType(mimeType)) {
-          const buffer = await fs.promises.readFile(filePath);
-          return textResult({ ...metadata, data: buffer.toString('utf8') });
-        }
-        if (VIEWABLE_IMAGE_MIME_TYPES.has(mimeType)) {
-          const buffer = await fs.promises.readFile(filePath);
-          return {
-            content: [
-              {
-                type: 'text' as const,
-                text: JSON.stringify(
-                  { ...metadata, note: 'The image follows this JSON as an image content block.' },
-                  null,
-                  2
-                ),
-              },
-              { type: 'image' as const, data: buffer.toString('base64'), mimeType },
-            ],
-          };
-        }
-      }
-
-      // Binary and oversized attachments are deliberately never base64'd into
-      // the tool result — the payload would inflate by ~33% and reach the
-      // model as unusable text. Following the pattern other MCP servers use
-      // for binary content, return a resource_link (fetchable on demand via
-      // resources/read) alongside the local path in the metadata.
-      return {
-        content: [
-          {
-            type: 'text' as const,
-            text: JSON.stringify(
-              {
-                ...metadata,
-                note: 'Content is not returned inline for this type/size. Read the file at `path` with local tools, or fetch `resourceUri` via resources/read.',
-              },
-              null,
-              2
-            ),
-          },
-          {
-            type: 'resource_link' as const,
-            uri: metadata.resourceUri,
-            name: file.displayName(),
-            mimeType,
-          },
-        ],
-      };
     }
   );
 

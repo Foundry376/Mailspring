@@ -22,6 +22,7 @@ import {
 } from 'mailspring-exports';
 
 import DraftFactory from '../../src/flux/stores/draft-factory';
+import { installTestCacheAuthority } from '../attachment-cache/test-authority';
 
 let msgFromMe = null;
 let fakeThread = null;
@@ -41,10 +42,12 @@ const expectContactsEqual = (a, b) => {
 const useTemporaryFilesDirectory = (files: () => File[]) => {
   let originalFilesDirectory: string = null;
   let tmpDir: string = null;
+  let authority: { dispose: () => void } = null;
   beforeEach(() => {
     originalFilesDirectory = AttachmentStore._filesDirectory;
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mailspring-draft-factory-spec-'));
     AttachmentStore._filesDirectory = tmpDir;
+    authority = installTestCacheAuthority(tmpDir);
     spyOn(AttachmentStore, '_ensurePreviewOfFile');
     for (const file of files()) {
       const filePath = AttachmentStore.pathForFile(file);
@@ -53,6 +56,7 @@ const useTemporaryFilesDirectory = (files: () => File[]) => {
     }
   });
   afterEach(() => {
+    authority.dispose();
     AttachmentStore._filesDirectory = originalFilesDirectory;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
@@ -632,16 +636,18 @@ describe('DraftFactory', function draftFactory() {
           });
         });
 
-        it('should attach the original file when its bytes are not on disk', () => {
+        it('keeps a missing attachment linked without downloading it while forwarding', () => {
           fs.unlinkSync(AttachmentStore.pathForFile(fakeMessageWithFiles.files[1]));
-          waitsForPromise(() => {
-            return DraftFactory.createDraftForForward({
+          const requested = spyOn(Actions, 'attachmentSyncRequested');
+
+          waitsForPromise(async () => {
+            const draft = await DraftFactory.createDraftForForward({
               thread: fakeThread,
               message: fakeMessageWithFiles,
-            }).then((draft) => {
-              expect(draft.files[0].id).not.toEqual('a');
-              expect(draft.files[1]).toBe(fakeMessageWithFiles.files[1]);
             });
+            expect(draft.files[0].id).not.toEqual('a');
+            expect(draft.files[1]).toBe(fakeMessageWithFiles.files[1]);
+            expect(requested).not.toHaveBeenCalled();
           });
         });
       });

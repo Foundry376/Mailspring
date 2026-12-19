@@ -23,6 +23,7 @@ export const AttachmentsArea: React.FunctionComponent<{
             filePath={AttachmentStore.pathForFile(file)}
             displayName={file.filename}
             fileIconName={`file-${file.displayExtension()}.png`}
+            onPreviewAttachment={() => Actions.quickPreviewFile(file)}
             onRemoveAttachment={() => Actions.removeAttachment(headerMessageId, file)}
           />
         ))}

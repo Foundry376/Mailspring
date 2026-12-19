@@ -161,13 +161,15 @@ export class MailsyncProcess extends EventEmitter {
   identity: IIdentity = null;
 
   verbose: boolean;
+  automaticAttachmentDownloads: boolean;
   resourcePath: string;
   configDirPath: string;
   binaryPath: string;
 
-  constructor({ configDirPath, resourcePath, verbose }) {
+  constructor({ configDirPath, resourcePath, verbose, automaticAttachmentDownloads = true }) {
     super();
     this.verbose = verbose;
+    this.automaticAttachmentDownloads = automaticAttachmentDownloads;
     this.resourcePath = resourcePath;
     this.configDirPath = configDirPath;
     this.binaryPath = path.join(resourcePath, 'mailsync').replace('app.asar', 'app.asar.unpacked');
@@ -240,6 +242,9 @@ export class MailsyncProcess extends EventEmitter {
     const args = [`--mode`, mode];
     if (this.verbose) {
       args.push('--verbose');
+    }
+    if (!this.automaticAttachmentDownloads) {
+      args.push('--manual-attachment-downloads');
     }
     if (this.account) {
       args.push('--info', this.account.emailAddress);
@@ -426,6 +431,10 @@ export class MailsyncProcess extends EventEmitter {
   kill() {
     console.warn('Terminating mailsync...');
     this._proc && this._proc.kill();
+  }
+
+  canReceiveCommands() {
+    return !!this._proc?.pid && !!this._proc.stdin?.writable && !this._proc.killed;
   }
 
   sync() {

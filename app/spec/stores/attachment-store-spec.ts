@@ -3,8 +3,26 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { Actions, AttachmentStore, DraftStore, File } from 'mailspring-exports';
+import { installTestCacheAuthority } from '../attachment-cache/test-authority';
 
 describe('AttachmentStore', function () {
+  it('invalidates a mixed-case file preview when its cache directory is evicted', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mailspring-preview-'));
+    const file = new File({ id: 'AbC123', filename: 'preview.pdf' });
+    const filePath = path.join(dir, 'preview.pdf');
+    spyOn(AttachmentStore, 'pathForFile').andReturn(filePath);
+    try {
+      fs.writeFileSync(`${filePath}.png`, 'preview');
+      await AttachmentStore._writePreviewIfMissing(file);
+      expect(AttachmentStore.previewPathForFile(file.id)).toBe(`${filePath}.png`);
+      AttachmentStore._onCacheEvicted(['abc123']);
+      expect(AttachmentStore.previewPathForFile(file.id)).toBeUndefined();
+    } finally {
+      AttachmentStore._onCacheEvicted(['abc123']);
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   describe('_onAddAttachment', () => {
     beforeEach(() => {
       this.files = [];
@@ -437,6 +455,7 @@ describe('AttachmentStore', function () {
     let tmpDir: string = null;
     let inline: File = null;
     let pdf: File = null;
+    let authority: { dispose: () => void } = null;
 
     const writeFile = (filePath: string, contents: string) => {
       fs.mkdirSync(path.dirname(filePath), { recursive: true });
@@ -447,6 +466,7 @@ describe('AttachmentStore', function () {
       originalFilesDirectory = AttachmentStore._filesDirectory;
       tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mailspring-attachment-store-spec-'));
       AttachmentStore._filesDirectory = tmpDir;
+      authority = installTestCacheAuthority(tmpDir);
       spyOn(AttachmentStore, '_ensurePreviewOfFile');
 
       inline = new File({
@@ -471,6 +491,7 @@ describe('AttachmentStore', function () {
     });
 
     afterEach(() => {
+      authority.dispose();
       AttachmentStore._filesDirectory = originalFilesDirectory;
       fs.rmSync(tmpDir, { recursive: true, force: true });
     });
@@ -538,13 +559,40 @@ describe('AttachmentStore', function () {
       });
     });
 
-    it('returns the original file when its bytes are not on disk', () => {
+    it('returns the original file, and reports why, when its bytes cannot be downloaded', () => {
       fs.rmSync(path.dirname(AttachmentStore.pathForFile(pdf)), { recursive: true });
+      const requested = spyOn(Actions, 'attachmentSyncRequested').andCallFake(
+        ({ requestId, fileId }) =>
+          Actions.attachmentSyncResult({
+            id: requestId,
+            fileId,
+            status: 'failed',
+            errorKind: 'server-missing',
+            retryable: false,
+            message: 'The mail server no longer has this attachment.',
+          })
+      );
+      const presented = spyOn(AttachmentStore, '_presentError');
 
-      waitsForPromise(async () => {
-        const [inlineCopy, pdfResult] = await AttachmentStore.copyFilesForDraft([inline, pdf]);
+      // Actions are delivered on the spec runner's fake clock, so the copy only finishes while it advances.
+      let copies = null;
+      runs(() => {
+        AttachmentStore.copyFilesForDraft([inline, pdf]).then((result) => (copies = result));
+      });
+      waitsFor(
+        () => {
+          advanceClock(1);
+          return copies !== null;
+        },
+        'the draft copies',
+        5000
+      );
+      runs(() => {
+        const [inlineCopy, pdfResult] = copies;
         expect(inlineCopy.id).not.toEqual(inline.id);
         expect(pdfResult).toBe(pdf);
+        expect(requested.calls.length).toBe(1);
+        expect(presented.mostRecentCall.args[0].file).toBe(pdf);
       });
     });
 
@@ -589,6 +637,44 @@ describe('AttachmentStore', function () {
 
         Actions.draftDeliverySucceeded({ headerMessageId: 'h-2', files: [inline] });
         expect(AttachmentStore.deleteFilesOwnedByDraft).toHaveBeenCalledWith([inline]);
+      });
+    });
+
+    describe('_onRemoveAttachment', () => {
+      it('removes a deferred forwarded attachment from the draft without deleting the original file', () => {
+        spyOn(AppEnv, 'showErrorDialog');
+        const originalPath = AttachmentStore.pathForFile(pdf);
+        let draftFiles: File[] = [pdf];
+        spyOn(AttachmentStore, '_applySessionChanges').andCallFake((_id, transform) => {
+          draftFiles = transform(draftFiles);
+          return Promise.resolve();
+        });
+
+        waitsForPromise(async () => {
+          await AttachmentStore._onRemoveAttachment('draft-1', pdf);
+          expect(draftFiles).toEqual([]);
+          expect(fs.existsSync(originalPath)).toBe(true);
+          expect(AppEnv.showErrorDialog).not.toHaveBeenCalled();
+        });
+      });
+
+      it('deletes a draft-owned temporary attachment file when removed', () => {
+        spyOn(AppEnv, 'showErrorDialog');
+        waitsForPromise(async () => {
+          const [copy] = await AttachmentStore.copyFilesForDraft([pdf]);
+          const copyPath = AttachmentStore.pathForFile(copy);
+          expect(fs.existsSync(copyPath)).toBe(true);
+          let draftFiles: File[] = [copy];
+          spyOn(AttachmentStore, '_applySessionChanges').andCallFake((_id, transform) => {
+            draftFiles = transform(draftFiles);
+            return Promise.resolve();
+          });
+
+          await AttachmentStore._onRemoveAttachment('draft-1', copy);
+          expect(draftFiles).toEqual([]);
+          expect(fs.existsSync(copyPath)).toBe(false);
+          expect(AppEnv.showErrorDialog).not.toHaveBeenCalled();
+        });
       });
     });
   });
