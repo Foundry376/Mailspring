@@ -7,6 +7,7 @@ import { DOMUtils } from 'mailspring-exports';
 export interface MenuItemProps {
   id?: string;
   onMouseDown?: (event: React.MouseEvent<HTMLDivElement, MouseEvent>) => void;
+  onContextMenu?: (event: React.MouseEvent<HTMLDivElement, MouseEvent>) => void;
   divider?: string | boolean;
   selected?: boolean;
   checked?: boolean;
@@ -35,6 +36,7 @@ export interface MenuProps extends HTMLProps<any> {
   items: any[];
   onSelect: (item: any) => any;
   onExpand?: (item: any) => any;
+  onItemAction?: (item: any) => any;
   onEscape?: (...args: any[]) => any;
   onActiveDescendantChange?: (id: string | null) => void;
   defaultSelectedIndex?: number;
@@ -46,6 +48,10 @@ interface MenuState {
   selectedItemKey: string | null;
   prevItems: any[] | null;
 }
+
+// macOS reports a Ctrl-click as the primary button and then opens the context menu.
+const isSecondaryClick = (event: React.MouseEvent) =>
+  event.button === 2 || (process.platform === 'darwin' && event.ctrlKey);
 
 /*
 Public: `MenuItem` components can be provided to the {Menu} by the `itemContent` function.
@@ -85,6 +91,7 @@ class MenuItem extends React.Component<MenuItemProps> {
           }
           className={className}
           onMouseDown={this.props.onMouseDown}
+          onContextMenu={this.props.onContextMenu}
         >
           {this.props.content}
         </div>
@@ -188,6 +195,9 @@ export class Menu extends React.Component<MenuProps, MenuState> {
 
      - `onExpand` A {Function} called with the selected item when the user presses
        Tab or right arrow.
+
+     - `onItemAction` (optional) A {Function} called with the item the user right-clicks.
+       Without it a right-click selects the item, as any other click does.
 
      - `onEscape` A {Function} called when a user presses escape in the input.
 
@@ -393,6 +403,9 @@ export class Menu extends React.Component<MenuProps, MenuState> {
 
       const onMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
         event.preventDefault();
+        if (this.props.onItemAction && isSecondaryClick(event)) {
+          return;
+        }
         const key = this.props.itemKey(item);
         this.setState({ selectedIndex: i, selectedItemKey: key });
         if (this.props.onSelect) {
@@ -415,6 +428,7 @@ export class Menu extends React.Component<MenuProps, MenuState> {
           id={this.props.listboxId ? `${this.props.listboxId}-option-${key}` : undefined}
           role={this.props.listboxId ? 'option' : undefined}
           onMouseDown={onMouseDown}
+          onContextMenu={this.props.onItemAction && (() => this.props.onItemAction(item))}
           checked={this.props.itemChecked && this.props.itemChecked(item)}
           content={content}
           selected={this.state.selectedIndex === i}

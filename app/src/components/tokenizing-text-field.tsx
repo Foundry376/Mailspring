@@ -290,6 +290,19 @@ type TokenizingTextFieldProps<T> = {
    */
   onAdd: (...args: any[]) => any;
 
+  /**
+   * Called when the user asks not to be offered a suggestion again: Shift+Delete on the
+   * highlighted one, or `dismissCompletion` from a control the completionNode draws.
+   * Returning false leaves the suggestion in the list.
+   */
+  onDismissCompletion?: (item: T) => void | false;
+
+  /** Called when a suggestion is right-clicked. */
+  onCompletionAction?: (item: T) => void;
+
+  /** Drawn above the suggestions, and on its own when there are none. */
+  completionsNotice?: React.ReactNode;
+
   /** Drawn after the input, given what's typed and a way to clear it that keeps focus. */
   inputAccessory?: (input: { value: string; clear: () => void }) => React.ReactNode;
 
@@ -488,6 +501,14 @@ export class TokenizingTextField<T> extends React.Component<
   };
 
   _onInputKeydown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Delete' && event.shiftKey && this.props.onDismissCompletion) {
+      const highlighted = (this.refs.completions as Menu).getSelectedItem();
+      if (highlighted) {
+        event.preventDefault();
+        this.dismissCompletion(highlighted);
+        return;
+      }
+    }
     if (['Backspace', 'Delete'].includes(event.key)) {
       this._removeTokens(this._selectedTokens());
     } else if (['Escape'].includes(event.key)) {
@@ -878,6 +899,21 @@ export class TokenizingTextField<T> extends React.Component<
     }
   };
 
+  // Public: Takes a suggestion out of the list at once, without waiting for the completions
+  // asked for again to arrive and fill its place.
+  dismissCompletion = (item: T) => {
+    if (this.props.onDismissCompletion(item) === false) {
+      return;
+    }
+    this.setState({ completions: this.state.completions.filter((c) => c !== item) });
+    this._refreshCompletions();
+  };
+
+  // Public: Asks for the suggestions again, for a caller whose answer has changed.
+  refreshCompletions = () => {
+    this._refreshCompletions();
+  };
+
   // Rendering
 
   _completionsId() {
@@ -1030,6 +1066,7 @@ export class TokenizingTextField<T> extends React.Component<
       disabled: this.props.disabled,
       focused: this.state.focus,
       empty: (this.state.inputValue || '').trim().length === 0,
+      'has-completions-notice': !!this.props.completionsNotice,
     });
 
     return (
@@ -1041,9 +1078,11 @@ export class TokenizingTextField<T> extends React.Component<
         itemContext={{ inputValue: this.state.inputValue }}
         itemContent={this.props.completionNode}
         headerComponents={[this._fieldComponent()]}
+        footerComponents={this.props.completionsNotice}
         onFocus={this._onInputFocused}
         onBlur={this._onInputBlurred}
         onSelect={this._addToken}
+        onItemAction={this.props.onCompletionAction}
         onActiveDescendantChange={this._onActiveDescendantChange}
         listboxId={this._completionsId()}
       />

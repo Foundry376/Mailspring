@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, fireEvent, cleanup } from '@testing-library/react';
-import { ContactStore, Contact } from 'mailspring-exports';
+import { ContactStore, Contact, ContactGroup } from 'mailspring-exports';
 
 import { ParticipantsTextField } from 'mailspring-component-kit';
 
@@ -17,6 +17,124 @@ const participant3 = new Contact({
   id: 'local-3',
   email: 'evan@mailspring.com',
   name: 'Evan Morikawa',
+});
+
+describe('ParticipantsTextField suggestions', function () {
+  const group = new ContactGroup({ id: 'g1', name: 'Bens' });
+  const flush = async () => {
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  };
+
+  afterEach(cleanup);
+
+  beforeEach(async function () {
+    this.suggestions = [participant2, participant3];
+    spyOn(ContactStore, 'searchContacts').andCallFake(async () => this.suggestions);
+    spyOn(ContactStore, 'searchContactGroups').andCallFake(async (input) => (input ? [group] : []));
+    spyOn(ContactStore, 'removeSuggestions');
+    spyOn(ContactStore, 'restoreSuggestions');
+
+    const { container } = render(
+      <ParticipantsTextField
+        field="to"
+        label="to"
+        participants={{ to: [], cc: [], bcc: [], replyTo: [] }}
+        change={jasmine.createSpy('change')}
+      />
+    );
+    this.container = container;
+    this.input = container.querySelector('input');
+    this.rows = () =>
+      Array.from(container.querySelectorAll('.item')).map((i: Element) => i.textContent);
+    this.notice = () => container.querySelector('.completions-notice');
+    this.removeButton = (index) =>
+      container.querySelectorAll('.item')[index].querySelector('.remove-suggestion');
+
+    fireEvent.change(this.input, { target: { value: 'be' } });
+    await flush();
+  });
+
+  it('offers to remove a suggested address, and not a suggested group', function () {
+    expect(this.rows()).toEqual([
+      'Bens',
+      'Ben Gotow(ben@example.com)',
+      'Evan Morikawa(evan@mailspring.com)',
+    ]);
+    expect(this.removeButton(0)).toBe(null);
+    expect(this.removeButton(1)).not.toBe(null);
+  });
+
+  describe('when the button on a suggestion is clicked', function () {
+    beforeEach(async function () {
+      this.suggestions = [participant3];
+      this.picked = !fireEvent.mouseDown(this.removeButton(1));
+      fireEvent.click(this.removeButton(1));
+      await flush();
+    });
+
+    it('removes that address from suggestions without adding it as a recipient', function () {
+      expect(ContactStore.removeSuggestions).toHaveBeenCalledWith(['ben@example.com']);
+      expect(this.rows()).toEqual(['Bens', 'Evan Morikawa(evan@mailspring.com)']);
+      expect(this.container.querySelectorAll('.token').length).toBe(0);
+      expect(this.picked).toBe(true);
+    });
+
+    it('says so, and puts the address back on Undo', async function () {
+      expect(this.notice().textContent).toContain('Removed ben@example.com from suggestions');
+      this.suggestions = [participant2, participant3];
+      expect(fireEvent.mouseDown(this.notice().querySelector('button'))).toBe(false);
+      fireEvent.click(this.notice().querySelector('button'));
+      await flush();
+      expect(ContactStore.restoreSuggestions).toHaveBeenCalledWith(['ben@example.com']);
+      expect(this.notice()).toBe(null);
+      expect(this.rows().length).toBe(3);
+    });
+
+    it('stops saying so once the suggestions are dismissed', async function () {
+      fireEvent.keyDown(this.input, { key: 'Escape' });
+      await flush();
+      expect(this.notice()).toBe(null);
+    });
+
+    it('keeps saying so while the user types on', async function () {
+      fireEvent.change(this.input, { target: { value: 'ben' } });
+      await flush();
+      expect(this.notice()).not.toBe(null);
+    });
+  });
+
+  it('refuses to remove a group on Shift+Delete', async function () {
+    fireEvent.keyDown(this.input, { key: 'Delete', shiftKey: true });
+    await flush();
+    expect(ContactStore.removeSuggestions).not.toHaveBeenCalled();
+    expect(this.rows().length).toBe(3);
+    expect(this.notice()).toBe(null);
+  });
+
+  describe('when a suggestion is right-clicked', function () {
+    beforeEach(function () {
+      this.items = [];
+      this.popup = jasmine.createSpy('popup');
+      spyOn(require('@electron/remote').Menu, 'buildFromTemplate').andCallFake((template) => {
+        this.items = template;
+        return { popup: this.popup };
+      });
+    });
+
+    it('offers to remove an address from suggestions', async function () {
+      fireEvent.contextMenu(this.container.querySelectorAll('.item')[2]);
+      expect(this.items.map((i) => i.label)).toEqual(['Remove from Suggestions']);
+      expect(this.popup).toHaveBeenCalled();
+      this.items[0].click();
+      await flush();
+      expect(ContactStore.removeSuggestions).toHaveBeenCalledWith(['evan@mailspring.com']);
+    });
+
+    it('offers nothing for a group', function () {
+      fireEvent.contextMenu(this.container.querySelectorAll('.item')[0]);
+      expect(this.items).toEqual([]);
+    });
+  });
 });
 
 xdescribe('ParticipantsTextField', function ParticipantsTextFieldSpecs() {
