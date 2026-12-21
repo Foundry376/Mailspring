@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Briefcase,
   Building2,
   Check,
   Circle,
   ExternalLink,
   KeyRound,
+  ListChecks,
   ListTodo,
   Mail,
   MapPin,
@@ -73,8 +75,9 @@ const values = (record, slug) =>
 const first = (record, slug) => values(record, slug)[0];
 
 /** What doesn't depend on the person: workspace member names. */
+/** What doesn't depend on the person: workspace member and list names. */
 async function loadAccount() {
-  const members = await attio('/v2/workspace_members');
+  const [members, lists] = await Promise.all([attio('/v2/workspace_members'), attio('/v2/lists')]);
   return {
     members: Object.fromEntries(
       members.map((m) => [
@@ -82,10 +85,51 @@ async function loadAccount() {
         [m.first_name, m.last_name].filter(Boolean).join(' ') || m.email_address,
       ])
     ),
+    lists: Object.fromEntries(lists.map((l) => [l.id.list_id, l.name])),
   };
 }
 
-async function loadPerson(email) {
+// A list's stage is its status attribute, which each list names differently.
+function stageOf(entry) {
+  for (const slug of Object.keys(entry.entry_values || {})) {
+    const status = entry.entry_values[slug].find((v) => v.active_until == null && v.status);
+    if (status) return status.status.title;
+  }
+  return null;
+}
+
+/** The lists `recordId` is on, with its stage in each. */
+async function loadEntries(account, object, recordId, recordName) {
+  const entries = await attio(`/v2/objects/${object}/records/${recordId}/entries`);
+  return Promise.all(
+    entries.map(async (e) => {
+      const entry = await attio(`/v2/lists/${e.list_id}/entries/${e.entry_id}`);
+      return {
+        id: e.entry_id,
+        list: account.lists[e.list_id] || e.list_api_slug,
+        stage: stageOf(entry),
+        via: object === 'companies' ? recordName : null,
+      };
+    })
+  );
+}
+
+// Deals are off until a workspace admin turns them on, and then the object isn't found.
+async function loadDeals(recordId) {
+  try {
+    return await attio('/v2/objects/deals/records/query', {
+      method: 'POST',
+      body: {
+        filter: { associated_people: { target_object: 'people', target_record_id: recordId } },
+      },
+    });
+  } catch (err) {
+    if (err.status === 404) return null;
+    throw err;
+  }
+}
+
+async function loadPerson(account, email) {
   const [person] = await attio('/v2/objects/people/records/query', {
     method: 'POST',
     body: { filter: { email_addresses: email }, limit: 1 },
@@ -93,12 +137,20 @@ async function loadPerson(email) {
   if (!person) return { person: null };
   const companyId = first(person, 'company')?.target_record_id;
   const recordId = person.id.record_id;
-  const [company, tasks, notes] = await Promise.all([
+  const [company, tasks, notes, deals] = await Promise.all([
     settle(companyId ? attio(`/v2/objects/companies/records/${companyId}`) : Promise.resolve(null)),
     settle(attio(`/v2/tasks?linked_object=people&linked_record_id=${recordId}&is_completed=false`)),
     settle(attio(`/v2/notes?parent_object=people&parent_record_id=${recordId}&limit=50`)),
+    settle(loadDeals(recordId)),
   ]);
-  return { person, company, tasks, notes };
+  const companyName = first(company.value, 'name')?.value;
+  const lists = await settle(
+    Promise.all([
+      loadEntries(account, 'people', recordId),
+      companyId ? loadEntries(account, 'companies', companyId, companyName) : [],
+    ]).then(([own, viaCompany]) => [...own, ...viaCompany])
+  );
+  return { person, company, tasks, notes, deals, lists };
 }
 
 // ── Formatting ───────────────────────────────────────────────────────────────
@@ -123,6 +175,19 @@ function dueLabel(iso) {
   if (days === 1) return 'Due tomorrow';
   if (days < 0) return `Overdue · ${shortDate(iso)}`;
   return `Due ${shortDate(iso)}`;
+}
+
+function money(value) {
+  if (!value || value.currency_value == null) return null;
+  try {
+    return new Intl.NumberFormat([], {
+      style: 'currency',
+      currency: value.currency_code || 'USD',
+      maximumFractionDigits: 0,
+    }).format(value.currency_value);
+  } catch {
+    return Number(value.currency_value).toLocaleString();
+  }
 }
 
 function place(location) {
@@ -568,6 +633,73 @@ function NotesCard({ section }) {
   );
 }
 
+function DealsCard({ account, section }) {
+  if (!section.error && !section.value) return null;
+  const deals = section.value || [];
+  return (
+    <Card icon={Briefcase} title="Deals" aside={deals.length > 0 && deals.length}>
+      {section.error ? (
+        <SectionError error={section.error} />
+      ) : deals.length === 0 ? (
+        <Empty>No deals.</Empty>
+      ) : (
+        <div className="-my-1 divide-y divide-ms-border">
+          {deals.map((deal) => {
+            const stage = first(deal, 'stage')?.status;
+            const owner = account.members[first(deal, 'owner')?.referenced_actor_id];
+            return (
+              <div
+                key={deal.id.record_id}
+                onClick={() => ui.openExternal(deal.web_url)}
+                className="cursor-pointer py-2"
+              >
+                <div className="flex items-baseline gap-2">
+                  <span className="flex-1 truncate hover:text-ms-accent">
+                    {first(deal, 'name')?.value || 'Untitled deal'}
+                  </span>
+                  <span className="shrink-0 font-medium tabular-nums">
+                    {money(first(deal, 'value'))}
+                  </span>
+                </div>
+                <div className="truncate text-[11px] text-ms-muted">
+                  <span className={stage?.celebration_enabled ? 'text-ms-success' : ''}>
+                    {stage?.title}
+                  </span>
+                  {owner && <span> · {owner}</span>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function ListsCard({ section }) {
+  const entries = section.value || [];
+  if (!section.error && entries.length === 0) return null;
+  return (
+    <Card icon={ListChecks} title="Lists">
+      {section.error ? (
+        <SectionError error={section.error} />
+      ) : (
+        <div className="space-y-1.5">
+          {entries.map((e) => (
+            <div key={e.id} className="flex items-baseline gap-2">
+              <span className="min-w-0 flex-1 truncate">
+                {e.list}
+                {e.via && <span className="text-xs text-ms-muted"> · {e.via}</span>}
+              </span>
+              {e.stage && <span className="shrink-0 text-xs text-ms-muted">{e.stage}</span>}
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function NotInAttioCard({ email, who }) {
   return (
     <Card>
@@ -680,7 +812,7 @@ export default function AttioPanel() {
     setData(cache.current.get(email) || null);
     if (!cache.current.has(email)) {
       const started = generation.current;
-      loadPerson(email).then(
+      loadPerson(account, email).then(
         (result) => {
           if (started === generation.current) cache.current.set(email, result);
           if (live) setData(result);
@@ -778,6 +910,8 @@ export default function AttioPanel() {
           savedIds={savedIds.current}
         />
         <TasksCard section={data.tasks} onComplete={onCompleteTask} />
+        <DealsCard account={account} section={data.deals} />
+        <ListsCard section={data.lists} />
         <CompanyCard section={data.company} />
         <NotesCard section={data.notes} />
       </>
