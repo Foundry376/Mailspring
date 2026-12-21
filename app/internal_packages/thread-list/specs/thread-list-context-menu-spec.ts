@@ -6,6 +6,7 @@ import {
   CategoryStore,
   DatabaseStore,
   TaskFactory,
+  MailboxPerspective,
 } from 'mailspring-exports';
 import ThreadListContextMenu from '../lib/thread-list-context-menu';
 
@@ -20,7 +21,7 @@ function threadIn(role: string) {
   });
 }
 
-async function labelsFor(threads: Thread[], perspective = null) {
+async function labelsFor(threads: Thread[], perspective: MailboxPerspective | null = null) {
   spyOn(DatabaseStore, 'modelify').andReturn(Promise.resolve(threads));
   const menu = new ThreadListContextMenu({
     threadIds: threads.map((t) => t.id),
@@ -58,5 +59,47 @@ describe('ThreadListContextMenu without a perspective', function () {
     const args = (TaskFactory.tasksForArchiving as jasmine.Spy).mostRecentCall.args[0];
     expect(args.perspective).toBe(null);
     expect(args.source).toBe('Spec');
+  });
+});
+
+describe('ThreadListContextMenu for a conversation in both the Inbox and Spam', function () {
+  const folder = (role: string) =>
+    new Folder({ id: `f-${role}`, accountId: TEST_ACCOUNT_ID, role, path: role });
+  const inbox = folder('inbox');
+  const spam = folder('spam');
+  const mixed = new Thread({
+    id: 't-mixed',
+    accountId: TEST_ACCOUNT_ID,
+    subject: 'Hello',
+    folders: [inbox, spam],
+    labels: [],
+    participants: [],
+    inAllMail: true,
+  });
+
+  beforeEach(() => {
+    spyOn(Actions, 'queueTasks');
+    spyOn(TaskFactory, 'tasksForMarkingAsSpam').andReturn(['spam-task']);
+    spyOn(TaskFactory, 'tasksForMarkingNotSpam').andReturn(['not-spam-task']);
+  });
+
+  const spamItem = (template: any[]) => template.filter((i) => /Spam$/.test(i.label || ''));
+
+  it('offers Mark as Spam from the Inbox', async () => {
+    const { template } = await labelsFor([mixed], MailboxPerspective.forCategories([inbox]));
+    const [item, ...others] = spamItem(template);
+    expect(others).toEqual([]);
+    expect(item.label).toBe('Mark as Spam');
+    item.click();
+    expect(Actions.queueTasks).toHaveBeenCalledWith(['spam-task']);
+  });
+
+  it('offers Not Spam from Spam', async () => {
+    const { template } = await labelsFor([mixed], MailboxPerspective.forCategories([spam]));
+    const [item, ...others] = spamItem(template);
+    expect(others).toEqual([]);
+    expect(item.label).toBe('Mark as Not Spam');
+    item.click();
+    expect(Actions.queueTasks).toHaveBeenCalledWith(['not-spam-task']);
   });
 });
