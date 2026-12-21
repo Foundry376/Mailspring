@@ -4,6 +4,7 @@ import path from 'path';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
+  Account,
   AccountStore,
   AttachmentStore,
   Calendar,
@@ -785,6 +786,48 @@ function draftEditRefusal(draft: Message) {
   return null;
 }
 
+// ── Choosing the sender (create_draft, reply_to_thread, update_draft) ──
+
+const DRAFT_FROM_PARAM = z
+  .string()
+  .min(1)
+  .optional()
+  .describe(
+    "The sender's email address: the account's own address or one of its aliases (get_identity " +
+      "lists the user's addresses). Omit it for the address Mailspring would pick, as in the " +
+      "composer's From field."
+  );
+
+// The identities the account can send from: its default one first, as _fromContactForReply
+// starts from it, then its own address and its configured aliases. An address SendDraftTask
+// attributes to another account (by AccountStore.accountForEmail) is left out, since a draft
+// in this account couldn't be sent from it.
+function senderIdentities(account: Account) {
+  return [
+    account.defaultMe(),
+    account.me(),
+    ...account.aliases.map((a) => account.meUsingAlias(a)),
+  ].filter((c) => AccountStore.accountForEmail(c.email)?.id === account.id);
+}
+
+// Compared without regard to case, like _fromContactForReply. When identities share an address,
+// the account's default one wins, then the first configured.
+function senderIdentity(account: Account, email: string) {
+  const norm = (e: string) => (e || '').trim().toLowerCase();
+  return senderIdentities(account).find((c) => norm(c.email) === norm(email)) || null;
+}
+
+function senderInAccount(account: Account, email: string): { sender?: Contact; error?: string } {
+  const sender = senderIdentity(account, email);
+  if (sender) return { sender };
+  const choices = [...new Set(senderIdentities(account).map((c) => c.email.toLowerCase()))];
+  return {
+    error:
+      `'${email}' is not an address of account '${account.id}' (${account.emailAddress}). ` +
+      `Use one of: ${choices.join(', ')}.`,
+  };
+}
+
 // A reply's body is the agent's text followed by the quote reply_to_thread started it with,
 // rebuilt from the original message rather than separated from the old body.
 async function revisedDraftBody(draft: Message, body: string) {
@@ -983,7 +1026,8 @@ export function registerTools(server: McpServer) {
     server,
     'get_identity',
     "The user's own accounts and their addresses, including configured aliases. Use it to tell " +
-      'the user apart from the people they correspond with.',
+      'the user apart from the people they correspond with, and to choose the `from` address of ' +
+      'a draft.',
     {},
     'read',
     async () => textResult(currentIdentity(mcpGrant()))
@@ -1463,16 +1507,54 @@ export function registerTools(server: McpServer) {
       accountId: z
         .string()
         .optional()
-        .describe('Account ID to send from (uses default if omitted)'),
+        .describe(
+          'Account ID to send from (uses default if omitted, or the account `from` belongs to)'
+        ),
+      from: DRAFT_FROM_PARAM,
       attachments: DRAFT_ATTACHMENTS_PARAM,
       ...DRAFT_TRACKING_PARAMS,
     },
     'write',
-    async ({ to, cc, bcc, subject, body, accountId, attachments, trackOpens, trackLinks }) => {
+    async ({
+      to,
+      cc,
+      bcc,
+      subject,
+      body,
+      accountId,
+      from,
+      attachments,
+      trackOpens,
+      trackLinks,
+    }) => {
       // createDraft falls back to the default account for an unknown id, which would send
       // from an account the agent didn't ask for.
       if (accountId && !AccountStore.accountForId(accountId)) {
         return errorResult(`Account '${accountId}' not found`);
+      }
+
+      // Without an accountId, `from` picks the account: the one it is an address of, among
+      // those MCP may use.
+      let sender: Contact | undefined;
+      if (from !== undefined) {
+        // Checked first, so the error below can't list the addresses of an account MCP can't use.
+        const accessErr = accountId && checkAccountAccess(accountId);
+        if (accessErr) return errorResult(accessErr);
+        const owner = AccountStore.accountForEmail(from.trim());
+        const account = accountId
+          ? AccountStore.accountForId(accountId)
+          : owner && isAccountAllowed(owner.id)
+            ? owner
+            : null;
+        if (!account) {
+          return errorResult(
+            `'${from}' is not an address of any account. Call get_identity for the addresses and aliases you can send from.`
+          );
+        }
+        const chosen = senderInAccount(account, from);
+        if (chosen.error) return errorResult(chosen.error);
+        sender = chosen.sender;
+        accountId = account.id;
       }
 
       // Decided once and pinned on the draft, so the await below can't race createDraft's
@@ -1487,6 +1569,7 @@ export function registerTools(server: McpServer) {
       if (cc) fields.cc = cc.map((c) => new Contact({ name: c.name || '', email: c.email }));
       if (bcc) fields.bcc = bcc.map((c) => new Contact({ name: c.name || '', email: c.email }));
       if (accountId) fields.accountId = accountId;
+      if (sender) fields.from = [sender];
 
       const draft = await DraftFactory.createDraft(fields);
 
@@ -1512,6 +1595,7 @@ export function registerTools(server: McpServer) {
       return textResult({
         headerMessageId: draft.headerMessageId,
         accountId: draft.accountId,
+        from: draft.from[0]?.email,
         subject: draft.subject,
         files: draft.files.map(serializeFile),
         tracking,
@@ -1531,11 +1615,16 @@ export function registerTools(server: McpServer) {
         .optional()
         .default('reply')
         .describe('Reply type (default: reply)'),
+      from: DRAFT_FROM_PARAM.describe(
+        "The sender's email address: an address of the thread's account or one of its aliases " +
+          "(get_identity lists the user's addresses). Omit it to reply from the address the " +
+          'message was sent to, as the composer does.'
+      ),
       attachments: DRAFT_ATTACHMENTS_PARAM,
       ...DRAFT_TRACKING_PARAMS,
     },
     'write',
-    async ({ threadId, body, type, attachments, trackOpens, trackLinks }) => {
+    async ({ threadId, body, type, from, attachments, trackOpens, trackLinks }) => {
       const thread = await DatabaseStore.find<Thread>(Thread, threadId);
       if (!thread || !isThreadAllowed(thread)) return errorResult(`Thread '${threadId}' not found`);
 
@@ -1543,11 +1632,22 @@ export function registerTools(server: McpServer) {
       const message = await DraftFactory.latestMessageForReply(threadId, isMessageAllowed);
       if (!message) return errorResult('No visible message found in thread');
 
+      // A reply stays in its thread's account, so only that account's addresses can send it.
+      let sender: Contact | undefined;
+      if (from !== undefined) {
+        const account = AccountStore.accountForId(message.accountId);
+        if (!account) return errorResult(`Account '${message.accountId}' not found`);
+        const chosen = senderInAccount(account, from);
+        if (chosen.error) return errorResult(chosen.error);
+        sender = chosen.sender;
+      }
+
       const draft = await DraftFactory.createDraftForReply({
         message,
         thread,
         type: type as 'reply' | 'reply-all',
       });
+      if (sender) draft.from = [sender];
       const reply = draft.plaintext ? body : await prepareAgentHTML(body);
       draft.body = `${reply}\n\n${draft.body}`;
       draft.pristine = false;
@@ -1566,6 +1666,7 @@ export function registerTools(server: McpServer) {
         headerMessageId: draft.headerMessageId,
         accountId: draft.accountId,
         threadId: draft.threadId,
+        from: draft.from[0]?.email,
         files: draft.files.map(serializeFile),
         tracking,
       });
@@ -1575,9 +1676,14 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'update_draft',
-    "Change an unsent draft's subject, recipients or body. To revise a draft, for example when the user wants it worded differently, use this instead of calling create_draft or reply_to_thread again, which would leave the old draft behind. Attachments and tracking are kept. A draft scheduled with Send Later is refused until cancel_scheduled_send is called, and so is a draft being sent.",
+    "Change an unsent draft's sender, subject, recipients or body. To revise a draft, for example when the user wants it worded differently, use this instead of calling create_draft or reply_to_thread again, which would leave the old draft behind. Attachments and tracking are kept. A draft scheduled with Send Later is refused until cancel_scheduled_send is called, and so is a draft being sent.",
     {
       headerMessageId: z.string().describe('The headerMessageId of the draft'),
+      from: DRAFT_FROM_PARAM.describe(
+        "New sender's email address: an address of the draft's account or one of its aliases " +
+          "(get_identity lists the user's addresses). The signature is not changed. To send " +
+          'from another account, create a new draft.'
+      ),
       subject: z.string().optional().describe('New subject'),
       to: z
         .array(z.object({ name: z.string().optional(), email: z.string() }))
@@ -1599,9 +1705,9 @@ export function registerTools(server: McpServer) {
         ),
     },
     'write',
-    async ({ headerMessageId, subject, to, cc, bcc, body }) => {
-      if ([subject, to, cc, bcc, body].every((value) => value === undefined)) {
-        return errorResult('Give at least one of subject, to, cc, bcc or body to change');
+    async ({ headerMessageId, from, subject, to, cc, bcc, body }) => {
+      if ([from, subject, to, cc, bcc, body].every((value) => value === undefined)) {
+        return errorResult('Give at least one of from, subject, to, cc, bcc or body to change');
       }
       const notFound = `Draft with headerMessageId '${headerMessageId}' not found`;
       const found = await DatabaseStore.findBy<Message>(Message, { headerMessageId, draft: true });
@@ -1622,6 +1728,14 @@ export function registerTools(server: McpServer) {
       const contacts = (list: { name?: string; email: string }[]) =>
         list.map((c) => new Contact({ name: c.name || '', email: c.email }));
       const changes: Partial<Message> = {};
+      if (from !== undefined) {
+        const { accountId } = session.draft();
+        const account = AccountStore.accountForId(accountId);
+        if (!account) return errorResult(`Account '${accountId}' not found`);
+        const chosen = senderInAccount(account, from);
+        if (chosen.error) return errorResult(chosen.error);
+        changes.from = [chosen.sender];
+      }
       if (subject !== undefined) changes.subject = subject;
       if (to) changes.to = contacts(to);
       if (cc) changes.cc = contacts(cc);
@@ -1640,6 +1754,7 @@ export function registerTools(server: McpServer) {
         headerMessageId: draft.headerMessageId,
         accountId: draft.accountId,
         threadId: draft.threadId,
+        from: draft.from[0]?.email,
         subject: draft.subject,
         files: draft.files.map(serializeFile),
       });
