@@ -1,8 +1,38 @@
 import moment, { Moment } from 'moment-timezone';
 import { localized } from './intl';
 
-// Init locale for moment
+/**
+ * The first day of the week in a locale's region, 0 for Sunday, or null when Intl can't read the
+ * locale. Electron's ICU has week data for every region, even those whose dates it can't write.
+ */
+export function firstDayOfWeekInRegion(locale: string): number | null {
+  try {
+    // Chromium has getWeekInfo; TypeScript's lib doesn't declare it yet. It counts Monday as 1.
+    const { firstDay } = (
+      new Intl.Locale(locale) as Intl.Locale & { getWeekInfo(): { firstDay: number } }
+    ).getWeekInfo();
+    return firstDay % 7;
+  } catch (err) {
+    return null;
+  }
+}
+
+// Dates follow the OS, never the language chosen in Preferences. Formats come from
+// navigator.language (see below). The first day of the week comes from the OS region instead,
+// because navigator.language follows the display language: English macOS or Windows set to
+// Finland's region reports en-US, which starts weeks on Sunday. Moving the start keeps the
+// locale's rule for which January day falls in week 1.
 moment.locale(navigator.language);
+const regionFirstDay = firstDayOfWeekInRegion(require('@electron/remote').app.getSystemLocale());
+if (regionFirstDay !== null) {
+  const week = moment.localeData();
+  moment.updateLocale(moment.locale(), {
+    week: {
+      dow: regionFirstDay,
+      doy: week.firstDayOfYear() + regionFirstDay - week.firstDayOfWeek(),
+    },
+  });
+}
 
 // Building an Intl.DateTimeFormat is far slower than formatting with one, and the thread
 // list formats a timestamp for every row on every render.
