@@ -178,7 +178,6 @@ const langsFiles = fs
 
 let localizations = {};
 let locale = null;
-let chosenLocale = null;
 
 export let isRTL = false;
 
@@ -194,7 +193,6 @@ export function initializeLocalization({ configDirPath }) {
     if (choice && choice !== '') {
       // '' represents "use automatic"
       locale = choice;
-      chosenLocale = choice;
     }
   } catch (err) {
     // may be first run
@@ -269,13 +267,6 @@ export function localizedReactFragment(en, ...subs) {
 
 export function getCurrentLocale() {
   return locale;
-}
-
-// For dates, times and the first day of the week: the language the user picked in
-// Preferences, or the system locale. Unlike getCurrentLocale, this does not fall back
-// to en-US where Mailspring has no verified translation for the system language.
-export function getDateLocale() {
-  return chosenLocale || systemLocale;
 }
 
 export function getAvailableLanguages() {
