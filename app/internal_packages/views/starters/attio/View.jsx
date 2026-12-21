@@ -1025,7 +1025,7 @@ export default function AttioPanel() {
         <PersonCard account={account} data={data} email={email} />
         {error && <div className="px-1 text-xs text-ms-danger">{error.message}</div>}
         <QuickActions
-          key={email}
+          key={`${selected.thread.id}:${email}`}
           thread={selected.thread}
           messages={selected.messages}
           person={data.person}
