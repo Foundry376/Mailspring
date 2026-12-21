@@ -177,6 +177,7 @@ export function ActionTemplatesForAccount(account): Template[] {
     templates.unshift(
       new Template('applyLabel', Template.Type.Enum, {
         name: localized('Apply Label'),
+        placeholder: localized('Choose a label'),
         emptyHint: localized('Choose a label.'),
         values: CategoryNamesObservable,
       })
@@ -184,6 +185,7 @@ export function ActionTemplatesForAccount(account): Template[] {
     templates.unshift(
       new Template('moveToLabel', Template.Type.Enum, {
         name: localized('Move to Label'),
+        placeholder: localized('Choose a label'),
         emptyHint: localized('Choose a label.'),
         values: CategoryNamesObservable,
       })
@@ -192,6 +194,7 @@ export function ActionTemplatesForAccount(account): Template[] {
     templates.push(
       new Template('changeFolder', Template.Type.Enum, {
         name: localized('Move Message'),
+        placeholder: localized('Choose a folder'),
         emptyHint: localized('Choose a folder.'),
         valueLabel: 'to folder:',
         values: CategoryNamesObservable,
