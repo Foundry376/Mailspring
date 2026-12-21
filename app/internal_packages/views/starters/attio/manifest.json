@@ -9,7 +9,9 @@
     "mode": "panel",
     "title": "Attio"
   },
-  "permissions": [],
+  "permissions": [
+    "mail.bodies"
+  ],
   "network": [
     "api.attio.com"
   ],

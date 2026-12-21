@@ -10,8 +10,15 @@ import {
   MapPin,
   Phone,
   RefreshCw,
+  StickyNote,
 } from 'lucide-react';
-import { credentialFetch, useCredentialStatus, useSelectedThread, ui } from '@mailspring/view';
+import {
+  credentialFetch,
+  getContent,
+  useCredentialStatus,
+  useSelectedThread,
+  ui,
+} from '@mailspring/view';
 
 // The Attio record for a person in the open thread, read and written with the user's API key.
 // The key never reaches this View: credentialFetch asks Mailspring to send each request with it
@@ -85,15 +92,13 @@ async function loadPerson(email) {
   });
   if (!person) return { person: null };
   const companyId = first(person, 'company')?.target_record_id;
-  const [company, tasks] = await Promise.all([
+  const recordId = person.id.record_id;
+  const [company, tasks, notes] = await Promise.all([
     settle(companyId ? attio(`/v2/objects/companies/records/${companyId}`) : Promise.resolve(null)),
-    settle(
-      attio(
-        `/v2/tasks?linked_object=people&linked_record_id=${person.id.record_id}&is_completed=false`
-      )
-    ),
+    settle(attio(`/v2/tasks?linked_object=people&linked_record_id=${recordId}&is_completed=false`)),
+    settle(attio(`/v2/notes?parent_object=people&parent_record_id=${recordId}&limit=50`)),
   ]);
-  return { person, company, tasks };
+  return { person, company, tasks, notes };
 }
 
 // ── Formatting ───────────────────────────────────────────────────────────────
@@ -283,23 +288,88 @@ function CompanyCard({ section }) {
   );
 }
 
-function QuickActions({ thread, person, onCreated }) {
-  const [open, setOpen] = useState(false);
+const ACTIONS = [
+  { id: 'note', icon: StickyNote, label: 'Note' },
+  { id: 'email', icon: Mail, label: 'Email' },
+  { id: 'task', icon: ListTodo, label: 'Task' },
+];
+
+// Attio's API can't add an email to a timeline (it syncs mail itself, from Gmail and Outlook
+// only), so Email saves the latest message as a note.
+function emailNote(message, content) {
+  const who = (c) => (c.name && c.name !== c.email ? `${c.name} <${c.email}>` : c.email);
+  const header = [
+    `From: ${message.from ? who(message.from) : ''}`,
+    message.to.length && `To: ${message.to.map(who).join(', ')}`,
+    message.cc.length && `Cc: ${message.cc.map(who).join(', ')}`,
+    `Date: ${new Date(message.date).toLocaleString()}`,
+  ].filter(Boolean);
+  return `${header.join('\n')}\n\n${content?.text || message.snippet || ''}`.trim();
+}
+
+// Note, email and task: what Attio's own inbox extensions let you do from a message.
+function QuickActions({ thread, messages, person, onCreated, savedIds }) {
+  const [mode, setMode] = useState(null);
+  const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const [due, setDue] = useState(3);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  // The thread's reply drafts are in its messages too, and must not be saved as sent mail.
+  const latest = messages.filter((m) => !m.draft).pop();
+  const parent = { parent_object: 'people', parent_record_id: person.id.record_id };
 
-  const toggle = () => {
+  const open = (next) => {
     setError(null);
-    setOpen(!open);
-    setText(`Follow up: ${thread.subject || 'conversation'}`);
+    setMode(mode === next ? null : next);
+    setTitle(thread.subject || '');
+    setText(next === 'task' ? `Follow up: ${thread.subject || 'conversation'}` : '');
   };
 
-  const createTask = async () => {
+  const run = async (fn) => {
     setBusy(true);
     setError(null);
     try {
+      await fn();
+      setMode(null);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveNote = () =>
+    run(async () => {
+      const note = await attio('/v2/notes', {
+        method: 'POST',
+        body: {
+          data: { ...parent, title: title.trim(), format: 'plaintext', content: text.trim() },
+        },
+      });
+      onCreated('notes', note);
+    });
+
+  const saveEmail = () =>
+    run(async () => {
+      const content = (await getContent([latest.id]))[latest.id];
+      const note = await attio('/v2/notes', {
+        method: 'POST',
+        body: {
+          data: {
+            ...parent,
+            title: latest.subject || thread.subject || 'Email',
+            format: 'plaintext',
+            content: emailNote(latest, content),
+          },
+        },
+      });
+      savedIds.add(latest.id);
+      onCreated('notes', note);
+    });
+
+  const createTask = () =>
+    run(async () => {
       const deadline = new Date();
       deadline.setDate(deadline.getDate() + due);
       deadline.setHours(9, 0, 0, 0);
@@ -317,52 +387,104 @@ function QuickActions({ thread, person, onCreated }) {
         },
       });
       onCreated('tasks', task);
-      setOpen(false);
-    } catch (err) {
-      setError(err);
-    } finally {
-      setBusy(false);
-    }
-  };
+    });
 
+  const saved = latest && savedIds.has(latest.id);
   return (
     <div className="space-y-2">
       <div className="flex gap-2">
-        <button
-          onClick={toggle}
-          className={`min-w-0 flex-1 px-2 ${open ? 'ms-button-primary' : 'ms-button'}`}
-        >
-          <ListTodo size={13} /> Task
-        </button>
+        {ACTIONS.filter((a) => a.id !== 'email' || latest).map(({ id, icon: Icon, label }) => (
+          <button
+            key={id}
+            onClick={() => open(id)}
+            className={`min-w-0 flex-1 px-2 ${mode === id ? 'ms-button-primary' : 'ms-button'}`}
+          >
+            <Icon size={13} /> {label}
+          </button>
+        ))}
       </div>
-      {open && (
+      {mode && (
         <Card>
-          <input
-            autoFocus
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            className="ms-input"
-          />
-          <div className="mt-2 flex items-center gap-2">
-            <select
-              value={due}
-              onChange={(e) => setDue(Number(e.target.value))}
-              className="ms-input w-auto flex-1 py-1"
-            >
-              {DUE_OPTIONS.map((o) => (
-                <option key={o.days} value={o.days}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-            <button
-              disabled={busy || !text.trim()}
-              onClick={createTask}
-              className="ms-button-primary"
-            >
-              {busy ? 'Creating…' : 'Create task'}
-            </button>
-          </div>
+          {mode === 'note' && (
+            <>
+              <input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Title"
+                className="ms-input"
+              />
+              <textarea
+                autoFocus
+                rows={4}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="Start typing to leave a note…"
+                className="ms-input mt-2 resize-none"
+              />
+              <button
+                disabled={busy || !title.trim() || !text.trim()}
+                onClick={saveNote}
+                className="ms-button-primary mt-2"
+              >
+                {busy ? 'Saving…' : 'Save note'}
+              </button>
+            </>
+          )}
+          {mode === 'task' && (
+            <>
+              <input
+                autoFocus
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                className="ms-input"
+              />
+              <div className="mt-2 flex items-center gap-2">
+                <select
+                  value={due}
+                  onChange={(e) => setDue(Number(e.target.value))}
+                  className="ms-input w-auto flex-1 py-1"
+                >
+                  {DUE_OPTIONS.map((o) => (
+                    <option key={o.days} value={o.days}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  disabled={busy || !text.trim()}
+                  onClick={createTask}
+                  className="ms-button-primary"
+                >
+                  {busy ? 'Creating…' : 'Create task'}
+                </button>
+              </div>
+            </>
+          )}
+          {mode === 'email' && latest && (
+            <>
+              <div className="text-xs text-ms-muted">Save the latest message as a note:</div>
+              <div className="mt-1.5 truncate font-medium">{latest.subject || thread.subject}</div>
+              <div className="truncate text-xs text-ms-muted">
+                {latest.isSent ? 'You' : latest.from?.name || latest.from?.email} ·{' '}
+                {shortDate(latest.date)}
+              </div>
+              <button
+                disabled={busy || saved}
+                onClick={saveEmail}
+                className="ms-button-primary mt-2"
+              >
+                {saved ? (
+                  <>
+                    <Check size={13} /> Saved
+                  </>
+                ) : busy ? (
+                  'Saving…'
+                ) : (
+                  'Save as note'
+                )}
+              </button>
+            </>
+          )}
           {error && <div className="mt-2 text-xs text-ms-danger">{error.message}</div>}
         </Card>
       )}
@@ -407,6 +529,39 @@ function TasksCard({ section, onComplete }) {
               </div>
             );
           })}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function NotesCard({ section }) {
+  const notes = [...(section.value || [])]
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+    .slice(0, 5);
+  return (
+    <Card icon={StickyNote} title="Notes">
+      {section.error ? (
+        <SectionError error={section.error} />
+      ) : notes.length === 0 ? (
+        <Empty>No notes yet.</Empty>
+      ) : (
+        <div className="space-y-2.5">
+          {notes.map((n) => (
+            <div key={n.id.note_id} className="min-w-0">
+              <div className="flex items-baseline gap-2">
+                <span className="flex-1 truncate font-medium">{n.title || 'Untitled note'}</span>
+                <span className="shrink-0 text-[11px] text-ms-muted">
+                  {shortDate(n.created_at)}
+                </span>
+              </div>
+              {n.content_plaintext && (
+                <div className="line-clamp-3 whitespace-pre-line text-xs text-ms-muted">
+                  {n.content_plaintext}
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       )}
     </Card>
@@ -505,6 +660,7 @@ export default function AttioPanel() {
   const cache = useRef(new Map());
   // Bumped by Refresh, so a load that started before it can't refill the cache with old data.
   const generation = useRef(0);
+  const savedIds = useRef(new Set());
 
   const others = (selected?.thread.participants || []).filter((p) => !p.isMe);
   const lastInbound = selected && [...selected.messages].reverse().find((m) => !m.isSent && m.from);
@@ -616,11 +772,14 @@ export default function AttioPanel() {
         <QuickActions
           key={email}
           thread={selected.thread}
+          messages={selected.messages}
           person={data.person}
           onCreated={onCreated}
+          savedIds={savedIds.current}
         />
         <TasksCard section={data.tasks} onComplete={onCompleteTask} />
         <CompanyCard section={data.company} />
+        <NotesCard section={data.notes} />
       </>
     );
   }
