@@ -1,0 +1,326 @@
+{
+ "me": {
+  "name": "Sam Carter",
+  "email": "sam@harborlight.example"
+ },
+ "selectedThread": "sel",
+ "threads": [
+  {
+   "id": "sel",
+   "subject": "Pilot rollout: next steps",
+   "in": [
+    "inbox"
+   ],
+   "messages": [
+    {
+     "from": "me",
+     "to": "Priya Shah <priya@northwind.example>",
+     "cc": "Dev Malhotra <dev@northwind.example>",
+     "date": "@now-1d",
+     "body": "Thanks for the time today. I've attached the pilot plan we discussed."
+    },
+    {
+     "from": "Priya Shah <priya@northwind.example>",
+     "to": "me",
+     "cc": "Dev Malhotra <dev@northwind.example>",
+     "date": "@now-2h",
+     "body": "Looks great. Legal is reviewing the order form now. Can we start the pilot with the support team on the 15th?"
+    }
+   ]
+  }
+ ],
+ "fetch": [
+  {
+   "url": "https://api.attio.com/v2/workspace_members",
+   "json": {
+    "data": [
+     {
+      "id": {
+       "workspace_member_id": "member-sam"
+      },
+      "first_name": "Sam",
+      "last_name": "Carter",
+      "email_address": "sam@harborlight.example"
+     }
+    ]
+   }
+  },
+  {
+   "url": "https://api.attio.com/v2/lists",
+   "json": {
+    "data": [
+     {
+      "id": {
+       "list_id": "list-cs"
+      },
+      "api_slug": "customer_success",
+      "name": "Customer Success"
+     }
+    ]
+   }
+  },
+  {
+   "url": "https://api.attio.com/v2/lists/list-cs/entries/entry-northwind",
+   "json": {
+    "data": {
+     "entry_values": {
+      "stage": [
+       {
+        "active_until": null,
+        "attribute_type": "status",
+        "status": {
+         "title": "In trial"
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "url": "https://api.attio.com/v2/objects/people/records/query",
+   "json": {
+    "data": [
+     {
+      "id": {
+       "record_id": "person-priya"
+      },
+      "created_at": "@today-6w",
+      "web_url": "https://app.attio.com/",
+      "values": {
+       "name": [
+        {
+         "active_until": null,
+         "first_name": "Priya",
+         "last_name": "Shah",
+         "full_name": "Priya Shah"
+        }
+       ],
+       "email_addresses": [
+        {
+         "active_until": null,
+         "email_address": "priya@northwind.example"
+        }
+       ],
+       "job_title": [
+        {
+         "active_until": null,
+         "value": "Head of Support"
+        }
+       ],
+       "phone_numbers": [
+        {
+         "active_until": null,
+         "original_phone_number": "+1 503 555 0142",
+         "phone_number": "+15035550142"
+        }
+       ],
+       "primary_location": [
+        {
+         "active_until": null,
+         "locality": "Portland",
+         "region": "OR",
+         "country_code": "US"
+        }
+       ],
+       "company": [
+        {
+         "active_until": null,
+         "target_object": "companies",
+         "target_record_id": "company-northwind"
+        }
+       ],
+       "last_email_interaction": [
+        {
+         "active_until": null,
+         "interaction_type": "email",
+         "interacted_at": "@now-2h"
+        }
+       ],
+       "next_calendar_interaction": [
+        {
+         "active_until": null,
+         "interaction_type": "calendar-event",
+         "interacted_at": "@today+2d 10:00"
+        }
+       ],
+       "strongest_connection_user": [
+        {
+         "active_until": null,
+         "referenced_actor_type": "workspace-member",
+         "referenced_actor_id": "member-sam"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "https://api.attio.com/v2/objects/people/records/person-priya/entries",
+   "json": {
+    "data": []
+   }
+  },
+  {
+   "url": "https://api.attio.com/v2/objects/companies/records/company-northwind",
+   "json": {
+    "data": {
+     "id": {
+      "record_id": "company-northwind"
+     },
+     "web_url": "https://app.attio.com/",
+     "values": {
+      "name": [
+       {
+        "active_until": null,
+        "value": "Northwind"
+       }
+      ],
+      "domains": [
+       {
+        "active_until": null,
+        "domain": "northwind.example"
+       }
+      ],
+      "categories": [
+       {
+        "active_until": null,
+        "option": {
+         "title": "SaaS"
+        }
+       },
+       {
+        "active_until": null,
+        "option": {
+         "title": "B2B"
+        }
+       }
+      ],
+      "employee_range": [
+       {
+        "active_until": null,
+        "option": {
+         "title": "51-250"
+        }
+       }
+      ],
+      "primary_location": [
+       {
+        "active_until": null,
+        "locality": "Portland",
+        "region": "OR",
+        "country_code": "US"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "url": "https://api.attio.com/v2/objects/companies/records/company-northwind/entries",
+   "json": {
+    "data": [
+     {
+      "list_id": "list-cs",
+      "list_api_slug": "customer_success",
+      "entry_id": "entry-northwind",
+      "created_at": "@today-3w"
+     }
+    ]
+   }
+  },
+  {
+   "url": "https://api.attio.com/v2/objects/deals/records/query",
+   "json": {
+    "data": [
+     {
+      "id": {
+       "record_id": "deal-pilot"
+      },
+      "web_url": "https://app.attio.com/",
+      "values": {
+       "name": [
+        {
+         "active_until": null,
+         "value": "Northwind support pilot"
+        }
+       ],
+       "value": [
+        {
+         "active_until": null,
+         "currency_value": 24000,
+         "currency_code": "USD"
+        }
+       ],
+       "stage": [
+        {
+         "active_until": null,
+         "status": {
+          "title": "In Progress",
+          "celebration_enabled": false
+         }
+        }
+       ],
+       "owner": [
+        {
+         "active_until": null,
+         "referenced_actor_type": "workspace-member",
+         "referenced_actor_id": "member-sam"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "https://api.attio.com/v2/tasks",
+   "json": {
+    "data": [
+     {
+      "id": {
+       "task_id": "task-plan"
+      },
+      "content_plaintext": "Send the pilot plan",
+      "deadline_at": "@today+1d 09:00",
+      "is_completed": false,
+      "created_at": "@today-3d"
+     },
+     {
+      "id": {
+       "task_id": "task-order"
+      },
+      "content_plaintext": "Check in on the order form",
+      "deadline_at": "@today+1w 09:00",
+      "is_completed": false,
+      "created_at": "@today-3d"
+     }
+    ]
+   }
+  },
+  {
+   "url": "https://api.attio.com/v2/notes",
+   "json": {
+    "data": [
+     {
+      "id": {
+       "note_id": "note-kickoff"
+      },
+      "title": "Pilot kickoff call",
+      "content_plaintext": "Wants to start with 12 support agents. Legal is reviewing the order form.",
+      "created_at": "@today-2d"
+     },
+     {
+      "id": {
+       "note_id": "note-intro"
+      },
+      "title": "Intro from Dev",
+      "content_plaintext": "Dev runs IT and will own the rollout on their side.",
+      "created_at": "@today-3w"
+     }
+    ]
+   }
+  }
+ ]
+}
