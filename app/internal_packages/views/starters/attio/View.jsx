@@ -1,5 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Building2, ExternalLink, KeyRound, Mail, MapPin, Phone, RefreshCw } from 'lucide-react';
+import {
+  Building2,
+  Check,
+  Circle,
+  ExternalLink,
+  KeyRound,
+  ListTodo,
+  Mail,
+  MapPin,
+  Phone,
+  RefreshCw,
+} from 'lucide-react';
 import { credentialFetch, useCredentialStatus, useSelectedThread, ui } from '@mailspring/view';
 
 // The Attio record for a person in the open thread, read and written with the user's API key.
@@ -7,6 +18,13 @@ import { credentialFetch, useCredentialStatus, useSelectedThread, ui } from '@ma
 // attached.
 
 const API = 'https://api.attio.com';
+
+const DUE_OPTIONS = [
+  { label: 'Tomorrow', days: 1 },
+  { label: 'In 3 days', days: 3 },
+  { label: 'In 1 week', days: 7 },
+  { label: 'In 2 weeks', days: 14 },
+];
 
 class AttioError extends Error {
   constructor(status, message) {
@@ -67,10 +85,15 @@ async function loadPerson(email) {
   });
   if (!person) return { person: null };
   const companyId = first(person, 'company')?.target_record_id;
-  const company = await settle(
-    companyId ? attio(`/v2/objects/companies/records/${companyId}`) : Promise.resolve(null)
-  );
-  return { person, company };
+  const [company, tasks] = await Promise.all([
+    settle(companyId ? attio(`/v2/objects/companies/records/${companyId}`) : Promise.resolve(null)),
+    settle(
+      attio(
+        `/v2/tasks?linked_object=people&linked_record_id=${person.id.record_id}&is_completed=false`
+      )
+    ),
+  ]);
+  return { person, company, tasks };
 }
 
 // ── Formatting ───────────────────────────────────────────────────────────────
@@ -85,6 +108,16 @@ function shortDate(iso) {
       ? { month: 'short', day: 'numeric' }
       : { month: 'short', day: 'numeric', year: 'numeric' }
   );
+}
+
+function dueLabel(iso) {
+  const days = Math.round(
+    (new Date(iso).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000
+  );
+  if (days === 0) return 'Due today';
+  if (days === 1) return 'Due tomorrow';
+  if (days < 0) return `Overdue · ${shortDate(iso)}`;
+  return `Due ${shortDate(iso)}`;
 }
 
 function place(location) {
@@ -118,6 +151,10 @@ function Card({ icon: Icon, title, aside, children }) {
       {children}
     </section>
   );
+}
+
+function Empty({ children }) {
+  return <div className="text-xs text-ms-muted">{children}</div>;
 }
 
 function SectionError({ error }) {
@@ -240,6 +277,136 @@ function CompanyCard({ section }) {
             <div className="truncate text-xs text-ms-muted">{domain}</div>
           )}
           {detail && <div className="truncate text-xs text-ms-muted">{detail}</div>}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function QuickActions({ thread, person, onCreated }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [due, setDue] = useState(3);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const toggle = () => {
+    setError(null);
+    setOpen(!open);
+    setText(`Follow up: ${thread.subject || 'conversation'}`);
+  };
+
+  const createTask = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const deadline = new Date();
+      deadline.setDate(deadline.getDate() + due);
+      deadline.setHours(9, 0, 0, 0);
+      const task = await attio('/v2/tasks', {
+        method: 'POST',
+        body: {
+          data: {
+            content: text.trim(),
+            format: 'plaintext',
+            deadline_at: deadline.toISOString(),
+            is_completed: false,
+            linked_records: [{ target_object: 'people', target_record_id: person.id.record_id }],
+            assignees: [],
+          },
+        },
+      });
+      onCreated('tasks', task);
+      setOpen(false);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex gap-2">
+        <button
+          onClick={toggle}
+          className={`min-w-0 flex-1 px-2 ${open ? 'ms-button-primary' : 'ms-button'}`}
+        >
+          <ListTodo size={13} /> Task
+        </button>
+      </div>
+      {open && (
+        <Card>
+          <input
+            autoFocus
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            className="ms-input"
+          />
+          <div className="mt-2 flex items-center gap-2">
+            <select
+              value={due}
+              onChange={(e) => setDue(Number(e.target.value))}
+              className="ms-input w-auto flex-1 py-1"
+            >
+              {DUE_OPTIONS.map((o) => (
+                <option key={o.days} value={o.days}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <button
+              disabled={busy || !text.trim()}
+              onClick={createTask}
+              className="ms-button-primary"
+            >
+              {busy ? 'Creating…' : 'Create task'}
+            </button>
+          </div>
+          {error && <div className="mt-2 text-xs text-ms-danger">{error.message}</div>}
+        </Card>
+      )}
+    </div>
+  );
+}
+
+// Tasks with no deadline sort after the dated ones.
+const byDeadline = (a, b) =>
+  (a.deadline_at ? 0 : 1) - (b.deadline_at ? 0 : 1) ||
+  String(a.deadline_at).localeCompare(String(b.deadline_at));
+
+function TasksCard({ section, onComplete }) {
+  const open = (section.value || []).filter((t) => !t.is_completed).sort(byDeadline);
+  return (
+    <Card icon={ListTodo} title="Tasks" aside={open.length > 0 && `${open.length} open`}>
+      {section.error ? (
+        <SectionError error={section.error} />
+      ) : open.length === 0 ? (
+        <Empty>No open tasks.</Empty>
+      ) : (
+        <div className="space-y-2">
+          {open.map((t) => {
+            const overdue =
+              t.deadline_at && new Date(t.deadline_at) < new Date(new Date().setHours(0, 0, 0, 0));
+            return (
+              <div key={t.id.task_id} className="flex items-start gap-2">
+                <button
+                  onClick={() => onComplete(t)}
+                  title="Mark complete"
+                  className="group mt-0.5 shrink-0 text-ms-muted hover:text-ms-success"
+                >
+                  <Circle size={15} className="group-hover:hidden" />
+                  <Check size={15} className="hidden group-hover:block" />
+                </button>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate">{t.content_plaintext || 'Untitled task'}</div>
+                  <div className={`text-[11px] ${overdue ? 'text-ms-danger' : 'text-ms-muted'}`}>
+                    {t.deadline_at ? dueLabel(t.deadline_at) : 'No due date'}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </Card>
@@ -379,6 +546,41 @@ export default function AttioPanel() {
     setNonce((n) => n + 1);
   };
 
+  const shownEmail = useRef(email);
+  shownEmail.current = email;
+
+  // Writes update the cached person from Attio's response rather than reading it again.
+  // `forEmail` is the person the write was for, who may no longer be the one shown, or may have
+  // been dropped from the cache by a Refresh that already reads the new data.
+  const update = (forEmail, fn) => {
+    const prev = cache.current.get(forEmail);
+    if (!prev) return;
+    const next = fn(prev);
+    cache.current.set(forEmail, next);
+    if (shownEmail.current === forEmail) setData(next);
+  };
+
+  const onCreated = (type, record) =>
+    update(email, (d) => ({ ...d, [type]: { value: [record, ...(d[type].value || [])] } }));
+
+  const onCompleteTask = async (task) => {
+    const forEmail = email;
+    try {
+      const done = await attio(`/v2/tasks/${task.id.task_id}`, {
+        method: 'PATCH',
+        body: { data: { is_completed: true } },
+      });
+      update(forEmail, (d) => ({
+        ...d,
+        tasks: {
+          value: d.tasks.value.map((t) => (t.id.task_id === task.id.task_id ? done : t)),
+        },
+      }));
+    } catch (err) {
+      setError(err);
+    }
+  };
+
   let body;
   if (attioKey.loading) {
     body = null;
@@ -410,6 +612,14 @@ export default function AttioPanel() {
     body = (
       <>
         <PersonCard account={account} data={data} email={email} />
+        {error && <div className="px-1 text-xs text-ms-danger">{error.message}</div>}
+        <QuickActions
+          key={email}
+          thread={selected.thread}
+          person={data.person}
+          onCreated={onCreated}
+        />
+        <TasksCard section={data.tasks} onComplete={onCompleteTask} />
         <CompanyCard section={data.company} />
       </>
     );
