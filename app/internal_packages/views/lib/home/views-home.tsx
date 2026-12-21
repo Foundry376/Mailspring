@@ -689,7 +689,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
           </div>
           <p className="views-home-intro">
             {localized(
-              'Live dashboards and custom sidebars built from your mail. Track packages, chart spending, organize work projects and more.'
+              "Ask for anything: a custom workflow, CRM sidebar, or package tracker. Mailspring builds it on the fly. After they're authored with example emails, Views unlock the data in your email with local AI."
             )}
           </p>
 
