@@ -38,11 +38,12 @@ export const TaskFactory = {
   },
 
   // Whether the spam action for `threads` is Not Spam rather than Mark as Spam. A thread's
-  // folders are the union of its messages', so a conversation marked as spam whose follow-up
-  // the server let into the Inbox is in both: viewed from Spam it offers Not Spam, from
-  // anywhere else Mark as Spam, which moves every copy. Without a view (a popout) a thread
-  // is in Spam when Spam is its only folder apart from Sent and Drafts, which hold the
-  // user's own replies rather than mail a filter could have let through.
+  // categories are the union of its messages', so a conversation marked as spam whose
+  // follow-up the server let into the Inbox is in both: viewed from Spam it offers Not Spam,
+  // from anywhere else Mark as Spam, which moves every copy.
+  //
+  // `inAllMail` is false once every copy is in Spam or Trash. The Inbox view requires it too:
+  // the engine's move keeps a Gmail message's stored Inbox label until a later scan updates it.
   threadsAreInSpam({
     threads,
     perspective,
@@ -53,12 +54,9 @@ export const TaskFactory = {
     if (perspective && perspective.categoriesSharedRole() === 'spam') {
       return true;
     }
-    return threads.every((thread) => {
-      const folders = thread.folders || [];
-      return (
-        folders.some((f) => f.role === 'spam') &&
-        folders.every((f) => ['spam', 'sent', 'drafts'].includes(f.role))
-      );
+    return threads.every(({ categories, inAllMail }) => {
+      const inInbox = inAllMail && categories.some((c) => c.role === 'inbox');
+      return categories.some((c) => c.role === 'spam') && !inInbox;
     });
   },
 

@@ -160,6 +160,7 @@ describe('ThreadPopoutActions', function () {
         id: 'thread_mixed',
         account_id: TEST_ACCOUNT_ID,
         folders: [inbox.toJSON(), spam.toJSON()],
+        inAllMail: true,
       });
       const container = render({ thread: mixed });
       expect(button(container, 'Not Spam')).toBe(null);

@@ -152,6 +152,7 @@ describe('ThreadToolbarButtons', function () {
         id: 'thread-mixed',
         accountId: TEST_ACCOUNT_ID,
         folders: [inbox, spam],
+        inAllMail: true,
       });
       const allSpam = new Thread({
         id: 'thread-all-spam',
