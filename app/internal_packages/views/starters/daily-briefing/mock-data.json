@@ -21,7 +21,7 @@
   },
   {
    "title": "Standup",
-   "start": "@now-2h",
+   "start": "@today 09:30",
    "minutes": 15,
    "organizer": "me",
    "attendees": [
@@ -31,7 +31,7 @@
   },
   {
    "title": "Contract review",
-   "start": "@now-20m",
+   "start": "@today 10:30",
    "minutes": 60,
    "location": "https://meet.google.com/abc-defg-hij",
    "organizer": "me",
@@ -41,7 +41,7 @@
   },
   {
    "title": "Vendor demo",
-   "start": "@now+1h",
+   "start": "@today 13:00",
    "minutes": 30,
    "status": "CANCELLED",
    "organizer": "me",
@@ -51,7 +51,7 @@
   },
   {
    "title": "1:1 with Priya",
-   "start": "@now+2h",
+   "start": "@today 14:00",
    "minutes": 30,
    "organizer": "Priya Shah <priya@northwind.example>",
    "attendees": [
@@ -61,7 +61,7 @@
   },
   {
    "title": "Dentist",
-   "start": "@now+4h",
+   "start": "@today 16:00",
    "minutes": 45,
    "location": "Elm Street Dental"
   }
