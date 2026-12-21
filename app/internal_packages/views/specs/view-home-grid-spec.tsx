@@ -151,7 +151,8 @@ describe('Views home grid', function () {
     const order = cardIds();
     Simulate.mouseDown(card(order[3]));
     command('core:next-item');
-    expect(selectedId()).toBe(`starter:${listStarters()[0].id}`);
+    const firstStarter = container.querySelector<HTMLElement>('[data-item-key].starter');
+    expect(selectedId()).toBe(firstStarter.dataset.itemKey);
     command('core:previous-item');
     expect(selectedId()).toBe(order[3]);
   });
