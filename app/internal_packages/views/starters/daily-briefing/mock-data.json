@@ -3,6 +3,69 @@
   "name": "Sam Carter",
   "email": "sam@northwind.example"
  },
+ "calendars": [
+  {
+   "name": "Work"
+  }
+ ],
+ "events": [
+  {
+   "title": "Q1 planning week",
+   "start": "@today",
+   "isAllDay": true
+  },
+  {
+   "title": "Team offsite",
+   "start": "@today-1d",
+   "isAllDay": true
+  },
+  {
+   "title": "Standup",
+   "start": "@today 09:30",
+   "minutes": 15,
+   "organizer": "me",
+   "attendees": [
+    "Priya Shah <priya@northwind.example>",
+    "Jun Park <jun@northwind.example>"
+   ]
+  },
+  {
+   "title": "Contract review",
+   "start": "@today 10:30",
+   "minutes": 60,
+   "location": "https://meet.google.com/abc-defg-hij",
+   "organizer": "me",
+   "attendees": [
+    "Helen Okafor <helen@brightline.example>"
+   ]
+  },
+  {
+   "title": "Vendor demo",
+   "start": "@today 13:00",
+   "minutes": 30,
+   "status": "CANCELLED",
+   "organizer": "me",
+   "attendees": [
+    "Jun Park <jun@northwind.example>"
+   ]
+  },
+  {
+   "title": "1:1 with Priya",
+   "start": "@today 14:00",
+   "minutes": 30,
+   "organizer": "Priya Shah <priya@northwind.example>",
+   "attendees": [
+    "Priya Shah <priya@northwind.example>"
+   ],
+   "myStatus": "needs-action"
+  },
+  {
+   "title": "Dentist",
+   "start": "@today 16:00",
+   "minutes": 45,
+   "location": "Elm Street Dental"
+  }
+ ],
  "folders": [
   "Projects",
   "Receipts",
