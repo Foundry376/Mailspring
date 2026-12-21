@@ -881,7 +881,9 @@ export default function AttioPanel() {
   const others = (selected?.thread.participants || []).filter((p) => !p.isMe);
   const lastInbound = selected && [...selected.messages].reverse().find((m) => !m.isSent && m.from);
   const defaultEmail = lc(lastInbound?.from?.email || others[0]?.email);
-  const email = others.some((p) => lc(p.email) === picked) ? picked : defaultEmail;
+  const threadId = selected?.thread.id;
+  const pickedHere = picked && picked.threadId === threadId ? picked.email : null;
+  const email = others.some((p) => lc(p.email) === pickedHere) ? pickedHere : defaultEmail;
   const who = others.find((p) => lc(p.email) === email) || lastInbound?.from;
 
   useEffect(() => {
@@ -935,8 +937,11 @@ export default function AttioPanel() {
     if (shownEmail.current === forEmail) setData(next);
   };
 
-  const onCreated = (type, record) =>
-    update(email, (d) => ({ ...d, [type]: { value: [record, ...(d[type].value || [])] } }));
+  // A card that failed to load doesn't know the rest of the list, so it's read again instead.
+  const onCreated = (type, record) => {
+    if (cache.current.get(email)?.[type].error) reload(false);
+    else update(email, (d) => ({ ...d, [type]: { value: [record, ...d[type].value] } }));
+  };
 
   // Attio's personal-name values need all three parts.
   const onCreatePerson = async (fields, company) => {
@@ -1040,7 +1045,11 @@ export default function AttioPanel() {
 
   return (
     <div className="space-y-2.5 pb-4 text-[13px] text-ms-text">
-      <ParticipantPicker others={others} email={email} onPick={setPicked} />
+      <ParticipantPicker
+        others={others}
+        email={email}
+        onPick={(pickedEmail) => setPicked({ threadId, email: pickedEmail })}
+      />
       {body}
       {attioKey.connected && selected && (
         <button
