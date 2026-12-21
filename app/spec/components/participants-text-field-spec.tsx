@@ -123,11 +123,46 @@ describe('ParticipantsTextField suggestions', function () {
 
     it('offers to remove an address from suggestions', async function () {
       fireEvent.contextMenu(this.container.querySelectorAll('.item')[2]);
-      expect(this.items.map((i) => i.label)).toEqual(['Remove from Suggestions']);
+      expect(this.items.map((i) => i.label)).toEqual([
+        'Remove from Suggestions',
+        'Manage Suggestions...',
+      ]);
       expect(this.popup).toHaveBeenCalled();
       this.items[0].click();
       await flush();
       expect(ContactStore.removeSuggestions).toHaveBeenCalledWith(['evan@mailspring.com']);
+    });
+
+    it('opens Contacts at the suggestions found in mail, with no draft to name an account', function () {
+      spyOn(require('electron').ipcRenderer, 'send');
+      fireEvent.contextMenu(this.container.querySelectorAll('.item')[2]);
+      this.items[1].click();
+      expect(require('electron').ipcRenderer.send).toHaveBeenCalledWith(
+        'command',
+        'application:show-contacts',
+        { foundInMailAccountId: undefined }
+      );
+    });
+
+    it("names the draft's account when there is one", async function () {
+      cleanup();
+      const { container } = render(
+        <ParticipantsTextField
+          field="to"
+          label="to"
+          participants={{ to: [], cc: [], bcc: [], replyTo: [] }}
+          change={jasmine.createSpy('change')}
+          draft={{ accountId: 'work' } as any}
+        />
+      );
+      fireEvent.change(container.querySelector('input'), { target: { value: 'be' } });
+      await flush();
+      spyOn(require('electron').ipcRenderer, 'send');
+      fireEvent.contextMenu(container.querySelectorAll('.item')[2]);
+      this.items[1].click();
+      expect(require('electron').ipcRenderer.send.mostRecentCall.args[2]).toEqual({
+        foundInMailAccountId: 'work',
+      });
     });
 
     it('offers nothing for a group', function () {
