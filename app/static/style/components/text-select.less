@@ -12,6 +12,8 @@
   select {
     appearance: none;
     field-sizing: content;
+    // A choice with no text would otherwise leave it zero pixels tall.
+    min-height: 1lh;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
