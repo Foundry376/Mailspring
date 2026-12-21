@@ -90,10 +90,13 @@ const values = (record, slug) =>
   (record?.values?.[slug] || []).filter((v) => v.active_until == null);
 const first = (record, slug) => values(record, slug)[0];
 
-/** What doesn't depend on the person: workspace member names. */
 /** What doesn't depend on the person: workspace member and list names. */
 async function loadAccount() {
-  const [members, lists] = await Promise.all([attio('/v2/workspace_members'), attio('/v2/lists')]);
+  const [members, lists] = await Promise.all([
+    attio('/v2/workspace_members'),
+    // Entries fall back to a list's slug, so a key that can't read list settings still works.
+    attio('/v2/lists').catch(() => []),
+  ]);
   return {
     members: Object.fromEntries(
       members.map((m) => [
@@ -107,24 +110,22 @@ async function loadAccount() {
 
 // A list's stage is its status attribute, which each list names differently.
 function stageOf(entry) {
-  for (const slug of Object.keys(entry.entry_values || {})) {
-    const status = entry.entry_values[slug].find((v) => v.active_until == null && v.status);
-    if (status) return status.status.title;
-  }
-  return null;
+  const status = Object.values(entry.entry_values || {})
+    .flat()
+    .find((v) => v.active_until == null && v.status);
+  return status ? status.status.title : null;
 }
 
 /** The lists `recordId` is on, with its stage in each. */
-async function loadEntries(account, object, recordId, recordName, load) {
+async function loadEntries(listNames, object, recordId, load) {
   const entries = await attio(`/v2/objects/${object}/records/${recordId}/entries`, { load });
   return Promise.all(
     entries.map(async (e) => {
       const entry = await attio(`/v2/lists/${e.list_id}/entries/${e.entry_id}`, { load });
       return {
         id: e.entry_id,
-        list: account.lists[e.list_id] || e.list_api_slug,
+        list: listNames[e.list_id] || e.list_api_slug,
         stage: stageOf(entry),
-        via: object === 'companies' ? recordName : null,
       };
     })
   );
@@ -159,11 +160,11 @@ async function loadPerson(account, email, load) {
       method: 'POST',
       body: { filter: { domains: email.split('@')[1] }, limit: 1 },
     });
-    return { person: null, company: companies[0] || null };
+    return { person: null, company: { value: companies[0] || null } };
   }
   const companyId = first(person, 'company')?.target_record_id;
   const recordId = person.id.record_id;
-  const [company, tasks, notes, deals] = await Promise.all([
+  const [company, tasks, notes, deals, ownLists, companyLists] = await Promise.all([
     settle(
       companyId
         ? attio(`/v2/objects/companies/records/${companyId}`, { load })
@@ -176,14 +177,16 @@ async function loadPerson(account, email, load) {
     ),
     settle(attio(`/v2/notes?parent_object=people&parent_record_id=${recordId}&limit=50`, { load })),
     settle(loadDeals(recordId, load)),
+    settle(loadEntries(account.lists, 'people', recordId, load)),
+    settle(
+      companyId ? loadEntries(account.lists, 'companies', companyId, load) : Promise.resolve([])
+    ),
   ]);
-  const companyName = first(company.value, 'name')?.value;
-  const lists = await settle(
-    Promise.all([
-      loadEntries(account, 'people', recordId, null, load),
-      companyId ? loadEntries(account, 'companies', companyId, companyName, load) : [],
-    ]).then(([own, viaCompany]) => [...own, ...viaCompany])
-  );
+  const via = first(company.value, 'name')?.value;
+  const listsError = ownLists.error || companyLists.error;
+  const lists = listsError
+    ? { error: listsError }
+    : { value: [...ownLists.value, ...companyLists.value.map((e) => ({ ...e, via }))] };
   return { person, company, tasks, notes, deals, lists };
 }
 
@@ -234,8 +237,8 @@ function splitName(name, email) {
     .trim()
     .split(/\s+/)
     .filter(Boolean);
-  if (!parts.length || lc(parts[0]) === lc(email)) return { first: '', last: '' };
-  return { first: parts[0], last: parts.slice(1).join(' ') };
+  if (!parts.length || lc(parts[0]) === lc(email)) return { firstName: '', lastName: '' };
+  return { firstName: parts[0], lastName: parts.slice(1).join(' ') };
 }
 
 function initials(name) {
@@ -306,7 +309,7 @@ function Fact({ label, children }) {
 function PersonCard({ account, data, email }) {
   const p = data.person;
   const name = first(p, 'name')?.full_name || email;
-  const companyName = first(data.company?.value, 'name')?.value;
+  const companyName = first(data.company.value, 'name')?.value;
   const subtitle = [first(p, 'job_title')?.value, companyName]
     .filter((part) => part && part !== name)
     .join(' at ');
@@ -412,7 +415,7 @@ function emailNote(message, content) {
     message.cc.length && `Cc: ${message.cc.map(who).join(', ')}`,
     `Date: ${new Date(message.date).toLocaleString()}`,
   ].filter(Boolean);
-  return `${header.join('\n')}\n\n${content?.text || message.snippet || ''}`.trim();
+  return `${header.join('\n')}\n\n${content.text || message.snippet || ''}`.trim();
 }
 
 // Note, email and task: what Attio's own inbox extensions let you do from a message.
@@ -607,7 +610,7 @@ const byDeadline = (a, b) =>
   String(a.deadline_at).localeCompare(String(b.deadline_at));
 
 function TasksCard({ section, onComplete }) {
-  const open = (section.value || []).filter((t) => !t.is_completed).sort(byDeadline);
+  const open = [...(section.value || [])].sort(byDeadline);
   return (
     <Card icon={ListTodo} title="Tasks" aside={open.length > 0 && `${open.length} open`}>
       {section.error ? (
@@ -780,14 +783,14 @@ function NewPersonCard({ email, who, company, onCreate }) {
       </div>
       <div className="grid grid-cols-2 gap-2">
         <input
-          value={fields.first}
-          onChange={set('first')}
+          value={fields.firstName}
+          onChange={set('firstName')}
           placeholder="First name"
           className="ms-input"
         />
         <input
-          value={fields.last}
-          onChange={set('last')}
+          value={fields.lastName}
+          onChange={set('lastName')}
           placeholder="Last name"
           className="ms-input"
         />
@@ -941,11 +944,13 @@ export default function AttioPanel() {
     update(email, (d) => ({ ...d, [type]: { value: [record, ...(d[type].value || [])] } }));
 
   // Attio's personal-name values need all three parts.
-  const onCreatePerson = async ({ first: firstName, last, jobTitle }, company) => {
-    const fullName = [firstName, last]
-      .map((p) => p.trim())
-      .filter(Boolean)
-      .join(' ');
+  const onCreatePerson = async (fields, company) => {
+    const [firstName, lastName, jobTitle] = [
+      fields.firstName,
+      fields.lastName,
+      fields.jobTitle,
+    ].map((f) => f.trim());
+    const fullName = [firstName, lastName].filter(Boolean).join(' ');
     await attio('/v2/objects/people/records', {
       method: 'POST',
       body: {
@@ -953,9 +958,9 @@ export default function AttioPanel() {
           values: {
             email_addresses: [email],
             ...(fullName && {
-              name: [{ first_name: firstName.trim(), last_name: last.trim(), full_name: fullName }],
+              name: [{ first_name: firstName, last_name: lastName, full_name: fullName }],
             }),
-            ...(jobTitle.trim() && { job_title: jobTitle.trim() }),
+            ...(jobTitle && { job_title: jobTitle }),
             ...(company && {
               company: [{ target_object: 'companies', target_record_id: company.id.record_id }],
             }),
@@ -967,17 +972,14 @@ export default function AttioPanel() {
   };
 
   const onCompleteTask = async (task) => {
-    const forEmail = email;
     try {
-      const done = await attio(`/v2/tasks/${task.id.task_id}`, {
+      await attio(`/v2/tasks/${task.id.task_id}`, {
         method: 'PATCH',
         body: { data: { is_completed: true } },
       });
-      update(forEmail, (d) => ({
+      update(email, (d) => ({
         ...d,
-        tasks: {
-          value: d.tasks.value.map((t) => (t.id.task_id === task.id.task_id ? done : t)),
-        },
+        tasks: { value: d.tasks.value.filter((t) => t.id.task_id !== task.id.task_id) },
       }));
     } catch (err) {
       setError(err);
@@ -994,7 +996,7 @@ export default function AttioPanel() {
   } else if (error && !data) {
     body = (
       <Card>
-        <div className="text-xs text-ms-danger">{error.message}</div>
+        <SectionError error={error} />
         <div className="mt-3 flex gap-2">
           <button className="ms-button" onClick={() => reload(true)}>
             Try again
@@ -1015,7 +1017,7 @@ export default function AttioPanel() {
         key={email}
         email={email}
         who={who}
-        company={data.company}
+        company={data.company.value}
         onCreate={onCreatePerson}
       />
     );
