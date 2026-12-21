@@ -413,6 +413,7 @@ function QuickActions({ thread, messages, person, onCreated, savedIds }) {
   // The thread's reply drafts are in its messages too, and must not be saved as sent mail.
   const latest = messages.filter((m) => !m.draft).pop();
   const parent = { parent_object: 'people', parent_record_id: person.id.record_id };
+  const savedKey = latest && `${person.id.record_id}:${latest.id}`;
 
   const open = (next) => {
     setError(null);
@@ -459,7 +460,7 @@ function QuickActions({ thread, messages, person, onCreated, savedIds }) {
           },
         },
       });
-      savedIds.add(latest.id);
+      savedIds.add(savedKey);
       onCreated('notes', note);
     });
 
@@ -484,7 +485,7 @@ function QuickActions({ thread, messages, person, onCreated, savedIds }) {
       onCreated('tasks', task);
     });
 
-  const saved = latest && savedIds.has(latest.id);
+  const saved = latest && savedIds.has(savedKey);
   return (
     <div className="space-y-2">
       <div className="flex gap-2">
