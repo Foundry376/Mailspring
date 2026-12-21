@@ -1,0 +1,29 @@
+{
+  "id": "attio",
+  "name": "Attio",
+  "apiVersion": "2026-10-20",
+  "description": "Lists, deals, tasks and notes from your Attio CRM. Add notes and tasks, or save an email as a note, without leaving your inbox.",
+  "version": "1.0.0",
+  "placement": "thread-sidebar",
+  "sidebar": {
+    "mode": "panel",
+    "title": "Attio"
+  },
+  "permissions": [],
+  "network": [
+    "api.attio.com"
+  ],
+  "credentials": [
+    {
+      "id": "attio",
+      "label": "Attio API key",
+      "hosts": [
+        "api.attio.com"
+      ],
+      "header": "Authorization",
+      "format": "Bearer {secret}",
+      "help": "In Attio, open Workspace settings › Developers and create an API key with these scopes: record_permission:read-write, object_configuration:read, list_entry:read, list_configuration:read, note:read-write, task:read-write and user_management:read. Then paste the key here. Only workspace admins can create keys.",
+      "helpUrl": "https://attio.com/help/reference/apps/generating-an-api-key"
+    }
+  ]
+}
