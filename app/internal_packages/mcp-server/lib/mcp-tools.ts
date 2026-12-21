@@ -28,6 +28,7 @@ import {
   SyncbackMetadataTask,
   SyncbackEventTask,
   SendActionsStore,
+  SignatureStore,
   ChangeStarredTask,
   ChangeLabelsTask,
   ChangeFolderTask,
@@ -102,6 +103,7 @@ import {
   validateFilter,
 } from '../../../src/services/mail-access/filter';
 import { countMessages, DIMS } from '../../../src/services/mail-access/counts';
+import { applySignature, currentSignature } from '../../../src/services/draft-signature';
 import { currentIdentity } from '../../../src/services/mail-access/identity';
 import { wrapPlaintext } from '../../../src/components/composer-editor/plaintext';
 import { fetchMissingBodies } from '../../../src/services/mail-access/bodies';
@@ -730,6 +732,9 @@ async function prepareAgentHTML(html: string) {
 const TRACKING_USAGE =
   "Open and link tracking follow the user's composer defaults unless trackOpens or trackLinks is given. The result's `tracking` says which were turned on.";
 
+const SIGNATURE_USAGE =
+  "The user's signature for the sending address, if they have one, is added below the body, so don't write one.";
+
 const DRAFT_TRACKING_PARAMS = {
   trackOpens: z
     .boolean()
@@ -851,6 +856,18 @@ async function revisedDraftBody(draft: Message, body: string) {
   }
   const quote = await DraftFactory.quotedReplyBody(withBody, !draft.plaintext);
   return { text: `${text}\n\n${draft.plaintext ? wrapPlaintext(quote) : quote}` };
+}
+
+// The body update_draft should save, or undefined to leave it alone. A new sender brings its own
+// signature, as choosing one in the composer's From field does. A new body keeps the signature the
+// draft has, which may not be the sender's default.
+function signedDraftBody(draft: Message, { from, body }: Partial<Message>) {
+  const isNewSender = !!from && from[0].email !== draft.from[0]?.email;
+  if (draft.plaintext || (!isNewSender && body === undefined)) return body;
+  const signature = isNewSender
+    ? SignatureStore.signatureForEmail(from[0].email)
+    : currentSignature(draft.body);
+  return applySignature(body ?? draft.body, signature);
 }
 
 export function registerTools(server: McpServer) {
@@ -1489,7 +1506,7 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'create_draft',
-    `Create a new email draft (does not send it). ${ATTACHMENTS_USAGE} ${TRACKING_USAGE}`,
+    `Create a new email draft (does not send it). ${SIGNATURE_USAGE} ${ATTACHMENTS_USAGE} ${TRACKING_USAGE}`,
     {
       to: z
         .array(z.object({ name: z.string().optional(), email: z.string() }))
@@ -1581,6 +1598,8 @@ export function registerTools(server: McpServer) {
       const accountErr = checkAccountAccess(draft.accountId);
       if (accountErr) return errorResult(accountErr);
 
+      DraftStore.prepareNewDraft(draft);
+
       if (attachments) {
         const attachErr = await attachLocalFiles('create_draft', draft, attachments);
         if (attachErr) return errorResult(attachErr);
@@ -1606,7 +1625,7 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'reply_to_thread',
-    `Create a reply draft to the latest message in a thread. ${ATTACHMENTS_USAGE} ${TRACKING_USAGE}`,
+    `Create a reply draft to the latest message in a thread. ${SIGNATURE_USAGE} ${ATTACHMENTS_USAGE} ${TRACKING_USAGE}`,
     {
       threadId: z.string().describe('Thread ID to reply to'),
       body: z.string().describe('Reply body (HTML)'),
@@ -1650,6 +1669,7 @@ export function registerTools(server: McpServer) {
       if (sender) draft.from = [sender];
       const reply = draft.plaintext ? body : await prepareAgentHTML(body);
       draft.body = `${reply}\n\n${draft.body}`;
+      DraftStore.prepareNewDraft(draft);
       draft.pristine = false;
 
       if (attachments) {
@@ -1681,8 +1701,8 @@ export function registerTools(server: McpServer) {
       headerMessageId: z.string().describe('The headerMessageId of the draft'),
       from: DRAFT_FROM_PARAM.describe(
         "New sender's email address: an address of the draft's account or one of its aliases " +
-          "(get_identity lists the user's addresses). The signature is not changed. To send " +
-          'from another account, create a new draft.'
+          "(get_identity lists the user's addresses). The signature becomes this address's, if it " +
+          'has one. To send from another account, create a new draft.'
       ),
       subject: z.string().optional().describe('New subject'),
       to: z
@@ -1701,7 +1721,7 @@ export function registerTools(server: McpServer) {
         .string()
         .optional()
         .describe(
-          "New body, replacing all of the draft's own text, including any signature and unsaved edits in an open composer. HTML, or plain text for a plain-text draft. A reply's quote of the message it replies to is rebuilt below it. Not accepted for a forward."
+          "New body, replacing all of the draft's own text, including unsaved edits in an open composer. The draft's signature is kept below it, so don't write one. HTML, or plain text for a plain-text draft. A reply's quote of the message it replies to is rebuilt below it. Not accepted for a forward."
         ),
     },
     'write',
@@ -1745,6 +1765,8 @@ export function registerTools(server: McpServer) {
         if (revised.error) return errorResult(revised.error);
         changes.body = revised.text;
       }
+      const signed = signedDraftBody(session.draft(), changes);
+      if (signed !== undefined) changes.body = signed;
 
       session.changes.add(changes);
       await session.changes.commit();

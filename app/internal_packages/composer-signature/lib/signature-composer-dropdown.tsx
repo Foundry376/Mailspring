@@ -11,7 +11,8 @@ import {
 } from 'mailspring-exports';
 import { Menu, ButtonDropdown, SVGIcons } from 'mailspring-component-kit';
 
-import { applySignature, currentSignatureIdSlate, currentSignatureId } from './signature-utils';
+import { applySignature, currentSignatureId } from '../../../src/services/draft-signature';
+import { currentSignatureIdSlate } from './signature-utils';
 
 const MenuItem = Menu.Item;
 

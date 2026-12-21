@@ -381,14 +381,16 @@ class DraftStore extends MailspringStore {
     return Promise.props(queries);
   }
 
+  // Public: Lets composer extensions set up a new draft (eg: add the sender's signature) before
+  // it is first saved. Call it once the draft's sender and body are in place.
+  prepareNewDraft(draft: Message) {
+    for (const extension of ExtensionRegistry.Composer.extensions()) {
+      extension.prepareNewDraft?.({ draft });
+    }
+  }
+
   async _finalizeAndPersistNewMessage(draft: Message, { popout }: { popout?: boolean } = {}) {
-    // Give extensions an opportunity to perform additional setup to the draft
-    ExtensionRegistry.Composer.extensions().forEach((extension) => {
-      if (!extension.prepareNewDraft) {
-        return;
-      }
-      extension.prepareNewDraft({ draft });
-    });
+    this.prepareNewDraft(draft);
 
     // Optimistically create a draft session and hand it the draft so that it
     // doesn't need to do a query for it a second from now when the composer wants it.

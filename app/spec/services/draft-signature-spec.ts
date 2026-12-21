@@ -1,10 +1,14 @@
-import { currentSignatureId, applySignature } from '../lib/signature-utils';
+import {
+  currentSignature,
+  currentSignatureId,
+  applySignature,
+} from '../../src/services/draft-signature';
 
 const QUOTE_START = '<div class="gmail_quote">On Mon, Jan 1 wrote:</div>';
 
 const sig = (id: string, body: string) => `<signature id="${id}">${body}</signature>`;
 
-describe('signature-utils', function () {
+describe('draft-signature', function () {
   describe('currentSignatureId', function () {
     it('returns the signature id when a signature tag is present', function () {
       const body = `<div>Hello world</div>${sig('sig-abc', '<p>Thanks</p>')}`;
@@ -28,7 +32,25 @@ describe('signature-utils', function () {
     });
   });
 
+  describe('currentSignature', function () {
+    it('returns the id and contents, which applySignature puts back unchanged', function () {
+      const body = `<div>Hi</div>${sig('sig-1', '<p>Cheers, <b>Ann</b></p>')}${QUOTE_START}`;
+      const signature = currentSignature(body);
+      expect(signature).toEqual({ id: 'sig-1', body: '<p>Cheers, <b>Ann</b></p>' });
+      expect(applySignature(body, signature)).toBe(body);
+    });
+  });
+
   describe('applySignature', function () {
+    it('leaves a signature inside the quote alone when replacing or removing its own', function () {
+      const quote = `${QUOTE_START}<p>Quoted</p>${sig('quoted', '<p>Theirs</p>')}<p>More</p>`;
+      const body = `<div>Hi</div>${sig('old', '<p>Old</p>')}${quote}`;
+      expect(applySignature(body, { id: 'new', body: '<p>New</p>' })).toBe(
+        `<div>Hi</div>${sig('new', '<p>New</p>')}${quote}`
+      );
+      expect(applySignature(body, null)).toBe(`<div>Hi</div>${quote}`);
+    });
+
     it('adds a signature to an empty body', function () {
       const result = applySignature('', { id: 'sig-1', body: '<p>Regards</p>' });
       expect(result).toContain('<signature id="sig-1"><p>Regards</p></signature>');
