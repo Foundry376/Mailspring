@@ -733,7 +733,16 @@ const TRACKING_USAGE =
   "Open and link tracking follow the user's composer defaults unless trackOpens or trackLinks is given. The result's `tracking` says which were turned on.";
 
 const SIGNATURE_USAGE =
-  "The user's signature for the sending address, if they have one, is added below the body, so don't write one.";
+  "The user's signature for the sending address, if they have one, is added below the body unless `signature` is false, so don't write one.";
+
+const DRAFT_SIGNATURE_PARAM = z
+  .boolean()
+  .optional()
+  .default(true)
+  .describe(
+    "Add the user's signature (default: true). Use false when the user asks for none, or when " +
+      'the body is complete without one, such as a marketing email. Plain-text drafts never get one.'
+  );
 
 const DRAFT_TRACKING_PARAMS = {
   trackOpens: z
@@ -860,13 +869,20 @@ async function revisedDraftBody(draft: Message, body: string) {
 
 // The body update_draft should save, or undefined to leave it alone. A new sender brings its own
 // signature, as choosing one in the composer's From field does. A new body keeps the signature the
-// draft has, which may not be the sender's default.
-function signedDraftBody(draft: Message, { from, body }: Partial<Message>) {
-  const isNewSender = !!from && from[0].email !== draft.from[0]?.email;
-  if (draft.plaintext || (!isNewSender && body === undefined)) return body;
-  const signature = isNewSender
-    ? SignatureStore.signatureForEmail(from[0].email)
-    : currentSignature(draft.body);
+// draft has, which may not be the sender's default. `signed` overrides both: true for the sender's
+// default signature, false for none.
+function signedDraftBody(draft: Message, { from, body }: Partial<Message>, signed?: boolean) {
+  const sender = (from ?? draft.from)[0]?.email;
+  const isNewSender = sender !== draft.from[0]?.email;
+  const isUnchanged = !isNewSender && body === undefined && signed === undefined;
+  if (draft.plaintext || isUnchanged) return body;
+
+  let signature = null;
+  if (signed ?? isNewSender) {
+    signature = SignatureStore.signatureForEmail(sender);
+  } else if (signed === undefined) {
+    signature = currentSignature(draft.body);
+  }
   return applySignature(body ?? draft.body, signature);
 }
 
@@ -1528,6 +1544,7 @@ export function registerTools(server: McpServer) {
           'Account ID to send from (uses default if omitted, or the account `from` belongs to)'
         ),
       from: DRAFT_FROM_PARAM,
+      signature: DRAFT_SIGNATURE_PARAM,
       attachments: DRAFT_ATTACHMENTS_PARAM,
       ...DRAFT_TRACKING_PARAMS,
     },
@@ -1540,6 +1557,7 @@ export function registerTools(server: McpServer) {
       body,
       accountId,
       from,
+      signature,
       attachments,
       trackOpens,
       trackLinks,
@@ -1599,6 +1617,7 @@ export function registerTools(server: McpServer) {
       if (accountErr) return errorResult(accountErr);
 
       DraftStore.prepareNewDraft(draft);
+      if (!signature) draft.body = applySignature(draft.body, null);
 
       if (attachments) {
         const attachErr = await attachLocalFiles('create_draft', draft, attachments);
@@ -1639,11 +1658,12 @@ export function registerTools(server: McpServer) {
           "(get_identity lists the user's addresses). Omit it to reply from the address the " +
           'message was sent to, as the composer does.'
       ),
+      signature: DRAFT_SIGNATURE_PARAM,
       attachments: DRAFT_ATTACHMENTS_PARAM,
       ...DRAFT_TRACKING_PARAMS,
     },
     'write',
-    async ({ threadId, body, type, from, attachments, trackOpens, trackLinks }) => {
+    async ({ threadId, body, type, from, signature, attachments, trackOpens, trackLinks }) => {
       const thread = await DatabaseStore.find<Thread>(Thread, threadId);
       if (!thread || !isThreadAllowed(thread)) return errorResult(`Thread '${threadId}' not found`);
 
@@ -1670,6 +1690,7 @@ export function registerTools(server: McpServer) {
       const reply = draft.plaintext ? body : await prepareAgentHTML(body);
       draft.body = `${reply}\n\n${draft.body}`;
       DraftStore.prepareNewDraft(draft);
+      if (!signature) draft.body = applySignature(draft.body, null);
       draft.pristine = false;
 
       if (attachments) {
@@ -1702,8 +1723,16 @@ export function registerTools(server: McpServer) {
       from: DRAFT_FROM_PARAM.describe(
         "New sender's email address: an address of the draft's account or one of its aliases " +
           "(get_identity lists the user's addresses). The signature becomes this address's, if it " +
-          'has one. To send from another account, create a new draft.'
+          'has one, unless `signature` is false. To send from another account, create a new draft.'
       ),
+      signature: z
+        .boolean()
+        .optional()
+        .describe(
+          "false removes the draft's signature, true sets it to the sending address's default. " +
+            'Omit to keep the current one, or none, unless `from` changes. Plain-text drafts never ' +
+            'get one.'
+        ),
       subject: z.string().optional().describe('New subject'),
       to: z
         .array(z.object({ name: z.string().optional(), email: z.string() }))
@@ -1725,9 +1754,11 @@ export function registerTools(server: McpServer) {
         ),
     },
     'write',
-    async ({ headerMessageId, from, subject, to, cc, bcc, body }) => {
-      if ([from, subject, to, cc, bcc, body].every((value) => value === undefined)) {
-        return errorResult('Give at least one of from, subject, to, cc, bcc or body to change');
+    async ({ headerMessageId, from, signature, subject, to, cc, bcc, body }) => {
+      if ([from, signature, subject, to, cc, bcc, body].every((value) => value === undefined)) {
+        return errorResult(
+          'Give at least one of from, signature, subject, to, cc, bcc or body to change'
+        );
       }
       const notFound = `Draft with headerMessageId '${headerMessageId}' not found`;
       const found = await DatabaseStore.findBy<Message>(Message, { headerMessageId, draft: true });
@@ -1765,7 +1796,7 @@ export function registerTools(server: McpServer) {
         if (revised.error) return errorResult(revised.error);
         changes.body = revised.text;
       }
-      const signed = signedDraftBody(session.draft(), changes);
+      const signed = signedDraftBody(session.draft(), changes, signature);
       if (signed !== undefined) changes.body = signed;
 
       session.changes.add(changes);

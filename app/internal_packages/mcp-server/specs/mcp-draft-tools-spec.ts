@@ -146,7 +146,11 @@ describe('MCP draft tools', function () {
     this.client = new Client({ name: 'mcp-draft-tools-spec', version: '0.0.1' });
 
     this.queued = [];
-    spyOn(Actions, 'queueTask').andCallFake((task) => this.queued.push(task));
+    this.saved = [];
+    spyOn(Actions, 'queueTask').andCallFake((task) => {
+      this.queued.push(task);
+      this.saved.push(task.draft?.body);
+    });
     spyOn(TaskQueue, 'waitForPerformLocal').andReturn(Promise.resolve());
     // The real inliner round-trips through the main process, which specs don't run.
     spyOn(InlineStyleTransformer, 'run').andCallFake((html: string) =>
@@ -741,7 +745,7 @@ describe('MCP draft tools', function () {
   describe('new draft signatures', function () {
     useSignatures();
 
-    const create = (client: Client, from?: string) =>
+    const create = (client: Client, from?: string, signature?: boolean) =>
       client.callTool({
         name: 'create_draft',
         arguments: {
@@ -750,8 +754,18 @@ describe('MCP draft tools', function () {
           body: '<p>Hi</p>',
           accountId: TEST_ACCOUNT_ID,
           from,
+          signature,
         },
       });
+
+    it('leaves the signature off when asked', function () {
+      waitsForPromise(async () => {
+        await create(this.client, undefined, false);
+        const { body } = queuedDraft(this.queued);
+        expect(body).toContain('<p>Hi</p>');
+        expect(body).not.toContain('<signature');
+      });
+    });
 
     it("signs a new draft with the sending address's signature", function () {
       waitsForPromise(async () => {
@@ -773,16 +787,16 @@ describe('MCP draft tools', function () {
       });
     });
 
-    it("signs a reply with the chosen sender's signature, above the quote", function () {
-      const quote = '<blockquote class="gmail_quote">Original</blockquote>';
+    it("signs a reply with the chosen sender's signature above the quote, or not at all", function () {
+      const quote = `<blockquote class="gmail_quote">Original ${signatureTag('quoted')}</blockquote>`;
       spyOn(DatabaseStore, 'find').andReturn(
         Promise.resolve({ id: 'thread-1', accountId: TEST_ACCOUNT_ID, categories: [] })
       );
       spyOn(DraftFactory, 'latestMessageForReply').andReturn(
         Promise.resolve(new Message({ id: 'msg-1', accountId: TEST_ACCOUNT_ID }))
       );
-      spyOn(DraftFactory, 'createDraftForReply').andReturn(
-        Promise.resolve(
+      spyOn(DraftFactory, 'createDraftForReply').andCallFake(
+        async () =>
           new Message({
             accountId: TEST_ACCOUNT_ID,
             threadId: 'thread-1',
@@ -791,7 +805,6 @@ describe('MCP draft tools', function () {
             from: [new Contact({ email: TEST_ACCOUNT_EMAIL })],
             body: quote,
           })
-        )
       );
       waitsForPromise(async () => {
         await this.client.callTool({
@@ -801,6 +814,14 @@ describe('MCP draft tools', function () {
         const { body } = queuedDraft(this.queued);
         expect(body).toContain('<p>Hi</p>');
         expect(body.endsWith(`${signatureTag('alias')}${quote}`)).toBe(true);
+
+        await this.client.callTool({
+          name: 'reply_to_thread',
+          arguments: { threadId: 'thread-1', body: '<p>Hi</p>', signature: false },
+        });
+        const unsigned = this.queued[1].draft.body;
+        expect(unsigned.endsWith(quote)).toBe(true);
+        expect(unsigned.replace(quote, '')).not.toContain('<signature');
       });
     });
   });
@@ -989,6 +1010,27 @@ describe('MCP draft tools', function () {
           expect(body).not.toContain('personal');
           expect(body.indexOf('Approved')).toBeLessThan(body.indexOf('<signature'));
           expect(body.indexOf('<signature')).toBeLessThan(body.indexOf('Original question'));
+        });
+      });
+
+      it("removes it, or restores the sender's default, when asked", function () {
+        this.draft.body = `<p>Hi</p>${signatureTag('custom')}${QUOTE}`;
+        waitsForPromise(async () => {
+          await updateDraft(this.client, { signature: false });
+          await updateDraft(this.client, { signature: true });
+          // Both tasks hold the session's draft, whose body is shared, so check each as it is saved.
+          expect(this.saved).toEqual([
+            `<p>Hi</p>${QUOTE}`,
+            `<p>Hi</p><br/>${signatureTag('personal')}${QUOTE}`,
+          ]);
+        });
+      });
+
+      it('adds none for a new sender when signature is false', function () {
+        this.draft.body = `<p>Hi</p>${signatureTag('personal')}${QUOTE}`;
+        waitsForPromise(async () => {
+          await updateDraft(this.client, { from: TEST_ACCOUNT_ALIAS_EMAIL, signature: false });
+          expect(queuedDraft(this.queued).body).toBe(`<p>Hi</p>${QUOTE}`);
         });
       });
 
