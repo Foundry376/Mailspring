@@ -182,12 +182,20 @@ describe('SpamFollowUps', function () {
     runs(() => expect(movedIds()).toEqual([]));
   });
 
-  it('gives the messages to the rules when the check fails', function () {
-    const followUp = message('new', 'f-inbox');
-    (CategoryStore.getSpamCategory as any).andThrow(new Error('expected'));
-    arrive(followUp, [message('old', 'f-spam')]);
+  it('moves nothing and gives every message to the rules when a lookup fails', function () {
+    const followUps = [message('new-1', 'f-inbox'), message('new-2', 'f-inbox')];
+    let lookups = 0;
+    (DatabaseStore.findAll as any).andCallFake(() => ({
+      where: () =>
+        ++lookups === 1 ? Promise.resolve(thread) : Promise.reject(new Error('expected')),
+    }));
+    arrive(followUps, [message('old', 'f-spam')]);
     waitsFor(checked);
-    runs(() => expect(MailRulesProcessor.processMessages).toHaveBeenCalledWith([followUp]));
+    runs(() => {
+      expect(lookups).toBe(2);
+      expect(movedIds()).toEqual([]);
+      expect(MailRulesProcessor.processMessages).toHaveBeenCalledWith(followUps);
+    });
   });
 
   it('does not move a message that starts a conversation', function () {

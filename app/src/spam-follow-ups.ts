@@ -30,10 +30,14 @@ class SpamFollowUps {
     return AppEnv.isMainWindow() && !!AppEnv.config.get(MoveFollowUpsToSpamKey);
   }
 
-  /** Queues the moves and returns the messages left where they arrived. */
+  /**
+   * Queues the moves and returns the messages left where they arrived. If a lookup fails it
+   * rejects with nothing queued, so the caller can treat every message as left.
+   */
   async moveFollowUpsToSpam(messages: Message[]): Promise<Message[]> {
     const arriving = new Set(messages.map((m) => m.id));
     const moved = new Set<string>();
+    const tasks: ChangeFolderTask[] = [];
 
     const byAccount = _.groupBy(messages, (m) => m.accountId);
     for (const accountId of Object.keys(byAccount)) {
@@ -43,12 +47,8 @@ class SpamFollowUps {
       const followUps: Message[] = [];
       for (const message of byAccount[accountId]) {
         if (this._isFromUser(message)) continue;
-        try {
-          if (await this._conversationIsInSpam(message, spam, arriving)) {
-            followUps.push(message);
-          }
-        } catch (err) {
-          console.warn(`Could not check whether ${message.id} follows up on spam`, err);
+        if (await this._conversationIsInSpam(message, spam, arriving)) {
+          followUps.push(message);
         }
       }
       if (followUps.length === 0) continue;
@@ -56,16 +56,18 @@ class SpamFollowUps {
       // By message, not thread: a move to Spam takes every copy, and the engine looks a
       // thread's messages up again when it runs, so a reply sent meanwhile would go too.
       // Not undoable: the user did not take this action, so Undo should not reverse it.
-      const task = new ChangeFolderTask({
-        folder: spam,
-        messages: followUps,
-        source: 'Spam Follow-ups',
-        canBeUndone: false,
-      });
-      Actions.queueTask(task);
+      tasks.push(
+        new ChangeFolderTask({
+          folder: spam,
+          messages: followUps,
+          source: 'Spam Follow-ups',
+          canBeUndone: false,
+        })
+      );
       followUps.forEach((m) => moved.add(m.id));
     }
 
+    tasks.forEach((task) => Actions.queueTask(task));
     return messages.filter((m) => !moved.has(m.id));
   }
 
