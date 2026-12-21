@@ -405,8 +405,10 @@ export class Message extends ModelWithMetadata {
     return this.from[0] ? this.from[0].isMe() : false;
   }
 
-  // Public: Returns true if another of the user's accounts sent this message to this one. Mail
-  // between two of the user's accounts is sent in one and received in the other.
+  // Public: Returns true if another of the user's accounts sent this message to this one, with
+  // only the user's addresses in To. Mail between two of the user's accounts is sent in one and
+  // received in the other, but a copy that CCs this account (an auto-CC, say) or also went to
+  // other people is still the user's message to those people.
   isReceivedFromMyOtherAccount() {
     const addresses = AccountStore.aliasesFor([this.accountId]);
     const isThisAccount = (c: Contact) =>
@@ -414,7 +416,8 @@ export class Message extends ModelWithMetadata {
     return (
       this.isFromMe() &&
       !isThisAccount(this.from[0]) &&
-      [...this.to, ...this.cc].some(isThisAccount)
+      this.to.some(isThisAccount) &&
+      this.to.every((c) => c.isMe())
     );
   }
 

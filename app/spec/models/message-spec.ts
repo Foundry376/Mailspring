@@ -533,9 +533,19 @@ describe('Message', function () {
       expect(msg.participantsForReply().to).toEqual([evan]);
     });
 
-    it('follows up with everyone when you sent it to yourself and others', function () {
-      const msg = new Message({ accountId: TEST_ACCOUNT_ID, from: [me], to: [me, ben] });
-      expect(msg.participantsForReply().to).toEqual([me, ben]);
+    it('follows up with the recipient when your other account CCed this one', function () {
+      const msg = new Message({ accountId: TEST_ACCOUNT_ID, from: [second], to: [evan], cc: [me] });
+      expect(msg.participantsForReply().to).toEqual([evan]);
+    });
+
+    it('keeps the others when your other account wrote to this one and to them', function () {
+      const msg = new Message({ accountId: TEST_ACCOUNT_ID, from: [second], to: [me, evan] });
+      expect(msg.participantsForReply().to).toContain(evan);
+    });
+
+    it('follows up with both when you sent it to this account and your other one', function () {
+      const msg = new Message({ accountId: TEST_ACCOUNT_ID, from: [me], to: [me, second] });
+      expect(msg.participantsForReply().to).toEqual([me, second]);
     });
   });
 });
