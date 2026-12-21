@@ -146,11 +146,7 @@ describe('MCP draft tools', function () {
     this.client = new Client({ name: 'mcp-draft-tools-spec', version: '0.0.1' });
 
     this.queued = [];
-    this.saved = [];
-    spyOn(Actions, 'queueTask').andCallFake((task) => {
-      this.queued.push(task);
-      this.saved.push(task.draft?.body);
-    });
+    spyOn(Actions, 'queueTask').andCallFake((task) => this.queued.push(task));
     spyOn(TaskQueue, 'waitForPerformLocal').andReturn(Promise.resolve());
     // The real inliner round-trips through the main process, which specs don't run.
     spyOn(InlineStyleTransformer, 'run').andCallFake((html: string) =>
@@ -907,6 +903,19 @@ describe('MCP draft tools', function () {
       });
     });
 
+    it("strips the user's own open-tracking pixel from the rebuilt quote", function () {
+      const pixel = `<img src="https://link.getmailspring.com/open/${TEST_ACCOUNT_ID.toUpperCase()}/x">`;
+      this.original.body = `<p>Original question</p>${pixel}<img src="https://example.com/logo.png">`;
+
+      waitsForPromise(async () => {
+        await updateDraft(this.client, { body: '<p>Approved wording</p>' });
+        const { body } = queuedDraft(this.queued);
+        expect(body).toContain('Original question');
+        expect(body).toContain('https://example.com/logo.png');
+        expect(body).not.toContain('getmailspring.com/open');
+      });
+    });
+
     it('prepares the body the way create_draft does', function () {
       this.draft.replyToHeaderMessageId = null;
 
@@ -1013,16 +1022,21 @@ describe('MCP draft tools', function () {
         });
       });
 
-      it("removes it, or restores the sender's default, when asked", function () {
+      it('removes it when signature is false', function () {
         this.draft.body = `<p>Hi</p>${signatureTag('custom')}${QUOTE}`;
         waitsForPromise(async () => {
           await updateDraft(this.client, { signature: false });
+          expect(queuedDraft(this.queued).body).toBe(`<p>Hi</p>${QUOTE}`);
+        });
+      });
+
+      it("adds the sender's default to an unsigned draft when signature is true", function () {
+        this.draft.body = `<p>Hi</p>${QUOTE}`;
+        waitsForPromise(async () => {
           await updateDraft(this.client, { signature: true });
-          // Both tasks hold the session's draft, whose body is shared, so check each as it is saved.
-          expect(this.saved).toEqual([
-            `<p>Hi</p>${QUOTE}`,
-            `<p>Hi</p><br/>${signatureTag('personal')}${QUOTE}`,
-          ]);
+          expect(queuedDraft(this.queued).body).toBe(
+            `<p>Hi</p><br/>${signatureTag('personal')}${QUOTE}`
+          );
         });
       });
 

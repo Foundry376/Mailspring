@@ -78,6 +78,7 @@ import {
 import { queueNewCalendarEvent } from '../../main-calendar/lib/core/calendar-helpers';
 import { ENABLED_METADATA as OPEN_TRACKING_ENABLED } from '../../open-tracking/lib/open-tracking-constants';
 import { ENABLED_METADATA as LINK_TRACKING_ENABLED } from '../../link-tracking/lib/link-tracking-constants';
+import { removeTrackingPixels } from '../../remove-tracking-pixels/lib/main';
 import {
   deleteOccurrences,
   EventPropertyEdit,
@@ -864,7 +865,14 @@ async function revisedDraftBody(draft: Message, body: string) {
     };
   }
   const quote = await DraftFactory.quotedReplyBody(withBody, !draft.plaintext);
-  return { text: `${text}\n\n${draft.plaintext ? wrapPlaintext(quote) : quote}` };
+  const revised = new Message({
+    accountId: draft.accountId,
+    from: draft.from,
+    body: `${text}\n\n${draft.plaintext ? wrapPlaintext(quote) : quote}`,
+  });
+  // As for a new reply: our own pixel in the quote would count as opens of the original.
+  removeTrackingPixels(revised);
+  return { text: revised.body };
 }
 
 // The body update_draft should save, or undefined to leave it alone. A new sender brings its own
