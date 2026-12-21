@@ -46,10 +46,8 @@ class AttioError extends Error {
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const RETRIES = 6;
 
-// A person takes about ten requests, and Mailspring allows a burst of 20 credentialed requests
-// and then about one a second, so a rate-limited request backs off and tries again, jittered so
-// a blocked batch doesn't retry at once. It wasn't sent (Mailspring's limit) or wasn't processed
-// (Attio's 429), so a write is safe too. A person load that was left (`load.live` false) stops.
+// A person takes about ten requests; Mailspring allows 20 at once, then about one a second. A
+// rate-limited request was neither sent nor processed, so even a write backs off and retries.
 async function attio(path, options = {}, attempt = 0) {
   const { method = 'GET', body, load } = options;
   if (load && !load.live) throw new AttioError(0, 'Cancelled.');
@@ -418,7 +416,6 @@ function emailNote(message, content) {
   return `${header.join('\n')}\n\n${content.text || message.snippet || ''}`.trim();
 }
 
-// Note, email and task: what Attio's own inbox extensions let you do from a message.
 function QuickActions({ thread, messages, person, onCreated, savedIds }) {
   const [mode, setMode] = useState(null);
   const [title, setTitle] = useState('');
@@ -604,7 +601,6 @@ function QuickActions({ thread, messages, person, onCreated, savedIds }) {
   );
 }
 
-// Tasks with no deadline sort after the dated ones.
 const byDeadline = (a, b) =>
   (a.deadline_at ? 0 : 1) - (b.deadline_at ? 0 : 1) ||
   String(a.deadline_at).localeCompare(String(b.deadline_at));
@@ -929,9 +925,8 @@ export default function AttioPanel() {
   const shownEmail = useRef(email);
   shownEmail.current = email;
 
-  // Writes update the cached person from Attio's response rather than reading it again.
-  // `forEmail` is the person the write was for, who may no longer be the one shown, or may have
-  // been dropped from the cache by a Refresh that already reads the new data.
+  // Writes patch the cached person rather than reading them again. `forEmail` may no longer be
+  // shown, or may have left the cache through a Refresh that already reads the new data.
   const update = (forEmail, fn) => {
     const prev = cache.current.get(forEmail);
     if (!prev) return;

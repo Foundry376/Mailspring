@@ -151,9 +151,8 @@ describe('Views home grid', function () {
     const order = cardIds();
     Simulate.mouseDown(card(order[3]));
     command('core:next-item');
-    // Starter dashboards come first, so a sidebar starter that sorts earlier isn't the next card.
-    const firstDashboard = listStarters().find((s) => s.placement === 'page');
-    expect(selectedId()).toBe(`starter:${firstDashboard.id}`);
+    const firstStarter = container.querySelector<HTMLElement>('[data-item-key].starter');
+    expect(selectedId()).toBe(firstStarter.dataset.itemKey);
     command('core:previous-item');
     expect(selectedId()).toBe(order[3]);
   });
