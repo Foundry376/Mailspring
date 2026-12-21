@@ -1569,23 +1569,7 @@
     "alias": "mail.telenor.dk"
   },
   "elpasotel.net": {
-    "display_name": "Elpasotel.net",
-    "display_short_name": "Elpasotel",
-    "imap_host": "mail.elpasotel.net",
-    "imap_port": "993",
-    "imap_security": "SSL / TLS",
-    "imap_user_format": "email",
-    "imap_authentication": [
-      "password-cleartext"
-    ],
-    "smtp_host": "smtp.elpasotel.net",
-    "smtp_port": "587",
-    "smtp_security": "STARTTLS",
-    "smtp_user_format": "email",
-    "smtp_authentication": [
-      "password-cleartext"
-    ],
-    "enable_steps": []
+    "alias": "centurylink.net"
   },
   "elsker.dk": {
     "alias": "mail.telenor.dk"
