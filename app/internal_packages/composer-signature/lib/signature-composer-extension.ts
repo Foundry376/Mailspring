@@ -1,5 +1,5 @@
 import { ComposerExtension, SignatureStore } from 'mailspring-exports';
-import { applySignature } from './signature-utils';
+import { applySignature } from '../../../src/services/draft-signature';
 
 export default class SignatureComposerExtension extends ComposerExtension {
   static prepareNewDraft = ({ draft }) => {

@@ -28,6 +28,7 @@ import {
   SyncbackMetadataTask,
   SyncbackEventTask,
   SendActionsStore,
+  SignatureStore,
   ChangeStarredTask,
   ChangeLabelsTask,
   ChangeFolderTask,
@@ -77,6 +78,7 @@ import {
 import { queueNewCalendarEvent } from '../../main-calendar/lib/core/calendar-helpers';
 import { ENABLED_METADATA as OPEN_TRACKING_ENABLED } from '../../open-tracking/lib/open-tracking-constants';
 import { ENABLED_METADATA as LINK_TRACKING_ENABLED } from '../../link-tracking/lib/link-tracking-constants';
+import { removeTrackingPixels } from '../../remove-tracking-pixels/lib/main';
 import {
   deleteOccurrences,
   EventPropertyEdit,
@@ -102,6 +104,7 @@ import {
   validateFilter,
 } from '../../../src/services/mail-access/filter';
 import { countMessages, DIMS } from '../../../src/services/mail-access/counts';
+import { applySignature, currentSignature } from '../../../src/services/draft-signature';
 import { currentIdentity } from '../../../src/services/mail-access/identity';
 import { wrapPlaintext } from '../../../src/components/composer-editor/plaintext';
 import { fetchMissingBodies } from '../../../src/services/mail-access/bodies';
@@ -730,6 +733,18 @@ async function prepareAgentHTML(html: string) {
 const TRACKING_USAGE =
   "Open and link tracking follow the user's composer defaults unless trackOpens or trackLinks is given. The result's `tracking` says which were turned on.";
 
+const SIGNATURE_USAGE =
+  "The user's signature for the sending address, if they have one, is added below the body unless `signature` is false, so don't write one.";
+
+const DRAFT_SIGNATURE_PARAM = z
+  .boolean()
+  .optional()
+  .default(true)
+  .describe(
+    "Add the user's signature (default: true). Use false when the user asks for none, or when " +
+      'the body is complete without one, such as a marketing email. Plain-text drafts never get one.'
+  );
+
 const DRAFT_TRACKING_PARAMS = {
   trackOpens: z
     .boolean()
@@ -850,7 +865,33 @@ async function revisedDraftBody(draft: Message, body: string) {
     };
   }
   const quote = await DraftFactory.quotedReplyBody(withBody, !draft.plaintext);
-  return { text: `${text}\n\n${draft.plaintext ? wrapPlaintext(quote) : quote}` };
+  const revised = new Message({
+    accountId: draft.accountId,
+    from: draft.from,
+    body: `${text}\n\n${draft.plaintext ? wrapPlaintext(quote) : quote}`,
+  });
+  // As for a new reply: our own pixel in the quote would count as opens of the original.
+  removeTrackingPixels(revised);
+  return { text: revised.body };
+}
+
+// The body update_draft should save, or undefined to leave it alone. A new sender brings its own
+// signature, as choosing one in the composer's From field does. A new body keeps the signature the
+// draft has, which may not be the sender's default. `signed` overrides both: true for the sender's
+// default signature, false for none.
+function signedDraftBody(draft: Message, { from, body }: Partial<Message>, signed?: boolean) {
+  const sender = (from ?? draft.from)[0]?.email;
+  const isNewSender = sender !== draft.from[0]?.email;
+  const isUnchanged = !isNewSender && body === undefined && signed === undefined;
+  if (draft.plaintext || isUnchanged) return body;
+
+  let signature = null;
+  if (signed ?? isNewSender) {
+    signature = SignatureStore.signatureForEmail(sender);
+  } else if (signed === undefined) {
+    signature = currentSignature(draft.body);
+  }
+  return applySignature(body ?? draft.body, signature);
 }
 
 export function registerTools(server: McpServer) {
@@ -1489,7 +1530,7 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'create_draft',
-    `Create a new email draft (does not send it). ${ATTACHMENTS_USAGE} ${TRACKING_USAGE}`,
+    `Create a new email draft (does not send it). ${SIGNATURE_USAGE} ${ATTACHMENTS_USAGE} ${TRACKING_USAGE}`,
     {
       to: z
         .array(z.object({ name: z.string().optional(), email: z.string() }))
@@ -1511,6 +1552,7 @@ export function registerTools(server: McpServer) {
           'Account ID to send from (uses default if omitted, or the account `from` belongs to)'
         ),
       from: DRAFT_FROM_PARAM,
+      signature: DRAFT_SIGNATURE_PARAM,
       attachments: DRAFT_ATTACHMENTS_PARAM,
       ...DRAFT_TRACKING_PARAMS,
     },
@@ -1523,6 +1565,7 @@ export function registerTools(server: McpServer) {
       body,
       accountId,
       from,
+      signature,
       attachments,
       trackOpens,
       trackLinks,
@@ -1581,6 +1624,9 @@ export function registerTools(server: McpServer) {
       const accountErr = checkAccountAccess(draft.accountId);
       if (accountErr) return errorResult(accountErr);
 
+      DraftStore.prepareNewDraft(draft);
+      if (!signature) draft.body = applySignature(draft.body, null);
+
       if (attachments) {
         const attachErr = await attachLocalFiles('create_draft', draft, attachments);
         if (attachErr) return errorResult(attachErr);
@@ -1606,7 +1652,7 @@ export function registerTools(server: McpServer) {
   defineTool(
     server,
     'reply_to_thread',
-    `Create a reply draft to the latest message in a thread. ${ATTACHMENTS_USAGE} ${TRACKING_USAGE}`,
+    `Create a reply draft to the latest message in a thread. ${SIGNATURE_USAGE} ${ATTACHMENTS_USAGE} ${TRACKING_USAGE}`,
     {
       threadId: z.string().describe('Thread ID to reply to'),
       body: z.string().describe('Reply body (HTML)'),
@@ -1620,11 +1666,12 @@ export function registerTools(server: McpServer) {
           "(get_identity lists the user's addresses). Omit it to reply from the address the " +
           'message was sent to, as the composer does.'
       ),
+      signature: DRAFT_SIGNATURE_PARAM,
       attachments: DRAFT_ATTACHMENTS_PARAM,
       ...DRAFT_TRACKING_PARAMS,
     },
     'write',
-    async ({ threadId, body, type, from, attachments, trackOpens, trackLinks }) => {
+    async ({ threadId, body, type, from, signature, attachments, trackOpens, trackLinks }) => {
       const thread = await DatabaseStore.find<Thread>(Thread, threadId);
       if (!thread || !isThreadAllowed(thread)) return errorResult(`Thread '${threadId}' not found`);
 
@@ -1650,6 +1697,8 @@ export function registerTools(server: McpServer) {
       if (sender) draft.from = [sender];
       const reply = draft.plaintext ? body : await prepareAgentHTML(body);
       draft.body = `${reply}\n\n${draft.body}`;
+      DraftStore.prepareNewDraft(draft);
+      if (!signature) draft.body = applySignature(draft.body, null);
       draft.pristine = false;
 
       if (attachments) {
@@ -1681,9 +1730,17 @@ export function registerTools(server: McpServer) {
       headerMessageId: z.string().describe('The headerMessageId of the draft'),
       from: DRAFT_FROM_PARAM.describe(
         "New sender's email address: an address of the draft's account or one of its aliases " +
-          "(get_identity lists the user's addresses). The signature is not changed. To send " +
-          'from another account, create a new draft.'
+          "(get_identity lists the user's addresses). The signature becomes this address's, if it " +
+          'has one, unless `signature` is false. To send from another account, create a new draft.'
       ),
+      signature: z
+        .boolean()
+        .optional()
+        .describe(
+          "false removes the draft's signature, true sets it to the sending address's default. " +
+            'Omit to keep the current one, or none, unless `from` changes. Plain-text drafts never ' +
+            'get one.'
+        ),
       subject: z.string().optional().describe('New subject'),
       to: z
         .array(z.object({ name: z.string().optional(), email: z.string() }))
@@ -1701,13 +1758,15 @@ export function registerTools(server: McpServer) {
         .string()
         .optional()
         .describe(
-          "New body, replacing all of the draft's own text, including any signature and unsaved edits in an open composer. HTML, or plain text for a plain-text draft. A reply's quote of the message it replies to is rebuilt below it. Not accepted for a forward."
+          "New body, replacing all of the draft's own text, including unsaved edits in an open composer. The draft's signature is kept below it, so don't write one. HTML, or plain text for a plain-text draft. A reply's quote of the message it replies to is rebuilt below it. Not accepted for a forward."
         ),
     },
     'write',
-    async ({ headerMessageId, from, subject, to, cc, bcc, body }) => {
-      if ([from, subject, to, cc, bcc, body].every((value) => value === undefined)) {
-        return errorResult('Give at least one of from, subject, to, cc, bcc or body to change');
+    async ({ headerMessageId, from, signature, subject, to, cc, bcc, body }) => {
+      if ([from, signature, subject, to, cc, bcc, body].every((value) => value === undefined)) {
+        return errorResult(
+          'Give at least one of from, signature, subject, to, cc, bcc or body to change'
+        );
       }
       const notFound = `Draft with headerMessageId '${headerMessageId}' not found`;
       const found = await DatabaseStore.findBy<Message>(Message, { headerMessageId, draft: true });
@@ -1745,6 +1804,8 @@ export function registerTools(server: McpServer) {
         if (revised.error) return errorResult(revised.error);
         changes.body = revised.text;
       }
+      const signed = signedDraftBody(session.draft(), changes, signature);
+      if (signed !== undefined) changes.body = signed;
 
       session.changes.add(changes);
       await session.changes.commit();
