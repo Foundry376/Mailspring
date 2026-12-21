@@ -13,6 +13,7 @@ import {
   Phone,
   RefreshCw,
   StickyNote,
+  UserPlus,
 } from 'lucide-react';
 import {
   credentialFetch,
@@ -134,7 +135,14 @@ async function loadPerson(account, email) {
     method: 'POST',
     body: { filter: { email_addresses: email }, limit: 1 },
   });
-  if (!person) return { person: null };
+  if (!person) {
+    // Not in Attio yet, but their company may be.
+    const companies = await attio('/v2/objects/companies/records/query', {
+      method: 'POST',
+      body: { filter: { domains: email.split('@')[1] }, limit: 1 },
+    });
+    return { person: null, company: companies[0] || null };
+  }
   const companyId = first(person, 'company')?.target_record_id;
   const recordId = person.id.record_id;
   const [company, tasks, notes, deals] = await Promise.all([
@@ -193,6 +201,15 @@ function money(value) {
 function place(location) {
   if (!location) return null;
   return [location.locality, location.region, location.country_code].filter(Boolean).join(', ');
+}
+
+function splitName(name, email) {
+  const parts = String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!parts.length || lc(parts[0]) === lc(email)) return { first: '', last: '' };
+  return { first: parts[0], last: parts.slice(1).join(' ') };
 }
 
 function initials(name) {
@@ -700,7 +717,24 @@ function ListsCard({ section }) {
   );
 }
 
-function NotInAttioCard({ email, who }) {
+function NewPersonCard({ email, who, company, onCreate }) {
+  const [fields, setFields] = useState(() => ({ ...splitName(who?.name, email), jobTitle: '' }));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const set = (key) => (e) => setFields({ ...fields, [key]: e.target.value });
+  const companyName = first(company, 'name')?.value || first(company, 'domains')?.domain;
+
+  const create = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onCreate(fields, company);
+    } catch (err) {
+      setError(err);
+      setBusy(false);
+    }
+  };
+
   return (
     <Card>
       <div className="flex items-center gap-3">
@@ -712,9 +746,35 @@ function NotInAttioCard({ email, who }) {
           <div className="truncate text-xs text-ms-muted">{email}</div>
         </div>
       </div>
-      <div className="mt-3 rounded-md bg-ms-panel px-3 py-2 text-xs text-ms-muted">
-        This person isn't in Attio yet.
+      <div className="my-3 rounded-md bg-ms-panel px-3 py-2 text-xs text-ms-muted">
+        {company
+          ? `Not in Attio yet, but ${companyName} is. They'll be added to it.`
+          : "This person isn't in Attio yet."}
       </div>
+      <div className="grid grid-cols-2 gap-2">
+        <input
+          value={fields.first}
+          onChange={set('first')}
+          placeholder="First name"
+          className="ms-input"
+        />
+        <input
+          value={fields.last}
+          onChange={set('last')}
+          placeholder="Last name"
+          className="ms-input"
+        />
+        <input
+          value={fields.jobTitle}
+          onChange={set('jobTitle')}
+          placeholder="Job title"
+          className="ms-input col-span-2"
+        />
+      </div>
+      <button disabled={busy} onClick={create} className="ms-button-primary mt-3 w-full">
+        <UserPlus size={13} /> {busy ? 'Adding…' : 'Add to Attio'}
+      </button>
+      {error && <div className="mt-2 text-xs text-ms-danger">{error.message}</div>}
     </Card>
   );
 }
@@ -825,11 +885,15 @@ export default function AttioPanel() {
     };
   }, [account, email, nonce]);
 
-  const reload = () => {
+  const reload = (all) => {
     generation.current += 1;
-    cache.current.clear();
-    setAccount(null);
-    setData(null);
+    if (all) {
+      cache.current.clear();
+      setAccount(null);
+      setData(null);
+    } else {
+      cache.current.delete(email);
+    }
     setError(null);
     setNonce((n) => n + 1);
   };
@@ -850,6 +914,32 @@ export default function AttioPanel() {
 
   const onCreated = (type, record) =>
     update(email, (d) => ({ ...d, [type]: { value: [record, ...(d[type].value || [])] } }));
+
+  // Attio's personal-name values need all three parts.
+  const onCreatePerson = async ({ first: firstName, last, jobTitle }, company) => {
+    const fullName = [firstName, last]
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .join(' ');
+    await attio('/v2/objects/people/records', {
+      method: 'POST',
+      body: {
+        data: {
+          values: {
+            email_addresses: [email],
+            ...(fullName && {
+              name: [{ first_name: firstName.trim(), last_name: last.trim(), full_name: fullName }],
+            }),
+            ...(jobTitle.trim() && { job_title: jobTitle.trim() }),
+            ...(company && {
+              company: [{ target_object: 'companies', target_record_id: company.id.record_id }],
+            }),
+          },
+        },
+      },
+    });
+    reload(false);
+  };
 
   const onCompleteTask = async (task) => {
     const forEmail = email;
@@ -881,7 +971,7 @@ export default function AttioPanel() {
       <Card>
         <div className="text-xs text-ms-danger">{error.message}</div>
         <div className="mt-3 flex gap-2">
-          <button className="ms-button" onClick={reload}>
+          <button className="ms-button" onClick={() => reload(true)}>
             Try again
           </button>
           {(error.status === 401 || error.status === 403) && (
@@ -895,7 +985,15 @@ export default function AttioPanel() {
   } else if (!data || !account) {
     body = <LoadingCard />;
   } else if (!data.person) {
-    body = <NotInAttioCard email={email} who={who} />;
+    body = (
+      <NewPersonCard
+        key={email}
+        email={email}
+        who={who}
+        company={data.company}
+        onCreate={onCreatePerson}
+      />
+    );
   } else {
     body = (
       <>
@@ -924,7 +1022,7 @@ export default function AttioPanel() {
       {body}
       {attioKey.connected && selected && (
         <button
-          onClick={reload}
+          onClick={() => reload(true)}
           className="flex items-center gap-1 px-1 text-xs text-ms-muted hover:text-ms-text"
         >
           <RefreshCw size={11} /> Refresh from Attio
