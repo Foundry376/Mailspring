@@ -43,7 +43,18 @@ class AttioError extends Error {
   }
 }
 
-async function attio(path, { method = 'GET', body } = {}) {
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const RETRIES = 3;
+
+// A person takes about ten requests, more than Mailspring's burst of credentialed requests once
+// you switch people or refresh a few times, so a rate-limited request waits and tries again.
+// It wasn't sent (Mailspring's limit) or wasn't processed (Attio's 429), so a write is safe too.
+async function attio(path, options = {}, attempt = 0) {
+  const { method = 'GET', body } = options;
+  const retry = async () => {
+    await wait(1000 * (attempt + 1));
+    return attio(path, options, attempt + 1);
+  };
   let res;
   try {
     res = await credentialFetch('attio', `${API}${path}`, {
@@ -52,11 +63,13 @@ async function attio(path, { method = 'GET', body } = {}) {
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch (err) {
+    if (err.code === 'limit' && attempt < RETRIES) return retry();
     throw new AttioError(
       0,
       err.code === 'limit' ? 'Too many Attio requests. Try again in a minute.' : err.message
     );
   }
+  if (res.status === 429 && attempt < RETRIES) return retry();
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new AttioError(res.status, json.message || `Attio returned ${res.status}.`);
   return json.data;
