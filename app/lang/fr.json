@@ -238,7 +238,7 @@
   "Archive": "Archiver",
   "Archived %@": "%@ a été archivé",
   "Are you sure?": "Êtes-vous sûr ?",
-  "Ask for anything you need, like a custom workflow, a CRM sidebar or a package tracker, and Mailspring builds it on the fly. After they're authored with example emails, Views unlock the data in your email with local AI.": "Demandez tout ce dont vous avez besoin, comme un workflow personnalisé, une barre latérale CRM ou un suivi de colis, et Mailspring le crée à la volée. Une fois créées à partir d’exemples d’e-mails, les Views vous permettent d’exploiter les données de vos e-mails grâce à l’IA locale.",
+  "Ask for anything: a custom workflow, CRM sidebar, or package tracker. Mailspring builds it on the fly. After they're authored with example emails, Views unlock the data in your email with local AI.": "Demandez ce que vous voulez : workflow personnalisé, barre latérale CRM ou suivi de colis. Mailspring le crée à la volée. Créées avec des e-mails d’exemple, les Views exploitent vos e-mails grâce à l’IA locale.",
   "Ask for your %@ and use it with %@": "Demander votre %@ et l’utiliser avec %@",
   "Asked for an administrator's approval?": "L’approbation d’un administrateur vous a-t-elle été demandée ?",
   "At time of event": "À l’heure de l’événement",

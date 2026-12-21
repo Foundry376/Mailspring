@@ -238,7 +238,7 @@
   "Archive": "Archívum",
   "Archived %@": "Archivált %@",
   "Are you sure?": "Biztos benne?",
-  "Ask for anything you need, like a custom workflow, a CRM sidebar or a package tracker, and Mailspring builds it on the fly. After they're authored with example emails, Views unlock the data in your email with local AI.": "Kérjen bármit, amire szüksége van – például egyéni munkafolyamatot, CRM-oldalsávot vagy csomagkövetőt –, és a Mailspring azonnal elkészíti. A példa-e-mailek alapján elkészült View-k helyi MI-vel teszik hasznosíthatóvá a leveleiben rejlő adatokat.",
+  "Ask for anything: a custom workflow, CRM sidebar, or package tracker. Mailspring builds it on the fly. After they're authored with example emails, Views unlock the data in your email with local AI.": "Kérjen bármit: egyéni munkafolyamatot, CRM-oldalsávot vagy csomagkövetőt. A Mailspring azonnal elkészíti. A példa-e-mailek alapján elkészült View-k helyi MI-vel teszik hasznosíthatóvá a leveleiben rejlő adatokat.",
   "Ask for your %@ and use it with %@": "Kérje el a(z) %1$@ adatot, és használja a következővel: %2$@",
   "Asked for an administrator's approval?": "Rendszergazdai jóváhagyást kértek?",
   "At time of event": "Az esemény időpontjában",

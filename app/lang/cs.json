@@ -238,7 +238,7 @@
   "Archive": "Archivovat",
   "Archived %@": "Archivováno %@",
   "Are you sure?": "Opravdu?",
-  "Ask for anything you need, like a custom workflow, a CRM sidebar or a package tracker, and Mailspring builds it on the fly. After they're authored with example emails, Views unlock the data in your email with local AI.": "Řekněte si o cokoli, co potřebujete – třeba o vlastní pracovní postup, postranní panel CRM nebo sledování zásilek – a Mailspring to obratem vytvoří. Views vytvořené na základě ukázkových e-mailů vám pak pomocí místní AI zpřístupní data z vaší pošty.",
+  "Ask for anything: a custom workflow, CRM sidebar, or package tracker. Mailspring builds it on the fly. After they're authored with example emails, Views unlock the data in your email with local AI.": "Řekněte si o cokoli: vlastní pracovní postup, postranní panel CRM nebo sledování zásilek. Mailspring to obratem vytvoří. Views vytvořené z ukázkových e-mailů zpřístupní data z vaší pošty pomocí místní AI.",
   "Ask for your %@ and use it with %@": "Požádat o %1$@ a použít to s %2$@",
   "Asked for an administrator's approval?": "Požádali jste o schválení správce?",
   "At time of event": "V čase události",

@@ -238,7 +238,7 @@
   "Archive": "封存",
   "Archived %@": "已封存 %@",
   "Are you sure?": "您確定嗎？",
-  "Ask for anything you need, like a custom workflow, a CRM sidebar or a package tracker, and Mailspring builds it on the fly. After they're authored with example emails, Views unlock the data in your email with local AI.": "說出您的任何需求，例如自訂工作流程、CRM 側邊欄或包裹追蹤器，Mailspring 就會即時為您建構。藉由範例郵件建構完成後，View 會使用本機 AI 釋放您郵件中資料的價值。",
+  "Ask for anything: a custom workflow, CRM sidebar, or package tracker. Mailspring builds it on the fly. After they're authored with example emails, Views unlock the data in your email with local AI.": "說出您的任何需求：自訂工作流程、CRM 側邊欄或包裹追蹤器。Mailspring 會即時為您建構。藉由範例郵件建構完成後，View 會使用本機 AI 釋放您郵件中資料的價值。",
   "Ask for your %@ and use it with %@": "要求您的 %@ 並搭配 %@ 使用",
   "Asked for an administrator's approval?": "要求管理員核准？",
   "At time of event": "活動開始時",

@@ -238,7 +238,7 @@
   "Archive": "아카이브",
   "Archived %@": "보관 %@",
   "Are you sure?": "확실합니까?",
-  "Ask for anything you need, like a custom workflow, a CRM sidebar or a package tracker, and Mailspring builds it on the fly. After they're authored with example emails, Views unlock the data in your email with local AI.": "맞춤 워크플로, CRM 사이드바, 택배 추적기 등 필요한 것을 요청하면 Mailspring이 즉석에서 만들어 드립니다. 예시 이메일로 만들어진 View는 로컬 AI를 사용해 이메일 속 데이터를 활용할 수 있게 해 줍니다.",
+  "Ask for anything: a custom workflow, CRM sidebar, or package tracker. Mailspring builds it on the fly. After they're authored with example emails, Views unlock the data in your email with local AI.": "맞춤 워크플로, CRM 사이드바, 택배 추적기 등 무엇이든 요청하세요. Mailspring이 즉석에서 만들어 드립니다. 예시 이메일로 만들어진 View는 로컬 AI를 사용해 이메일 속 데이터를 활용할 수 있게 해 줍니다.",
   "Ask for your %@ and use it with %@": "%@ 정보를 요청하여 %@에 사용",
   "Asked for an administrator's approval?": "관리자 승인을 요청받았나요?",
   "At time of event": "일정 시작 시",

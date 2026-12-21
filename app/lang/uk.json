@@ -238,7 +238,7 @@
   "Archive": "Архівувати",
   "Archived %@": "Заархівовано %@",
   "Are you sure?": "Ви впевнені?",
-  "Ask for anything you need, like a custom workflow, a CRM sidebar or a package tracker, and Mailspring builds it on the fly. After they're authored with example emails, Views unlock the data in your email with local AI.": "Попросіть усе, що вам потрібно, — наприклад, власний робочий процес, бічну панель CRM чи відстеження посилок, — і Mailspring створить це на льоту. Views, створені на основі прикладів листів, дають змогу отримати максимум користі з даних у вашій пошті за допомогою локального ШІ.",
+  "Ask for anything: a custom workflow, CRM sidebar, or package tracker. Mailspring builds it on the fly. After they're authored with example emails, Views unlock the data in your email with local AI.": "Попросіть що завгодно: свій робочий процес, панель CRM чи відстеження посилок. Mailspring створить це на льоту. Створені на прикладах листів, Views розкривають дані пошти з локальним ШІ.",
   "Ask for your %@ and use it with %@": "Запитувати %@ і використовувати це з %@",
   "Asked for an administrator's approval?": "Запитували схвалення адміністратора?",
   "At time of event": "Під час події",

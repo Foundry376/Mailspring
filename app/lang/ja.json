@@ -238,7 +238,7 @@
   "Archive": "アーカイブ",
   "Archived %@": "アーカイブ済み %@",
   "Are you sure?": "本気ですか？",
-  "Ask for anything you need, like a custom workflow, a CRM sidebar or a package tracker, and Mailspring builds it on the fly. After they're authored with example emails, Views unlock the data in your email with local AI.": "カスタムワークフロー、CRMのサイドバー、荷物の追跡など、必要なものを伝えるだけで、Mailspringがその場で作成します。サンプルメールをもとに作成したViewなら、ローカルAIでメール内のデータを活用できます。",
+  "Ask for anything: a custom workflow, CRM sidebar, or package tracker. Mailspring builds it on the fly. After they're authored with example emails, Views unlock the data in your email with local AI.": "カスタムワークフロー、CRMサイドバー、荷物の追跡など、何でもリクエストしてください。Mailspringがその場で作成します。サンプルメールで作成したViewは、ローカルAIでメール内のデータを活用します。",
   "Ask for your %@ and use it with %@": "%@を要求し、%@で使用する",
   "Asked for an administrator's approval?": "管理者の承認を求められましたか？",
   "At time of event": "イベントの開始時",

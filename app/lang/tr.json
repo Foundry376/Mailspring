@@ -238,7 +238,7 @@
   "Archive": "Arşiv",
   "Archived %@": "%@ arşivlendi",
   "Are you sure?": "Emin misiniz?",
-  "Ask for anything you need, like a custom workflow, a CRM sidebar or a package tracker, and Mailspring builds it on the fly. After they're authored with example emails, Views unlock the data in your email with local AI.": "Özel bir iş akışı, CRM kenar çubuğu veya kargo takipçisi gibi ihtiyacınız olan her şeyi isteyin; Mailspring anında oluşturur. Örnek e-postalarla oluşturulduktan sonra Views, yerel yapay zekayla e-postalarınızdaki verilerden yararlanmanızı sağlar.",
+  "Ask for anything: a custom workflow, CRM sidebar, or package tracker. Mailspring builds it on the fly. After they're authored with example emails, Views unlock the data in your email with local AI.": "Ne isterseniz isteyin: özel iş akışı, CRM kenar çubuğu veya kargo takipçisi. Mailspring anında oluşturur. Örnek e-postalarla oluşturulan Views, yerel yapay zekayla e-postalarınızdaki verileri kullanıma açar.",
   "Ask for your %@ and use it with %@": "%@ bilgisini isteyip %@ ile kullanır",
   "Asked for an administrator's approval?": "Bir yöneticiden onay istendi mi?",
   "At time of event": "Etkinlik saatinde",
