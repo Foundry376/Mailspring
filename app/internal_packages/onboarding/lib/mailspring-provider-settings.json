@@ -5740,16 +5740,6 @@
   "superbruger.dk": {
     "alias": "mail.telenor.dk"
   },
-  "suttamagga.it": {
-    "imap_host": "imaps.aruba.it",
-    "imap_port": "993",
-    "imap_security": "SSL / TLS",
-    "imap_user_format": "email",
-    "smtp_host": "smtps.aruba.it",
-    "smtp_port": "465",
-    "smtp_security": "SSL / TLS",
-    "smtp_user_format": "email"
-  },
   "swbell.net": {
     "alias": "att.net"
   },
