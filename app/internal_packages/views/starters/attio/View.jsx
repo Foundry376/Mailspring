@@ -44,15 +44,17 @@ class AttioError extends Error {
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const RETRIES = 3;
+const RETRIES = 6;
 
-// A person takes about ten requests, more than Mailspring's burst of credentialed requests once
-// you switch people or refresh a few times, so a rate-limited request waits and tries again.
-// It wasn't sent (Mailspring's limit) or wasn't processed (Attio's 429), so a write is safe too.
+// A person takes about ten requests, and Mailspring allows a burst of 20 credentialed requests
+// and then about one a second, so a rate-limited request backs off and tries again, jittered so
+// a blocked batch doesn't retry at once. It wasn't sent (Mailspring's limit) or wasn't processed
+// (Attio's 429), so a write is safe too. A person load that was left (`load.live` false) stops.
 async function attio(path, options = {}, attempt = 0) {
-  const { method = 'GET', body } = options;
+  const { method = 'GET', body, load } = options;
+  if (load && !load.live) throw new AttioError(0, 'Cancelled.');
   const retry = async () => {
-    await wait(1000 * (attempt + 1));
+    await wait(Math.min(8000, 1000 * 2 ** attempt) * (0.5 + Math.random()));
     return attio(path, options, attempt + 1);
   };
   let res;
@@ -113,11 +115,11 @@ function stageOf(entry) {
 }
 
 /** The lists `recordId` is on, with its stage in each. */
-async function loadEntries(account, object, recordId, recordName) {
-  const entries = await attio(`/v2/objects/${object}/records/${recordId}/entries`);
+async function loadEntries(account, object, recordId, recordName, load) {
+  const entries = await attio(`/v2/objects/${object}/records/${recordId}/entries`, { load });
   return Promise.all(
     entries.map(async (e) => {
-      const entry = await attio(`/v2/lists/${e.list_id}/entries/${e.entry_id}`);
+      const entry = await attio(`/v2/lists/${e.list_id}/entries/${e.entry_id}`, { load });
       return {
         id: e.entry_id,
         list: account.lists[e.list_id] || e.list_api_slug,
@@ -129,9 +131,10 @@ async function loadEntries(account, object, recordId, recordName) {
 }
 
 // Deals are off until a workspace admin turns them on, and then the object isn't found.
-async function loadDeals(recordId) {
+async function loadDeals(recordId, load) {
   try {
     return await attio('/v2/objects/deals/records/query', {
+      load,
       method: 'POST',
       body: {
         filter: { associated_people: { target_object: 'people', target_record_id: recordId } },
@@ -143,14 +146,16 @@ async function loadDeals(recordId) {
   }
 }
 
-async function loadPerson(account, email) {
+async function loadPerson(account, email, load) {
   const [person] = await attio('/v2/objects/people/records/query', {
+    load,
     method: 'POST',
     body: { filter: { email_addresses: email }, limit: 1 },
   });
   if (!person) {
     // Not in Attio yet, but their company may be.
     const companies = await attio('/v2/objects/companies/records/query', {
+      load,
       method: 'POST',
       body: { filter: { domains: email.split('@')[1] }, limit: 1 },
     });
@@ -159,16 +164,24 @@ async function loadPerson(account, email) {
   const companyId = first(person, 'company')?.target_record_id;
   const recordId = person.id.record_id;
   const [company, tasks, notes, deals] = await Promise.all([
-    settle(companyId ? attio(`/v2/objects/companies/records/${companyId}`) : Promise.resolve(null)),
-    settle(attio(`/v2/tasks?linked_object=people&linked_record_id=${recordId}&is_completed=false`)),
-    settle(attio(`/v2/notes?parent_object=people&parent_record_id=${recordId}&limit=50`)),
-    settle(loadDeals(recordId)),
+    settle(
+      companyId
+        ? attio(`/v2/objects/companies/records/${companyId}`, { load })
+        : Promise.resolve(null)
+    ),
+    settle(
+      attio(`/v2/tasks?linked_object=people&linked_record_id=${recordId}&is_completed=false`, {
+        load,
+      })
+    ),
+    settle(attio(`/v2/notes?parent_object=people&parent_record_id=${recordId}&limit=50`, { load })),
+    settle(loadDeals(recordId, load)),
   ]);
   const companyName = first(company.value, 'name')?.value;
   const lists = await settle(
     Promise.all([
-      loadEntries(account, 'people', recordId),
-      companyId ? loadEntries(account, 'companies', companyId, companyName) : [],
+      loadEntries(account, 'people', recordId, null, load),
+      companyId ? loadEntries(account, 'companies', companyId, companyName, load) : [],
     ]).then(([own, viaCompany]) => [...own, ...viaCompany])
   );
   return { person, company, tasks, notes, deals, lists };
@@ -864,8 +877,6 @@ export default function AttioPanel() {
   const [error, setError] = useState(null);
   const [nonce, setNonce] = useState(0);
   const cache = useRef(new Map());
-  // Bumped by Refresh, so a load that started before it can't refill the cache with old data.
-  const generation = useRef(0);
   const savedIds = useRef(new Set());
 
   const others = (selected?.thread.participants || []).filter((p) => !p.isMe);
@@ -881,26 +892,26 @@ export default function AttioPanel() {
 
   useEffect(() => {
     if (!account || !email) return;
-    let live = true;
+    const load = { live: true };
     setError(null);
     setData(cache.current.get(email) || null);
     if (!cache.current.has(email)) {
-      const started = generation.current;
-      loadPerson(account, email).then(
+      loadPerson(account, email, load).then(
         (result) => {
-          if (started === generation.current) cache.current.set(email, result);
-          if (live) setData(result);
+          // A load that was left may have stopped partway, so it isn't cached.
+          if (!load.live) return;
+          cache.current.set(email, result);
+          setData(result);
         },
-        (err) => live && setError(err)
+        (err) => load.live && setError(err)
       );
     }
     return () => {
-      live = false;
+      load.live = false;
     };
   }, [account, email, nonce]);
 
   const reload = (all) => {
-    generation.current += 1;
     if (all) {
       cache.current.clear();
       setAccount(null);
