@@ -3976,14 +3976,14 @@
   "nifty.com": {
     "display_name": "@nifty",
     "display_short_name": "@nifty",
-    "imap_host": "",
-    "imap_port": "",
+    "imap_host": "imap.nifty.com",
+    "imap_port": "993",
     "imap_security": "SSL / TLS",
     "imap_user_format": "email",
     "smtp_host": "smtp.nifty.com",
-    "smtp_port": "587",
-    "smtp_security": "none",
-    "smtp_user_format": "email-without-domain",
+    "smtp_port": "465",
+    "smtp_security": "SSL / TLS",
+    "smtp_user_format": "email",
     "smtp_authentication": [
       "password-encrypted"
     ],
@@ -4519,23 +4519,7 @@
     "alias": "mail.telenor.dk"
   },
   "peoplepc.com": {
-    "display_name": "PeoplePC",
-    "display_short_name": "PeoplePC",
-    "imap_host": "imap.peoplepc.com",
-    "imap_port": "143",
-    "imap_security": "none",
-    "imap_user_format": "email",
-    "imap_authentication": [
-      "password-encrypted"
-    ],
-    "smtp_host": "smtpauth.peoplepc.com",
-    "smtp_port": "587",
-    "smtp_security": "STARTTLS",
-    "smtp_user_format": "email",
-    "smtp_authentication": [
-      "password-encrypted"
-    ],
-    "enable_steps": []
+    "alias": "earthlink.net"
   },
   "petlover.com": {
     "alias": "mail.com"
@@ -5663,8 +5647,8 @@
   },
   "soverin.net": {
     "imap_host": "imap.soverin.net",
-    "imap_implicit_ssl": false,
-    "imap_port": "143",
+    "imap_port": "993",
+    "imap_security": "SSL / TLS",
     "imap_user_format": "email",
     "smtp_host": "smtp.soverin.net",
     "smtp_port": "587",
@@ -5755,16 +5739,6 @@
   },
   "superbruger.dk": {
     "alias": "mail.telenor.dk"
-  },
-  "suttamagga.it": {
-    "imap_host": "imaps.aruba.it",
-    "imap_port": "993",
-    "imap_security": "SSL / TLS",
-    "imap_user_format": "email",
-    "smtp_host": "smtps.aruba.it",
-    "smtp_port": "465",
-    "smtp_security": "STARTTLS",
-    "smtp_user_format": "email"
   },
   "swbell.net": {
     "alias": "att.net"
