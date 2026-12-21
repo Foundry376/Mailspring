@@ -1,6 +1,7 @@
 import * as Utils from '../../src/flux/models/utils';
 import { Message } from '../../src/flux/models/message';
 import { Contact } from '../../src/flux/models/contact';
+import { AccountStore } from '../../src/flux/stores/account-store';
 
 const evan = new Contact({
   name: 'Evan Morikawa',
@@ -486,6 +487,55 @@ describe('Message', function () {
         expect(to).toEqual(expected.to);
         expect(cc).toEqual([]);
       });
+    });
+  });
+
+  // The spec runner signs in two accounts: tester@mailspring.com and second@gmail.com.
+  describe('replying to mail between your own accounts', function () {
+    const SECOND_ACCOUNT_ID = 'second-test-account-id';
+    const second = new Contact({ name: 'Second', email: 'second@gmail.com' });
+    const secondAlias = new Contact({ name: 'Second Info', email: 'info@example.com' });
+
+    beforeEach(function () {
+      AccountStore.accounts()
+        .find((a) => a.id === SECOND_ACCOUNT_ID)
+        .aliases.push(secondAlias.toString());
+      (AccountStore as any)._caches = {};
+    });
+
+    afterEach(function () {
+      (AccountStore as any)._caches = {};
+    });
+
+    it('replies to your other account when the message came from it', function () {
+      const msg = new Message({ accountId: TEST_ACCOUNT_ID, from: [second], to: [me], cc: [ben] });
+      expect(msg.participantsForReply().to).toEqual([second]);
+      expect(msg.participantsForReplyAll()).toEqual({ to: [second], cc: [ben] });
+    });
+
+    it("replies to the alias when the message came from your other account's alias", function () {
+      const msg = new Message({ accountId: TEST_ACCOUNT_ID, from: [secondAlias], to: [me] });
+      expect(msg.participantsForReply().to).toEqual([secondAlias]);
+    });
+
+    it("replies to your other account when it wrote to this account's alias", function () {
+      const msg = new Message({ accountId: SECOND_ACCOUNT_ID, from: [me], to: [secondAlias] });
+      expect(msg.participantsForReply().to).toEqual([me]);
+    });
+
+    it('follows up with the recipient from the copy in the account that sent it', function () {
+      const msg = new Message({ accountId: SECOND_ACCOUNT_ID, from: [second], to: [me] });
+      expect(msg.participantsForReply().to).toEqual([me]);
+    });
+
+    it("follows up with the recipient when this account sent it as the other's address", function () {
+      const msg = new Message({ accountId: TEST_ACCOUNT_ID, from: [second], to: [evan] });
+      expect(msg.participantsForReply().to).toEqual([evan]);
+    });
+
+    it('follows up with everyone when you sent it to yourself and others', function () {
+      const msg = new Message({ accountId: TEST_ACCOUNT_ID, from: [me], to: [me, ben] });
+      expect(msg.participantsForReply().to).toEqual([me, ben]);
     });
   });
 });
