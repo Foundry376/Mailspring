@@ -142,6 +142,14 @@ export default {
             default: true,
             title: localized('Display thumbnail previews for attachments when available.'),
           },
+          markAsFromInternet: {
+            type: 'boolean',
+            default: true,
+            title: localized(
+              'Mark attachments as downloaded from the internet (Windows security warnings)'
+            ),
+            platforms: ['win32'],
+          },
         },
       },
       reading: {
