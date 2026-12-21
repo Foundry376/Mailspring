@@ -14,6 +14,7 @@ import * as Actions from '../src/flux/actions';
 describe('SpamFollowUps', function () {
   const now = Date.now();
   const me = new Contact({ email: 'me@work.test' });
+  const meElsewhere = new Contact({ email: 'me@home.test' });
   const spammer = new Contact({ email: 'spammer@example.test' });
   const spam = new Folder({ id: 'f-spam', accountId: 'a', role: 'spam', path: 'Spam' } as any);
   let thread: Message[];
@@ -34,22 +35,23 @@ describe('SpamFollowUps', function () {
     });
   }
 
-  // Runs one arriving message through the store, as a `rulesReady` delta, with its
+  // Runs arriving messages through the store, as a `rulesReady` delta, with their
   // conversation's other messages in the database.
-  function arrive(followUp: Message, others: Message[]) {
-    thread = [...others, followUp];
+  function arrive(arriving: Message | Message[], others: Message[]) {
+    const messages = [].concat(arriving) as Message[];
+    thread = [...others, ...messages];
     MailRulesStore._onDatabaseChanged(
       new DatabaseChangeRecord<Message>({
         type: 'persist',
         objectClass: Message.name,
-        objects: [followUp],
-        objectsRawJSON: [{ id: followUp.id, rulesReady: true }],
+        objects: messages,
+        objectsRawJSON: messages.map(({ id }) => ({ id, rulesReady: true })),
       })
     );
   }
 
-  // The thread ids the engine is sent: it reads `threadIds` whenever the key is present.
-  function movedThreadIds() {
+  // The message ids the engine is sent. It ignores them if there is a `threadIds` key at all.
+  function movedIds() {
     return (Actions.queueTask as any).calls
       .map((c) => c.args[0])
       .filter((t) => t instanceof ChangeFolderTask)
@@ -58,7 +60,8 @@ describe('SpamFollowUps', function () {
         expect(json.folder.id).toBe('f-spam');
         expect(json.aid).toBe('a');
         expect(t.canBeUndone).toBe(false);
-        return json.threadIds;
+        expect('threadIds' in json).toBe(false);
+        return json.messageIds;
       });
   }
 
@@ -70,8 +73,8 @@ describe('SpamFollowUps', function () {
     spyOn(Actions, 'queueTask');
     spyOn(MailRulesProcessor, 'processMessages');
     spyOn(CategoryStore, 'getSpamCategory').andReturn(spam);
-    spyOn(AccountStore, 'accountForEmail').andCallFake((email: string) =>
-      email === 'me@work.test' ? { id: 'a' } : null
+    spyOn(AccountStore, 'accountForEmail').andCallFake(
+      (email: string) => ({ 'me@work.test': { id: 'a' }, 'me@home.test': { id: 'b' } })[email]
     );
     spyOn(DatabaseStore, 'findAll').andCallFake(() => ({
       where: () => Promise.resolve(thread),
@@ -91,16 +94,68 @@ describe('SpamFollowUps', function () {
     arrive(followUp, [message('old-1', 'f-spam'), message('old-2', 'f-spam')]);
     waitsFor(checked);
     runs(() => {
-      expect(movedThreadIds()).toEqual(['t']);
+      expect(movedIds()).toEqual(['new']);
       expect(MailRulesProcessor.processMessages).toHaveBeenCalledWith([]);
     });
   });
 
-  it("counts the user's own replies in Sent as neither in nor out of Spam", function () {
+  it('leaves a follow-up alone when the user replied in the conversation', function () {
+    const followUp = message('new', 'f-inbox');
     const reply = message('reply', 'f-sent', { from: [me], to: [spammer] });
+    arrive(followUp, [message('old', 'f-spam'), reply]);
+    waitsFor(checked);
+    runs(() => {
+      expect(movedIds()).toEqual([]);
+      expect(MailRulesProcessor.processMessages).toHaveBeenCalledWith([followUp]);
+    });
+  });
+
+  it('leaves a follow-up alone when the user has a draft in the conversation', function () {
+    const draft = message('draft', 'f-drafts', { from: [me], to: [spammer], draft: true });
+    arrive(message('new', 'f-inbox'), [message('old', 'f-spam'), draft]);
+    waitsFor(checked);
+    runs(() => expect(movedIds()).toEqual([]));
+  });
+
+  it('moves a follow-up when the reply the user sent is in Spam too', function () {
+    const reply = message('reply', 'f-spam', { from: [me], to: [spammer] });
     arrive(message('new', 'f-inbox'), [message('old', 'f-spam'), reply]);
     waitsFor(checked);
-    runs(() => expect(movedThreadIds()).toEqual(['t']));
+    runs(() => expect(movedIds()).toEqual(['new']));
+  });
+
+  it("leaves an answer to the user's own message alone, though that message is in Spam", function () {
+    const own = message('own', 'f-spam', { from: [me], to: [spammer] });
+    arrive(message('new', 'f-inbox'), [own]);
+    waitsFor(checked);
+    runs(() => expect(movedIds()).toEqual([]));
+  });
+
+  it('moves every follow-up that arrives together', function () {
+    arrive([message('new-1', 'f-inbox'), message('new-2', 'f-inbox')], [message('old', 'f-spam')]);
+    waitsFor(checked);
+    runs(() => expect(movedIds()).toEqual(['new-1', 'new-2']));
+  });
+
+  it("moves nothing when the user's own message arrives with the follow-up", function () {
+    const own = message('own', 'f-inbox', { from: [meElsewhere], cc: [me] });
+    arrive([own, message('new', 'f-inbox')], [message('old', 'f-spam')]);
+    waitsFor(checked);
+    runs(() => expect(movedIds()).toEqual([]));
+  });
+
+  it('leaves a follow-up alone when an earlier message is also elsewhere, or nowhere', function () {
+    const alsoInTrash = message('old', 'f-spam', { folders: { 'f-spam': 0, 'f-trash': 0 } });
+    arrive(message('new', 'f-inbox'), [alsoInTrash]);
+    waitsFor(checked);
+    runs(() => {
+      expect(movedIds()).toEqual([]);
+      (MailRulesProcessor.processMessages as any).reset();
+      const nowhere = message('old-2', 'f-spam', { folders: {} });
+      arrive(message('new', 'f-inbox'), [message('old', 'f-spam'), nowhere]);
+    });
+    waitsFor(checked);
+    runs(() => expect(movedIds()).toEqual([]));
   });
 
   it('leaves a follow-up alone when another incoming message is in the Inbox', function () {
@@ -108,7 +163,7 @@ describe('SpamFollowUps', function () {
     arrive(followUp, [message('old', 'f-spam'), message('restored', 'f-inbox')]);
     waitsFor(checked);
     runs(() => {
-      expect(movedThreadIds()).toEqual([]);
+      expect(movedIds()).toEqual([]);
       expect(MailRulesProcessor.processMessages).toHaveBeenCalledWith([followUp]);
     });
   });
@@ -117,13 +172,28 @@ describe('SpamFollowUps', function () {
     const ownReply = message('new', 'f-inbox', { from: [me], to: [spammer], bcc: [me] });
     arrive(ownReply, [message('old', 'f-spam')]);
     waitsFor(checked);
-    runs(() => expect(movedThreadIds()).toEqual([]));
+    runs(() => expect(movedIds()).toEqual([]));
+  });
+
+  it("does not move the user's own reply from another of their accounts", function () {
+    const ownReply = message('new', 'f-inbox', { from: [meElsewhere], to: [spammer], cc: [me] });
+    arrive(ownReply, [message('old', 'f-spam')]);
+    waitsFor(checked);
+    runs(() => expect(movedIds()).toEqual([]));
+  });
+
+  it('gives the messages to the rules when the check fails', function () {
+    const followUp = message('new', 'f-inbox');
+    (CategoryStore.getSpamCategory as any).andThrow(new Error('expected'));
+    arrive(followUp, [message('old', 'f-spam')]);
+    waitsFor(checked);
+    runs(() => expect(MailRulesProcessor.processMessages).toHaveBeenCalledWith([followUp]));
   });
 
   it('does not move a message that starts a conversation', function () {
     arrive(message('new', 'f-inbox'), []);
     waitsFor(checked);
-    runs(() => expect(movedThreadIds()).toEqual([]));
+    runs(() => expect(movedIds()).toEqual([]));
   });
 
   it('leaves messages to the rules when the preference is off', function () {

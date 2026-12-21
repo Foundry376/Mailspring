@@ -106,6 +106,25 @@ describe('ChangeFolderTask', function () {
     });
   });
 
+  describe('toJSON()', function () {
+    it('leaves out an empty threadIds when the task names messages', function () {
+      const task = new ChangeFolderTask({ messageIds: ['m1'], folder: archive } as any);
+      const json = task.toJSON();
+      expect('threadIds' in json).toBe(false);
+      expect(json.messageIds).toEqual(['m1']);
+      expect(task.clone().threadIds).toEqual([]);
+      expect(new ChangeFolderTask().fromJSON(json).threadIds).toEqual([]);
+    });
+
+    it('keeps threadIds when the task names threads', function () {
+      const task = new ChangeFolderTask({
+        threads: [makeThread('t1', 'a1', [inbox])],
+        folder: archive,
+      } as any);
+      expect(task.toJSON().threadIds).toEqual(['t1']);
+    });
+  });
+
   describe('constructor validation', function () {
     it('throws when folder is provided but is not a Folder instance', function () {
       const t1 = makeThread('t1', 'ac-1', [inbox]);
