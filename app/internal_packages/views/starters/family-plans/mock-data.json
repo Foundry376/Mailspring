@@ -59,12 +59,7 @@
    "title": "Grandma & Grandpa visiting",
    "calendar": "Family",
    "start": "@today-4d",
-   "isAllDay": true
-  },
-  {
-   "title": "Grandma & Grandpa visiting",
-   "calendar": "Family",
-   "start": "@today-3d",
+   "end": "@today-2d",
    "isAllDay": true
   },
   {
@@ -131,13 +126,15 @@
    "title": "Aunt Jess in town",
    "calendar": "Family",
    "start": "@today+12d",
+   "end": "@today+14d",
    "isAllDay": true
   },
   {
-   "title": "Aunt Jess in town",
+   "title": "Family game night",
    "calendar": "Family",
-   "start": "@today+13d",
-   "isAllDay": true
+   "start": "@today+1d 18:00",
+   "minutes": 120,
+   "status": "CANCELLED"
   },
   {
    "title": "Ballet recital",

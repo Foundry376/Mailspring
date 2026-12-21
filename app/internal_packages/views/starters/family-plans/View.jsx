@@ -265,6 +265,16 @@ function monthGrid(year, month) {
   );
 }
 
+/** Keys of the local days an event covers. `end` is exclusive, so midnight adds no extra day. */
+function coveredDays(e) {
+  const start = new Date(e.start);
+  const last = new Date(Math.max(Date.parse(e.end) - 1, start.getTime()));
+  const keys = [];
+  const day = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  for (; day <= last; day.setDate(day.getDate() + 1)) keys.push(dayKey(day));
+  return keys;
+}
+
 function timeLabel(e) {
   if (e.isAllDay) return '';
   return new Date(e.start)
@@ -288,7 +298,7 @@ function tint(color, pct) {
   return `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 }
 
-function Chip({ event, kind, color, compact, byAI }) {
+function Chip({ event, kind, color, compact, byAI, time }) {
   return (
     <button
       onClick={(e) => {
@@ -309,9 +319,7 @@ function Chip({ event, kind, color, compact, byAI }) {
           {byAI && <Sparkles size={10} className="mr-0.5 inline text-ms-accent" />}
           {event.title}
         </span>
-        {timeLabel(event) && (
-          <span className="block text-[10px] text-ms-muted">{timeLabel(event)}</span>
-        )}
+        {time && <span className="block text-[10px] text-ms-muted">{time}</span>}
       </span>
     </button>
   );
@@ -342,7 +350,8 @@ export default function FamilyPlansView() {
     }),
     [days]
   );
-  const events = useEvents(range);
+  const { data, loading } = useEvents(range);
+  const events = useMemo(() => data.filter((e) => e.status !== 'CANCELLED'), [data]);
   const calendars = useCalendars();
 
   const holidayCalendars = useMemo(
@@ -354,7 +363,7 @@ export default function FamilyPlansView() {
   // description to read.
   const keyword = useMemo(() => {
     const out = {};
-    for (const e of events.data) {
+    for (const e of events) {
       if (out[e.eventId] !== undefined || holidayCalendars.has(e.calendarId)) continue;
       const text = `${e.title} ${e.location || ''}`;
       if (NOT_FAMILY.test(text)) out[e.eventId] = null;
@@ -364,18 +373,18 @@ export default function FamilyPlansView() {
       }
     }
     return out;
-  }, [events.data, holidayCalendars]);
+  }, [events, holidayCalendars]);
 
   const misses = useMemo(
     () =>
-      [...new Set(events.data.map((e) => e.eventId))].filter(
+      [...new Set(events.map((e) => e.eventId))].filter(
         (id) =>
           !(id in keyword) &&
-          events.data.some(
+          events.some(
             (e) => e.eventId === id && described(e) && !holidayCalendars.has(e.calendarId)
           )
       ),
-    [events.data, keyword, holidayCalendars]
+    [events, keyword, holidayCalendars]
   );
   const ai = useExtract(
     misses.length
@@ -393,21 +402,32 @@ export default function FamilyPlansView() {
 
   const byDay = useMemo(() => {
     const out = {};
-    for (const e of events.data) {
-      const key = dayKey(new Date(e.isAllDay ? `${e.start.slice(0, 10)}T12:00:00` : e.start));
-      const day = (out[key] ??= { family: [], holidays: [], others: [] });
+    for (const e of events) {
       const kind = kindOf(e);
-      if (holidayCalendars.has(e.calendarId)) {
-        if (!day.holidays.includes(e.title)) day.holidays.push(e.title);
-      } else if (kind) {
-        day.family.push({ event: e, kind: KIND[kind], byAI: !(e.eventId in keyword) });
-      } else day.others.push(e);
+      coveredDays(e).forEach((key, i) => {
+        const day = (out[key] ??= { family: [], holidays: [], others: [] });
+        // The start time belongs to the first day only.
+        const time = i === 0 ? timeLabel(e) : '';
+        if (holidayCalendars.has(e.calendarId)) {
+          if (!day.holidays.includes(e.title)) day.holidays.push(e.title);
+        } else if (kind) {
+          day.family.push({ event: e, kind: KIND[kind], byAI: !(e.eventId in keyword), time });
+        } else day.others.push({ event: e, time });
+      });
     }
     return out;
-  }, [events.data, keyword, ai.results, holidayCalendars]);
+  }, [events, keyword, ai.results, holidayCalendars]);
 
   const inMonth = (d) => d.getMonth() === cursor.month;
-  const monthPlans = days.filter(inMonth).flatMap((d) => byDay[dayKey(d)]?.family || []);
+  // A plan spanning several days is listed under each of them but counts once.
+  const monthPlans = [
+    ...new Map(
+      days
+        .filter(inMonth)
+        .flatMap((d) => byDay[dayKey(d)]?.family || [])
+        .map((p) => [p.event.id, p])
+    ).values(),
+  ];
   const counts = KINDS.map((k) => ({
     kind: k,
     n: monthPlans.filter((p) => p.kind.id === k.id).length,
@@ -586,7 +606,7 @@ export default function FamilyPlansView() {
                     <WeatherBadge weather={weather.days[key]} />
                   </div>
                   <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
-                    {day.family.slice(0, PER_DAY).map(({ event, kind, byAI }) => (
+                    {day.family.slice(0, PER_DAY).map(({ event, kind, byAI, time }) => (
                       <Chip
                         key={event.id}
                         event={event}
@@ -594,14 +614,18 @@ export default function FamilyPlansView() {
                         color={colorOf(kind.id)}
                         compact={day.family.length > 1}
                         byAI={byAI}
+                        time={time}
                       />
                     ))}
                     {showOthers &&
                       day.family.length < PER_DAY &&
-                      day.others.slice(0, PER_DAY - day.family.length).map((e) => (
-                        <div key={e.id} className="truncate text-[10px] text-ms-muted opacity-70">
-                          {timeLabel(e) && `${timeLabel(e)} `}
-                          {e.title}
+                      day.others.slice(0, PER_DAY - day.family.length).map(({ event, time }) => (
+                        <div
+                          key={event.id}
+                          className="truncate text-[10px] text-ms-muted opacity-70"
+                        >
+                          {time && `${time} `}
+                          {event.title}
                         </div>
                       ))}
                   </div>
@@ -627,19 +651,20 @@ export default function FamilyPlansView() {
               <div className="text-sm text-ms-muted">No family plans this day.</div>
             )}
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {selected.family.map(({ event, kind, byAI }) => (
+              {selected.family.map(({ event, kind, byAI, time }) => (
                 <Chip
                   key={event.id}
                   event={event}
                   kind={kind}
                   color={colorOf(kind.id)}
                   byAI={byAI}
+                  time={time}
                 />
               ))}
             </div>
             {selected.others.length > 0 && (
               <div className="mt-3 text-xs text-ms-muted">
-                Also: {selected.others.map((e) => e.title).join(' · ')}
+                Also: {selected.others.map((o) => o.event.title).join(' · ')}
               </div>
             )}
           </div>
@@ -649,7 +674,7 @@ export default function FamilyPlansView() {
           <Sparkles size={13} className="text-ms-accent" />
           {monthPlans.length
             ? `${monthPlans.length} family ${monthPlans.length === 1 ? 'plan' : 'plans'} in ${monthName}:`
-            : events.loading
+            : loading
               ? 'Reading your calendar…'
               : `Nothing family-shaped on the calendar in ${monthName} yet.`}
           {counts.map(({ kind, n }) => (
