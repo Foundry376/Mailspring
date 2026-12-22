@@ -12,56 +12,56 @@ import {
 
 const regexps = [
   // English
-  /unsubscribe/gi,
-  /unfollow/gi,
-  /opt[ -]{0,2}out/gi,
-  /email preferences/gi,
-  /subscription/gi,
-  /notification settings/gi,
-  /Remove yourself from this mailing/gi,
+  /unsubscribe/i,
+  /unfollow/i,
+  /opt[ -]{0,2}out/i,
+  /email preferences/i,
+  /subscription/i,
+  /notification settings/i,
+  /Remove yourself from this mailing/i,
   // Danish
-  /afmeld/gi,
-  /afmelden/gi,
-  /af te melden voor/gi,
+  /afmeld/i,
+  /afmelden/i,
+  /af te melden voor/i,
   // Spanish
-  /darse de baja/gi,
+  /darse de baja/i,
   // French
-  /désabonnement/gi,
-  /désinscrire/gi,
-  /désinscription/gi,
-  /désabonner/gi,
-  /préférences d'email/gi,
-  /préférences d'abonnement/gi,
+  /désabonnement/i,
+  /désinscrire/i,
+  /désinscription/i,
+  /désabonner/i,
+  /préférences d'email/i,
+  /préférences d'abonnement/i,
   // Russian - this is probably wrong:
-  /отказаться от подписки/gi,
+  /отказаться от подписки/i,
   // Serbian
-  /одјавити/gi,
+  /одјавити/i,
   // Icelandic
-  /afskrá/gi,
+  /afskrá/i,
   // Hebrew
-  /לבטל את המנוי/gi,
+  /לבטל את המנוי/i,
   // Creole (Haitian)
-  /koupe abònman/gi,
+  /koupe abònman/i,
   // Chinese (Simplified)
-  /退订/gi,
+  /退订/i,
   // Chinese (Traditional)
-  /退訂/gi,
+  /退訂/i,
   // Arabic
-  /إلغاء الاشتراك/gi,
+  /إلغاء الاشتراك/i,
   // Armenian
-  /պետք է նախ միանալ/gi,
+  /պետք է նախ միանալ/i,
   // German
-  /abbestellen/gi,
-  /abbestellung/gi,
-  /abmelden/gi,
-  /abmeldung/gi,
-  /ausschreiben/gi,
-  /austragen/gi,
+  /abbestellen/i,
+  /abbestellung/i,
+  /abmelden/i,
+  /abmeldung/i,
+  /ausschreiben/i,
+  /austragen/i,
   // Swedish
-  /avprenumerera/gi,
-  /avregistrera/gi,
-  /prenumeration/gi,
-  /notisinställningar/gi,
+  /avprenumerera/i,
+  /avregistrera/i,
+  /prenumeration/i,
+  /notisinställningar/i,
 ];
 
 /** Cache for body-parsed unsubscribe links (limited to prevent memory growth) */
@@ -76,7 +76,7 @@ interface UnsubscribeAction {
  * Parses the email body to find unsubscribe links.
  * Used as fallback when List-Unsubscribe header is not available.
  */
-function findBodyUnsubscribeLink(message: Message): string | null {
+export function findBodyUnsubscribeLink(message: Message): string | null {
   if (bodyLinkCache.has(message.id)) {
     return bodyLinkCache.get(message.id);
   }
@@ -183,8 +183,10 @@ export function deactivate() {
 // Returns a list of links as {href, innerText} objects
 function _getLinks($): UnsubscribeAction[] {
   const aParents = [];
+  const seenParents = new Set();
   $('a:not(blockquote a)').each((_index, aTag) => {
-    if (aTag && aTag.parent && !$(aParents).is(aTag.parent)) {
+    if (aTag && aTag.parent && !seenParents.has(aTag.parent)) {
+      seenParents.add(aTag.parent);
       aParents.unshift(aTag.parent);
     }
   });
@@ -194,7 +196,7 @@ function _getLinks($): UnsubscribeAction[] {
     let link = false;
     let leftoverText = '';
     $(parent.children).each((_childIndex, child) => {
-      if ($(child).is($('a'))) {
+      if ($(child).is('a')) {
         if (link !== false && leftoverText.length > 0) {
           links.push({
             href: link,
@@ -205,7 +207,9 @@ function _getLinks($): UnsubscribeAction[] {
         link = $(child).attr('href');
       }
       const text = $(child).text();
-      const re = /(.*[.!?](?:\s|$))/g;
+      // Without the ^ anchor, `.*` is retried from every character of a line that has no
+      // sentence boundary, which is quadratic and freezes the window on very long lines.
+      const re = /(^.*[.!?](?:\s|$))/gm;
       if (re.test(text)) {
         const splitup = text.split(re);
         for (let i = 0; i < splitup.length; i += 1) {
