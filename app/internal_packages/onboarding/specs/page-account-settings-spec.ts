@@ -1,4 +1,6 @@
 import dns from 'dns';
+import React from 'react';
+import ReactDOMServer from 'react-dom/server';
 import { Account, AccountStore } from 'mailspring-exports';
 import * as OnboardingActions from '../lib/onboarding-actions';
 import * as OnboardingHelpers from '../lib/onboarding-helpers';
@@ -140,6 +142,46 @@ describe('IMAP settings page', function imapSettingsPageTests() {
     // A password alone is fine: it goes with the IMAP username.
     page.onFieldChange({ target: { id: 'settings.dav_username', value: '' } });
     expect(page.state.errorFieldNames).toEqual([]);
+  });
+
+  it('refuses a server or login that neither calendars nor contacts use', () => {
+    const page = pageWithPins();
+    page.onFieldChange({ target: { id: 'settings.imap_username', value: 'user' } });
+    page.onFieldChange({ target: { id: 'settings.imap_password', value: 'secret' } });
+    const tick = (field: string, checked: boolean) =>
+      page.onFieldChange({
+        target: { id: `settings.${field}`, value: 'on', type: 'checkbox', checked },
+      });
+    const bothBoxes = ['settings.dav_calendar', 'settings.dav_contacts'];
+
+    tick('dav_calendar', false);
+    tick('dav_contacts', false);
+    expect(page.state.errorFieldNames).toEqual([]);
+    page.onFieldChange({ target: { id: 'settings.dav_url', value: 'dav.example.test' } });
+    expect(page.state.errorFieldNames).toEqual(bothBoxes);
+    tick('dav_contacts', true);
+    expect(page.state.errorFieldNames).toEqual([]);
+
+    tick('dav_contacts', false);
+    page.onFieldChange({ target: { id: 'settings.dav_url', value: '' } });
+    page.onFieldChange({ target: { id: 'settings.dav_password', value: 'dav-pass' } });
+    expect(page.state.errorFieldNames).toEqual(bothBoxes);
+  });
+
+  it('ticks a service whose setting is missing, as the sync engine reads it', () => {
+    const account = new Account({
+      name: 'Test',
+      emailAddress: 'user@example.test',
+      provider: 'imap',
+      settings: { dav_url: 'dav.example.test', dav_contacts: false },
+    } as any);
+    const html = ReactDOMServer.renderToStaticMarkup(
+      React.createElement(AccountIMAPSettingsPage as any, { account })
+    );
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const box = (setting: string) => doc.getElementById(`settings.${setting}`) as HTMLInputElement;
+    expect(box('dav_calendar').checked).toBe(true);
+    expect(box('dav_contacts').checked).toBe(false);
   });
   describe('when the calendar server check fails', () => {
     const failWith = async (message: string) => {

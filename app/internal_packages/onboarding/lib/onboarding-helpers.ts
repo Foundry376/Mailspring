@@ -546,7 +546,7 @@ export function buildO365AuthURL({ withGraphSend = true }: { withGraphSend?: boo
   })}`;
 }
 
-// A CalDAV server is optional, and can be a bare host. The account's password goes to it, so a URL
+// A DAV server is optional, and can be a bare host. The account's password goes to it, so a URL
 // must be https.
 export function isValidDAVServer(value: string | undefined) {
   const server = (value || '').trim();

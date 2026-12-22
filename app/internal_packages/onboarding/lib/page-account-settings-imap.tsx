@@ -22,7 +22,11 @@ interface AccountIMAPSettingsFormProps {
 
 const DAV_FIELDS = ['dav_url', 'dav_username', 'dav_password'];
 
-// The window fits the two columns; the calendar row, once open, needs more.
+// The sync engine reads a missing one as true, so the boxes show it ticked.
+const usesDAV = (account: Account, service: 'dav_calendar' | 'dav_contacts') =>
+  account.settings[service] !== false;
+
+// The window fits the two columns; the DAV row, once open, needs more.
 const WINDOW_SIZE = { width: 900, height: 660 };
 const WINDOW_SIZE_WITH_DAV = { width: 900, height: 740 };
 
@@ -32,7 +36,7 @@ class AccountIMAPSettingsForm extends React.Component<
 > {
   static displayName = 'AccountIMAPSettingsForm';
 
-  // Open from the start when the account has calendar settings, so none is in effect unseen.
+  // Open from the start when the account has DAV settings, so none is in effect unseen.
   // Values only get in through the open row, so it never needs to open for an error.
   state = {
     davOpen: DAV_FIELDS.some((field) => !!this.props.account.settings[field]),
@@ -102,15 +106,27 @@ class AccountIMAPSettingsForm extends React.Component<
     }
 
     if (!isValidDAVServer(account.settings.dav_url)) {
-      errorMessage = localized('Please provide a valid https:// address for the calendar server.');
+      errorMessage = localized(
+        'Please provide a valid https:// address for the calendar and contacts server.'
+      );
       errorFieldNames.push('settings.dav_url');
     }
 
-    // Without its own password a calendar username would be sent with the mail password, to a
+    // Without its own password a DAV username would be sent with the mail password, to a
     // server that may not be the mail provider's.
     if (account.settings.dav_username?.trim() && !account.settings.dav_password) {
-      errorMessage = localized('Please enter the password for the calendar username too.');
+      errorMessage = localized(
+        'Please enter the password for the calendar and contacts username too.'
+      );
       errorFieldNames.push('settings.dav_password');
+    }
+
+    const davEntered = DAV_FIELDS.some((field) => !!account.settings[field]);
+    if (davEntered && !usesDAV(account, 'dav_calendar') && !usesDAV(account, 'dav_contacts')) {
+      errorMessage = localized(
+        'Please tick Calendar, Contacts or both to use this server and login.'
+      );
+      errorFieldNames.push('settings.dav_calendar', 'settings.dav_contacts');
     }
 
     return { errorMessage, errorFieldNames, populated: true };
@@ -296,8 +312,9 @@ class AccountIMAPSettingsForm extends React.Component<
     );
   }
 
-  // One row under both columns. The login is for a calendar hosted apart from the mail; left
-  // empty, the calendar server gets the IMAP login.
+  // One row under both columns, for calendars and contacts hosted apart from the mail. A ticked
+  // service uses the server, or discovery without one, and the login, or the IMAP login without
+  // one.
   renderDAVFields() {
     if (!this.state.davOpen) {
       return (
@@ -308,14 +325,21 @@ class AccountIMAPSettingsForm extends React.Component<
             disabled={this.props.submitting}
             onClick={this.onOpenDAV}
           >
-            {localized('Calendar server (CalDAV, optional)...')}
+            {localized('Calendar and contacts server (CalDAV/CardDAV, optional)...')}
           </button>
         </div>
       );
     }
+    const { account, submitting, onFieldChange, onFieldKeyPress } = this.props;
+    const services = [
+      { field: 'dav_calendar' as const, label: localized('Calendar') },
+      { field: 'dav_contacts' as const, label: localized('Contacts') },
+    ];
     return (
       <div className="dav-row">
-        <div className="col-heading">{localized('Calendar (CalDAV, optional)')}:</div>
+        <div className="col-heading">
+          {localized('Calendar and Contacts (CalDAV/CardDAV, optional)')}:
+        </div>
         <div className="dav-fields">
           <FormField field={`settings.dav_url`} title={localized('Server')} {...this.props} />
           <FormField
@@ -329,6 +353,24 @@ class AccountIMAPSettingsForm extends React.Component<
             type="password"
             {...this.props}
           />
+        </div>
+        <div className="dav-use-for">
+          {localized('Use for')}:
+          {services.map(({ field, label }) => (
+            <span key={field}>
+              <input
+                type="checkbox"
+                id={`settings.${field}`}
+                disabled={submitting}
+                checked={usesDAV(account, field)}
+                onKeyPress={onFieldKeyPress}
+                onChange={onFieldChange}
+              />
+              <label htmlFor={`settings.${field}`} className="checkbox">
+                {label}
+              </label>
+            </span>
+          ))}
         </div>
       </div>
     );
