@@ -5,6 +5,7 @@ Warning! This file is imported from the main process as well as the renderer pro
 */
 import { spawn, exec, ChildProcess } from 'child_process';
 import { Readable } from 'stream';
+import { StringDecoder } from 'string_decoder';
 import path from 'path';
 import os from 'os';
 import { EventEmitter } from 'events';
@@ -421,10 +422,15 @@ export class MailsyncProcess extends EventEmitter {
     this._spawnProcess('sync');
     let outBuffer = '';
     let errBuffer = '';
+    // Pipe chunks can split a multi-byte UTF-8 character. Decoding each chunk on its
+    // own replaces those bytes with U+FFFD, and the JSON line still parses, so a
+    // subject, name or snippet reaches the UI silently corrupted.
+    const outDecoder = new StringDecoder('utf8');
+    const errDecoder = new StringDecoder('utf8');
 
     if (this._proc.stdout) {
       this._proc.stdout.on('data', (data) => {
-        const added = data.toString();
+        const added = outDecoder.write(data);
         try {
           outBuffer += added;
         } catch (err) {
@@ -442,7 +448,7 @@ export class MailsyncProcess extends EventEmitter {
     if (this._proc.stderr) {
       this._proc.stderr.on('data', (data) => {
         try {
-          errBuffer = lastLoggedException(errBuffer + data.toString());
+          errBuffer = lastLoggedException(errBuffer + errDecoder.write(data));
           // Trim to last 100KB if the buffer grows too large to avoid OOM
           if (errBuffer.length > 100 * 1024) {
             errBuffer = errBuffer.slice(-100 * 1024);

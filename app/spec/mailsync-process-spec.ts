@@ -139,4 +139,113 @@ describe('interpreting a mailsync exit', function () {
     expect(err.message).toContain('mailsync: 134');
     expect(err.isNetworkError).toBe(undefined);
   });
+
+  describe('decoding UTF-8 across stdout and stderr chunks', function () {
+    // A pipe can split a multi-byte character at any byte. Decoding each chunk on its
+    // own turns those bytes into U+FFFD, and the JSON line still parses.
+    const cases = [
+      { label: '2-byte', text: 'Café', char: 'é' },
+      { label: '3-byte', text: '€uro', char: '€' },
+      { label: '4-byte', text: '😀mail', char: '😀' },
+    ];
+
+    const emitSplit = (stream: EventEmitter, bytes: Buffer, splitAt: number) => {
+      stream.emit('data', bytes.subarray(0, splitAt));
+      stream.emit('data', bytes.subarray(splitAt));
+    };
+
+    const emitByteByByte = (stream: EventEmitter, bytes: Buffer) => {
+      for (let i = 0; i < bytes.length; i++) {
+        stream.emit('data', bytes.subarray(i, i + 1));
+      }
+    };
+
+    const collectDeltas = () => {
+      const received: string[] = [];
+      proc.on('deltas', (msgs: string[]) => {
+        received.push(...msgs);
+      });
+      proc.sync();
+      return received;
+    };
+
+    const stderrOnClose = () => {
+      let closed: any = null;
+      proc.on('close', (exit) => {
+        closed = exit;
+      });
+      proc.sync();
+      return () => {
+        child.emit('close', 1, null);
+        return closed;
+      };
+    };
+
+    cases.forEach(({ label, text, char }) => {
+      const line = `${JSON.stringify({ subject: text })}\n`;
+      const bytes = Buffer.from(line, 'utf-8');
+      const charStart = bytes.indexOf(Buffer.from(char, 'utf-8'));
+      const charLength = Buffer.byteLength(char, 'utf-8');
+
+      for (let offset = 1; offset < charLength; offset++) {
+        it(`emits intact stdout deltas when a ${label} character is split after byte ${offset}`, function () {
+          const received = collectDeltas();
+          emitSplit(child.stdout, bytes, charStart + offset);
+          expect(received.length).toBe(1);
+          expect(JSON.parse(received[0]).subject).toEqual(text);
+          expect(received[0]).not.toContain('�');
+        });
+      }
+
+      it(`emits intact stdout deltas when a ${label} line arrives byte by byte`, function () {
+        const received = collectDeltas();
+        emitByteByByte(child.stdout, bytes);
+        expect(received.length).toBe(1);
+        expect(JSON.parse(received[0]).subject).toEqual(text);
+        expect(received[0]).not.toContain('�');
+      });
+
+      for (let offset = 1; offset < charLength; offset++) {
+        it(`keeps the stderr buffer intact when a ${label} character is split after byte ${offset}`, function () {
+          const finish = stderrOnClose();
+          const stderrBytes = Buffer.from(text, 'utf-8');
+          const stderrCharStart = stderrBytes.indexOf(Buffer.from(char, 'utf-8'));
+          emitSplit(child.stderr, stderrBytes, stderrCharStart + offset);
+          const closed = finish();
+          expect(closed.error.message).toEqual(text);
+          expect(closed.error.message).not.toContain('�');
+        });
+      }
+
+      it(`keeps the stderr buffer intact when ${label} text arrives byte by byte`, function () {
+        const finish = stderrOnClose();
+        emitByteByByte(child.stderr, Buffer.from(text, 'utf-8'));
+        const closed = finish();
+        expect(closed.error.message).toEqual(text);
+        expect(closed.error.message).not.toContain('�');
+      });
+    });
+
+    it('decodes stdout and stderr independently when both split a character', function () {
+      const received = collectDeltas();
+      let closed: any = null;
+      proc.on('close', (exit) => {
+        closed = exit;
+      });
+
+      const stdoutBytes = Buffer.from(`${JSON.stringify({ subject: 'Café' })}\n`, 'utf-8');
+      const stderrBytes = Buffer.from('€uro', 'utf-8');
+      const stdoutSplit = stdoutBytes.indexOf(Buffer.from('é', 'utf-8')) + 1;
+      const stderrSplit = stderrBytes.indexOf(Buffer.from('€', 'utf-8')) + 1;
+
+      child.stdout.emit('data', stdoutBytes.subarray(0, stdoutSplit));
+      child.stderr.emit('data', stderrBytes.subarray(0, stderrSplit));
+      child.stdout.emit('data', stdoutBytes.subarray(stdoutSplit));
+      child.stderr.emit('data', stderrBytes.subarray(stderrSplit));
+      child.emit('close', 1, null);
+
+      expect(JSON.parse(received[0]).subject).toEqual('Café');
+      expect(closed.error.message).toEqual('€uro');
+    });
+  });
 });
