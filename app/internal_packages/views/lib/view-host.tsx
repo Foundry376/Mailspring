@@ -74,6 +74,9 @@ interface Consent {
 export function permissionCopy(permission: string, { granted = true } = {}) {
   if (permission === 'ai') {
     if (!granted) return localized('Use AI');
+    if (AIStore.willRunRemotely() && AIStore.backend().id === 'litellm') {
+      return localized('Send the mail and events it can read to your LiteLLM proxy for AI');
+    }
     return AIStore.willRunRemotely()
       ? localized('Send the mail and events it can read to OpenRouter for AI')
       : localized('Use AI on this computer on the mail and events it can read');
