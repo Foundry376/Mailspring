@@ -86,7 +86,7 @@ function findBodyUnsubscribeLink(message: Message): string | null {
   // Only check the body if it has been downloaded already
   if (message.body) {
     const dom = cheerio.load(message.body);
-    const links = _getLinks(dom);
+    const links = extractBodyLinks(dom);
 
     for (const link of links) {
       for (const re of regexps) {
@@ -177,14 +177,43 @@ export function deactivate() {
   ComponentRegistry.unregister(UnsubscribeHeaderContainer);
 }
 
+/**
+ * Splits text after its last [.!?] that is followed by whitespace or the end of
+ * the string, returning the matching chunk and the remainder. This is equivalent
+ * to `text.split(/(.*[.!?](?:\s|$))/g)` for the caller below, but runs in linear
+ * time: the regex's greedy `.*` backtracks from every punctuation mark, which
+ * takes minutes on long, dot-heavy text such as URL tables in HTML emails.
+ */
+function splitAfterLastSentenceBoundary(text: string): string[] | null {
+  let boundary = -1;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code !== 46 && code !== 33 && code !== 63) {
+      continue;
+    }
+    const next = text[i + 1];
+    if (next === undefined) {
+      boundary = i + 1;
+    } else if (/\s/.test(next)) {
+      boundary = i + 2;
+    }
+  }
+  if (boundary === -1) {
+    return null;
+  }
+  return [text.slice(0, boundary), text.slice(boundary)];
+}
+
 // Takes a parsed DOM (through cheerio) and returns links paired with contextual text
 // Good at catching cases such as:
 //    "If you would like to unsubscrbe from our emails, please click here."
 // Returns a list of links as {href, innerText} objects
-function _getLinks($): UnsubscribeAction[] {
+export function extractBodyLinks($): UnsubscribeAction[] {
   const aParents = [];
+  const seenParents = new Set();
   $('a:not(blockquote a)').each((_index, aTag) => {
-    if (aTag && aTag.parent && !$(aParents).is(aTag.parent)) {
+    if (aTag && aTag.parent && !seenParents.has(aTag.parent)) {
+      seenParents.add(aTag.parent);
       aParents.unshift(aTag.parent);
     }
   });
@@ -194,7 +223,8 @@ function _getLinks($): UnsubscribeAction[] {
     let link = false;
     let leftoverText = '';
     $(parent.children).each((_childIndex, child) => {
-      if ($(child).is($('a'))) {
+      const $child = $(child);
+      if ($child.is('a')) {
         if (link !== false && leftoverText.length > 0) {
           links.push({
             href: link,
@@ -202,12 +232,11 @@ function _getLinks($): UnsubscribeAction[] {
           });
           leftoverText = '';
         }
-        link = $(child).attr('href');
+        link = $child.attr('href');
       }
-      const text = $(child).text();
-      const re = /(.*[.!?](?:\s|$))/g;
-      if (re.test(text)) {
-        const splitup = text.split(re);
+      const text = $child.text();
+      const splitup = splitAfterLastSentenceBoundary(text);
+      if (splitup) {
         for (let i = 0; i < splitup.length; i += 1) {
           if (splitup[i] !== '' && splitup[i] !== undefined) {
             if (link !== false) {
