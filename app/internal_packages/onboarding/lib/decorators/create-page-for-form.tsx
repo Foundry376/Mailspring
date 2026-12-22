@@ -205,8 +205,8 @@ const CreatePageForForm = (FormComponent: React.ComponentType<any> & Record<stri
             return;
           }
           const errorFieldNames = [];
-          if (err.errorService === 'caldav') {
-            // The calendar check runs last, so the mail settings are fine.
+          if (err.errorService === 'caldav' || err.errorService === 'carddav') {
+            // The DAV checks run only once IMAP has connected, so the fault is in the DAV fields.
             if (err.message.includes('Authentication Error')) {
               errorFieldNames.push('settings.dav_username');
               errorFieldNames.push('settings.dav_password');

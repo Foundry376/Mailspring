@@ -59,12 +59,18 @@ export const LocalizedErrorStrings = {
   ErrorNeedsConnectToWebmail: localized('The server said you must sign in via your webmail.'),
   ErrorNoValidServerFound: localized('No valid server found.'),
   ErrorAuthenticationRequired: localized('Authentication required.'),
-  // The calendar server entered in the account's settings, checked when connecting.
+  // The DAV server entered in the account's settings, checked when connecting.
   ErrorCalendarCertificate: localized(
     `The calendar server's certificate is not trusted by this computer. Self-signed certificates are not accepted.`
   ),
   ErrorCalendarNotFound: localized(
     'No calendar was found at this address. Check the calendar server address.'
+  ),
+  ErrorContactsCertificate: localized(
+    `The contacts server's certificate is not trusted by this computer. Self-signed certificates are not accepted.`
+  ),
+  ErrorContactsNotFound: localized(
+    'No address book was found at this address. Check the CalDAV/CardDAV server address.'
   ),
 
   // sending related

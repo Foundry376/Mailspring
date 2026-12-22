@@ -183,31 +183,36 @@ describe('IMAP settings page', function imapSettingsPageTests() {
     expect(box('dav_calendar').checked).toBe(true);
     expect(box('dav_contacts').checked).toBe(false);
   });
-  describe('when the calendar server check fails', () => {
-    const failWith = async (message: string) => {
-      const err = Object.assign(new Error(message), { rawLog: 'log', errorService: 'caldav' });
-      spyOn(OnboardingHelpers, 'finalizeAndValidateAccount').andReturn(Promise.reject(err));
-      const page = pageWithPins();
-      page.onConnect();
-      // The spec runner fakes timers; the rejection settles within a few microtasks.
-      for (let i = 0; i < 5; i++) await Promise.resolve();
-      return page;
-    };
+  for (const errorService of ['caldav', 'carddav']) {
+    describe(`when the ${errorService} server check fails`, () => {
+      const failWith = async (message: string) => {
+        const err = Object.assign(new Error(`${message} (${errorService.toUpperCase()})`), {
+          rawLog: 'log',
+          errorService,
+        });
+        spyOn(OnboardingHelpers, 'finalizeAndValidateAccount').andReturn(Promise.reject(err));
+        const page = pageWithPins();
+        page.onConnect();
+        // The spec runner fakes timers; the rejection settles within a few microtasks.
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+        return page;
+      };
 
-    it('marks the calendar login when it was refused', async () => {
-      const page = await failWith(
-        'Authentication Error - Check your username and password. (CALDAV)'
-      );
-      expect(page.state.errorFieldNames).toEqual([
-        'settings.dav_username',
-        'settings.dav_password',
-      ]);
-      expect(page.state.submitting).toBe(false);
-    });
+      it('marks the DAV login when it was refused', async () => {
+        const page = await failWith('Authentication Error - Check your username and password.');
+        expect(page.state.errorFieldNames).toEqual([
+          'settings.dav_username',
+          'settings.dav_password',
+        ]);
+        expect(page.state.submitting).toBe(false);
+      });
 
-    it('marks the calendar server for any other failure', async () => {
-      const page = await failWith('No calendar was found at this address. (CALDAV)');
-      expect(page.state.errorFieldNames).toEqual(['settings.dav_url']);
+      it('marks the DAV server for any other failure', async () => {
+        const page = await failWith(
+          'Connection Error - Unable to connect to the server / port you provided.'
+        );
+        expect(page.state.errorFieldNames).toEqual(['settings.dav_url']);
+      });
     });
-  });
+  }
 });
