@@ -82,16 +82,12 @@ const INPUT_PROPERTIES = [
   'box-shadow',
   'padding-left',
 ];
-// Each control is read from a hidden copy of the host's own markup, placed where a thread's
-// sidebar cards are, so themes that restyle buttons or cards there (ui-darkside scopes its
-// sidebar overrides under the Thread sheet's sidebar column) restyle the View's controls too.
-const PROBE_SCAFFOLD =
-  '<div class="sheet" data-id="Thread"><div class="column-MessageListSidebar">' +
+const CONTROL_PROBES =
   '<div class="sidebar-section" data-control="card">' +
   '<div class="btn" data-control="button"></div>' +
   '<div class="btn btn-emphasis" data-control="button-primary"></div>' +
   '<input type="text" data-control="input">' +
-  '</div></div></div>';
+  '</div>';
 const CONTROL_PROPERTIES: { [control: string]: string[] } = {
   button: BUTTON_PROPERTIES,
   'button-primary': BUTTON_PROPERTIES,
@@ -99,13 +95,13 @@ const CONTROL_PROPERTIES: { [control: string]: string[] } = {
   card: CARD_PROPERTIES,
 };
 
-function controlTokens(): ViewTheme['controls'] {
+function controlTokens(container: HTMLElement): ViewTheme['controls'] {
   const scaffold = document.createElement('div');
   scaffold.style.position = 'absolute';
   scaffold.style.visibility = 'hidden';
   scaffold.style.pointerEvents = 'none';
-  scaffold.innerHTML = PROBE_SCAFFOLD;
-  document.body.appendChild(scaffold);
+  scaffold.innerHTML = CONTROL_PROBES;
+  container.appendChild(scaffold);
   const controls: ViewTheme['controls'] = {};
   for (const el of Array.from(scaffold.querySelectorAll<HTMLElement>('[data-control]'))) {
     const { control } = el.dataset;
@@ -192,10 +188,13 @@ export const LIGHT_THEME_TOKENS: ViewTheme = {
   },
 };
 
-// The theme is defined in LESS variables, which don't exist at runtime. views.less assigns
-// each one to a hidden probe element, so the resolved values (including the system accent
-// and the active theme's overrides) can be read back from computed styles.
-export function currentThemeTokens(): ViewTheme {
+/**
+ * The theme is defined in LESS variables, which don't exist at runtime. views.less assigns
+ * each one to a hidden probe element, so the resolved values (including the system accent
+ * and the active theme's overrides) can be read back from computed styles. `container` is where
+ * the View sits, since a theme can be light in one place and dark in another, as ui-darkside is.
+ */
+export function currentThemeTokens(container: HTMLElement = document.body): ViewTheme {
   const probe = document.createElement('div');
   probe.className = 'views-theme-probe';
   for (const token of [...Object.values(COLOR_PROBES), 'font']) {
@@ -203,7 +202,7 @@ export function currentThemeTokens(): ViewTheme {
     el.dataset.token = token;
     probe.appendChild(el);
   }
-  document.body.appendChild(probe);
+  container.appendChild(probe);
 
   const resolved: { [token: string]: CSSStyleDeclaration } = {};
   for (const el of Array.from(probe.children) as HTMLElement[]) {
@@ -217,28 +216,31 @@ export function currentThemeTokens(): ViewTheme {
   probe.remove();
 
   const mode = isDarkColor(colors.bg) ? 'dark' : 'light';
-  return { mode, colors, chart: CHART_COLORS[mode], font, controls: controlTokens() };
+  return { mode, colors, chart: CHART_COLORS[mode], font, controls: controlTokens(container) };
 }
 
 /**
- * Calls `callback` whenever the resolved theme changes. Theme switches, automatic light/dark
- * switching, and the system accent color (ThemeManager.applySystemAccent) all land as
+ * Calls `callback` whenever the theme resolved in `container` changes. Theme switches, automatic
+ * light/dark switching, and the system accent color (ThemeManager.applySystemAccent) all land as
  * changes to the `<managed-styles>` stylesheets, so watching those catches every source
  * without each one needing its own event. Restyles that don't change any token are dropped.
  */
-export function onThemeChange(callback: () => void): () => void {
-  const container = document.querySelector('managed-styles') || document.head;
-  let last = JSON.stringify(currentThemeTokens());
+export function onThemeChange(
+  callback: () => void,
+  container: HTMLElement = document.body
+): () => void {
+  const styles = document.querySelector('managed-styles') || document.head;
+  let last = JSON.stringify(currentThemeTokens(container));
 
   const check = _.debounce(() => {
-    const next = JSON.stringify(currentThemeTokens());
+    const next = JSON.stringify(currentThemeTokens(container));
     if (next === last) return;
     last = next;
     callback();
   }, 100);
 
   const observer = new MutationObserver(check);
-  observer.observe(container, { childList: true, subtree: true, characterData: true });
+  observer.observe(styles, { childList: true, subtree: true, characterData: true });
   return () => {
     observer.disconnect();
     check.cancel();

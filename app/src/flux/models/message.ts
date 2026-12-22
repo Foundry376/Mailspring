@@ -9,6 +9,7 @@ import { Category } from './category';
 import * as Attributes from '../attributes';
 import { ModelWithMetadata } from './model-with-metadata';
 import { AttributeValues } from './model';
+import { AccountStore } from '../stores/account-store';
 
 let CategoryStore = null;
 
@@ -352,7 +353,7 @@ export class Message extends ModelWithMetadata {
       // sending the message to yourself, use it.
       to = this.replyTo;
       cc = excludeMeAndFroms([...this.to, ...this.cc]);
-    } else if (this.isFromMe()) {
+    } else if (this.isFromMe() && !this.isReceivedFromMyOtherAccount()) {
       // If the message is from you to others, reply-all should send to the
       // same people.
       to = this.to;
@@ -380,7 +381,7 @@ export class Message extends ModelWithMetadata {
       // If a replyTo is specified and that replyTo would not result in you
       // sending the message to yourself, use it.
       to = this.replyTo;
-    } else if (this.isFromMe()) {
+    } else if (this.isFromMe() && !this.isReceivedFromMyOtherAccount()) {
       // If you sent the previous email, a "reply" should go to the same recipient.
       to = this.to;
     } else {
@@ -402,6 +403,22 @@ export class Message extends ModelWithMetadata {
   // user's email addresses && accounts.
   isFromMe() {
     return this.from[0] ? this.from[0].isMe() : false;
+  }
+
+  // Public: Returns true if another of the user's accounts sent this message to this one, with
+  // only the user's addresses in To. Mail between two of the user's accounts is sent in one and
+  // received in the other, but a copy that CCs this account (an auto-CC, say) or also went to
+  // other people is still the user's message to those people.
+  isReceivedFromMyOtherAccount() {
+    const addresses = AccountStore.aliasesFor([this.accountId]);
+    const isThisAccount = (c: Contact) =>
+      addresses.some((a) => Utils.emailIsEquivalent(a.email, c.email));
+    return (
+      this.isFromMe() &&
+      !isThisAccount(this.from[0]) &&
+      this.to.some(isThisAccount) &&
+      this.to.every((c) => c.isMe())
+    );
   }
 
   isForwarded() {

@@ -55,7 +55,11 @@ test('Shift+Click selects a range of threads', async () => {
   await clickSidebarFolder(mainWindow, 'Inbox');
   await mainWindow.waitForTimeout(1_000);
 
+  // The previous test leaves two threads selected. Focusing one brings back the thread sidebar,
+  // so the list narrows and its rows animate to their new height; a Shift+Click before the
+  // layout settles scrolls the list and the selected rows render out of view.
   await focusThread(mainWindow, 0);
+  await mainWindow.waitForTimeout(1_000);
   await threads(mainWindow).nth(3).click({ modifiers: ['Shift'] });
 
   await mainWindow.waitForTimeout(500);

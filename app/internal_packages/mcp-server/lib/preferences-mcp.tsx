@@ -11,6 +11,7 @@ import {
   CopyButton,
   SettingsGroup,
   SettingsNotice,
+  SettingsPageHeading,
   SettingsRow,
   Tag,
   TextField,
@@ -310,6 +311,7 @@ export default class PreferencesMcp extends React.Component<Record<string, never
 
     return (
       <div className="container-mcp">
+        <SettingsPageHeading>{localized('MCP Server')}</SettingsPageHeading>
         {error && (
           <SettingsNotice type="warning">
             <strong>{localized(`The MCP server couldn't start`)}</strong>

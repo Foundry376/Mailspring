@@ -321,13 +321,20 @@ body.platform-win32 {
       padding: 0 8px;
       white-space: nowrap;
 
+      // Icons are either masked images or inline SVGs drawn in currentColor.
       img.content-mask {
         background-color: rgb(from color-mix(in srgb, @btn-default-text-color 88%, @component-active-color) r g b / 70%);
+      }
+      svg {
+        color: rgb(from color-mix(in srgb, @btn-default-text-color 88%, @component-active-color) r g b / 70%);
       }
 
       &:hover {
         img.content-mask {
           background-color: rgb(from color-mix(in srgb, @btn-default-text-color 88%, @component-active-color) r g b / 95%);
+        }
+        svg {
+          color: rgb(from color-mix(in srgb, @btn-default-text-color 88%, @component-active-color) r g b / 95%);
         }
       }
 
@@ -336,6 +343,9 @@ body.platform-win32 {
 
         img.content-mask {
           background-color: @component-active-color;
+        }
+        svg {
+          color: @component-active-color;
         }
       }
     }
@@ -729,7 +739,8 @@ body.platform-win32 {
     padding: 0 22px;
   }
 
-  .content-container {
+  .content-container,
+  .has-completions-notice .footer-container {
     margin-left: 22px;
     width: calc(~'100% - 44px');
   }

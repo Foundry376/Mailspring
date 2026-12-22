@@ -37,6 +37,29 @@ export const TaskFactory = {
     return tasks;
   },
 
+  // Whether the spam action for `threads` is Not Spam rather than Mark as Spam. A thread's
+  // categories are the union of its messages', so a conversation marked as spam whose
+  // follow-up the server let into the Inbox is in both: viewed from Spam it offers Not Spam,
+  // from anywhere else Mark as Spam, which moves every copy.
+  //
+  // `inAllMail` is false once every copy is in Spam or Trash. The Inbox view requires it too:
+  // the engine's move keeps a Gmail message's stored Inbox label until a later scan updates it.
+  threadsAreInSpam({
+    threads,
+    perspective,
+  }: {
+    threads: Thread[];
+    perspective?: { categoriesSharedRole(): string } | null;
+  }) {
+    if (perspective && perspective.categoriesSharedRole() === 'spam') {
+      return true;
+    }
+    return threads.every(({ categories, inAllMail }) => {
+      const inInbox = inAllMail && categories.some((c) => c.role === 'inbox');
+      return categories.some((c) => c.role === 'spam') && !inInbox;
+    });
+  },
+
   tasksForMarkingAsSpam({ threads, source }: { threads: Thread[]; source: string }) {
     return this.tasksForThreadsByAccountId(threads, (accountThreads, accountId) => {
       const folder = CategoryStore.getSpamCategory(accountId);

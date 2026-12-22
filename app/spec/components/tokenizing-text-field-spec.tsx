@@ -396,6 +396,154 @@ describe('TokenizingTextField', function () {
     });
   });
 
+  describe('prop: onDismissCompletion', function () {
+    beforeEach(function () {
+      cleanup();
+      this.propDismiss = jasmine.createSpy('dismiss');
+      this.field = null;
+      const { container } = render(
+        <TokenizingTextField
+          ref={(el) => (this.field = el)}
+          tokens={this.tokens}
+          tokenKey={this.propTokenKey}
+          tokenRenderer={this.propTokenRenderer}
+          onRequestCompletions={this.propCompletionsForInput}
+          completionNode={this.propCompletionNode}
+          onAdd={this.propAdd}
+          onRemove={this.propRemove}
+          onDismissCompletion={this.propDismiss}
+        />
+      );
+      this.container = container;
+      this.renderedInput = container.querySelector('input');
+      this.completions = [participant4, participant5];
+      fireEvent.change(this.renderedInput, { target: { value: 'abc' } });
+      this.suggested = () =>
+        Array.from(this.container.querySelectorAll('.item')).map((i: Element) => i.textContent);
+      this.shiftDelete = () =>
+        fireEvent.keyDown(this.renderedInput, { key: 'Delete', shiftKey: true });
+    });
+
+    it('takes the highlighted suggestion out on Shift+Delete, before new ones arrive', function () {
+      this.propCompletionsForInput.andReturn(new Promise(() => {}));
+      const notPrevented = this.shiftDelete();
+      expect(this.propDismiss).toHaveBeenCalledWith(participant4);
+      expect(this.suggested()).toEqual([participant5.email]);
+      expect(notPrevented).toBe(false);
+    });
+
+    it('then asks for the suggestions again', function () {
+      this.propCompletionsForInput.reset();
+      this.completions = [participant5, participant1];
+      this.shiftDelete();
+      expect(this.propCompletionsForInput.calls.length).toBe(1);
+      expect(this.propCompletionsForInput.calls[0].args[0]).toBe('abc');
+    });
+
+    it('leaves the selected tokens alone', function () {
+      fireEvent.click(this.container.querySelector('.token'));
+      this.shiftDelete();
+      expect(this.propRemove).not.toHaveBeenCalled();
+    });
+
+    it('leaves a suggestion the parent refuses to dismiss', function () {
+      this.propDismiss.andReturn(false);
+      this.propCompletionsForInput.reset();
+      this.shiftDelete();
+      expect(this.suggested()).toEqual([participant4.email, participant5.email]);
+      expect(this.propCompletionsForInput).not.toHaveBeenCalled();
+    });
+
+    it('dismisses nothing on Delete or Shift+Backspace', function () {
+      fireEvent.keyDown(this.renderedInput, { key: 'Delete' });
+      fireEvent.keyDown(this.renderedInput, { key: 'Backspace', shiftKey: true });
+      expect(this.propDismiss).not.toHaveBeenCalled();
+    });
+
+    it('removes the selected tokens on Shift+Delete when nothing is suggested', function () {
+      this.completions = [];
+      fireEvent.change(this.renderedInput, { target: { value: '' } });
+      fireEvent.click(this.container.querySelector('.token'));
+      this.shiftDelete();
+      expect(this.propDismiss).not.toHaveBeenCalled();
+      expect(this.propRemove).toHaveBeenCalledWith([participant1]);
+    });
+
+    it('dismisses the suggestion a control in the completionNode names', function () {
+      this.propCompletionsForInput.andReturn(new Promise(() => {}));
+      this.field.dismissCompletion(participant5);
+      expect(this.propDismiss).toHaveBeenCalledWith(participant5);
+      expect(this.suggested()).toEqual([participant4.email]);
+    });
+
+    it('asks for the suggestions again through refreshCompletions', function () {
+      this.completions = [participant5];
+      this.field.refreshCompletions();
+      expect(this.suggested()).toEqual([participant5.email]);
+    });
+  });
+
+  it('keeps the highlighted suggestion on Shift+Delete without onDismissCompletion', function () {
+    this.completions = [participant4, participant5];
+    fireEvent.change(this.renderedInput, { target: { value: 'abc' } });
+    fireEvent.keyDown(this.renderedInput, { key: 'Delete', shiftKey: true });
+    expect(this.container.querySelectorAll('.item').length).toBe(2);
+  });
+
+  describe('prop: onCompletionAction', function () {
+    it('is given a right-clicked suggestion, which is not added', function () {
+      cleanup();
+      const onCompletionAction = jasmine.createSpy('onCompletionAction');
+      const { container } = render(
+        <TokenizingTextField
+          tokens={this.tokens}
+          tokenKey={this.propTokenKey}
+          tokenRenderer={this.propTokenRenderer}
+          onRequestCompletions={() => [participant4]}
+          completionNode={this.propCompletionNode}
+          onAdd={this.propAdd}
+          onRemove={this.propRemove}
+          onCompletionAction={onCompletionAction}
+        />
+      );
+      fireEvent.change(container.querySelector('input'), { target: { value: 'abc' } });
+      const item = container.querySelector('.item');
+      fireEvent.mouseDown(item, { button: 2 });
+      fireEvent.contextMenu(item);
+      expect(onCompletionAction).toHaveBeenCalledWith(participant4);
+      expect(this.propAdd).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('prop: completionsNotice', function () {
+    const renderWithNotice = (notice, self) =>
+      render(
+        <TokenizingTextField
+          tokens={self.tokens}
+          tokenKey={self.propTokenKey}
+          tokenRenderer={self.propTokenRenderer}
+          onRequestCompletions={self.propCompletionsForInput}
+          completionNode={self.propCompletionNode}
+          onAdd={self.propAdd}
+          onRemove={self.propRemove}
+          completionsNotice={notice}
+        />
+      ).container;
+
+    it('is drawn after the suggestions and marks the field', function () {
+      cleanup();
+      const container = renderWithNotice(<b>Removed</b>, this);
+      expect(container.querySelector('.footer-container').textContent).toBe('Removed');
+      expect(container.querySelector('.tokenizing-field.has-completions-notice')).not.toBe(null);
+    });
+
+    it('leaves the field unmarked without one', function () {
+      cleanup();
+      const container = renderWithNotice(undefined, this);
+      expect(container.querySelector('.has-completions-notice')).toBe(null);
+    });
+  });
+
   describe('when blurred', function () {
     it('should do nothing if the relatedTarget is null meaning the app has been blurred', function () {
       fireEvent.focus(this.renderedInput);

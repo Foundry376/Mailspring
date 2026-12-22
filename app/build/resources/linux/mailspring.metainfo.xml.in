@@ -52,6 +52,9 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="2.0.2" date="2026-12-15">
+      <url type="details">https://github.com/Foundry376/Mailspring/releases/tag/2.0.2</url>
+    </release>
     <release version="1.26.2" date="2026-10-22">
       <url type="details">https://github.com/Foundry376/Mailspring/releases/tag/1.26.2</url>
     </release>

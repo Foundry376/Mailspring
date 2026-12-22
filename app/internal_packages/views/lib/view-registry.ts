@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { EventEmitter } from 'events';
+import { EXAMPLES_CONFIG_KEY } from '../../../src/browser/view-sandbox-policy';
 import { apiVersionOf } from './api-version';
 
 export type ViewSource = 'user' | 'example';
@@ -32,13 +33,23 @@ export function examplesDir() {
   return path.join(__dirname, '..', 'examples');
 }
 
+export function examplesEnabled(): boolean {
+  return AppEnv.inDevMode() && !!AppEnv.config.get(EXAMPLES_CONFIG_KEY);
+}
+
+/** Loads or unloads the dev examples. Takes effect at once, sidebar Views included. */
+export function setExamplesEnabled(enabled: boolean) {
+  AppEnv.config.set(EXAMPLES_CONFIG_KEY, enabled);
+  notifyViewsChanged([], true);
+}
+
 /**
  * Bundle roots in precedence order; the first root containing a View wins. The main process
  * resolves bundles in the same order (viewPaths in app/src/browser/view-sessions.ts).
  */
 export function viewBundleRoots(): { root: string; source: ViewSource }[] {
   const roots: { root: string; source: ViewSource }[] = [{ root: installDir(), source: 'user' }];
-  if (AppEnv.inDevMode()) {
+  if (examplesEnabled()) {
     roots.push({ root: examplesDir(), source: 'example' });
   }
   return roots;

@@ -4,7 +4,7 @@ import { CSSTransition, TransitionGroup } from 'react-transition-group';
 
 type MultiselectToolbarProps = {
   toolbarElement: JSX.Element;
-  collection: string;
+  collection: 'thread' | 'draft';
   onClearSelection: (...args: any[]) => any;
   selectionCount: number;
 };
@@ -17,17 +17,18 @@ type MultiselectToolbarProps = {
  *
  * It will also animate its mounting and unmounting
  */
-function selectionLabel(selectionCount: number, collection: string) {
+function selectionLabel(selectionCount: number, collection: MultiselectToolbarProps['collection']) {
   if (selectionCount === 0) {
     return '';
   }
-  let noun = '';
-  if (collection === 'thread') {
-    noun = selectionCount > 1 ? localized('Threads') : localized('Thread');
-  } else if (collection === 'draft') {
-    noun = selectionCount > 1 ? localized('Drafts') : localized('Draft');
+  if (collection === 'draft') {
+    return selectionCount === 1
+      ? localized('1 draft selected')
+      : localized('%@ drafts selected', selectionCount);
   }
-  return `${selectionCount} ${noun.toLocaleLowerCase()} ${localized(`selected`)}`;
+  return selectionCount === 1
+    ? localized('1 thread selected')
+    : localized('%@ threads selected', selectionCount);
 }
 
 const MultiselectToolbar: React.FC<MultiselectToolbarProps> = React.memo(

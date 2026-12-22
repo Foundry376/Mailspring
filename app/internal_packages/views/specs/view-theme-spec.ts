@@ -15,4 +15,16 @@ describe('Views theme tokens', function () {
     const probed = Object.keys(currentThemeTokens().controls);
     expect(Object.keys(LIGHT_THEME_TOKENS.controls).sort()).toEqual(probed.sort());
   });
+
+  // A sidebar View's container is display:none while no thread is open, so no token may need
+  // layout. `.btn` sets an explicit height, which resolves to px even when unrendered.
+  it('reads every control from a hidden container', function () {
+    const container = document.createElement('div');
+    container.style.display = 'none';
+    document.body.appendChild(container);
+    const { controls } = currentThemeTokens(container);
+    expect(Object.keys(controls).filter((k) => ['', 'auto'].includes(controls[k]))).toEqual([]);
+    expect(controls['button-height']).toMatch(/^[\d.]+px$/);
+    container.remove();
+  });
 });

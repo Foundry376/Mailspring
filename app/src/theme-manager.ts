@@ -10,6 +10,7 @@ const CONFIG_THEME_KEY = 'core.theme';
 const CONFIG_USE_SYSTEM_ACCENT_KEY = 'core.appearance.useSystemAccent';
 const CONFIG_LIGHT_THEME_KEY = 'core.appearance.lightThemeName';
 const CONFIG_DARK_THEME_KEY = 'core.appearance.darkThemeName';
+const CONFIG_WINDOW_BACKGROUNDS_KEY = 'core.appearance.windowBackgrounds';
 const SYSTEM_ACCENT_SOURCE_PATH = 'system-accent:dynamic';
 export const AUTOMATIC_THEME_NAME = 'ui-automatic';
 export const LIGHT_THEME_NAME = 'ui-light';
@@ -179,6 +180,7 @@ export default class ThemeManager {
       }
     }
     this.themeValueCache = {};
+    this.saveWindowBackground();
     this.emitter.emit('did-change-active-themes');
   }
 
@@ -430,15 +432,38 @@ export default class ThemeManager {
   // Helpers for theme values
 
   // `@background-primary` only exists in LESS, so read it back from an element styled with it.
+  private getBackgroundColor() {
+    const probe = document.createElement('mailspring-workspace');
+    probe.style.display = 'none';
+    document.body.appendChild(probe);
+    const color = window.getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return color;
+  }
+
   isActiveThemeDark() {
     if (this.themeValueCache.isDark === undefined) {
-      const probe = document.createElement('mailspring-workspace');
-      probe.style.display = 'none';
-      document.body.appendChild(probe);
-      this.themeValueCache.isDark = isDarkColor(window.getComputedStyle(probe).backgroundColor);
-      probe.remove();
+      this.themeValueCache.isDark = isDarkColor(this.getBackgroundColor());
     }
     return this.themeValueCache.isDark;
+  }
+
+  /**
+   * Gives this window the theme's background, and saves it for windows created later to show
+   * before they render (see browser/window-background.ts).
+   */
+  saveWindowBackground() {
+    const color = this.getBackgroundColor();
+    // Electron can't parse `oklch()` and the like, and a theme that failed to compile is
+    // transparent `rgba()`.
+    if (!color.startsWith('rgb(')) return;
+    ipcRenderer.send('call-window-method', 'setBackgroundColor', color);
+
+    const { name } = this.getActiveTheme();
+    const saved = AppEnv.config.get(CONFIG_WINDOW_BACKGROUNDS_KEY) || {};
+    if (saved[name] !== color) {
+      AppEnv.config.set(CONFIG_WINDOW_BACKGROUNDS_KEY, { ...saved, [name]: color });
+    }
   }
 
   getEmailTextColor() {

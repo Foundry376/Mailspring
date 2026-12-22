@@ -5,7 +5,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { Simulate } from 'react-dom/test-utils';
 import { ModalStore, WorkspaceStore } from 'mailspring-exports';
-import { allViews, notifyViewsChanged } from '../lib/view-registry';
+import { allViews, notifyViewsChanged, setExamplesEnabled } from '../lib/view-registry';
 import { setPinned } from '../lib/nav/pins';
 import { installStarter, listStarters } from '../lib/home/starters';
 import { AgentActions, AgentSessionStore } from '../lib/agent/store';
@@ -69,6 +69,39 @@ describe('Views home grid', function () {
     expect(cardIds().length).toBe(ids.length);
   });
 
+  describe('developer examples', function () {
+    const toggle = () =>
+      container.querySelector<HTMLElement>('.views-home-examples-header .slide-switch');
+    const exampleIds = () =>
+      allViews()
+        .filter((v) => v.source === 'example')
+        .map((v) => v.id);
+
+    it('load only while switched on, in dev mode', function () {
+      expect(toggle()).toBe(null);
+
+      (AppEnv.inDevMode as any).andReturn(true);
+      notifyViewsChanged([], true);
+      expect(toggle().getAttribute('aria-checked')).toBe('false');
+      expect(exampleIds()).toEqual([]);
+
+      Simulate.click(toggle());
+      expect(toggle().getAttribute('aria-checked')).toBe('true');
+      expect(exampleIds()).toContain('sidebar-hello');
+      expect(card('sidebar-hello')).not.toBe(null);
+
+      Simulate.click(toggle());
+      expect(exampleIds()).toEqual([]);
+      expect(card('sidebar-hello')).toBe(null);
+    });
+
+    it('stay off outside dev mode, whatever the setting', function () {
+      setExamplesEnabled(true);
+      expect(exampleIds()).toEqual([]);
+      expect(toggle()).toBe(null);
+    });
+  });
+
   it("doesn't let a card or its image be dragged", function () {
     const starterImage = card(`starter:${listStarters()[0].id}`).querySelector('img');
     [card(cardIds()[0]), starterImage].forEach((el) => {
@@ -118,7 +151,8 @@ describe('Views home grid', function () {
     const order = cardIds();
     Simulate.mouseDown(card(order[3]));
     command('core:next-item');
-    expect(selectedId()).toBe(`starter:${listStarters()[0].id}`);
+    const firstStarter = container.querySelector<HTMLElement>('[data-item-key].starter');
+    expect(selectedId()).toBe(firstStarter.dataset.itemKey);
     command('core:previous-item');
     expect(selectedId()).toBe(order[3]);
   });

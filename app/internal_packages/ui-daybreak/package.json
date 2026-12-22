@@ -1,0 +1,12 @@
+{
+  "name": "ui-daybreak",
+  "displayName": "Daybreak",
+  "theme": "ui",
+  "version": "1.0.0",
+  "description": "A bright theme with colored icons and a morning sky behind your mail",
+  "license": "GPL-3.0",
+  "engines": {
+    "mailspring": "*"
+  },
+  "private": true
+}

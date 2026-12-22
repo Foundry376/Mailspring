@@ -1,0 +1,12 @@
+{
+  "name": "ui-nightfall",
+  "displayName": "Nightfall",
+  "theme": "ui",
+  "version": "1.0.0",
+  "description": "A dark theme with colored icons and a dusk sky behind your mail",
+  "license": "GPL-3.0",
+  "engines": {
+    "mailspring": "*"
+  },
+  "private": true
+}

@@ -1,0 +1,163 @@
+// Shared by Daybreak and Nightfall, which set the @sky, @on-sky and @hue variables.
+
+// Every surface paints the whole window's gradient, so neighbors line up without a seam and a
+// sheet still covers the one beneath it.
+.sky() {
+  background-color: @sky-base;
+  background-image: @sky;
+  background-attachment: fixed;
+}
+
+@content-radius: 10px;
+@content-gap: 8px;
+
+// ============================
+//  Toolbar and rail
+// ============================
+
+.sheet-container .sheet-toolbar {
+  border: none;
+  box-shadow: none;
+}
+
+body .sheet-container .sheet-toolbar .sheet-toolbar-container,
+body .sheet-container .nav-rail-frame,
+body .sheet-container .sheet {
+  .sky();
+}
+
+.nav-rail-content {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+}
+
+.nav-rail .nav-rail-item {
+  border-radius: 9px;
+
+  &:hover {
+    background: @on-sky-fill;
+  }
+  &.active {
+    background: @on-sky-fill-raised;
+    box-shadow: 0 1px 3px fade(#1c1a3a, 18%);
+  }
+}
+
+// ============================
+//  Toolbar controls
+// ============================
+
+// `body` outranks the platforms' own button fills.
+body .sheet-container .sheet-toolbar {
+  .btn-toolbar,
+  .button-group .btn-toolbar {
+    background: @toolbar-control-bg;
+    color: @on-sky-text;
+
+    &:hover {
+      background: @toolbar-control-bg-hover;
+    }
+    &:active {
+      background: @toolbar-control-bg-active;
+    }
+  }
+  .btn-toolbar,
+  .button-group,
+  .thread-search-bar:not(.focused),
+  .event-search-bar:not(.focused),
+  .contact-search-bar:not(.focused) {
+    box-shadow: none;
+  }
+  .thread-search-bar:not(.focused),
+  .event-search-bar:not(.focused),
+  .contact-search-bar:not(.focused) {
+    background: @toolbar-control-bg;
+
+    .layer-tokens,
+    ::placeholder {
+      color: @toolbar-control-text-subtle;
+    }
+  }
+  .btn-ghost[aria-pressed='true'] img.content-mask {
+    background-color: @on-sky-link;
+  }
+
+  .btn-toolbar.item-compose {
+    background: @compose-bg;
+    color: @compose-text;
+
+    svg {
+      color: @compose-text;
+    }
+    &:hover,
+    &:active {
+      background: @compose-bg-hover;
+    }
+  }
+}
+
+// ============================
+//  Content: one white card between the sidebars
+// ============================
+
+@sidebars: ~'.column-RootSidebar, .column-CalendarSidebar, .column-ContactsSidebar, .column-PreferencesSidebar';
+@content-columns: ~".sheet:not(.mode-popout) > div > [class^='column-']:not(@{sidebars}, .column-MessageListSidebar, .column-CalendarContent)";
+
+@{content-columns} {
+  // Heights are set inline; the cap leaves room for the gap below.
+  max-height: calc(100% - @content-gap);
+  background: @background-primary;
+  border: none;
+  overflow: hidden;
+
+  // Clipping the column hides the line its resize handle draws on the far edge.
+  & + [class^='column-']:not(.column-MessageListSidebar) {
+    border-left: 1px solid @border-color-divider;
+  }
+  &:first-child,
+  &:is(:is(@{sidebars}) + *) {
+    border-top-left-radius: @content-radius;
+    border-bottom-left-radius: @content-radius;
+  }
+  &:last-child,
+  &:has(+ .column-MessageListSidebar) {
+    border-top-right-radius: @content-radius;
+    border-bottom-right-radius: @content-radius;
+  }
+  &:last-child {
+    margin-right: @content-gap;
+  }
+}
+
+// Popout windows have no rail or sidebar to set a card against, so the content runs to the edges.
+.sheet.mode-popout > div > [class^='column-'] {
+  background: @background-primary;
+}
+
+// With the reading pane below the list, the message's toolbar sits on the card.
+.thread-list-vertical .sheet-toolbar {
+  background: @background-secondary;
+
+  .btn-toolbar,
+  .button-group .btn-toolbar {
+    background: @background-primary;
+  }
+}
+
+// The calendar keeps its agenda in the content column, so the grid alone is the card.
+.column-CalendarContent {
+  > .mailspring-calendar {
+    background: transparent;
+  }
+  .calendar-grid-area {
+    height: calc(100% - @content-gap);
+    background: @background-primary;
+    border-radius: @content-radius;
+    overflow: hidden;
+
+    &:last-child {
+      margin-right: @content-gap;
+    }
+  }
+}

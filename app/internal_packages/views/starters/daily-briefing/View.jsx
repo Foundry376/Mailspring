@@ -1,7 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Sun,
   Sparkles,
+  CalendarDays,
+  Video,
   AlertTriangle,
   Reply,
   Inbox,
@@ -11,6 +13,7 @@ import {
 import {
   useMessages,
   useThreads,
+  useEvents,
   useCounts,
   useAccounts,
   useSummaries,
@@ -238,6 +241,133 @@ function Row({ threadIds, title, detail, badge }) {
   );
 }
 
+// ── Today's calendar ────────────────────────────────────────────────────────
+
+const timeOf = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+// The organizer is usually also an attendee, so people are deduplicated by address.
+function othersIn(event) {
+  const byEmail = new Map();
+  for (const p of [...(event.attendees || []), event.organizer]) {
+    if (p && p.email && !p.isMe && !byEmail.has(p.email.toLowerCase())) {
+      byEmail.set(p.email.toLowerCase(), p);
+    }
+  }
+  return [...byEmail.values()];
+}
+
+// Ticks each minute so past and current meetings stay marked, and the day rolls over at midnight.
+function useMinuteClock() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
+function localDayRange(day) {
+  const start = new Date(`${day}T00:00`);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  return { start: start.toISOString(), end: end.toISOString() };
+}
+
+const coversDay = (e, dayStart, dayEnd) =>
+  e.isAllDay || (Date.parse(e.start) <= dayStart && Date.parse(e.end) >= dayEnd);
+
+function timeLabel(e, dayStart, dayEnd) {
+  const start = Date.parse(e.start);
+  const end = Date.parse(e.end);
+  if (coversDay(e, dayStart, dayEnd)) return 'All day';
+  if (start < dayStart) return `Until ${timeOf(end)}`;
+  if (end > dayEnd) return `From ${timeOf(start)}`;
+  return `${timeOf(start)} – ${timeOf(end)}`;
+}
+
+function TodaysSchedule() {
+  const now = useMinuteClock();
+  const day = dayString(new Date(now));
+  const range = useMemo(() => localDayRange(day), [day]);
+  const { data, loading } = useEvents(range);
+  const dayStart = Date.parse(range.start);
+  const dayEnd = Date.parse(range.end);
+  // The host also returns events that only touch midnight, like yesterday's all-day events.
+  const events = useMemo(
+    () =>
+      (data || [])
+        .filter((e) => e.status !== 'CANCELLED')
+        .filter((e) => Date.parse(e.end) > dayStart && Date.parse(e.start) < dayEnd)
+        .sort((a, b) => b.isAllDay - a.isAllDay || a.start.localeCompare(b.start)),
+    [data, dayStart, dayEnd]
+  );
+  const upcoming = events.filter(
+    (e) => !coversDay(e, dayStart, dayEnd) && Date.parse(e.end) > now
+  ).length;
+
+  return (
+    <Card
+      icon={CalendarDays}
+      title="Today's schedule"
+      right={upcoming ? `${upcoming} still ahead` : null}
+    >
+      {events.length ? (
+        <ul>
+          {events.map((e) => {
+            const allDay = coversDay(e, dayStart, dayEnd);
+            const past = Date.parse(e.end) <= now;
+            const current = !allDay && !past && Date.parse(e.start) <= now;
+            const people = othersIn(e).map((p) => p.name || p.email);
+            return (
+              <li
+                key={e.id}
+                className={`flex items-start gap-3 px-4 py-2.5 border-b border-ms-border last:border-b-0 ${
+                  past ? 'opacity-60' : ''
+                }`}
+              >
+                <span className="w-32 shrink-0 pt-0.5 text-xs text-ms-muted tabular-nums">
+                  {timeLabel(e, dayStart, dayEnd)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <button
+                    className="block max-w-full truncate text-left text-sm font-medium hover:underline"
+                    onClick={() => ui.showEvent(e.id)}
+                  >
+                    {e.title || '(no title)'}
+                  </button>
+                  <div className="truncate text-xs text-ms-muted">
+                    {people.join(', ') || e.location || 'Just you'}
+                    {e.myStatus === 'needs-action' && (
+                      <span className="text-ms-warning"> · not answered</span>
+                    )}
+                  </div>
+                </div>
+                {current && (
+                  <span className="mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase bg-ms-accent text-white">
+                    Now
+                  </span>
+                )}
+                {e.conferenceUrl && !past && (
+                  <button
+                    className="shrink-0 text-ms-muted hover:text-ms-accent"
+                    title="Join call"
+                    onClick={() => ui.openExternal(e.conferenceUrl)}
+                  >
+                    <Video size={16} />
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="px-4 py-6 text-sm text-ms-muted">
+          {loading ? 'Loading your calendar…' : 'Nothing on your calendar today.'}
+        </p>
+      )}
+    </Card>
+  );
+}
+
 function Progress({ state }) {
   const pct = state.total ? Math.round((state.processed / state.total) * 100) : 0;
   return (
@@ -327,6 +457,7 @@ export default function DailyBriefing() {
   // The written paragraph is opt-in: the bundled model sometimes mixes details between
   // emails, while the headline and sections are built from per-email summaries.
   const [wantProse, setWantProse] = useViewState('wantProse', false);
+  const [showSchedule, setShowSchedule] = useViewState('showSchedule', true);
   const prose = useGenerate(
     wantProse && briefing
       ? { instructions: PROSE_INSTRUCTIONS, input: briefing.input, maxTokens: 260 }
@@ -389,13 +520,23 @@ export default function DailyBriefing() {
               {quiet && ' Today is quiet, so this covers the last two days.'}
             </p>
           </div>
-          <div className="flex gap-4 text-xs text-ms-muted tabular-nums">
-            <span>
-              <strong className="text-ms-text text-base">{direct}</strong> from people & services
-            </span>
-            <span>
-              <strong className="text-ms-text text-base">{lists}</strong> from lists
-            </span>
+          <div className="flex flex-col items-end gap-1.5 text-xs text-ms-muted">
+            <div className="flex gap-4 tabular-nums">
+              <span>
+                <strong className="text-ms-text text-base">{direct}</strong> from people & services
+              </span>
+              <span>
+                <strong className="text-ms-text text-base">{lists}</strong> from lists
+              </span>
+            </div>
+            <label className="flex cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={showSchedule}
+                onChange={(e) => setShowSchedule(e.target.checked)}
+              />
+              Show today's calendar
+            </label>
           </div>
         </div>
 
@@ -440,6 +581,8 @@ export default function DailyBriefing() {
             </p>
           )}
         </Card>
+
+        {showSchedule && <TodaysSchedule />}
 
         <div className="grid gap-5 lg:grid-cols-2">
           <Card

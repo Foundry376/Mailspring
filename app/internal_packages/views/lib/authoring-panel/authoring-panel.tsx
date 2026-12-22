@@ -1,6 +1,6 @@
 import React from 'react';
 import classnames from 'classnames';
-import { DragDropTypes, localized } from 'mailspring-exports';
+import { DragDropTypes, MessageStore, localized } from 'mailspring-exports';
 import { SVGIcons } from 'mailspring-component-kit';
 import { panelSource } from './store';
 import { Markdown } from './markdown';
@@ -21,7 +21,7 @@ import {
   SessionActionsLike,
   TranscriptEntry,
 } from './types';
-import { editButtonRect } from './launch';
+import { editButtonRect, viewById } from './launch';
 import { NewViewForm } from './new-view-form';
 import { ViewsNavStore } from '../views-nav';
 import { HostCardEvents, hostCardShowing } from '../authoring/hosts';
@@ -244,6 +244,25 @@ function statusTone(session: AgentSessionState) {
   if (rev && rev.status === 'ok') return 'ok';
   if (rev && rev.status === 'rejected') return 'error';
   return 'muted';
+}
+
+/** A sidebar View can't ask for consent or render until a conversation is open beside it. */
+function OpenConversationPrompt({ viewId, onShow }: { viewId: string; onShow: () => void }) {
+  const [threadOpen, setThreadOpen] = React.useState(!!MessageStore.thread());
+  React.useEffect(() => {
+    const unlisten = MessageStore.listen(() => setThreadOpen(!!MessageStore.thread()));
+    return () => void unlisten();
+  }, []);
+  const show = !threadOpen && viewById(viewId)?.placement === 'thread-sidebar';
+  React.useEffect(() => {
+    if (show) onShow();
+  }, [show]);
+  if (!show) return null;
+  return (
+    <div className="ap-banner ap-request" role="status">
+      {localized('Click a relevant conversation to see this View beside it.')}
+    </div>
+  );
 }
 
 function Chip({ chip, onRemove }: { chip: ExampleChip; onRemove?: () => void }) {
@@ -792,6 +811,9 @@ export class AuthoringPanel extends React.Component<Record<string, unknown>, Sta
         {session.transcript.map((entry) => this._renderEntry(session, entry))}
         {this._pendingWithoutEntry(session) && this._renderPending(session, true)}
         {this._renderBusy(session)}
+        {session.revisions.length > 0 && (
+          <OpenConversationPrompt viewId={session.viewId} onShow={this._scrollToEnd} />
+        )}
         {this._renderBanners(session)}
       </div>
     );

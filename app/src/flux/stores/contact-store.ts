@@ -6,6 +6,8 @@ import { AccountStore } from './account-store';
 import ComponentRegistry from '../../registries/component-registry';
 import { ContactGroup } from 'mailspring-exports';
 
+const REMOVED_SUGGESTIONS_KEY = 'core.contacts.removedSuggestions';
+
 /**
 Public: ContactStore provides convenience methods for searching contacts and
 formatting contacts. When Contacts become editable, this store will be expanded
@@ -64,9 +66,12 @@ class ContactStore extends MailspringStore {
       .where(Contact.attributes.refs.greaterThan(0))
       .where(Contact.attributes.hidden.equal(false))
       .order(Contact.attributes.refs.descending());
+    this._excludeRemovedSuggestions(query);
 
     return query.then(async (_results) => {
-      let results = this._distinctByEmail(this._omitFindInMailDisabled(_results));
+      let results = this._omitRemovedSuggestions(
+        this._distinctByEmail(this._omitFindInMailDisabled(_results))
+      );
       for (const ext of extensions) {
         results = await ext.findAdditionalContacts(search, results);
       }
@@ -79,18 +84,42 @@ class ContactStore extends MailspringStore {
 
   topContacts({ limit = 5 } = {}) {
     const accountCount = AccountStore.accounts().length;
-    return DatabaseStore.findAll<Contact>(Contact)
+    const query = DatabaseStore.findAll<Contact>(Contact)
       .limit(limit * accountCount)
       .where(Contact.attributes.refs.greaterThan(0))
       .where(Contact.attributes.hidden.equal(false))
-      .order(Contact.attributes.refs.descending())
-      .then(async (_results) => {
-        const results = this._distinctByEmail(this._omitFindInMailDisabled(_results));
-        if (results.length > limit) {
-          results.length = limit;
-        }
-        return results;
-      });
+      .order(Contact.attributes.refs.descending());
+    this._excludeRemovedSuggestions(query);
+
+    return query.then(async (_results) => {
+      const results = this._omitRemovedSuggestions(
+        this._distinctByEmail(this._omitFindInMailDisabled(_results))
+      );
+      if (results.length > limit) {
+        results.length = limit;
+      }
+      return results;
+    });
+  }
+
+  /** Lowercased addresses the user asked not to be offered again. They are kept by address
+  and apart from the contacts, so one choice covers every account's copy of the address,
+  leaves an address book entry in place and survives a rebuilt database. */
+  removedSuggestions(): string[] {
+    return AppEnv.config.get(REMOVED_SUGGESTIONS_KEY);
+  }
+
+  removeSuggestions(emails: string[]) {
+    const removed = new Set([...this.removedSuggestions(), ...emails.map((e) => e.toLowerCase())]);
+    AppEnv.config.set(REMOVED_SUGGESTIONS_KEY, Array.from(removed));
+  }
+
+  restoreSuggestions(emails: string[]) {
+    const restored = new Set(emails.map((e) => e.toLowerCase()));
+    AppEnv.config.set(
+      REMOVED_SUGGESTIONS_KEY,
+      this.removedSuggestions().filter((e) => !restored.has(e))
+    );
   }
 
   isValidContact(contact: any) {
@@ -171,6 +200,20 @@ class ContactStore extends MailspringStore {
     return results.filter(
       (r) => !(r.source === 'mail' && findInMailDisabled.includes(r.accountId))
     );
+  }
+
+  // Left to the JS pass alone, a removed address would still use up the query's limit.
+  _excludeRemovedSuggestions(query: { where: (matcher: unknown) => unknown }) {
+    const removed = this.removedSuggestions();
+    if (removed.length > 0) {
+      query.where(Contact.attributes.email.notIn(removed));
+    }
+  }
+
+  // SQLite compares addresses by case, and an address book can hold one in capitals.
+  _omitRemovedSuggestions(results: Contact[]) {
+    const removed = new Set(this.removedSuggestions());
+    return results.filter((r) => !removed.has(r.email.toLowerCase()));
   }
 
   _distinctByEmail(contacts: Contact[]) {

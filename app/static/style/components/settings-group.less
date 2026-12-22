@@ -82,6 +82,21 @@
   text-align: right;
 }
 
+// Pressing anywhere on these rows edits their text (settings-group.tsx), so the whole row, out to
+// the box's edges, has a text cursor.
+.settings-row:has(.text-field) {
+  position: relative;
+  isolation: isolate;
+  cursor: text;
+
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 -@padding-small-horizontal;
+  }
+}
+
 .settings-row-controls {
   display: flex;
   flex-shrink: 0;

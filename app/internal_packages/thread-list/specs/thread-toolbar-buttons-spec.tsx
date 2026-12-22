@@ -143,6 +143,61 @@ describe('ThreadToolbarButtons', function () {
       });
     });
 
+    describe('for a conversation with messages in both the Inbox and Spam', function () {
+      const folder = (role: string) =>
+        new Folder({ id: `${role}-id`, accountId: TEST_ACCOUNT_ID, role, path: role } as any);
+      const inbox = folder('inbox');
+      const spam = folder('spam');
+      const mixed = new Thread({
+        id: 'thread-mixed',
+        accountId: TEST_ACCOUNT_ID,
+        folders: [inbox, spam],
+        inAllMail: true,
+      });
+      const allSpam = new Thread({
+        id: 'thread-all-spam',
+        accountId: TEST_ACCOUNT_ID,
+        folders: [spam],
+      });
+
+      const renderViewing = (category: Folder, thread: Thread) => {
+        spyOn(FocusedPerspectiveStore, 'current').andReturn(
+          MailboxPerspective.forCategories([category])
+        );
+        spyOn(CategoryStore, 'getCategoryByRole').andCallFake((acc, role) =>
+          role === 'spam' ? spam : null
+        );
+        spyOn(Actions, 'popSheet');
+        const button = ReactTestUtils.renderIntoDocument(
+          <MarkAsSpamButton items={[thread]} />
+        ) as any;
+        return ReactDOM.findDOMNode(button) as HTMLElement;
+      };
+
+      it('offers Mark as Spam when viewed from the Inbox', function () {
+        spyOn(TaskFactory, 'tasksForMarkingAsSpam').andReturn([]);
+        const node = renderViewing(inbox, mixed);
+        expect(node.getAttribute('title')).toBe('Mark as Spam');
+        ReactTestUtils.Simulate.click(node);
+        expect((TaskFactory.tasksForMarkingAsSpam as any).mostRecentCall.args[0].threads).toEqual([
+          mixed,
+        ]);
+      });
+
+      it('offers Not Spam when viewed from Spam', function () {
+        spyOn(TaskFactory, 'tasksForMarkingNotSpam').andReturn([]);
+        const node = renderViewing(spam, mixed);
+        expect(node.getAttribute('title')).toBe('Not Spam');
+        ReactTestUtils.Simulate.click(node);
+        expect(TaskFactory.tasksForMarkingNotSpam).toHaveBeenCalled();
+      });
+
+      it('offers Not Spam for a conversation entirely in Spam, from any view', function () {
+        const node = renderViewing(inbox, allSpam);
+        expect(node.getAttribute('title')).toBe('Not Spam');
+      });
+    });
+
     describe('when the thread can be moved to spam', function () {
       beforeEach(function () {
         spyOn(MailboxPerspective.prototype, 'canMoveThreadsTo').andReturn(true);

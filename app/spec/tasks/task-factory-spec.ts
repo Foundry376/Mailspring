@@ -79,6 +79,87 @@ describe('TaskFactory', function taskFactory() {
     });
   });
 
+  describe('threadsAreInSpam', () => {
+    const inbox = new Folder({ id: 'f-inbox', accountId: 'ac-1', role: 'inbox' } as any);
+    const spam = new Folder({ id: 'f-spam', accountId: 'ac-1', role: 'spam' } as any);
+    const sent = new Folder({ id: 'f-sent', accountId: 'ac-1', role: 'sent' } as any);
+    const trash = new Folder({ id: 'f-trash', accountId: 'ac-1', role: 'trash' } as any);
+    const allMail = new Folder({ id: 'g-all', accountId: 'ac-2', role: 'all' } as any);
+    const inboxLabel = new Label({ id: 'g-inbox', accountId: 'ac-2', role: 'inbox' } as any);
+    // As the engine sets it: false once every folder is Spam or Trash.
+    const inAllMail = (folders: Folder[]) =>
+      folders.some((f) => !['spam', 'trash'].includes(f.role));
+    const threadIn = (...folders: Folder[]) =>
+      new Thread({ id: 't', accountId: 'ac-1', folders, inAllMail: inAllMail(folders) });
+    const gmailThreadIn = (folders: Folder[], labels: Label[] = []) =>
+      new Thread({ id: 'g', accountId: 'ac-2', folders, labels, inAllMail: inAllMail(folders) });
+    const viewing = (role: string | null) => ({ categoriesSharedRole: () => role });
+
+    it('is false for a thread in both the Inbox and Spam', () => {
+      expect(TaskFactory.threadsAreInSpam({ threads: [threadIn(inbox, spam)] })).toBe(false);
+      expect(
+        TaskFactory.threadsAreInSpam({
+          threads: [threadIn(inbox, spam)],
+          perspective: viewing('inbox'),
+        })
+      ).toBe(false);
+    });
+
+    it('is true for every thread when the view is Spam', () => {
+      expect(
+        TaskFactory.threadsAreInSpam({
+          threads: [threadIn(inbox, spam)],
+          perspective: viewing('spam'),
+        })
+      ).toBe(true);
+    });
+
+    it("ignores the user's own replies in Sent", () => {
+      expect(TaskFactory.threadsAreInSpam({ threads: [threadIn(spam, sent)] })).toBe(true);
+      expect(TaskFactory.threadsAreInSpam({ threads: [threadIn(sent)] })).toBe(false);
+    });
+
+    it('is true for a thread in Spam and Trash', () => {
+      expect(TaskFactory.threadsAreInSpam({ threads: [threadIn(spam, trash)] })).toBe(true);
+    });
+
+    describe('on Gmail, where the Inbox is a label', () => {
+      const gmailSpam = new Folder({ id: 'g-spam', accountId: 'ac-2', role: 'spam' } as any);
+
+      it('is false when a follow-up in All Mail has the Inbox label', () => {
+        const threads = [gmailThreadIn([allMail, gmailSpam], [inboxLabel])];
+        expect(TaskFactory.threadsAreInSpam({ threads })).toBe(false);
+      });
+
+      it("ignores the user's own reply, which is in All Mail", () => {
+        const threads = [gmailThreadIn([allMail, gmailSpam])];
+        expect(TaskFactory.threadsAreInSpam({ threads })).toBe(true);
+      });
+
+      it('is true once every copy is in Spam, though the Inbox label is still there', () => {
+        const threads = [gmailThreadIn([gmailSpam], [inboxLabel])];
+        expect(TaskFactory.threadsAreInSpam({ threads })).toBe(true);
+      });
+    });
+
+    it('is true only when every thread is in Spam', () => {
+      const threads = [threadIn(spam), threadIn(inbox)];
+      expect(TaskFactory.threadsAreInSpam({ threads, perspective: viewing(null) })).toBe(false);
+      expect(TaskFactory.threadsAreInSpam({ threads: [threadIn(spam)] })).toBe(true);
+    });
+  });
+
+  describe('tasksForMarkingAsSpam', () => {
+    it('moves every copy, so a follow-up in the Inbox goes to Spam with the rest', () => {
+      const [task] = TaskFactory.tasksForMarkingAsSpam({
+        threads: [this.threads[0]],
+        source: 'Toolbar Button: Thread List',
+      });
+      expect(task.folder.id).toBe('f-spam');
+      expect(task.sourceFolderIds).toEqual([]);
+    });
+  });
+
   describe('tasksForMarkingNotSpam', () => {
     it('moves only the Spam copies back to the Inbox', () => {
       const [task] = TaskFactory.tasksForMarkingNotSpam({

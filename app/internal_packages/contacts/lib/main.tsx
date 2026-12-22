@@ -14,7 +14,7 @@ import { AddContactToolbar } from './AddContactToolbar';
 import { ContactList, ContactListSearch } from './ContactList';
 import { ContactDetail } from './ContactDetail';
 import { FoundInMailEnabledBar } from './FoundInMailEnabledBar';
-import { Store } from './Store';
+import { Store, foundInMailPerspective } from './Store';
 import { exportContactsToFile, importContactsFromFile } from './VCFImportExport';
 
 const contactMenu: (typeof AppEnv.menu.template)[0] = {
@@ -58,9 +58,14 @@ const contactMenu: (typeof AppEnv.menu.template)[0] = {
 const isShowingContacts = () => WorkspaceStore.rootSheet() === WorkspaceStore.Sheet.Contacts;
 
 // Sent by the main process for application:show-contacts, from the rail, the Window menu, the
-// shortcut or Preferences.
-function onShowContacts() {
+// shortcut or Preferences, and from a composer with the account whose Found in Mail to open.
+export function onShowContacts(_event?: unknown, show?: { foundInMailAccountId?: string }) {
   if (!isShowingContacts()) Actions.selectRootSheet(WorkspaceStore.Sheet.Contacts);
+  const account = show && AccountStore.accountForId(show.foundInMailAccountId);
+  if (account) {
+    Store.start();
+    Store.setPerspective(foundInMailPerspective(account));
+  }
 }
 
 const ContactsNavRailItem = () => (

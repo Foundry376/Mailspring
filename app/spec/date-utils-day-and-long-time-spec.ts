@@ -34,9 +34,9 @@ describe('DateUtils.dayString, mediumTimeString and fullTimeString', function ()
     it("follows the locale's own order and words", function () {
       useLanguage('de');
       expect(DateUtils.dayString(moment(monday2020))).toBe('Mo., 7. Dez. 2020');
-      expect(DateUtils.mediumTimeString(monday2020)).toBe('7. Dezember 2020 um 15:04:05');
+      expect(DateUtils.mediumTimeString(monday2020)).toBe('7. Dezember 2020 um 3:04:05 PM');
       useLanguage('ja');
-      expect(DateUtils.fullTimeString(monday2020)).toBe('2020年12月7日月曜日 15:04:05');
+      expect(DateUtils.fullTimeString(monday2020)).toBe('2020年12月7日月曜日 午後3:04:05');
     });
 
     it('reads values that are not Dates, and gives "" for an invalid one', function () {

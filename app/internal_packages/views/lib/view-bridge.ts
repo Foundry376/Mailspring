@@ -86,6 +86,8 @@ interface Subscription {
 export interface ViewBridgeOptions {
   /** Extra methods merged over the built-ins, e.g. `ui.setHeight` for sidebar Views. */
   handlers?: { [method: string]: Handler };
+  /** Where the View sits, for the theme there. */
+  container?: HTMLElement;
   /**
    * Told about every call that fails, for the View's diagnostics. `method` is null when the View
    * called a method that doesn't exist, so a made-up name never reaches a record.
@@ -167,7 +169,11 @@ export class ViewBridge {
     this.unlistenTheme =
       options.mock && options.mock.theme
         ? () => {}
-        : onThemeChange(() => this.emit('theme', currentThemeTokens()));
+        : onThemeChange(() => this.emit('theme', this.theme()), options.container);
+  }
+
+  private theme() {
+    return currentThemeTokens(this.options.container);
   }
 
   private mockHandlers(mock: MockSource) {
@@ -479,7 +485,7 @@ export class ViewBridge {
         return {};
       },
 
-      'theme.get': () => currentThemeTokens(),
+      'theme.get': () => this.theme(),
 
       // Opens the system print dialog for the View's page. The View lays itself out for paper
       // with print CSS (`@page`, Tailwind's `print:`); `landscape` presets the orientation.

@@ -1,8 +1,38 @@
 import moment, { Moment } from 'moment-timezone';
 import { localized } from './intl';
 
-// Init locale for moment
+/**
+ * The first day of the week in a locale's region, 0 for Sunday, or null when Intl can't read the
+ * locale. Electron's ICU has week data for every region, even those whose dates it can't write.
+ */
+export function firstDayOfWeekInRegion(locale: string): number | null {
+  try {
+    // Chromium has getWeekInfo; TypeScript's lib doesn't declare it yet. It counts Monday as 1.
+    const { firstDay } = (
+      new Intl.Locale(locale) as Intl.Locale & { getWeekInfo(): { firstDay: number } }
+    ).getWeekInfo();
+    return firstDay % 7;
+  } catch (err) {
+    return null;
+  }
+}
+
+// Dates follow the OS, never the language chosen in Preferences. Formats come from
+// navigator.language (see below). The first day of the week comes from the OS region instead,
+// because navigator.language follows the display language: English macOS or Windows set to
+// Finland's region reports en-US, which starts weeks on Sunday. Moving the start keeps the
+// locale's rule for which January day falls in week 1.
 moment.locale(navigator.language);
+const regionFirstDay = firstDayOfWeekInRegion(require('@electron/remote').app.getSystemLocale());
+if (regionFirstDay !== null) {
+  const week = moment.localeData();
+  moment.updateLocale(moment.locale(), {
+    week: {
+      dow: regionFirstDay,
+      doy: week.firstDayOfYear() + regionFirstDay - week.firstDayOfWeek(),
+    },
+  });
+}
 
 // Building an Intl.DateTimeFormat is far slower than formatting with one, and the thread
 // list formats a timestamp for every row on every render.
@@ -286,12 +316,29 @@ function expandDateLikeString(dateLikeString: string) {
   return dateLikeString; // Return original string if no match
 }
 
-/**
- * The 24-hour clock when "Use 24-hour clock" is on, and otherwise the locale's own clock, as in
- * DateUtils.localeTimeFormat: turning the setting off doesn't mean a 12-hour clock in German.
- */
+/** Off is a 12-hour clock even in German: the setting's default already follows the locale. */
 function hourCycle(): Intl.DateTimeFormatOptions['hourCycle'] {
-  return AppEnv.config.get('core.workspace.use24HourClock') ? 'h23' : undefined;
+  return AppEnv.config.get('core.workspace.use24HourClock') ? 'h23' : 'h12';
+}
+
+function editOutsideLiterals(format: string, edit: (tokens: string) => string): string {
+  return format
+    .split(/(\[[^\]]*\])/)
+    .map((part) => (part.startsWith('[') ? part : edit(part)))
+    .join('');
+}
+
+/** Adds a meridiem to a moment time format where Intl puts it: ja's "午後3:04", tr's "ÖS 3:04". */
+function withLocaleMeridiem(format: string): string {
+  const [first, second] = cachedDateTimeFormat({
+    hour: 'numeric',
+    minute: '2-digit',
+    hourCycle: 'h12',
+  }).formatToParts();
+  if (first.type !== 'dayPeriod') {
+    return `${format} A`;
+  }
+  return second.type === 'literal' ? `A ${format}` : `A${format}`;
 }
 
 /** mediumTimeString and fullTimeString: the date in full and the time to the second. */
@@ -513,24 +560,29 @@ const DateUtils = {
     return moment(date);
   },
 
+  localeUses24HourClock(): boolean {
+    return !new Intl.DateTimeFormat(navigator.language, { hour: 'numeric' }).resolvedOptions()
+      .hour12;
+  },
+
   /**
-   * The locale's time format (moment's LT), as a 24-hour clock when "Use 24-hour clock" is on:
-   * the meridiem goes, with any suffix it carries (ne's "Aको"), and the hour becomes HH, as in
-   * getTimeFormat. Bracketed literals (gom-latn's "[vazta]") are kept. A moment format rather than
-   * Intl because the time pickers parse what is typed with it too.
+   * The locale's time format (moment's LT) on the clock "Use 24-hour clock" picks. On, the
+   * meridiem goes, with any suffix it carries (ne's "Aको"), and the hour becomes HH, as in
+   * getTimeFormat. Off, a 24-hour locale's hour becomes h and gains a meridiem. Bracketed literals
+   * (gom-latn's "[vazta]") are kept. A moment format rather than Intl because the time pickers
+   * parse what is typed with it too.
    */
   localeTimeFormat(): string {
     const lt = moment.localeData().longDateFormat('LT');
-    if (!AppEnv.config.get('core.workspace.use24HourClock')) {
+    if (AppEnv.config.get('core.workspace.use24HourClock')) {
+      return editOutsideLiterals(lt, (tokens) =>
+        tokens.replace(/[aA][^\s[]*/g, '').replace(/h+/g, 'HH')
+      ).trim();
+    }
+    if (/h/.test(lt)) {
       return lt;
     }
-    return lt
-      .split(/(\[[^\]]*\])/)
-      .map((part) =>
-        part.startsWith('[') ? part : part.replace(/[aA][^\s[]*/g, '').replace(/h+/g, 'HH')
-      )
-      .join('')
-      .trim();
+    return withLocaleMeridiem(editOutsideLiterals(lt, (tokens) => tokens.replace(/H+/g, 'h')));
   },
 
   /** localeTimeFormat with no space before a trailing meridiem: "1:30AM". */
@@ -558,8 +610,8 @@ const DateUtils = {
   /**
    * "Dec 7, 3:04 PM", or "Mon, Dec 7, 3:04 PM" with weekday, for when something is scheduled:
    * a snooze, send later or reminder. The year appears when it isn't this year. Formats in the
-   * host's zone. The clock is the locale's unless "Use 24-hour clock" is on, as in
-   * localeTimeFormat. An invalid date gives "", since Intl throws on one and this runs in render.
+   * host's zone, on the clock "Use 24-hour clock" picks. An invalid date gives "", since Intl
+   * throws on one and this runs in render.
    */
   dateTimeString(value: DateLike, { weekday = false }: { weekday?: boolean } = {}): string {
     const date = toDate(value);

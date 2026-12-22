@@ -204,9 +204,9 @@ body.platform-win32 {
   }
 
   .message-subject-wrap {
-    margin: 5px auto 10px auto;
+    margin: 8px auto 13px auto;
     user-select: text;
-    line-height: @font-size-large * 1.8;
+    line-height: @font-size-large * 1.4;
     display: flex;
     align-items: center;
     padding: 0 @padding-base-horizontal;
@@ -239,7 +239,7 @@ body.platform-win32 {
   }
   .thread-injected-mail-labels {
     vertical-align: top;
-    margin-top: 3px;
+    margin-top: 0;
   }
 
   .message-list-headers {
@@ -759,7 +759,40 @@ body.platform-win32 {
 }
 
 //////////////////////////
-// sidebar-contact-card //
+// contact-panel        //
+//////////////////////////
+.contact-panel {
+  opacity: 0;
+  cursor: default;
+  font-size: 13px;
+  line-height: 18px;
+  color: @text-color;
+
+  a {
+    text-decoration: none;
+  }
+
+  &.visible {
+    transition: opacity 0.1s ease-out;
+    opacity: 1;
+  }
+
+  // The same place as the open event's.
+  .panel-back-button {
+    margin: 8px 8px 0 4px;
+
+    & + .sidebar-contact-card .personal-info {
+      padding-top: 6px;
+    }
+  }
+}
+
+.sidebar-contact-card {
+  padding: 0 14px;
+}
+
+//////////////////////////
+// sidebar-section      //
 //////////////////////////
 .sidebar-section {
   opacity: 0;
@@ -774,7 +807,10 @@ body.platform-win32 {
     transition: opacity 0.1s ease-out;
     opacity: 1;
   }
+}
 
+.sidebar-section,
+.sidebar-contact-card {
   h2 {
     font-size: 11px;
     font-weight: @font-weight-semi-bold;
@@ -801,11 +837,56 @@ body.platform-win32 {
   }
 }
 .sidebar-participant-picker {
-  padding: 10px 5px 20px 5px;
-  text-align: right;
-  select {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 8px 14px;
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 6px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+    text-align: start;
+
+    &:hover,
+    &[aria-pressed='true'] {
+      background: color-mix(in srgb, currentColor 6%, transparent);
+    }
+  }
+
+  .contact-profile-photo {
+    .contact-photo(28px, 13px);
+  }
+
+  .participant {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .name,
+  .email {
     max-width: 100%;
-    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .name {
+    line-height: 17px;
+  }
+
+  .email {
+    font-size: 12px;
+    line-height: 16px;
+    color: @text-color-very-subtle;
   }
 }
 
@@ -813,9 +894,9 @@ body.platform-win32 {
   background-color: @background-secondary;
   border-left: 1px solid @border-color-divider;
   color: @text-color-subtle;
+  // The border above is the line between the columns.
   .flexbox-handle-horizontal div {
-    border-right: 0;
-    width: 1px;
+    box-shadow: none;
   }
 }
 
@@ -830,35 +911,26 @@ body.platform-win32 {
   height: 100%;
 
   .sidebar-panel-switcher {
-    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
     flex-shrink: 0;
+    height: 26px;
     margin: 8px 5px 4px;
+    padding: 0 8px 0 9px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
     color: @text-color;
     font-size: @font-size-small;
+    font-weight: @font-weight-semi-bold;
 
-    button {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      width: 100%;
-      border: 0;
-      border-radius: 4px;
-      background: transparent;
-
-      &:hover,
-      &[aria-expanded='true'] {
-        background: color-mix(in srgb, currentColor 6%, transparent);
-      }
+    &:hover {
+      background: color-mix(in srgb, currentColor 6%, transparent);
     }
 
-    .active-panel {
-      height: 26px;
-      padding: 0 8px 0 9px;
-      font-weight: @font-weight-semi-bold;
-
-      svg {
-        flex-shrink: 0;
-      }
+    svg {
+      flex-shrink: 0;
     }
 
     .panel-title {
@@ -867,54 +939,12 @@ body.platform-win32 {
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-
-    .new-dot {
-      width: 6px;
-      height: 6px;
-      flex-shrink: 0;
-      border-radius: 50%;
-      background: @accent-primary;
-    }
-
-    .panel-menu {
-      position: absolute;
-      top: ~'calc(100% + 4px)';
-      left: 0;
-      right: 0;
-      z-index: 10;
-      padding: 4px;
-      border-radius: 6px;
-      background: @background-primary;
-      box-shadow: @popover-shadow;
-
-      button {
-        height: 24px;
-        padding: 0 8px;
-      }
-    }
-
-    .panel-check {
-      display: flex;
-      width: 12px;
-      flex-shrink: 0;
-    }
-
-    .new-badge {
-      flex-shrink: 0;
-      margin-left: auto;
-      padding: 0 6px;
-      border-radius: 8px;
-      background: color-mix(in srgb, @accent-primary 12%, transparent);
-      color: color-mix(in srgb, @accent-primary 70%, currentColor);
-      font-size: 11px;
-      line-height: 16px;
-      font-weight: @font-weight-semi-bold;
-    }
   }
 
   .sidebar-panel {
     flex: 1;
     min-height: 0;
     flex-direction: column;
+    background: @side-panel-bg;
   }
 }

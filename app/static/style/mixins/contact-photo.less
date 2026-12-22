@@ -1,0 +1,20 @@
+// A ContactProfilePhoto at another size, without its frame.
+.contact-photo(@size, @font-size) {
+  flex-shrink: 0;
+  width: @size;
+  height: @size;
+  padding: 0;
+  box-shadow: none;
+  background: transparent;
+
+  .profile-photo,
+  .profile-photo img,
+  .profile-photo .default-profile-image {
+    width: @size;
+    height: @size;
+  }
+  .profile-photo .default-profile-image {
+    line-height: @size;
+    font-size: @font-size;
+  }
+}

@@ -161,7 +161,7 @@ export class Template {
   type: string;
   values: Observable<TemplateEnumValue[]> | TemplateEnumValue[] | undefined;
   valueLabel: string | undefined;
-  /** Shown in an empty value field, saying what to type. */
+  /** Shown in an empty value field, saying what to type or choose. */
   placeholder?: string;
   /** A warning under a row whose value is missing, saying what it needs. */
   emptyHint?: string;

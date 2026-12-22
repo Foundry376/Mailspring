@@ -716,6 +716,7 @@ export default class AppEnvConstructor {
     const { windowType } = this.getLoadSettings();
 
     this.themes.loadStaticStylesheets();
+    this.themes.saveWindowBackground();
     this.initializeBasicSheet();
     this.initializeReactRoot();
     this.packages.activatePackages(windowType);

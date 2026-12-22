@@ -2,7 +2,7 @@
 import React from 'react';
 import fs from 'fs';
 import { localized } from 'mailspring-exports';
-import { SettingsGroup } from 'mailspring-component-kit';
+import { SettingsGroup, SettingsPageHeading } from 'mailspring-component-kit';
 import ConfigSchemaItem from './config-schema-item';
 import { ResetRow } from './reset-row';
 import WorkspaceSection from './workspace-section';
@@ -45,6 +45,7 @@ class PreferencesGeneral extends React.Component<{
   render() {
     return (
       <div className="container-general">
+        <SettingsPageHeading>{localized('General')}</SettingsPageHeading>
         <WorkspaceSection config={this.props.config} configSchema={this.props.configSchema}>
           <LanguageSection config={this.props.config} configSchema={this.props.configSchema} />
         </WorkspaceSection>

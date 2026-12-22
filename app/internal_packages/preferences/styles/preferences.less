@@ -83,10 +83,23 @@
   color: @text-color-very-subtle;
 }
 
+// The message is part of the label, so it wraps beside the row's buttons rather than under them.
 .account-problem {
   display: flex;
-  align-items: center;
   gap: 8px;
+
+  .settings-row-hint {
+    margin: 0;
+    padding: 0;
+  }
+}
+
+// Centered on the title's line.
+.account-problem-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 1lh;
 }
 
 .preferences-wrap {
@@ -161,7 +174,7 @@
     [role='radiogroup'] {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
     }
 
     label {
@@ -180,7 +193,7 @@
 
     // Lines up with the choice's text.
     [role='radiogroup'] .settings-row-hint {
-      margin: 2px 0 0 21px;
+      margin: 0 0 0 21px;
       padding: 0;
     }
   }
@@ -263,10 +276,36 @@
       .appearance-scale-track {
         position: relative;
 
+        // Drawn here because Chromium makes the native track near-black beside a light accent.
         input[type='range'] {
+          appearance: none;
           position: relative;
           display: block;
+          height: 16px;
           margin: 0;
+          background: transparent;
+
+          &::-webkit-slider-runnable-track {
+            @filled: calc(8px + (100% - 16px) * var(--at));
+            height: 6px;
+            border-radius: 3px;
+            background: linear-gradient(
+              to right,
+              @accent-primary @filled,
+              fade(@text-color, 15%) @filled
+            );
+          }
+          &::-webkit-slider-thumb {
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            margin-top: -5px;
+            border-radius: 50%;
+            background: @accent-primary;
+          }
+          &:focus-visible::-webkit-slider-thumb {
+            box-shadow: 0 0 0 3px color-mix(in srgb, @accent-primary 35%, transparent);
+          }
         }
       }
 
@@ -283,9 +322,18 @@
     }
 
     .appearance-tray-style {
-      img {
+      padding-top: 7px;
+
+      .appearance-tray-icon {
+        flex-shrink: 0;
         width: 16px;
         height: 16px;
+
+        &.follows-theme {
+          background-color: currentColor;
+          -webkit-mask-size: contain;
+          -webkit-mask-repeat: no-repeat;
+        }
       }
 
       // Past the tray icon too.
@@ -667,15 +715,9 @@
   }
 
   .container-ai {
-    // As tall above and below as a row's label.
-    .ai-local-model {
-      flex: 1;
-      margin: 7px 0;
-    }
-
-    .ai-model-name {
-      font-weight: @font-weight-semi-bold;
-      margin-bottom: 6px;
+    // The row's hint already leaves space under it.
+    .settings-row-hint .local-model-settings > :last-child {
+      margin-bottom: 0;
     }
 
     .settings-notice,

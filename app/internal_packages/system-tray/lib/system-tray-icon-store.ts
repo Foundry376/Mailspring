@@ -133,6 +133,11 @@ class SystemTrayIconStore {
     return this._iconPath(`MenuItem-Inbox-Full-UnreadItems${this._dark()}`);
   };
 
+  // The 32px PNG of a tray icon, sharp when a page draws it at 16px on a high-density display.
+  // Linux's icons have no @2x file because they are 32px already.
+  highResolutionPath = (iconPath: string) =>
+    platform === 'linux' ? iconPath : iconPath.replace(/\.(png|ico)$/, '@2x.png');
+
   _updateIcon = () => {
     const unread = BadgeStore.unread();
     const unreadString = (+unread).toLocaleString();

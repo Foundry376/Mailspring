@@ -1,4 +1,5 @@
 import { localized } from './intl';
+import DateUtils from './date-utils';
 
 export default {
   core: {
@@ -107,7 +108,7 @@ export default {
           },
           use24HourClock: {
             type: 'boolean',
-            default: false,
+            default: DateUtils.localeUses24HourClock(),
             title: localized('Use 24-hour clock'),
           },
           menubarStyle: {
@@ -157,6 +158,14 @@ export default {
             type: 'boolean',
             default: true,
             title: localized('Display thumbnail previews for attachments when available.'),
+          },
+          markAsFromInternet: {
+            type: 'boolean',
+            default: true,
+            title: localized(
+              'Mark attachments as downloaded from the internet (Windows security warnings)'
+            ),
+            platforms: ['win32'],
           },
         },
       },
@@ -376,6 +385,13 @@ export default {
             default: [],
             items: {
               type: 'string', // accountIds
+            },
+          },
+          removedSuggestions: {
+            type: 'array',
+            default: [],
+            items: {
+              type: 'string', // lowercased email addresses
             },
           },
         },

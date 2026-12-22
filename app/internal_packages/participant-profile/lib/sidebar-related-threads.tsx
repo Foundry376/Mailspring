@@ -8,6 +8,7 @@ import {
   DatabaseStore,
   SearchQueryParser,
 } from 'mailspring-exports';
+import { SVGIcons } from 'mailspring-component-kit';
 
 function emailFor(contact: Contact | undefined) {
   return (contact || { email: '' }).email;
@@ -83,28 +84,22 @@ class RelatedThreadsWithData extends React.Component<{
 
   render() {
     const { threads } = this.props;
+    if (threads.length === 0) return null;
 
-    const limit = this.state.expanded ? threads.length : Math.min(threads.length, DEFAULT_NUM);
     const showToggle = threads.length > DEFAULT_NUM;
-    const height = (limit + (showToggle ? 1 : 0)) * 31;
-    const shownThreads = threads.slice(0, limit);
+    const shownThreads = this.state.expanded ? threads : threads.slice(0, DEFAULT_NUM);
 
     return (
-      <div className="related-threads" style={{ height }}>
-        {shownThreads.map((thread) => (
+      <div className="related-threads">
+        {shownThreads.map((thread, i) => (
           <div
             key={thread.id}
             className="related-thread"
             onClick={() => Actions.setFocus({ collection: 'thread', item: thread })}
           >
-            <span className="content" title={thread.subject}>
-              {thread.subject}
-              <span
-                className="snippet"
-                style={thread.subject && thread.subject.length ? { marginLeft: '1em' } : {}}
-              >
-                {thread.snippet}
-              </span>
+            <span className="related-thread-icon">{i === 0 && <SVGIcons.EnvelopeOutline />}</span>
+            <span className="subject" dir="auto" title={thread.subject}>
+              {thread.subject || localized('(No Subject)')}
             </span>
             <span
               className="timestamp"

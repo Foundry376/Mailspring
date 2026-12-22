@@ -7,6 +7,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
+  AccountStore,
   Actions,
   AttachmentStore,
   Contact,
@@ -19,6 +20,7 @@ import {
   InlineStyleTransformer,
   Message,
   SendDraftTask,
+  SignatureStore,
   SyncbackDraftTask,
   TaskQueue,
 } from 'mailspring-exports';
@@ -26,6 +28,7 @@ import { registerTools, clearAuditLog, getAuditLog } from '../lib/mcp-tools';
 import * as MailAccessBodies from '../../../src/services/mail-access/bodies';
 import OpenTrackingComposerExtension from '../../open-tracking/lib/open-tracking-composer-extension';
 import LinkTrackingComposerExtension from '../../link-tracking/lib/link-tracking-composer-extension';
+import SignatureComposerExtension from '../../composer-signature/lib/signature-composer-extension';
 
 const STYLE_BLOCK = '<style>p { color: red; }</style>';
 const INLINED_MARKER = '<!-- inlined -->';
@@ -117,6 +120,21 @@ function expectSanitized(body: string) {
   expect(body).not.toContain('<script');
   expect(body).not.toContain('javascript:');
   expect(body).not.toContain('<iframe');
+}
+
+const signatureTag = (name: string) => `<signature id="${name}"><p>${name}</p></signature>`;
+
+// The account's own address and its alias each have a signature.
+function useSignatures() {
+  beforeEach(function () {
+    const signatures = {
+      [TEST_ACCOUNT_EMAIL]: { id: 'personal', body: '<p>personal</p>' },
+      [TEST_ACCOUNT_ALIAS_EMAIL]: { id: 'alias', body: '<p>alias</p>' },
+    };
+    spyOn(SignatureStore, 'signatureForEmail').andCallFake((email: string) => signatures[email]);
+    ExtensionRegistry.Composer.register(SignatureComposerExtension);
+  });
+  afterEach(() => ExtensionRegistry.Composer.unregister(SignatureComposerExtension));
 }
 
 describe('MCP draft tools', function () {
@@ -418,6 +436,120 @@ describe('MCP draft tools', function () {
         expect(this.queued.length).toBe(0);
       });
     });
+
+    describe('with from', function () {
+      // AccountStore caches its lookups, which outlive the accounts each spec starts with.
+      beforeEach(() => ((AccountStore as any)._caches = {}));
+      afterEach(() => ((AccountStore as any)._caches = {}));
+
+      const createFrom = (client: Client, from: string, accountId?: string) =>
+        client.callTool({
+          name: 'create_draft',
+          arguments: {
+            to: [{ email: 'a@example.com' }],
+            subject: 'Hi',
+            body: 'Hi',
+            from,
+            accountId,
+          },
+        });
+
+      it("sends from the alias it names, matched as the composer's From menu offers it", function () {
+        waitsForPromise(async () => {
+          const result: any = await createFrom(
+            this.client,
+            ` ${TEST_ACCOUNT_ALIAS_EMAIL.toUpperCase()} `,
+            TEST_ACCOUNT_ID
+          );
+          expect(result.isError).toBeFalsy();
+          const [sender] = queuedDraft(this.queued).from;
+          expect([sender.name, sender.email]).toEqual([
+            'Mailspring Test Alternate',
+            TEST_ACCOUNT_ALIAS_EMAIL,
+          ]);
+          expect(JSON.parse(result.content[0].text).from).toBe(TEST_ACCOUNT_ALIAS_EMAIL);
+        });
+      });
+
+      it('creates the draft in the account the address belongs to when no accountId is given', function () {
+        waitsForPromise(async () => {
+          const result: any = await createFrom(this.client, 'second+alternate@gmail.com');
+          expect(result.isError).toBeFalsy();
+          const fields = (DraftFactory.createDraft as jasmine.Spy).calls[0].args[0];
+          expect(fields.accountId).toBe('second-test-account-id');
+          expect(fields.from.map((c) => [c.name, c.email])).toEqual([
+            ['Second Alternate', 'second+alternate@gmail.com'],
+          ]);
+        });
+      });
+
+      it("prefers the account's own name for an alias that shares its address", function () {
+        waitsForPromise(async () => {
+          await createFrom(this.client, 'second@gmail.com');
+          const fields = (DraftFactory.createDraft as jasmine.Spy).calls[0].args[0];
+          expect(fields.from.map((c) => [c.name, c.email])).toEqual([
+            ['Second', 'second@gmail.com'],
+          ]);
+        });
+      });
+
+      it("refuses an address that isn't the named account's, listing the ones it has", function () {
+        waitsForPromise(async () => {
+          const result: any = await createFrom(this.client, 'second@gmail.com', TEST_ACCOUNT_ID);
+          expect(result.isError).toBe(true);
+          expect(result.content[0].text).toContain(
+            `Use one of: ${TEST_ACCOUNT_EMAIL}, ${TEST_ACCOUNT_ALIAS_EMAIL}.`
+          );
+          expect(DraftFactory.createDraft).not.toHaveBeenCalled();
+          expect(this.queued.length).toBe(0);
+        });
+      });
+
+      it("refuses an alias that is another account's address, as sending would", function () {
+        // An alias that is also the second account's own address: SendDraftTask attributes it
+        // to that account, so a draft in this one couldn't be sent from it.
+        const account = AccountStore.accountForId(TEST_ACCOUNT_ID);
+        account.aliases = [...account.aliases, 'Mailspring Test <second@gmail.com>'];
+        (AccountStore as any)._caches = {};
+
+        waitsForPromise(async () => {
+          for (const from of ['second@gmail.com', 'tester+unconfigured@mailspring.com']) {
+            const result: any = await createFrom(this.client, from, TEST_ACCOUNT_ID);
+            expect(result.isError).toBe(true);
+            expect(result.content[0].text).toContain(
+              `Use one of: ${TEST_ACCOUNT_EMAIL}, ${TEST_ACCOUNT_ALIAS_EMAIL}.`
+            );
+          }
+          expect(DraftFactory.createDraft).not.toHaveBeenCalled();
+
+          await createFrom(this.client, 'second@gmail.com');
+          const fields = (DraftFactory.createDraft as jasmine.Spy).calls[0].args[0];
+          expect(fields.accountId).toBe('second-test-account-id');
+        });
+      });
+
+      it('refuses an address of no account, or of one excluded from MCP access', function () {
+        AppEnv.config.set('core.mcp.enabledAccounts', {
+          [TEST_ACCOUNT_ID]: { enabled: true, excludedFolderIds: [] },
+          'second-test-account-id': { enabled: false, excludedFolderIds: [] },
+        });
+        waitsForPromise(async () => {
+          for (const from of ['stranger@example.com', 'second+alternate@gmail.com']) {
+            const result: any = await createFrom(this.client, from);
+            expect(result.isError).toBe(true);
+            expect(result.content[0].text).toContain('is not an address of any account');
+          }
+          const named: any = await createFrom(
+            this.client,
+            'x@example.com',
+            'second-test-account-id'
+          );
+          expect(named.content[0].text).toContain('Access denied');
+          expect(named.content[0].text).not.toContain('second+alternate');
+          expect(DraftFactory.createDraft).not.toHaveBeenCalled();
+        });
+      });
+    });
   });
 
   describe('reply_to_thread', function () {
@@ -455,6 +587,32 @@ describe('MCP draft tools', function () {
         const { body } = queuedDraft(this.queued);
         expectSanitizedThenInlined(body);
         expect(body).toContain('<blockquote>Original</blockquote>');
+      });
+    });
+
+    it('replies from the address `from` names, refusing one of another account', function () {
+      stubReplyDraft({ plaintext: false, body: '<blockquote>Original</blockquote>' });
+
+      waitsForPromise(async () => {
+        const refused: any = await this.client.callTool({
+          name: 'reply_to_thread',
+          arguments: { threadId: 'thread-1', body: 'Hi', from: 'second@gmail.com' },
+        });
+        expect(refused.isError).toBe(true);
+        expect(refused.content[0].text).toContain(
+          `'second@gmail.com' is not an address of account`
+        );
+        expect(this.queued.length).toBe(0);
+
+        const result: any = await this.client.callTool({
+          name: 'reply_to_thread',
+          arguments: { threadId: 'thread-1', body: 'Hi', from: TEST_ACCOUNT_ALIAS_EMAIL },
+        });
+        expect(result.isError).toBeFalsy();
+        expect(queuedDraft(this.queued).from.map((c) => c.email)).toEqual([
+          TEST_ACCOUNT_ALIAS_EMAIL,
+        ]);
+        expect(JSON.parse(result.content[0].text).from).toBe(TEST_ACCOUNT_ALIAS_EMAIL);
       });
     });
 
@@ -579,6 +737,91 @@ describe('MCP draft tools', function () {
       });
     });
   });
+
+  describe('new draft signatures', function () {
+    useSignatures();
+
+    const create = (client: Client, from?: string, signature?: boolean) =>
+      client.callTool({
+        name: 'create_draft',
+        arguments: {
+          to: [{ email: 'a@example.com' }],
+          subject: 'Hi',
+          body: '<p>Hi</p>',
+          accountId: TEST_ACCOUNT_ID,
+          from,
+          signature,
+        },
+      });
+
+    it('leaves the signature off when asked', function () {
+      waitsForPromise(async () => {
+        await create(this.client, undefined, false);
+        const { body } = queuedDraft(this.queued);
+        expect(body).toContain('<p>Hi</p>');
+        expect(body).not.toContain('<signature');
+      });
+    });
+
+    it("signs a new draft with the sending address's signature", function () {
+      waitsForPromise(async () => {
+        await create(this.client);
+        await create(this.client, TEST_ACCOUNT_ALIAS_EMAIL);
+        const bodies = this.queued.map((task) => task.draft.body);
+        expect(bodies).toEqual([
+          `${INLINED_MARKER}<p>Hi</p><br/>${signatureTag('personal')}`,
+          `${INLINED_MARKER}<p>Hi</p><br/>${signatureTag('alias')}`,
+        ]);
+      });
+    });
+
+    it('adds no signature to a plain-text draft, as in the composer', function () {
+      AppEnv.config.set('core.composing.html', false);
+      waitsForPromise(async () => {
+        await create(this.client);
+        expect(queuedDraft(this.queued).body).not.toContain('personal');
+      });
+    });
+
+    it("signs a reply with the chosen sender's signature above the quote, or not at all", function () {
+      const quote = `<blockquote class="gmail_quote">Original ${signatureTag('quoted')}</blockquote>`;
+      spyOn(DatabaseStore, 'find').andReturn(
+        Promise.resolve({ id: 'thread-1', accountId: TEST_ACCOUNT_ID, categories: [] })
+      );
+      spyOn(DraftFactory, 'latestMessageForReply').andReturn(
+        Promise.resolve(new Message({ id: 'msg-1', accountId: TEST_ACCOUNT_ID }))
+      );
+      spyOn(DraftFactory, 'createDraftForReply').andCallFake(
+        async () =>
+          new Message({
+            accountId: TEST_ACCOUNT_ID,
+            threadId: 'thread-1',
+            draft: true,
+            plaintext: false,
+            from: [new Contact({ email: TEST_ACCOUNT_EMAIL })],
+            body: quote,
+          })
+      );
+      waitsForPromise(async () => {
+        await this.client.callTool({
+          name: 'reply_to_thread',
+          arguments: { threadId: 'thread-1', body: '<p>Hi</p>', from: TEST_ACCOUNT_ALIAS_EMAIL },
+        });
+        const { body } = queuedDraft(this.queued);
+        expect(body).toContain('<p>Hi</p>');
+        expect(body.endsWith(`${signatureTag('alias')}${quote}`)).toBe(true);
+
+        await this.client.callTool({
+          name: 'reply_to_thread',
+          arguments: { threadId: 'thread-1', body: '<p>Hi</p>', signature: false },
+        });
+        const unsigned = this.queued[1].draft.body;
+        expect(unsigned.endsWith(quote)).toBe(true);
+        expect(unsigned.replace(quote, '')).not.toContain('<signature');
+      });
+    });
+  });
+
   describe('update_draft', function () {
     beforeEach(function () {
       this.original = new Message({
@@ -660,6 +903,19 @@ describe('MCP draft tools', function () {
       });
     });
 
+    it("strips the user's own open-tracking pixel from the rebuilt quote", function () {
+      const pixel = `<img src="https://link.getmailspring.com/open/${TEST_ACCOUNT_ID.toUpperCase()}/x">`;
+      this.original.body = `<p>Original question</p>${pixel}<img src="https://example.com/logo.png">`;
+
+      waitsForPromise(async () => {
+        await updateDraft(this.client, { body: '<p>Approved wording</p>' });
+        const { body } = queuedDraft(this.queued);
+        expect(body).toContain('Original question');
+        expect(body).toContain('https://example.com/logo.png');
+        expect(body).not.toContain('getmailspring.com/open');
+      });
+    });
+
     it('prepares the body the way create_draft does', function () {
       this.draft.replyToHeaderMessageId = null;
 
@@ -712,8 +968,106 @@ describe('MCP draft tools', function () {
           headerMessageId: 'draft-1@mailspring',
           accountId: TEST_ACCOUNT_ID,
           threadId: 'thread-1',
+          from: TEST_ACCOUNT_EMAIL,
           subject: 'Re: Question (revised)',
         });
+      });
+    });
+
+    it('changes the sender to an alias of the account, keeping the rest of the draft', function () {
+      waitsForPromise(async () => {
+        const result: any = await updateDraft(this.client, { from: TEST_ACCOUNT_ALIAS_EMAIL });
+        expect(result.isError).toBeFalsy();
+        const draft = queuedDraft(this.queued);
+        expect(draft.from.map((c) => [c.name, c.email])).toEqual([
+          ['Mailspring Test Alternate', TEST_ACCOUNT_ALIAS_EMAIL],
+        ]);
+        expect(draft.subject).toBe('Re: Question');
+        expect(draft.files.map((f) => f.id)).toEqual(['file-1']);
+        expect(JSON.parse(result.content[0].text).from).toBe(TEST_ACCOUNT_ALIAS_EMAIL);
+      });
+    });
+
+    describe('with a signature', function () {
+      useSignatures();
+
+      const QUOTE = '<blockquote class="gmail_quote">old quote</blockquote>';
+
+      it("replaces it with the new sender's, leaving the text and quote", function () {
+        this.draft.body = `<p>Hi</p>${signatureTag('personal')}${QUOTE}`;
+        waitsForPromise(async () => {
+          await updateDraft(this.client, { from: TEST_ACCOUNT_ALIAS_EMAIL });
+          expect(queuedDraft(this.queued).body).toBe(`<p>Hi</p>${signatureTag('alias')}${QUOTE}`);
+        });
+      });
+
+      it('leaves it alone when the sender given is the current one', function () {
+        const body = `<p>Hi</p>${signatureTag('custom')}${QUOTE}`;
+        this.draft.body = body;
+        waitsForPromise(async () => {
+          await updateDraft(this.client, { from: TEST_ACCOUNT_EMAIL });
+          expect(queuedDraft(this.queued).body).toBe(body);
+        });
+      });
+
+      it('keeps the one the draft has, even a non-default one, below a new body', function () {
+        this.draft.body = `<p>Hi</p>${signatureTag('custom')}${QUOTE}`;
+        waitsForPromise(async () => {
+          await updateDraft(this.client, { body: '<p>Approved</p>' });
+          const { body } = queuedDraft(this.queued);
+          expect(body).toContain(signatureTag('custom'));
+          expect(body).not.toContain('personal');
+          expect(body.indexOf('Approved')).toBeLessThan(body.indexOf('<signature'));
+          expect(body.indexOf('<signature')).toBeLessThan(body.indexOf('Original question'));
+        });
+      });
+
+      it('removes it when signature is false', function () {
+        this.draft.body = `<p>Hi</p>${signatureTag('custom')}${QUOTE}`;
+        waitsForPromise(async () => {
+          await updateDraft(this.client, { signature: false });
+          expect(queuedDraft(this.queued).body).toBe(`<p>Hi</p>${QUOTE}`);
+        });
+      });
+
+      it("adds the sender's default to an unsigned draft when signature is true", function () {
+        this.draft.body = `<p>Hi</p>${QUOTE}`;
+        waitsForPromise(async () => {
+          await updateDraft(this.client, { signature: true });
+          expect(queuedDraft(this.queued).body).toBe(
+            `<p>Hi</p><br/>${signatureTag('personal')}${QUOTE}`
+          );
+        });
+      });
+
+      it('adds none for a new sender when signature is false', function () {
+        this.draft.body = `<p>Hi</p>${signatureTag('personal')}${QUOTE}`;
+        waitsForPromise(async () => {
+          await updateDraft(this.client, { from: TEST_ACCOUNT_ALIAS_EMAIL, signature: false });
+          expect(queuedDraft(this.queued).body).toBe(`<p>Hi</p>${QUOTE}`);
+        });
+      });
+
+      it('adds none to a new body when the draft has none', function () {
+        waitsForPromise(async () => {
+          await updateDraft(this.client, { body: '<p>Approved</p>' });
+          expect(queuedDraft(this.queued).body).not.toContain('<signature');
+        });
+      });
+    });
+
+    it("refuses a sender that isn't an address of the draft's account", function () {
+      waitsForPromise(async () => {
+        const result: any = await updateDraft(this.client, {
+          from: 'second+alternate@gmail.com',
+          subject: 'Re: Changed',
+        });
+        expectRefused(
+          result,
+          this.queued,
+          `Use one of: ${TEST_ACCOUNT_EMAIL}, ${TEST_ACCOUNT_ALIAS_EMAIL}.`
+        );
+        expect(this.draft.subject).toBe('Re: Question');
       });
     });
 

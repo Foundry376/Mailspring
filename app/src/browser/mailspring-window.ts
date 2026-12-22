@@ -7,6 +7,7 @@ import { isWaylandSession } from './is-wayland';
 import { developerToolsAvailable } from '../developer-tools';
 import { XDG_DATA_PATHS, getFirstExistingPath } from '../utils/xdg-paths';
 import { prepareViewWebview, guardViewGuest } from './view-sessions';
+import { initialWindowBackground } from './window-background';
 
 import {
   attemptEarlyRendererCrashRecovery,
@@ -123,6 +124,7 @@ export default class MailspringWindow extends EventEmitter {
       height,
       resizable,
       titleBarStyle,
+      backgroundColor: initialWindowBackground(global.application.config),
       webPreferences: {
         nodeIntegration: true,
         contextIsolation: false,

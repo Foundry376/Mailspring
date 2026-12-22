@@ -38,6 +38,16 @@
   }
 }
 
+// The toolbar's search fields share the buttons' outline, except on Windows, where they have none.
+:where(body:not(.platform-win32)) {
+  .thread-search-bar,
+  .event-search-bar,
+  .contact-search-bar {
+    box-shadow: inset 0 0 0 1px @taiga-light;
+    border-radius: @base-border-radius;
+  }
+}
+
 .composer-action-bar-content {
   .btn-toolbar {
     border: 0 !important;
@@ -45,11 +55,22 @@
   }
 }
 
-body.platform-win32 {
-  .sheet-toolbar-container {
-    .btn-toolbar {
-      border: 0 !important;
-    }
+// Core leaves Linux groups stretched to the bar's height, which only shows once they have an
+// outline. The buttons' negative margins make room for it, so groups match single buttons.
+body.platform-linux .sheet-toolbar .button-group {
+  align-self: flex-start;
+  margin-top: 5px;
+  .btn.btn-toolbar {
+    margin-top: -1px;
+    margin-bottom: -1px;
+  }
+}
+
+// Windows toolbar buttons are flat, alone or in a group.
+body.platform-win32 .sheet-toolbar {
+  .btn-toolbar,
+  .button-group {
+    border: 0 !important;
   }
 }
 
@@ -63,7 +84,11 @@ body.platform-win32 {
   }
 }
 
-// The calendar's accent fills take white text too: this theme's inverse text is a grey.
+// Accent fills take white text too: this theme's inverse text is a grey.
+.activity-toolbar .segmented-control .segment.active,
+.views-home .views-home-badge.count {
+  color: @white;
+}
 .mailspring-calendar {
   .legend-text.current-time-label,
   .month-view .month-view-day-cell.is-today .month-view-day-number.is-today,

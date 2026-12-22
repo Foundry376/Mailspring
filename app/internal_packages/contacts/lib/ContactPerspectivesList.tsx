@@ -9,6 +9,7 @@ import {
   DestroyContactGroupTask,
   SyncbackContactGroupTask,
   ChangeContactGroupMembershipTask,
+  ContactStore,
   localized,
 } from 'mailspring-exports';
 import {
@@ -16,6 +17,8 @@ import {
   Store,
   ContactsPerspectiveForGroup,
   accountContactsPerspective,
+  foundInMailPerspective,
+  removedSuggestionsPerspective,
 } from './Store';
 import {
   ScrollRegion,
@@ -33,6 +36,7 @@ interface ContactsPerspectivesProps {
   groups: ContactGroup[];
   books: ContactBook[];
   findInMailDisabled: string[];
+  removedSuggestions: string[];
   selected: ContactsPerspective;
   onSelect: (item: ContactsPerspective) => void;
 }
@@ -147,12 +151,7 @@ const OutlineViewForAccount = ({
     className: findInMailDisabled ? 'found-in-mail-disabled' : '',
     selected: selected && selected.type === 'found-in-mail',
     shouldAcceptDrop: () => false,
-    onSelect: () =>
-      onSelect({
-        accountId: account.id,
-        type: 'found-in-mail',
-        label: `${localized('Found in Mail')} (${account.label})`,
-      }),
+    onSelect: () => onSelect(foundInMailPerspective(account)),
   });
 
   return (
@@ -179,6 +178,7 @@ const OutlineViewForAccount = ({
 
 const ContactsPerspectivesWithData: React.FunctionComponent<ContactsPerspectivesProps> = ({
   findInMailDisabled,
+  removedSuggestions,
   groups,
   books,
   accounts,
@@ -210,6 +210,18 @@ const ContactsPerspectivesWithData: React.FunctionComponent<ContactsPerspectives
             selected: selected.type === 'unified',
             onSelect: () => onSelect({ type: 'unified' }),
           },
+          ...(removedSuggestions.length > 0
+            ? [
+                {
+                  id: 'removed-suggestions',
+                  name: removedSuggestionsPerspective().label,
+                  iconName: 'trash.png',
+                  children: [],
+                  selected: selected.type === 'removed-suggestions',
+                  onSelect: () => onSelect(removedSuggestionsPerspective()),
+                },
+              ]
+            : []),
         ]}
       />
       {accounts.map((a) => (
@@ -241,9 +253,10 @@ export const ContactPerspectivesList = ListensToObservable(
     }),
   }),
   {
-    getObservable: () => Rx.Observable.fromConfig('core.contacts.findInMailDisabled'),
+    getObservable: () => Rx.Observable.fromConfig('core.contacts'),
     getStateFromObservable: () => ({
       findInMailDisabled: AppEnv.config.get('core.contacts.findInMailDisabled'),
+      removedSuggestions: ContactStore.removedSuggestions(),
     }),
   }
 );

@@ -1,6 +1,7 @@
 import React from 'react';
 import Rx, { Disposable } from 'rx-lite';
 
+import { localized } from '../intl';
 import { Template } from './scenario-editor-models';
 import { SettingsRemoveButton, SettingsRow } from './settings-group';
 import { TextSelect } from './text-select';
@@ -13,6 +14,7 @@ interface Item {
 }
 type SourceSelectProps = {
   value?: string;
+  placeholder?: string;
   onChange: (...args: any[]) => any;
   options: Rx.Observable<Item[]> | Item[];
 };
@@ -80,8 +82,15 @@ class SourceSelect extends React.Component<SourceSelectProps, SourceSelectState>
     // previous render. To work around this, we coerce null/undefined to SOURCE_SELECT_NULL.
 
     return (
-      <TextSelect value={this.props.value || SOURCE_SELECT_NULL} onChange={this._onChange}>
-        <option key={SOURCE_SELECT_NULL} value={SOURCE_SELECT_NULL} />
+      <TextSelect
+        className={this.props.value ? undefined : 'placeholder'}
+        value={this.props.value || SOURCE_SELECT_NULL}
+        onChange={this._onChange}
+      >
+        {/* The select sizes to its choice, so an empty one would show nothing to click. */}
+        <option key={SOURCE_SELECT_NULL} value={SOURCE_SELECT_NULL} hidden>
+          {this.props.placeholder || localized('Choose')}
+        </option>
         {this.state.options.map(({ value, name }) => (
           <option key={value} value={value}>
             {name}
@@ -185,6 +194,7 @@ export default class ScenarioEditorRow extends React.Component<ScenarioEditorRow
       return (
         <SourceSelect
           value={this.props.instance.value}
+          placeholder={template.placeholder}
           onChange={this._onChangeValue}
           options={template.values}
         />

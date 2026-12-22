@@ -57,10 +57,8 @@ export default class OpenTrackingIcon extends React.Component<{
     const { hasMetadata, opened, openCount } = this._getDataFromThread();
 
     if (!hasMetadata) return <span style={{ width: '19px' }} />;
-    const noun = openCount === 1 ? localized('Open') : localized('Opens');
-    const title = opened
-      ? `${openCount} ${noun.toLocaleLowerCase()}`
-      : localized('This message has not been opened');
+    const opensText = openCount === 1 ? localized('1 open') : localized('%@ opens', openCount);
+    const title = opened ? opensText : localized('This message has not been opened');
     return (
       <div
         role={opened ? 'button' : undefined}

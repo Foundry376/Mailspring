@@ -2,12 +2,14 @@ import {
   RetinaImg,
   RovingTabIndexToolbar,
   SettingsGroup,
+  SettingsPageHeading,
   SettingsRow,
   TextSelect,
 } from 'mailspring-component-kit';
 import { AccountStore, localized, WorkspaceStore } from 'mailspring-exports';
 import React from 'react';
 import classnames from 'classnames';
+import { pathToFileURL } from 'url';
 import { isWaylandSession } from '../../../../src/browser/is-wayland';
 import SystemTrayIconStore from '../../../system-tray/lib/system-tray-icon-store';
 import { ConfigLike } from '../types';
@@ -28,6 +30,13 @@ const RESTORED_KEY_PATHS = [
 const MIN_ZOOM = 0.8;
 const MAX_ZOOM = 1.4;
 const STANDARD_ZOOM = 1;
+
+// `--at`, how far along the slider a scale sits, from 0 to 1. Zooming from the View menu can pass
+// either end.
+const trackPosition = (zoom: number) => {
+  const at = (zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM);
+  return { ['--at' as string]: Math.min(1, Math.max(0, at)) } as React.CSSProperties;
+};
 
 export class AppearanceScaleSlider extends React.Component<
   { id: string; config: ConfigLike },
@@ -98,10 +107,7 @@ export class AppearanceScaleSlider extends React.Component<
           </div>
         </div>
         <div className="appearance-scale-track">
-          <span
-            className="appearance-scale-default"
-            style={{ ['--at' as string]: (STANDARD_ZOOM - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM) }}
-          />
+          <span className="appearance-scale-default" style={trackPosition(STANDARD_ZOOM)} />
           <input
             id="interface-zoom-slider"
             type="range"
@@ -109,6 +115,7 @@ export class AppearanceScaleSlider extends React.Component<
             max={MAX_ZOOM}
             step={0.05}
             value={this.state.value}
+            style={trackPosition(Number(this.state.value))}
             ref={this._input}
             onChange={this._onInput}
             onPointerUp={this._onRelease}
@@ -196,6 +203,19 @@ const AppearanceModeSwitch = ({ config }: { config: ConfigLike }) => {
   );
 };
 
+/** `followsTheme` draws the icon's shape in the text color, for the one without a color of its own. */
+const TrayIconPreview = ({ path, followsTheme }: { path: string; followsTheme: boolean }) => {
+  const url = pathToFileURL(path).href;
+  return followsTheme ? (
+    <span
+      className="appearance-tray-icon follows-theme"
+      style={{ WebkitMaskImage: `url("${url}")` }}
+    />
+  ) : (
+    <img className="appearance-tray-icon" src={url} alt="" />
+  );
+};
+
 class TrayIconStylePicker extends React.Component<{ config: ConfigLike }> {
   kp = 'core.workspace.trayIconStyle';
 
@@ -204,7 +224,7 @@ class TrayIconStylePicker extends React.Component<{ config: ConfigLike }> {
   };
 
   render() {
-    const systemTrayIconScore = new SystemTrayIconStore();
+    const trayIcons = new SystemTrayIconStore();
     const val = this.props.config.get(this.kp) || 'blue';
 
     const options = [
@@ -212,7 +232,7 @@ class TrayIconStylePicker extends React.Component<{ config: ConfigLike }> {
         'blue',
         localized('Blue icon for new and unread messages'),
         localized('The same blue tray icon is used whether you have new or old unread messages.'),
-        systemTrayIconScore.inboxFullUnreadIcon(),
+        trayIcons.inboxFullUnreadIcon(),
       ],
       [
         'red',
@@ -220,7 +240,7 @@ class TrayIconStylePicker extends React.Component<{ config: ConfigLike }> {
         localized(
           'A red tray icon is displayed for new messages and a blue icon for older unread messages.'
         ),
-        systemTrayIconScore.inboxFullNewIcon(),
+        trayIcons.inboxFullNewIcon(),
       ],
       [
         'none',
@@ -228,17 +248,14 @@ class TrayIconStylePicker extends React.Component<{ config: ConfigLike }> {
         localized(
           'The tray icon always shows the default appearance regardless of unread messages.'
         ),
-        systemTrayIconScore.inboxFullIcon(),
+        trayIcons.inboxFullIcon(),
       ],
     ];
 
     return (
       <SettingsRow>
         <div className="settings-radio-set appearance-tray-style">
-          <div className="settings-row-label" id="tray-icon-style-label">
-            {localized('Tray icon for new messages')}
-          </div>
-          <div role="radiogroup" aria-labelledby="tray-icon-style-label">
+          <div role="radiogroup" aria-label={localized('Tray icon for new messages')}>
             {options.map(([enumValue, description, comment, icon], idx) => (
               <div key={enumValue}>
                 <label htmlFor={`tray-sympol-radio${idx}`}>
@@ -250,7 +267,10 @@ class TrayIconStylePicker extends React.Component<{ config: ConfigLike }> {
                     checked={val === enumValue}
                     onChange={this.onChangeTrayIconStyle}
                   />
-                  <img src={icon} />
+                  <TrayIconPreview
+                    path={trayIcons.highResolutionPath(icon)}
+                    followsTheme={enumValue === 'none'}
+                  />
                   {description}
                 </label>
                 <div className="settings-row-hint">{comment}</div>
@@ -366,6 +386,7 @@ class PreferencesAppearance extends React.Component<{ config: ConfigLike; config
   render() {
     return (
       <div className="container-appearance">
+        <SettingsPageHeading>{localized('Appearance')}</SettingsPageHeading>
         <SettingsGroup>
           <SettingsRow label={localized('Layout')}>
             <AppearanceModeSwitch config={this.props.config} />
@@ -386,10 +407,12 @@ class PreferencesAppearance extends React.Component<{ config: ConfigLike; config
             <AppearanceScaleSlider id="change-scale" config={this.props.config} />
           </SettingsRow>
           <MenubarStylePicker config={this.props.config} />
+        </SettingsGroup>
+        <ThemePicker />
+        <SettingsGroup heading={localized('Tray icon for new messages')}>
           <TrayIconStylePicker config={this.props.config} />
           <TrayIconThemePicker config={this.props.config} />
         </SettingsGroup>
-        <ThemePicker />
         <button className="btn settings-page-button" onClick={this._onRestoreDefaults}>
           {localized('Restore Defaults...')}
         </button>

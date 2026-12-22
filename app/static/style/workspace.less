@@ -265,8 +265,6 @@ body.is-blurred {
       }
       &:last-child {
         border-left: 0;
-        border-top-left-radius: 0;
-        border-bottom-left-radius: 0;
       }
     }
   }
@@ -532,12 +530,12 @@ body.is-blurred {
       min-width: @toolbar-btn-height-darwin;
       margin-top: ((@toolbar-height-darwin - @toolbar-btn-height-darwin) / 2);
     }
-    // A ghost's fill shows, so it keeps to the 24px the event panel's icon buttons hover in.
+    // A ghost's fill shows on hover, so it matches the nav rail's 32px items.
     .btn-ghost {
-      height: 24px;
-      min-width: 24px;
-      margin-top: ((@toolbar-height-darwin - 24px) / 2);
-      margin-right: ((@toolbar-btn-height-darwin - 24px) / 2); // the icon stays where 30px put it
+      height: 32px;
+      min-width: 32px;
+      margin-top: ((@toolbar-height-darwin - 32px) / 2);
+      margin-right: ((@toolbar-btn-height-darwin - 32px) / 2); // the icon stays where 30px put it
     }
 
     .button-group {
@@ -552,16 +550,6 @@ body.is-blurred {
         box-shadow: none;
         &:not(:first-child) {
           border-left: 1px solid fade(@text-color, 10%);
-        }
-        // Set both ends explicitly: a lone button is also :last-child, which
-        // the base rules use to square off the left corners.
-        &:first-child {
-          border-top-left-radius: @toolbar-btn-radius-darwin;
-          border-bottom-left-radius: @toolbar-btn-radius-darwin;
-        }
-        &:last-child {
-          border-top-right-radius: @toolbar-btn-radius-darwin;
-          border-bottom-right-radius: @toolbar-btn-radius-darwin;
         }
       }
     }

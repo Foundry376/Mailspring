@@ -11,7 +11,12 @@ import {
   ContactGroup,
   DatabaseStore,
 } from 'mailspring-exports';
-import { TokenizingTextField, Menu, InjectedComponentSet } from 'mailspring-component-kit';
+import {
+  TokenizingTextField,
+  Menu,
+  InjectedComponentSet,
+  SVGIcons,
+} from 'mailspring-component-kit';
 
 const TokenRenderer = (props: { token: object }) => {
   const contact = props.token as Contact;
@@ -44,16 +49,28 @@ type ParticipantsTextFieldProps = {
   session?: DraftEditingSession;
 };
 
-export default class ParticipantsTextField extends React.Component<ParticipantsTextFieldProps> {
+type ParticipantsTextFieldState = {
+  removedSuggestion: Contact | null;
+};
+
+export default class ParticipantsTextField extends React.Component<
+  ParticipantsTextFieldProps,
+  ParticipantsTextFieldState
+> {
   static displayName = 'ParticipantsTextField';
 
   _textfieldEl?: TokenizingTextField<Contact>;
+
+  state: ParticipantsTextFieldState = { removedSuggestion: null };
 
   static defaultProps = {
     visible: true,
   };
 
-  shouldComponentUpdate(nextProps: ParticipantsTextFieldProps, nextState: Record<string, unknown>) {
+  shouldComponentUpdate(
+    nextProps: ParticipantsTextFieldProps,
+    nextState: ParticipantsTextFieldState
+  ) {
     return !Utils.isEqualReact(nextProps, this.props) || !Utils.isEqualReact(nextState, this.state);
   }
 
@@ -69,11 +86,94 @@ export default class ParticipantsTextField extends React.Component<ParticipantsT
     const CustomComponent = p.customComponent;
     if (CustomComponent) return <CustomComponent token={p} />;
     if (p instanceof Contact) {
-      return <Menu.NameEmailContent name={p.fullName()} email={p.email} key={p.id} />;
+      return (
+        <span className="recipient-suggestion" key={p.id}>
+          <Menu.NameEmailContent name={p.fullName()} email={p.email} />
+          {/* Shift+Delete is the keyboard's way to this, so the option keeps a plain name. */}
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden="true"
+            className="remove-suggestion"
+            title={localized('Remove from Suggestions')}
+            onMouseDown={this._onMouseDownOutsideInput}
+            onClick={() => this._textfieldEl.dismissCompletion(p)}
+          >
+            <SVGIcons.Remove />
+          </button>
+        </span>
+      );
     } else if (p instanceof ContactGroup) {
       return p.name;
     }
   };
+
+  // Keeps the press from picking the suggestion under it and from blurring the input.
+  _onMouseDownOutsideInput = (event: React.MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  _requestCompletions = async (input: string, { clear }: { clear?: boolean }) => {
+    if (clear) {
+      this.setState({ removedSuggestion: null });
+    }
+    const [groups, contacts] = await Promise.all([
+      ContactStore.searchContactGroups(input),
+      ContactStore.searchContacts(input),
+    ]);
+    return [...groups, ...contacts];
+  };
+
+  _removeSuggestion = (suggestion: Contact | ContactGroup): false | void => {
+    if (!(suggestion instanceof Contact)) {
+      return false;
+    }
+    ContactStore.removeSuggestions([suggestion.email]);
+    this.setState({ removedSuggestion: suggestion });
+  };
+
+  _undoRemoveSuggestion = () => {
+    ContactStore.restoreSuggestions([this.state.removedSuggestion.email]);
+    this.setState({ removedSuggestion: null });
+    this._textfieldEl.refreshCompletions();
+  };
+
+  _onShowSuggestionMenu = (suggestion: Contact | ContactGroup) => {
+    if (!(suggestion instanceof Contact)) {
+      return;
+    }
+    require('@electron/remote')
+      .Menu.buildFromTemplate([
+        {
+          label: localized('Remove from Suggestions'),
+          click: () => this._textfieldEl.dismissCompletion(suggestion),
+        },
+        {
+          label: localized('Manage Suggestions...'),
+          click: () =>
+            ipcRenderer.send('command', 'application:show-contacts', {
+              foundInMailAccountId: this.props.draft?.accountId,
+            }),
+        },
+      ])
+      .popup({});
+  };
+
+  _suggestionsNotice() {
+    const removed = this.state.removedSuggestion;
+    if (!removed) {
+      return undefined;
+    }
+    return (
+      <div className="completions-notice" role="status" onMouseDown={this._onMouseDownOutsideInput}>
+        <span className="message">{localized('Removed %@ from suggestions', removed.email)}</span>
+        <button type="button" tabIndex={-1} onClick={this._undoRemoveSuggestion}>
+          {localized('Undo')}
+        </button>
+      </div>
+    );
+  }
 
   _tokensForString = async (string: string, options: Record<string, unknown> = {}) => {
     // If the input is a string, parse out email addresses and build
@@ -228,14 +328,10 @@ export default class ParticipantsTextField extends React.Component<ParticipantsT
           tokenKey={(p) => p.email || p.id}
           tokenIsValid={(p) => ContactStore.isValidContact(p)}
           tokenRenderer={TokenRenderer}
-          onRequestCompletions={async (input) =>
-            (
-              await Promise.all([
-                ContactStore.searchContactGroups(input),
-                ContactStore.searchContacts(input),
-              ])
-            ).flat()
-          }
+          onRequestCompletions={this._requestCompletions}
+          onDismissCompletion={this._removeSuggestion}
+          onCompletionAction={this._onShowSuggestionMenu}
+          completionsNotice={this._suggestionsNotice()}
           shouldBreakOnKeydown={this._shouldBreakOnKeydown}
           onInputTrySubmit={this._onInputTrySubmit}
           completionNode={this._completionNode}

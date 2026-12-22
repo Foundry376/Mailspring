@@ -3,7 +3,6 @@ import { ViewManifest, ViewRegistryEvents, ViewsChange, allViews } from './view-
 import { ViewsNavStore } from './views-nav';
 import { ViewPageRoot, ViewsRoot } from './views-root';
 import { createSidebarViewComponent } from './sidebar-view';
-import { CreateViewButton } from './sidebar/create-view-button';
 import { ViewsNavRailSection } from './nav/views-nav-rail';
 import { PinViewButton } from './nav/pin-view-button';
 import { ShareViewButton, registerInstallLinks, unregisterInstallLinks } from './sharing';
@@ -11,7 +10,11 @@ import { startTrackingBadges, stopTrackingBadges } from './nav/badges';
 import { reloadMountedView, hostsFor } from './authoring/hosts';
 import { watchViewFolders } from './authoring/watcher';
 import { ViewAuthoring } from './authoring';
-import { registerAuthoringPanel, unregisterAuthoringPanel } from './authoring-panel';
+import {
+  openPanelForNewView,
+  registerAuthoringPanel,
+  unregisterAuthoringPanel,
+} from './authoring-panel';
 import { captureThumbnailsOnRender } from './home/thumbnails';
 
 let sidebarComponents = [];
@@ -58,10 +61,23 @@ function registerViews() {
   );
 }
 
+function firstSidebarPanel() {
+  return sidebarComponents.map((component) => component.sidebarPanel).find(Boolean);
+}
+
+// The user's first panel View replaces whichever sidebar panel they had chosen, so it shows
+// beside the next thread they open. Later ones leave their choice alone.
+function registerChangedViews() {
+  const hadPanel = !!firstSidebarPanel();
+  registerViews();
+  const panel = firstSidebarPanel();
+  if (panel && !hadPanel) AppEnv.config.set('core.messageListSidebar.panel', panel.id);
+}
+
 // Structural changes may add, remove or re-place Views; re-registering a sidebar component
 // remounts it, so it loads the new code by itself. Everything else reloads in place.
-function onViewsChanged({ viewIds, structural }: ViewsChange) {
-  if (structural) registerViews();
+export function onViewsChanged({ viewIds, structural }: ViewsChange) {
+  if (structural) registerChangedViews();
   viewIds.forEach((id) => reloadMountedView(id));
 }
 
@@ -72,6 +88,14 @@ function reloadFocusedViews() {
   allViews()
     .filter((v) => v.placement === 'thread-sidebar' && hostsFor(v.id).length)
     .forEach((v) => reloadMountedView(v.id));
+}
+
+// Starts a new View without leaving the mailbox. The agent is told it was started from the
+// sidebar, so it builds one for there unless asked for something else.
+function createSidebarView() {
+  openPanelForNewView('thread-sidebar').catch((err) => {
+    AppEnv.showErrorDialog({ title: localized('Views'), message: err.message });
+  });
 }
 
 // Back from a thread a View opened returns to that View, so it's named after the View.
@@ -107,9 +131,6 @@ export function activate() {
   });
   registerInstallLinks();
   registerAuthoringPanel();
-  ComponentRegistry.register(CreateViewButton, {
-    location: WorkspaceStore.Location.MessageListSidebar,
-  });
   ComponentRegistry.register(ViewsNavRailSection, { role: 'NavRail:Section' });
   stopThumbnails = captureThumbnailsOnRender();
 
@@ -121,6 +142,7 @@ export function activate() {
   commands = AppEnv.commands.add(document.body, {
     'views:reload-view': reloadFocusedViews,
     'views:show-home': () => ViewsNavStore.showHome(),
+    'views:create-sidebar-view': createSidebarView,
   });
 
   if (AppEnv.inDevMode()) {
@@ -146,7 +168,6 @@ export function deactivate() {
   ComponentRegistry.unregister(ViewPageRoot);
   ComponentRegistry.unregister(PinViewButton);
   ComponentRegistry.unregister(ShareViewButton);
-  ComponentRegistry.unregister(CreateViewButton);
   unregisterInstallLinks();
   unregisterAuthoringPanel();
 }

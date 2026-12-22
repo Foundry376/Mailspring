@@ -222,9 +222,12 @@ export class MarkAsSpamButton extends React.Component<{ items: Thread[] }> {
   };
 
   render() {
-    const allInSpam = this.props.items.every((item) => item.folders.some((c) => c.role === 'spam'));
+    const inSpam = TaskFactory.threadsAreInSpam({
+      threads: this.props.items,
+      perspective: FocusedPerspectiveStore.current(),
+    });
 
-    if (allInSpam) {
+    if (inSpam) {
       return (
         <BindGlobalCommands
           key="not-spam"

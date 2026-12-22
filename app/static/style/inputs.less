@@ -89,6 +89,13 @@ body.platform-win32 {
   }
 }
 
+// Chromium draws these in its own blue otherwise, beside switches in the theme's accent. It also
+// draws a near-black checkmark on an accent under 3:1 against white, as most themes' are, so
+// lightness is capped where they pass.
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: ~'oklch(from @{accent-primary} min(l, 0.64) c h)';
+}
 
 input[type='range'] {
   width: 100%;

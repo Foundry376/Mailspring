@@ -1,8 +1,11 @@
 import React from 'react';
 import moment from 'moment';
 import 'moment/locale/de';
+import 'moment/locale/ja';
+import 'moment/locale/ko';
 import 'moment/locale/lb';
 import 'moment/locale/si';
+import 'moment/locale/zh-tw';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 
 import TimePicker from '../../src/components/time-picker';
@@ -34,6 +37,14 @@ describe('TimePicker', function timePicker() {
 
   function lastEmitted(onChange: jasmine.Spy) {
     return moment(onChange.mostRecentCall.args[0]);
+  }
+
+  function typeTime(text: string) {
+    const { onChange, input } = renderPicker();
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: text } });
+    fireEvent.blur(input);
+    return lastEmitted(onChange).format('HH:mm');
   }
 
   it('keeps the edited day when a new time is typed', () => {
@@ -230,8 +241,9 @@ describe('TimePicker', function timePicker() {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  // date-utils.ts runs moment.locale(navigator.language) at startup, so a German or Japanese
-  // user's field renders and accepts 24-hour text.
+  // date-utils.ts runs moment.locale(navigator.language) at startup, and "Use 24-hour clock"
+  // starts on in a 24-hour locale, so a German or Japanese user's field renders and accepts
+  // 24-hour text.
   describe('in a 24-hour locale', () => {
     beforeEach(() => useLanguage('de'));
     afterEach(resetLanguage);
@@ -267,20 +279,11 @@ describe('TimePicker', function timePicker() {
     });
   });
 
-  // A meridiem test would get both of these wrong: lb is 24-hour but its LT carries a
-  // bracketed "Auer", and si is 12-hour with a lowercase marker.
-  describe('picking the clock a locale uses', () => {
+  describe("reading a locale's own time format", () => {
     afterEach(resetLanguage);
 
-    const typeBareFive = () => {
-      const { onChange, input } = renderPicker();
-      fireEvent.focus(input);
-      fireEvent.change(input, { target: { value: '5' } });
-      fireEvent.blur(input);
-      return lastEmitted(onChange).format('HH:mm');
-    };
-
     it('accepts the words a locale writes around the time', () => {
+      use24HourClock(true);
       useLanguage('lb');
       const { onChange, input } = renderPicker();
 
@@ -291,12 +294,50 @@ describe('TimePicker', function timePicker() {
       expect(lastEmitted(onChange).format('HH:mm')).toBe('16:30');
     });
 
-    it('reads the hour token rather than the meridiem', () => {
-      useLanguage('lb');
-      expect(typeBareFive()).toBe('05:00');
+    it('reads a meridiem typed before the time', () => {
+      useLanguage('ko');
+      expect(typeTime('오후 4:30')).toBe('16:30');
+      useLanguage('zh-TW');
+      expect(typeTime('下午4:30')).toBe('16:30');
+    });
 
+    // Testing for a meridiem instead would misread both of these: lb's 24-hour LT has a bracketed
+    // "Auer", and si's 12-hour one a lowercase marker. Electron has no Intl data for lb, so its
+    // clock is set by hand.
+    it('reads a 24-hour clock from the hour token, not a bracketed word', () => {
+      use24HourClock(true);
+      useLanguage('lb');
+      expect(typeTime('5')).toBe('05:00');
+    });
+
+    it('reads a 12-hour clock from the hour token, not a lowercase marker', () => {
+      use24HourClock(false);
       useLanguage('si');
-      expect(typeBareFive()).toBe('17:00');
+      expect(typeTime('5')).toBe('17:00');
+    });
+  });
+
+  describe('with Use 24-hour clock off, in a 24-hour locale', () => {
+    beforeEach(() => use24HourClock(false));
+    afterEach(resetLanguage);
+
+    it('reads back an edit of the 12-hour text it shows', () => {
+      useLanguage('ja');
+      const { onChange, input } = renderPicker(
+        moment(`${EVENT_DAY} 17:30`, 'YYYY-MM-DD HH:mm').valueOf()
+      );
+      expect(input.value).toBe('午後5:30');
+
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: input.value.replace('5:30', '6:30') } });
+      fireEvent.blur(input);
+
+      expect(lastEmitted(onChange).format('HH:mm')).toBe('18:30');
+    });
+
+    it('reads a bare hour as pm, as in a 12-hour locale', () => {
+      useLanguage('de');
+      expect(typeTime('5')).toBe('17:00');
     });
   });
 
