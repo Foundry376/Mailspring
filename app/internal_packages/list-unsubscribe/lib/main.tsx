@@ -76,7 +76,7 @@ interface UnsubscribeAction {
  * Parses the email body to find unsubscribe links.
  * Used as fallback when List-Unsubscribe header is not available.
  */
-function findBodyUnsubscribeLink(message: Message): string | null {
+export function findBodyUnsubscribeLink(message: Message): string | null {
   if (bodyLinkCache.has(message.id)) {
     return bodyLinkCache.get(message.id);
   }
@@ -177,6 +177,33 @@ export function deactivate() {
   ComponentRegistry.unregister(UnsubscribeHeaderContainer);
 }
 
+/**
+ * Splits text after its last [.!?] that is followed by whitespace or the end of
+ * the string, returning [prefix, remainder] or null if there is no boundary.
+ * This replaces `text.split(/(.*[.!?](?:\s|$))/g)` in the caller below; the
+ * regex's greedy `.*` backtracks from every punctuation mark, which takes
+ * minutes on long, dot-heavy text such as URL tables in HTML emails.
+ */
+function splitAfterLastSentenceBoundary(text: string): string[] | null {
+  let boundary = -1;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch !== '.' && ch !== '!' && ch !== '?') {
+      continue;
+    }
+    const next = text[i + 1];
+    if (next === undefined) {
+      boundary = i + 1;
+    } else if (/\s/.test(next)) {
+      boundary = i + 2;
+    }
+  }
+  if (boundary === -1) {
+    return null;
+  }
+  return [text.slice(0, boundary), text.slice(boundary)];
+}
+
 // Takes a parsed DOM (through cheerio) and returns links paired with contextual text
 // Good at catching cases such as:
 //    "If you would like to unsubscrbe from our emails, please click here."
@@ -205,9 +232,8 @@ function _getLinks($): UnsubscribeAction[] {
         link = $(child).attr('href');
       }
       const text = $(child).text();
-      const re = /(.*[.!?](?:\s|$))/g;
-      if (re.test(text)) {
-        const splitup = text.split(re);
+      const splitup = splitAfterLastSentenceBoundary(text);
+      if (splitup) {
         for (let i = 0; i < splitup.length; i += 1) {
           if (splitup[i] !== '' && splitup[i] !== undefined) {
             if (link !== false) {
