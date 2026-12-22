@@ -211,8 +211,10 @@ function splitAfterLastSentenceBoundary(text: string): string[] | null {
 // Returns a list of links as {href, innerText} objects
 function _getLinks($): UnsubscribeAction[] {
   const aParents = [];
+  const seenParents = new Set();
   $('a:not(blockquote a)').each((_index, aTag) => {
-    if (aTag && aTag.parent && !$(aParents).is(aTag.parent)) {
+    if (aTag && aTag.parent && !seenParents.has(aTag.parent)) {
+      seenParents.add(aTag.parent);
       aParents.unshift(aTag.parent);
     }
   });
@@ -222,7 +224,7 @@ function _getLinks($): UnsubscribeAction[] {
     let link = false;
     let leftoverText = '';
     $(parent.children).each((_childIndex, child) => {
-      if ($(child).is($('a'))) {
+      if ($(child).is('a')) {
         if (link !== false && leftoverText.length > 0) {
           links.push({
             href: link,
