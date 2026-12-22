@@ -568,12 +568,12 @@ export async function finalizeAndValidateAccount(account: Account) {
   if (account.settings.smtp_host) {
     account.settings.smtp_host = account.settings.smtp_host.trim();
   }
-  if (account.settings.caldav_url) {
+  if (account.settings.dav_url) {
     // The sync engine matches the scheme in lower case.
-    account.settings.caldav_url = account.settings.caldav_url.trim().replace(/^https:/i, 'https:');
+    account.settings.dav_url = account.settings.dav_url.trim().replace(/^https:/i, 'https:');
   }
-  if (account.settings.caldav_username) {
-    account.settings.caldav_username = account.settings.caldav_username.trim();
+  if (account.settings.dav_username) {
+    account.settings.dav_username = account.settings.dav_username.trim();
   }
 
   account.id = idForAccount(account.emailAddress, account.settings);

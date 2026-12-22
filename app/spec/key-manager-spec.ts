@@ -206,7 +206,7 @@ describe('KeyManager', function () {
     const account = () =>
       new Account({
         emailAddress: 'a@example.test',
-        settings: { imap_password: 'mail', smtp_password: 'mail', caldav_password: 'calendar' },
+        settings: { imap_password: 'mail', smtp_password: 'mail', dav_password: 'calendar' },
       } as any);
 
     beforeEach(function () {
@@ -220,11 +220,11 @@ describe('KeyManager', function () {
 
     it('keeps the calendar password in the keychain, not in the account', async function () {
       const stripped = await KeyManager.extractAndStoreAccountSecrets(account());
-      expect(stripped.settings.caldav_password).toBeUndefined();
-      expect(this.keys['a@example.test-caldav']).toEqual('calendar');
+      expect(stripped.settings.dav_password).toBeUndefined();
+      expect(this.keys['a@example.test-dav']).toEqual('calendar');
 
       const restored = await KeyManager.insertAccountSecrets(stripped);
-      expect(restored.settings.caldav_password).toEqual('calendar');
+      expect(restored.settings.dav_password).toEqual('calendar');
       expect(restored.settings.imap_password).toEqual('mail');
     });
 

@@ -276,7 +276,7 @@ export class MailsyncProcess extends EventEmitter {
       'access_token',
       'imap_password',
       'smtp_password',
-      'caldav_password',
+      'dav_password',
     ];
     for (const key of SENSITIVE_JSON_KEYS) {
       // Match "key":"<anything-but-unescaped-quote>" allowing escaped quotes inside.
@@ -289,7 +289,7 @@ export class MailsyncProcess extends EventEmitter {
       cachedSettings.refresh_token,
       cachedSettings.imap_password,
       cachedSettings.smtp_password,
-      cachedSettings.caldav_password,
+      cachedSettings.dav_password,
     ].filter((v): v is string => typeof v === 'string' && v.length > 0);
 
     for (const v of cachedValues) {

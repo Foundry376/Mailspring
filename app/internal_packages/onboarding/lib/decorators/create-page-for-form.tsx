@@ -208,10 +208,10 @@ const CreatePageForForm = (FormComponent: React.ComponentType<any> & Record<stri
           if (err.errorService === 'caldav') {
             // The calendar check runs last, so the mail settings are fine.
             if (err.message.includes('Authentication Error')) {
-              errorFieldNames.push('settings.caldav_username');
-              errorFieldNames.push('settings.caldav_password');
+              errorFieldNames.push('settings.dav_username');
+              errorFieldNames.push('settings.dav_password');
             } else {
-              errorFieldNames.push('settings.caldav_url');
+              errorFieldNames.push('settings.dav_url');
             }
           } else if (err.message.includes('Authentication Error')) {
             if (/smtp/i.test(err.message)) {

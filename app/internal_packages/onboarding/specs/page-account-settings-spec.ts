@@ -118,14 +118,14 @@ describe('IMAP settings page', function imapSettingsPageTests() {
     page.onFieldChange({ target: { id: 'settings.imap_username', value: 'user' } });
     page.onFieldChange({ target: { id: 'settings.imap_password', value: 'secret' } });
     const errorsFor = (value: string) => {
-      page.onFieldChange({ target: { id: 'settings.caldav_url', value } });
+      page.onFieldChange({ target: { id: 'settings.dav_url', value } });
       return page.state.errorFieldNames;
     };
     for (const server of ['', 'https://dav.example.test/servlet/dav/', 'dav.example.test']) {
       expect(errorsFor(server)).toEqual([]);
     }
     for (const server of ['http://dav.example.test/', 'https://', 'not a host']) {
-      expect(errorsFor(server)).toEqual(['settings.caldav_url']);
+      expect(errorsFor(server)).toEqual(['settings.dav_url']);
     }
   });
 
@@ -133,12 +133,12 @@ describe('IMAP settings page', function imapSettingsPageTests() {
     const page = pageWithPins();
     page.onFieldChange({ target: { id: 'settings.imap_username', value: 'user' } });
     page.onFieldChange({ target: { id: 'settings.imap_password', value: 'secret' } });
-    page.onFieldChange({ target: { id: 'settings.caldav_username', value: 'calendar-user' } });
-    expect(page.state.errorFieldNames).toEqual(['settings.caldav_password']);
-    page.onFieldChange({ target: { id: 'settings.caldav_password', value: 'calendar-pass' } });
+    page.onFieldChange({ target: { id: 'settings.dav_username', value: 'calendar-user' } });
+    expect(page.state.errorFieldNames).toEqual(['settings.dav_password']);
+    page.onFieldChange({ target: { id: 'settings.dav_password', value: 'calendar-pass' } });
     expect(page.state.errorFieldNames).toEqual([]);
     // A password alone is fine: it goes with the IMAP username.
-    page.onFieldChange({ target: { id: 'settings.caldav_username', value: '' } });
+    page.onFieldChange({ target: { id: 'settings.dav_username', value: '' } });
     expect(page.state.errorFieldNames).toEqual([]);
   });
   describe('when the calendar server check fails', () => {
@@ -157,15 +157,15 @@ describe('IMAP settings page', function imapSettingsPageTests() {
         'Authentication Error - Check your username and password. (CALDAV)'
       );
       expect(page.state.errorFieldNames).toEqual([
-        'settings.caldav_username',
-        'settings.caldav_password',
+        'settings.dav_username',
+        'settings.dav_password',
       ]);
       expect(page.state.submitting).toBe(false);
     });
 
     it('marks the calendar server for any other failure', async () => {
       const page = await failWith('No calendar was found at this address. (CALDAV)');
-      expect(page.state.errorFieldNames).toEqual(['settings.caldav_url']);
+      expect(page.state.errorFieldNames).toEqual(['settings.dav_url']);
     });
   });
 });

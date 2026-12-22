@@ -20,7 +20,7 @@ interface AccountIMAPSettingsFormProps {
   onFieldKeyPress: () => void;
 }
 
-const CALENDAR_FIELDS = ['caldav_url', 'caldav_username', 'caldav_password'];
+const CALENDAR_FIELDS = ['dav_url', 'dav_username', 'dav_password'];
 
 // The window fits the two columns; the calendar row, once open, needs more.
 const WINDOW_SIZE = { width: 900, height: 660 };
@@ -101,16 +101,16 @@ class AccountIMAPSettingsForm extends React.Component<
       }
     }
 
-    if (!isValidCalDAVServer(account.settings.caldav_url)) {
+    if (!isValidCalDAVServer(account.settings.dav_url)) {
       errorMessage = localized('Please provide a valid https:// address for the calendar server.');
-      errorFieldNames.push('settings.caldav_url');
+      errorFieldNames.push('settings.dav_url');
     }
 
     // Without its own password a calendar username would be sent with the mail password, to a
     // server that may not be the mail provider's.
-    if (account.settings.caldav_username?.trim() && !account.settings.caldav_password) {
+    if (account.settings.dav_username?.trim() && !account.settings.dav_password) {
       errorMessage = localized('Please enter the password for the calendar username too.');
-      errorFieldNames.push('settings.caldav_password');
+      errorFieldNames.push('settings.dav_password');
     }
 
     return { errorMessage, errorFieldNames, populated: true };
@@ -320,14 +320,14 @@ class AccountIMAPSettingsForm extends React.Component<
       <div className="calendar-row">
         <div className="col-heading">{localized('Calendar (CalDAV, optional)')}:</div>
         <div className="calendar-fields">
-          <FormField field={`settings.caldav_url`} title={localized('Server')} {...this.props} />
+          <FormField field={`settings.dav_url`} title={localized('Server')} {...this.props} />
           <FormField
-            field={`settings.caldav_username`}
+            field={`settings.dav_username`}
             title={localized('Username')}
             {...this.props}
           />
           <FormField
-            field={`settings.caldav_password`}
+            field={`settings.dav_password`}
             title={localized('Password')}
             type="password"
             {...this.props}
