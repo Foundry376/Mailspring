@@ -31,6 +31,17 @@ describe('findBodyUnsubscribeLink', () => {
     expect(href).toBeNull();
   });
 
+  it('prefers an href match over an earlier text match', () => {
+    // Regression test: regexps are global, and a successful .test() used to
+    // leave lastIndex set, causing the next link's href to be skipped.
+    const href = findLink(
+      '<div><a href="https://a.example/preferences">unsubscribe</a> ' +
+        '<a href="https://unsubscribe.example/confirm">confirm</a></div>'
+    );
+
+    expect(href).toBe('https://unsubscribe.example/confirm');
+  });
+
   it('handles long text full of dots that are not sentence boundaries', () => {
     // Regression test: the previous split regex /(.*[.!?](?:\s|$))/g backtracked
     // quadratically on text like this (URLs, hostnames, IP addresses in HTML

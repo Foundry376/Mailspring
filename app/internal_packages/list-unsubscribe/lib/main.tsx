@@ -90,6 +90,7 @@ export function findBodyUnsubscribeLink(message: Message): string | null {
 
     for (const link of links) {
       for (const re of regexps) {
+        re.lastIndex = 0;
         if (re.test(link.href)) {
           // If the URL contains e.g. "unsubscribe" we assume that we have correctly
           // detected the unsubscribe link.
