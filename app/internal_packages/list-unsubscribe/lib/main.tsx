@@ -12,56 +12,56 @@ import {
 
 const regexps = [
   // English
-  /unsubscribe/gi,
-  /unfollow/gi,
-  /opt[ -]{0,2}out/gi,
-  /email preferences/gi,
-  /subscription/gi,
-  /notification settings/gi,
-  /Remove yourself from this mailing/gi,
+  /unsubscribe/i,
+  /unfollow/i,
+  /opt[ -]{0,2}out/i,
+  /email preferences/i,
+  /subscription/i,
+  /notification settings/i,
+  /Remove yourself from this mailing/i,
   // Danish
-  /afmeld/gi,
-  /afmelden/gi,
-  /af te melden voor/gi,
+  /afmeld/i,
+  /afmelden/i,
+  /af te melden voor/i,
   // Spanish
-  /darse de baja/gi,
+  /darse de baja/i,
   // French
-  /désabonnement/gi,
-  /désinscrire/gi,
-  /désinscription/gi,
-  /désabonner/gi,
-  /préférences d'email/gi,
-  /préférences d'abonnement/gi,
+  /désabonnement/i,
+  /désinscrire/i,
+  /désinscription/i,
+  /désabonner/i,
+  /préférences d'email/i,
+  /préférences d'abonnement/i,
   // Russian - this is probably wrong:
-  /отказаться от подписки/gi,
+  /отказаться от подписки/i,
   // Serbian
-  /одјавити/gi,
+  /одјавити/i,
   // Icelandic
-  /afskrá/gi,
+  /afskrá/i,
   // Hebrew
-  /לבטל את המנוי/gi,
+  /לבטל את המנוי/i,
   // Creole (Haitian)
-  /koupe abònman/gi,
+  /koupe abònman/i,
   // Chinese (Simplified)
-  /退订/gi,
+  /退订/i,
   // Chinese (Traditional)
-  /退訂/gi,
+  /退訂/i,
   // Arabic
-  /إلغاء الاشتراك/gi,
+  /إلغاء الاشتراك/i,
   // Armenian
-  /պետք է նախ միանալ/gi,
+  /պետք է նախ միանալ/i,
   // German
-  /abbestellen/gi,
-  /abbestellung/gi,
-  /abmelden/gi,
-  /abmeldung/gi,
-  /ausschreiben/gi,
-  /austragen/gi,
+  /abbestellen/i,
+  /abbestellung/i,
+  /abmelden/i,
+  /abmeldung/i,
+  /ausschreiben/i,
+  /austragen/i,
   // Swedish
-  /avprenumerera/gi,
-  /avregistrera/gi,
-  /prenumeration/gi,
-  /notisinställningar/gi,
+  /avprenumerera/i,
+  /avregistrera/i,
+  /prenumeration/i,
+  /notisinställningar/i,
 ];
 
 /** Cache for body-parsed unsubscribe links (limited to prevent memory growth) */
@@ -90,7 +90,6 @@ export function findBodyUnsubscribeLink(message: Message): string | null {
 
     for (const link of links) {
       for (const re of regexps) {
-        re.lastIndex = 0;
         if (re.test(link.href)) {
           // If the URL contains e.g. "unsubscribe" we assume that we have correctly
           // detected the unsubscribe link.
@@ -178,33 +177,6 @@ export function deactivate() {
   ComponentRegistry.unregister(UnsubscribeHeaderContainer);
 }
 
-/**
- * Splits text after its last [.!?] that is followed by whitespace or the end of
- * the string, returning [prefix, remainder] or null if there is no boundary.
- * This replaces `text.split(/(.*[.!?](?:\s|$))/g)` in the caller below; the
- * regex's greedy `.*` backtracks from every punctuation mark, which takes
- * minutes on long, dot-heavy text such as URL tables in HTML emails.
- */
-function splitAfterLastSentenceBoundary(text: string): string[] | null {
-  let boundary = -1;
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i];
-    if (ch !== '.' && ch !== '!' && ch !== '?') {
-      continue;
-    }
-    const next = text[i + 1];
-    if (next === undefined) {
-      boundary = i + 1;
-    } else if (/\s/.test(next)) {
-      boundary = i + 2;
-    }
-  }
-  if (boundary === -1) {
-    return null;
-  }
-  return [text.slice(0, boundary), text.slice(boundary)];
-}
-
 // Takes a parsed DOM (through cheerio) and returns links paired with contextual text
 // Good at catching cases such as:
 //    "If you would like to unsubscrbe from our emails, please click here."
@@ -235,8 +207,11 @@ function _getLinks($): UnsubscribeAction[] {
         link = $(child).attr('href');
       }
       const text = $(child).text();
-      const splitup = splitAfterLastSentenceBoundary(text);
-      if (splitup) {
+      // Without the ^ anchor, `.*` is retried from every character of a line that has no
+      // sentence boundary, which is quadratic and freezes the window on very long lines.
+      const re = /(^.*[.!?](?:\s|$))/gm;
+      if (re.test(text)) {
+        const splitup = text.split(re);
         for (let i = 0; i < splitup.length; i += 1) {
           if (splitup[i] !== '' && splitup[i] !== undefined) {
             if (link !== false) {

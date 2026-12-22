@@ -32,8 +32,8 @@ describe('findBodyUnsubscribeLink', () => {
   });
 
   it('prefers an href match over an earlier text match', () => {
-    // Regression test: regexps are global, and a successful .test() used to
-    // leave lastIndex set, causing the next link's href to be skipped.
+    // The keyword is at the start of the second href, so this fails if a keyword regexp
+    // carries lastIndex over from the first link's text.
     const href = findLink(
       '<div><a href="https://a.example/preferences">unsubscribe</a> ' +
         '<a href="https://unsubscribe.example/confirm">confirm</a></div>'
@@ -42,10 +42,18 @@ describe('findBodyUnsubscribeLink', () => {
     expect(href).toBe('https://unsubscribe.example/confirm');
   });
 
+  it('only pairs a link with text up to the end of its sentence on that line', () => {
+    const href = findLink(
+      '<div><a href="https://shop.example/sale">Shop now</a> today.\n' +
+        'Prices end soon.\nTo unsubscribe reply STOP.\n</div>'
+    );
+
+    expect(href).toBeNull();
+  });
+
   it('handles long text full of dots that are not sentence boundaries', () => {
-    // Regression test: the previous split regex /(.*[.!?](?:\s|$))/g backtracked
-    // quadratically on text like this (URLs, hostnames, IP addresses in HTML
-    // email tables) and froze the renderer for minutes.
+    // URL tables in HTML newsletters produce text like this. A sentence split that
+    // backtracks from every character takes over ten seconds here.
     const dotHeavy = 'www.example.com/a.b/c'.repeat(6000);
     const href = findLink(
       `<div>${dotHeavy}<a href="https://example.com/unsubscribe">unsubscribe</a></div>`
