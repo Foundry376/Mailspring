@@ -3,7 +3,7 @@ import React from 'react';
 import { localized, Account } from 'mailspring-exports';
 import CreatePageForForm from './decorators/create-page-for-form';
 import FormField from './form-field';
-import { isValidCalDAVServer, serversOutsideDomain } from './onboarding-helpers';
+import { isValidDAVServer, serversOutsideDomain } from './onboarding-helpers';
 
 const StandardIMAPPorts = [143, 993];
 const StandardSMTPPorts = [25, 465, 587];
@@ -20,22 +20,22 @@ interface AccountIMAPSettingsFormProps {
   onFieldKeyPress: () => void;
 }
 
-const CALENDAR_FIELDS = ['dav_url', 'dav_username', 'dav_password'];
+const DAV_FIELDS = ['dav_url', 'dav_username', 'dav_password'];
 
 // The window fits the two columns; the calendar row, once open, needs more.
 const WINDOW_SIZE = { width: 900, height: 660 };
-const WINDOW_SIZE_WITH_CALENDAR = { width: 900, height: 740 };
+const WINDOW_SIZE_WITH_DAV = { width: 900, height: 740 };
 
 class AccountIMAPSettingsForm extends React.Component<
   AccountIMAPSettingsFormProps,
-  { calendarOpen: boolean }
+  { davOpen: boolean }
 > {
   static displayName = 'AccountIMAPSettingsForm';
 
   // Open from the start when the account has calendar settings, so none is in effect unseen.
   // Values only get in through the open row, so it never needs to open for an error.
   state = {
-    calendarOpen: CALENDAR_FIELDS.some((field) => !!this.props.account.settings[field]),
+    davOpen: DAV_FIELDS.some((field) => !!this.props.account.settings[field]),
   };
 
   static submitLabel = () => {
@@ -101,7 +101,7 @@ class AccountIMAPSettingsForm extends React.Component<
       }
     }
 
-    if (!isValidCalDAVServer(account.settings.dav_url)) {
+    if (!isValidDAVServer(account.settings.dav_url)) {
       errorMessage = localized('Please provide a valid https:// address for the calendar server.');
       errorFieldNames.push('settings.dav_url');
     }
@@ -117,15 +117,12 @@ class AccountIMAPSettingsForm extends React.Component<
   };
 
   componentDidMount() {
-    ipcRenderer.send(
-      'resize-window',
-      this.state.calendarOpen ? WINDOW_SIZE_WITH_CALENDAR : WINDOW_SIZE
-    );
+    ipcRenderer.send('resize-window', this.state.davOpen ? WINDOW_SIZE_WITH_DAV : WINDOW_SIZE);
   }
 
-  onOpenCalendar = () => {
-    this.setState({ calendarOpen: true });
-    ipcRenderer.send('resize-window', WINDOW_SIZE_WITH_CALENDAR);
+  onOpenDAV = () => {
+    this.setState({ davOpen: true });
+    ipcRenderer.send('resize-window', WINDOW_SIZE_WITH_DAV);
   };
 
   renderPortDropdown(protocol) {
@@ -301,15 +298,15 @@ class AccountIMAPSettingsForm extends React.Component<
 
   // One row under both columns. The login is for a calendar hosted apart from the mail; left
   // empty, the calendar server gets the IMAP login.
-  renderCalendarFields() {
-    if (!this.state.calendarOpen) {
+  renderDAVFields() {
+    if (!this.state.davOpen) {
       return (
-        <div className="calendar-row closed">
+        <div className="dav-row closed">
           <button
             type="button"
-            className="calendar-open"
+            className="dav-open"
             disabled={this.props.submitting}
-            onClick={this.onOpenCalendar}
+            onClick={this.onOpenDAV}
           >
             {localized('Calendar server (CalDAV, optional)...')}
           </button>
@@ -317,9 +314,9 @@ class AccountIMAPSettingsForm extends React.Component<
       );
     }
     return (
-      <div className="calendar-row">
+      <div className="dav-row">
         <div className="col-heading">{localized('Calendar (CalDAV, optional)')}:</div>
-        <div className="calendar-fields">
+        <div className="dav-fields">
           <FormField field={`settings.dav_url`} title={localized('Server')} {...this.props} />
           <FormField
             field={`settings.dav_username`}
@@ -350,7 +347,7 @@ class AccountIMAPSettingsForm extends React.Component<
             {this.renderFieldsForType('smtp')}
           </div>
         </div>
-        {this.renderCalendarFields()}
+        {this.renderDAVFields()}
       </>
     );
   }

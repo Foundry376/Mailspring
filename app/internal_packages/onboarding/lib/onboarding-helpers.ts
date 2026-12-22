@@ -548,7 +548,7 @@ export function buildO365AuthURL({ withGraphSend = true }: { withGraphSend?: boo
 
 // A CalDAV server is optional, and can be a bare host. The account's password goes to it, so a URL
 // must be https.
-export function isValidCalDAVServer(value: string | undefined) {
+export function isValidDAVServer(value: string | undefined) {
   const server = (value || '').trim();
   if (!server) return true;
   // Chromium's URL parser accepts and escapes a space in the host.
