@@ -801,14 +801,6 @@ class AgentSessionStoreImpl extends MailspringStore {
   // keeps a copy of the View as it was. The code that ends up on disk is what the agent now knows.
   private async applyAndWait(viewId: string, sent: Parameters<ToolDeps['applyAndWait']>[1]) {
     if (this.removed.has(viewId)) throw new Error('The user removed this View.');
-    const installed = this.d.currentBundle(viewId);
-    const manifest = mergeAgentManifest(
-      installed && installed.manifest,
-      sent.manifest,
-      this.d.agentLabel(viewId)
-    );
-    const revision = { ...sent, manifest };
-    this.d.setAgentLabel(viewId, labelOf(sent.manifest));
     const rt = this.runtime(viewId);
     if (rt.checkpointDue) {
       rt.checkpointDue = false;
@@ -820,15 +812,30 @@ class AgentSessionStoreImpl extends MailspringStore {
         console.warn(`Views: couldn't checkpoint ${viewId}: ${err.message}`);
       }
     }
-    if (onlySampleDataChanged(installed, revision)) {
+    const lastSeen = this.d.agentLabel(viewId);
+    const mergeOntoDisk = () => {
+      const installed = this.d.currentBundle(viewId);
+      const onDisk = installed && installed.manifest;
+      return { ...sent, manifest: mergeAgentManifest(onDisk, sent.manifest, lastSeen) };
+    };
+    let revision = mergeOntoDisk();
+    if (onlySampleDataChanged(this.d.currentBundle(viewId), revision)) {
       // Only share previews read sample data, so nothing on screen changes: there's no reason
       // to wait for the user to follow the View, or for it to render.
       this.d.writeRevision(viewId, revision);
+      this.d.setAgentLabel(viewId, labelOf(sent.manifest));
       return { status: 'ok' as const, diagnostics: [] };
     }
     await this.whenPresentable(viewId, revision.manifest);
+    // The user may have renamed the View while the revision waited to be shown.
+    revision = mergeOntoDisk();
+    this.d.setAgentLabel(viewId, labelOf(sent.manifest));
     try {
       return await this.d.applyAndWait(viewId, revision);
+    } catch (err) {
+      // Nothing was written, so a name the agent changed is still a change when it retries.
+      this.d.setAgentLabel(viewId, lastSeen);
+      throw err;
     } finally {
       this.d.setAgentCode(viewId, this.d.currentRevision(viewId));
     }

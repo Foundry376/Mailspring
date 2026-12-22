@@ -705,7 +705,7 @@ describe('Views agent: session store', function () {
       installed = { ...installed, manifest: { ...installed.manifest, name, sidebar } };
     };
     let revision: number;
-    const revise = async (manifest: object) => {
+    const send = async (manifest: object) => {
       const input = { revision: ++revision, manifest, files: REVISION.files };
       AgentSessionStore.onEvent(VIEW, {
         id: `r${revision}`,
@@ -717,6 +717,9 @@ describe('Views agent: session store', function () {
       });
       await flush();
       await flush();
+    };
+    const revise = async (manifest: object) => {
+      await send(manifest);
       const [, applied] = applyAndWait.mostRecentCall.args;
       installed = { manifest: applied.manifest, files: applied.files };
       return applied.manifest;
@@ -743,6 +746,27 @@ describe('Views agent: session store', function () {
       expect((await revise(named('Expenses'))).name).toBe('Expenses');
       rename('Mine');
       expect((await revise(named('Expenses'))).name).toBe('Mine');
+    });
+
+    it('keeps a rename made while the revision waits to be shown', async () => {
+      AgentSessionStore.setActive(null);
+      await send(named('Receipts'));
+      expect(applyAndWait).not.toHaveBeenCalled();
+
+      rename('Spending');
+      AgentSessionStore.setActive(VIEW);
+      await flush();
+      expect(applyAndWait.mostRecentCall.args[1].manifest.name).toBe('Spending');
+    });
+
+    it("takes the agent's new name when it retries a revision that wasn't written", async () => {
+      applyAndWait.andCallFake(async () => {
+        throw new Error('A revision needs files["View.jsx"].');
+      });
+      await send(named('Expenses'));
+
+      applyAndWait.andReturn(Promise.resolve({ status: 'ok', diagnostics: [] }));
+      expect((await revise(named('Expenses'))).name).toBe('Expenses');
     });
   });
 
