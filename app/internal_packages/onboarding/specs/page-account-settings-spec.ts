@@ -115,7 +115,7 @@ describe('IMAP settings page', function imapSettingsPageTests() {
     expect(page.state.account.settings.smtp_certificate_sha256).toEqual('aa');
   });
 
-  it('accepts an empty, https or bare-host calendar server and rejects the rest', () => {
+  it('accepts an empty, https or bare-host DAV server and rejects the rest', () => {
     const page = pageWithPins();
     page.onFieldChange({ target: { id: 'settings.imap_username', value: 'user' } });
     page.onFieldChange({ target: { id: 'settings.imap_password', value: 'secret' } });
@@ -131,13 +131,13 @@ describe('IMAP settings page', function imapSettingsPageTests() {
     }
   });
 
-  it('asks for the calendar password when a calendar username is entered', () => {
+  it('asks for the DAV password when a DAV username is entered', () => {
     const page = pageWithPins();
     page.onFieldChange({ target: { id: 'settings.imap_username', value: 'user' } });
     page.onFieldChange({ target: { id: 'settings.imap_password', value: 'secret' } });
-    page.onFieldChange({ target: { id: 'settings.dav_username', value: 'calendar-user' } });
+    page.onFieldChange({ target: { id: 'settings.dav_username', value: 'dav-user' } });
     expect(page.state.errorFieldNames).toEqual(['settings.dav_password']);
-    page.onFieldChange({ target: { id: 'settings.dav_password', value: 'calendar-pass' } });
+    page.onFieldChange({ target: { id: 'settings.dav_password', value: 'dav-pass' } });
     expect(page.state.errorFieldNames).toEqual([]);
     // A password alone is fine: it goes with the IMAP username.
     page.onFieldChange({ target: { id: 'settings.dav_username', value: '' } });

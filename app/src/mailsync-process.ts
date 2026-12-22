@@ -64,7 +64,7 @@ export const LocalizedErrorStrings = {
     `The calendar server's certificate is not trusted by this computer. Self-signed certificates are not accepted.`
   ),
   ErrorCalendarNotFound: localized(
-    'No calendar was found at this address. Check the calendar server address.'
+    'No calendar was found at this address. Check the CalDAV/CardDAV server address.'
   ),
   ErrorContactsCertificate: localized(
     `The contacts server's certificate is not trusted by this computer. Self-signed certificates are not accepted.`

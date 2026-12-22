@@ -107,7 +107,7 @@ class AccountIMAPSettingsForm extends React.Component<
 
     if (!isValidDAVServer(account.settings.dav_url)) {
       errorMessage = localized(
-        'Please provide a valid https:// address for the calendar and contacts server.'
+        'Please provide a valid https:// address for the CalDAV/CardDAV server.'
       );
       errorFieldNames.push('settings.dav_url');
     }
@@ -115,9 +115,7 @@ class AccountIMAPSettingsForm extends React.Component<
     // Without its own password a DAV username would be sent with the mail password, to a
     // server that may not be the mail provider's.
     if (account.settings.dav_username?.trim() && !account.settings.dav_password) {
-      errorMessage = localized(
-        'Please enter the password for the calendar and contacts username too.'
-      );
+      errorMessage = localized('Please enter the password for the CalDAV/CardDAV username too.');
       errorFieldNames.push('settings.dav_password');
     }
 
@@ -325,7 +323,7 @@ class AccountIMAPSettingsForm extends React.Component<
             disabled={this.props.submitting}
             onClick={this.onOpenDAV}
           >
-            {localized('Calendar and contacts server (CalDAV/CardDAV, optional)...')}
+            {localized('CalDAV/CardDAV server (optional)...')}
           </button>
         </div>
       );
@@ -337,9 +335,7 @@ class AccountIMAPSettingsForm extends React.Component<
     ];
     return (
       <div className="dav-row">
-        <div className="col-heading">
-          {localized('Calendar and Contacts (CalDAV/CardDAV, optional)')}:
-        </div>
+        <div className="col-heading">{localized('CalDAV/CardDAV Server (optional)')}:</div>
         <div className="dav-fields">
           <FormField field={`settings.dav_url`} title={localized('Server')} {...this.props} />
           <FormField
