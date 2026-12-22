@@ -119,6 +119,14 @@ export class Account extends ModelWithMetadata {
     // when the user granted Mail.Send; accounts authorized earlier get it by reconnecting.
     graph_send?: boolean;
     container_folder: string;
+    // The CalDAV server the user entered, as an https URL or a bare host. The sync engine
+    // discovers one when this is empty.
+    caldav_url?: string;
+    // A login for the calendar server only, for a calendar hosted apart from the mail (a NAS,
+    // Nextcloud). Empty means the IMAP login; a password alone goes with the IMAP username.
+    // The password is kept in the keychain like the others.
+    caldav_username?: string;
+    caldav_password?: string;
   };
   public label: string;
   public autoaddress: AccountAutoaddress;

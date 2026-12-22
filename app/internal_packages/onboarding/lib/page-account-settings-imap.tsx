@@ -3,7 +3,7 @@ import React from 'react';
 import { localized, Account } from 'mailspring-exports';
 import CreatePageForForm from './decorators/create-page-for-form';
 import FormField from './form-field';
-import { serversOutsideDomain } from './onboarding-helpers';
+import { isValidCalDAVServer, serversOutsideDomain } from './onboarding-helpers';
 
 const StandardIMAPPorts = [143, 993];
 const StandardSMTPPorts = [25, 465, 587];
@@ -20,8 +20,23 @@ interface AccountIMAPSettingsFormProps {
   onFieldKeyPress: () => void;
 }
 
-class AccountIMAPSettingsForm extends React.Component<AccountIMAPSettingsFormProps> {
+const CALENDAR_FIELDS = ['caldav_url', 'caldav_username', 'caldav_password'];
+
+// The window fits the two columns; the calendar row, once open, needs more.
+const WINDOW_SIZE = { width: 900, height: 660 };
+const WINDOW_SIZE_WITH_CALENDAR = { width: 900, height: 740 };
+
+class AccountIMAPSettingsForm extends React.Component<
+  AccountIMAPSettingsFormProps,
+  { calendarOpen: boolean }
+> {
   static displayName = 'AccountIMAPSettingsForm';
+
+  // Open from the start when the account has calendar settings, so none is in effect unseen.
+  // Values only get in through the open row, so it never needs to open for an error.
+  state = {
+    calendarOpen: CALENDAR_FIELDS.some((field) => !!this.props.account.settings[field]),
+  };
 
   static submitLabel = () => {
     return localized('Connect Account');
@@ -86,12 +101,32 @@ class AccountIMAPSettingsForm extends React.Component<AccountIMAPSettingsFormPro
       }
     }
 
+    if (!isValidCalDAVServer(account.settings.caldav_url)) {
+      errorMessage = localized('Please provide a valid https:// address for the calendar server.');
+      errorFieldNames.push('settings.caldav_url');
+    }
+
+    // Without its own password a calendar username would be sent with the mail password, to a
+    // server that may not be the mail provider's.
+    if (account.settings.caldav_username?.trim() && !account.settings.caldav_password) {
+      errorMessage = localized('Please enter the password for the calendar username too.');
+      errorFieldNames.push('settings.caldav_password');
+    }
+
     return { errorMessage, errorFieldNames, populated: true };
   };
 
   componentDidMount() {
-    ipcRenderer.send('resize-window', { width: 900, height: 660 });
+    ipcRenderer.send(
+      'resize-window',
+      this.state.calendarOpen ? WINDOW_SIZE_WITH_CALENDAR : WINDOW_SIZE
+    );
   }
+
+  onOpenCalendar = () => {
+    this.setState({ calendarOpen: true });
+    ipcRenderer.send('resize-window', WINDOW_SIZE_WITH_CALENDAR);
+  };
 
   renderPortDropdown(protocol) {
     if (!['imap', 'smtp'].includes(protocol)) {
@@ -264,18 +299,59 @@ class AccountIMAPSettingsForm extends React.Component<AccountIMAPSettingsFormPro
     );
   }
 
-  render() {
-    return (
-      <div className="twocol">
-        <div className="col">
-          <div className="col-heading">{localized('Incoming Mail')} (IMAP):</div>
-          {this.renderFieldsForType('imap')}
+  // One row under both columns. The login is for a calendar hosted apart from the mail; left
+  // empty, the calendar server gets the IMAP login.
+  renderCalendarFields() {
+    if (!this.state.calendarOpen) {
+      return (
+        <div className="calendar-row closed">
+          <button
+            type="button"
+            className="calendar-open"
+            disabled={this.props.submitting}
+            onClick={this.onOpenCalendar}
+          >
+            {localized('Calendar server (CalDAV, optional)...')}
+          </button>
         </div>
-        <div className="col">
-          <div className="col-heading">{localized('Outgoing Mail')} (SMTP):</div>
-          {this.renderFieldsForType('smtp')}
+      );
+    }
+    return (
+      <div className="calendar-row">
+        <div className="col-heading">{localized('Calendar (CalDAV, optional)')}:</div>
+        <div className="calendar-fields">
+          <FormField field={`settings.caldav_url`} title={localized('Server')} {...this.props} />
+          <FormField
+            field={`settings.caldav_username`}
+            title={localized('Username')}
+            {...this.props}
+          />
+          <FormField
+            field={`settings.caldav_password`}
+            title={localized('Password')}
+            type="password"
+            {...this.props}
+          />
         </div>
       </div>
+    );
+  }
+
+  render() {
+    return (
+      <>
+        <div className="twocol">
+          <div className="col">
+            <div className="col-heading">{localized('Incoming Mail')} (IMAP):</div>
+            {this.renderFieldsForType('imap')}
+          </div>
+          <div className="col">
+            <div className="col-heading">{localized('Outgoing Mail')} (SMTP):</div>
+            {this.renderFieldsForType('smtp')}
+          </div>
+        </div>
+        {this.renderCalendarFields()}
+      </>
     );
   }
 }

@@ -11,6 +11,7 @@ import {
   dialog,
   nativeImage,
   powerMonitor,
+  screen,
   shell,
 } from 'electron';
 
@@ -985,7 +986,21 @@ export default class Application extends EventEmitter {
     onFromMailspringWindows(ipcMain, 'resize-window', (event, params) => {
       const sourceWindow = BrowserWindow.fromWebContents(event.sender);
       if (!sourceWindow) return;
-      sourceWindow.setSize(params.width, params.height);
+      // Never larger than the screen the window is on, less the taskbar or dock, and moved
+      // back inside it: on a 768px laptop a taller window would hide its own buttons. The
+      // page scrolls instead.
+      const bounds = sourceWindow.getBounds();
+      const { workArea } = screen.getDisplayMatching(bounds);
+      const width = Math.min(params.width, workArea.width);
+      const height = Math.min(params.height, workArea.height);
+      const maxX = workArea.x + workArea.width - width;
+      const maxY = workArea.y + workArea.height - height;
+      sourceWindow.setBounds({
+        x: Math.max(workArea.x, Math.min(bounds.x, maxX)),
+        y: Math.max(workArea.y, Math.min(bounds.y, maxY)),
+        width,
+        height,
+      });
     });
 
     registerQuickpreviewIPCHandlers(ipcMain);
