@@ -1,6 +1,6 @@
 import { Utils, localized } from 'mailspring-exports';
 import React from 'react';
-import { CSSTransition, TransitionGroup } from 'react-transition-group';
+import { CSSTransition } from 'react-transition-group';
 
 type MultiselectToolbarProps = {
   toolbarElement: JSX.Element;
@@ -33,21 +33,24 @@ function selectionLabel(selectionCount: number, collection: MultiselectToolbarPr
 
 const MultiselectToolbar: React.FC<MultiselectToolbarProps> = React.memo(
   ({ toolbarElement, collection, onClearSelection, selectionCount }) => (
-    <TransitionGroup className={'selection-bar'} component="div">
-      {selectionCount > 0 ? (
-        <CSSTransition key="absolute" classNames="selection-bar-absolute" timeout={200}>
-          <div className="absolute">
-            <div className="inner">
-              {toolbarElement}
-              <div className="centered">{selectionLabel(selectionCount, collection)}</div>
-              <button style={{ order: 100 }} className="btn btn-toolbar" onClick={onClearSelection}>
-                {localized('Clear Selection')}
-              </button>
-            </div>
+    <div className={'selection-bar'}>
+      <CSSTransition
+        in={selectionCount > 0}
+        classNames="selection-bar-absolute"
+        timeout={200}
+        unmountOnExit
+      >
+        <div className="absolute">
+          <div className="inner">
+            {toolbarElement}
+            <div className="centered">{selectionLabel(selectionCount, collection)}</div>
+            <button style={{ order: 100 }} className="btn btn-toolbar" onClick={onClearSelection}>
+              {localized('Clear Selection')}
+            </button>
           </div>
-        </CSSTransition>
-      ) : undefined}
-    </TransitionGroup>
+        </div>
+      </CSSTransition>
+    </div>
   ),
   (prev, next) => Utils.isEqualReact(prev, next)
 );
