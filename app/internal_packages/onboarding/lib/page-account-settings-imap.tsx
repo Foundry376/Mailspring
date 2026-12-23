@@ -22,9 +22,6 @@ interface AccountIMAPSettingsFormProps {
 
 const DAV_FIELDS = ['dav_url', 'dav_username', 'dav_password'];
 
-// Onboarding's labels sit above their control; this style puts one beside it.
-const LABEL_BESIDE = { width: 'auto', marginRight: 8 };
-
 // Fits the two columns. The open DAV row scrolls under the pinned buttons instead.
 const WINDOW_SIZE = { width: 900, height: 610 };
 
@@ -189,7 +186,7 @@ class AccountIMAPSettingsForm extends React.Component<
 
     return (
       <span>
-        <label htmlFor={`settings.${field}`} style={LABEL_BESIDE}>
+        <label htmlFor={`settings.${field}`} className="beside">
           {localized('Port')}:
         </label>
         <select
@@ -246,8 +243,8 @@ class AccountIMAPSettingsForm extends React.Component<
 
     return (
       <div>
-        <span style={{ marginRight: 20 }}>
-          <label htmlFor={`settings.${protocol}_security`} style={LABEL_BESIDE}>
+        <span className="security-select">
+          <label htmlFor={`settings.${protocol}_security`} className="beside">
             {localized('Security')}:
           </label>
           <select
@@ -269,8 +266,7 @@ class AccountIMAPSettingsForm extends React.Component<
             </option>
           </select>
         </span>
-        {/* Wraps below the dropdown as a whole where a language's text doesn't fit beside it. */}
-        <span style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>
+        <span className="allow-insecure-ssl">
           <input
             type="checkbox"
             id={`settings.${protocol}_allow_insecure_ssl`}
@@ -362,10 +358,12 @@ class AccountIMAPSettingsForm extends React.Component<
             {...this.props}
           />
         </div>
-        <div style={{ textAlign: 'left' }}>
-          <label style={LABEL_BESIDE}>{localized('Use for')}:</label>
+        <div className="dav-use-for" role="group" aria-labelledby="dav-use-for-label">
+          <label id="dav-use-for-label" className="beside">
+            {localized('Use for')}:
+          </label>
           {services.map(({ field, label }) => (
-            <span key={field} style={{ paddingRight: '20px' }}>
+            <span key={field}>
               <input
                 type="checkbox"
                 id={`settings.${field}`}

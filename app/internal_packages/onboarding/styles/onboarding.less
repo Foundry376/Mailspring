@@ -444,6 +444,25 @@
       min-width: 0;
     }
   }
+  // Onboarding's labels sit above their control; these sit on its line.
+  label.beside {
+    width: auto;
+    margin-right: 8px;
+  }
+  .security-select {
+    margin-right: 20px;
+  }
+  // Wraps below the dropdown as a whole where a language's text doesn't fit beside it.
+  .allow-insecure-ssl {
+    display: inline-block;
+    white-space: nowrap;
+  }
+  .dav-use-for {
+    text-align: left;
+    > span {
+      padding-right: 20px;
+    }
+  }
 }
 .page.account-setup.AccountCertificatePage {
   overflow-y: auto;
