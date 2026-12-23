@@ -30,7 +30,7 @@ const usesDAV = (account: Account, service: 'dav_calendar' | 'dav_contacts') =>
 const LABEL_BESIDE = { width: 'auto', marginRight: 8 };
 
 // Fits the two columns. The open DAV row scrolls under the pinned buttons instead.
-const WINDOW_SIZE = { width: 900, height: 660 };
+const WINDOW_SIZE = { width: 900, height: 610 };
 
 class AccountIMAPSettingsForm extends React.Component<
   AccountIMAPSettingsFormProps,
@@ -193,7 +193,9 @@ class AccountIMAPSettingsForm extends React.Component<
 
     return (
       <span>
-        <label htmlFor={`settings.${field}`}>{localized('Port')}:</label>
+        <label htmlFor={`settings.${field}`} style={LABEL_BESIDE}>
+          {localized('Port')}:
+        </label>
         <select
           id={`settings.${field}`}
           tabIndex={0}
@@ -248,8 +250,10 @@ class AccountIMAPSettingsForm extends React.Component<
 
     return (
       <div>
-        <span>
-          <label htmlFor={`settings.${protocol}_security`}>{localized('Security')}:</label>
+        <span style={{ marginRight: 20 }}>
+          <label htmlFor={`settings.${protocol}_security`} style={LABEL_BESIDE}>
+            {localized('Security')}:
+          </label>
           <select
             id={`settings.${protocol}_security`}
             tabIndex={0}
@@ -269,7 +273,8 @@ class AccountIMAPSettingsForm extends React.Component<
             </option>
           </select>
         </span>
-        <span style={{ paddingLeft: '20px', paddingTop: '10px' }}>
+        {/* Wraps below the dropdown as a whole where a language's text doesn't fit beside it. */}
+        <span style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>
           <input
             type="checkbox"
             id={`settings.${protocol}_allow_insecure_ssl`}
