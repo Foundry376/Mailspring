@@ -7,6 +7,12 @@ import { LocalModelSettings, formatModelBytes } from './local-model-settings';
 
 /** What turning AI on will do: send mail to OpenRouter, use the system model, or download one. */
 function plan(status: LocalModelStatus | null) {
+  if (AIStore.willRunRemotely() && AIStore.backend().id === 'litellm') {
+    return localized(
+      'Mailspring will send the text it reads to your LiteLLM proxy, which routes it to %@, the model you chose in Settings.',
+      AIStore.liteLLMModel()
+    );
+  }
   if (AIStore.willRunRemotely()) {
     return localized(
       'Mailspring will send the text it reads to OpenRouter and the provider of %@, the model you chose in Settings.',
@@ -115,6 +121,30 @@ export function EnableAIPrompt({
   React.useEffect(() => {
     if (readiness === 'ready' && onReady) onReady();
   }, [readiness]);
+
+  if (readiness === 'no-key' && AIStore.backend().id === 'litellm') {
+    return layout({
+      title: localized('Pick a LiteLLM model'),
+      body: (
+        <div className="enable-ai-prompt-body">
+          <p className="enable-ai-prompt-reason">
+            {localized('AI is set to run on your LiteLLM proxy, but no model is picked yet.')}
+          </p>
+        </div>
+      ),
+      actions: (
+        <>
+          <button className="btn" onClick={onNotNow}>
+            {localized('Not Now')}
+          </button>
+          <button className="btn btn-emphasis" onClick={() => AIStore.openSettings()}>
+            {localized('Open AI Settings')}
+          </button>
+        </>
+      ),
+      footer: null,
+    });
+  }
 
   if (readiness === 'no-key') {
     return layout({
