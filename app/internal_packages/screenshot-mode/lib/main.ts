@@ -12,7 +12,8 @@ function getCurrentWindow() {
 
 function getCorrectTitle() {
   const thread = MessageStore.thread();
-  return 'Mailspring' + (thread ? ' · ' + thread.subject : '');
+  const appTitle = AppEnv.inDevMode() ? 'DEV Mailspring' : 'Mailspring';
+  return appTitle + (thread ? ' · ' + thread.subject : '');
 }
 
 let styleText: string | null = null;

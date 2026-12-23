@@ -115,10 +115,11 @@ export default class MailspringWindow extends EventEmitter {
       this.resourcePath = path.normalize(this.resourcePath);
     }
 
+    const defaultTitle = this.devMode ? 'DEV Mailspring' : 'Mailspring';
     type GetConstructorArgs<T> = T extends new (options: infer U) => any ? U : never;
     const browserWindowOptions: GetConstructorArgs<typeof BrowserWindow> = {
       show: false,
-      title: title || 'Mailspring',
+      title: title || defaultTitle,
       frame,
       width,
       height,

@@ -110,6 +110,10 @@ window.onload = function () {
       throw error;
     }
 
+    if (loadSettings.devMode) {
+      document.title = 'DEV Mailspring';
+    }
+
     // Normalize to make sure drive letter case is consistent on Windows
     var path = require('path');
     process.resourcesPath = path.normalize(process.resourcesPath);
