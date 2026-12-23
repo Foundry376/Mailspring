@@ -1,4 +1,3 @@
-import MailspringStore from 'mailspring-store';
 import type { z } from 'zod';
 import type { Message } from '../flux/models/message';
 import type { Thread } from '../flux/models/thread';
@@ -34,10 +33,11 @@ const NAME = /^[a-z][a-z0-9_]{2,63}$/;
 
 /**
 Public: Lets a plugin add tools to Mailspring's MCP server, which AI agents use to work with
-the user's mail. A registered tool is offered to every connected agent, behind the same
-access level and audit log as the built-in tools.
+the user's mail. A registered tool is offered behind the same access level and audit log as
+the built-in tools.
 
-The MCP server runs in the main window, so register from a package that loads there.
+The MCP server runs in the main window, so register from a package that loads there, and do
+it in `activate()`: an agent gets the tools registered when it connects.
 
 ```ts
 McpToolRegistry.register({
@@ -50,6 +50,7 @@ McpToolRegistry.register({
       Message.attributes.body
     );
     if (!(await isMessageVisible(message))) throw new Error('Message not found');
+    if (message.body === null) throw new Error('Message body not downloaded yet');
     return { words: message.body.split(/\s+/).length };
   },
 });
@@ -57,7 +58,7 @@ McpToolRegistry.register({
 
 Section: Extensions
 */
-class McpToolRegistry extends MailspringStore {
+class McpToolRegistry {
   private _tools = new Map<string, McpToolDefinition>();
 
   register(tool: McpToolDefinition) {
@@ -82,11 +83,10 @@ class McpToolRegistry extends MailspringStore {
       );
     }
     this._tools.set(tool.name, tool);
-    this.trigger();
   }
 
   unregister(name: string) {
-    if (this._tools.delete(name)) this.trigger();
+    this._tools.delete(name);
   }
 
   tools(): McpToolDefinition[] {

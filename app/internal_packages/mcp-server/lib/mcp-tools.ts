@@ -1,11 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import {
-  McpServer,
-  RegisteredTool,
-  ResourceTemplate,
-} from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
   Account,
@@ -37,7 +33,6 @@ import {
   ChangeLabelsTask,
   ChangeFolderTask,
   McpToolContext,
-  McpToolDefinition,
   McpToolRegistry,
   SyncbackCategoryTask,
   TaskFactory,
@@ -658,8 +653,8 @@ function defineTool(
   schema: z.ZodRawShape,
   accessCategory: AccessCategory,
   handler: (args: any) => Promise<ToolResult>
-): RegisteredTool {
-  return server.tool(name, description, schema, (args: any) =>
+) {
+  server.tool(name, description, schema, (args: any) =>
     withAudit(name, args, async () => {
       const err = checkAccessLevel(accessCategory);
       if (err) return errorResult(err);
@@ -671,42 +666,21 @@ function defineTool(
 const PLUGIN_TOOL_CONTEXT: McpToolContext = { isAccountAllowed, isThreadAllowed, isMessageVisible };
 
 /**
- * Offers the tools in McpToolRegistry on one session's server, and keeps doing so: a tool a
- * plugin registers or removes while a client is connected appears or disappears for that
- * client, which the SDK announces with `notifications/tools/list_changed`. Call it after
- * registerTools, so that a plugin tool named like a built-in one is the one refused.
- * Returns the function that stops following the registry, for when the session ends.
+ * Offers the tools in McpToolRegistry on a new session's server. The list is fixed for the
+ * session: the stdio bridge never opens the GET stream that carries `tools/list_changed`, so
+ * Claude Desktop could not learn of a later change. Call it after registerTools, so that a
+ * plugin tool named like a built-in one is the one refused.
  */
-export function registerPluginTools(server: McpServer): () => void {
-  const offered = new Map<McpToolDefinition, RegisteredTool>();
-  const refused = new Set<McpToolDefinition>();
-  const sync = () => {
-    const wanted = McpToolRegistry.tools();
-    for (const [tool, registered] of offered) {
-      if (wanted.includes(tool)) continue;
-      registered.remove();
-      offered.delete(tool);
+export function registerPluginTools(server: McpServer) {
+  for (const { name, description, schema, access, handler } of McpToolRegistry.tools()) {
+    try {
+      defineTool(server, name, description, schema ? schema(z) : {}, access, async (args) =>
+        textResult((await handler(args, PLUGIN_TOOL_CONTEXT)) ?? null)
+      );
+    } catch (err) {
+      console.warn(`[MCP Server] Not offering plugin tool '${name}': ${(err as Error).message}`);
     }
-    for (const tool of wanted) {
-      if (offered.has(tool) || refused.has(tool)) continue;
-      try {
-        const schema = tool.schema ? tool.schema(z) : {};
-        offered.set(
-          tool,
-          defineTool(server, tool.name, tool.description, schema, tool.access, async (args) =>
-            textResult((await tool.handler(args, PLUGIN_TOOL_CONTEXT)) ?? null)
-          )
-        );
-      } catch (err) {
-        refused.add(tool);
-        console.warn(
-          `[MCP Server] Not offering plugin tool '${tool.name}': ${(err as Error).message}`
-        );
-      }
-    }
-  };
-  sync();
-  return McpToolRegistry.listen(sync);
+  }
 }
 
 // Serves raw attachment bytes to clients that explicitly dereference an

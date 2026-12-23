@@ -1,7 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
 import { McpToolDefinition, McpToolRegistry } from 'mailspring-exports';
 import { registerTools, registerPluginTools, clearAuditLog, getAuditLog } from '../lib/mcp-tools';
 
@@ -26,12 +25,8 @@ describe('MCP tools registered by plugins', function () {
     this.connect = async () => {
       this.server = new McpServer({ name: 'mailspring-spec', version: '0.0.1' });
       registerTools(this.server);
-      this.stopFollowing = registerPluginTools(this.server);
+      registerPluginTools(this.server);
       this.client = new Client({ name: 'mcp-plugin-tools-spec', version: '0.0.1' });
-      this.listChanges = 0;
-      this.client.setNotificationHandler(ToolListChangedNotificationSchema, () => {
-        this.listChanges += 1;
-      });
       const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
       await Promise.all([
         this.server.connect(serverTransport),
@@ -47,7 +42,6 @@ describe('MCP tools registered by plugins', function () {
 
   afterEach(function () {
     this.registered.forEach((name: string) => McpToolRegistry.unregister(name));
-    if (this.stopFollowing) this.stopFollowing();
     clearAuditLog();
     waitsForPromise(async () => {
       if (this.client) await this.client.close();
@@ -148,21 +142,15 @@ describe('MCP tools registered by plugins', function () {
     });
   });
 
-  it('adds and removes tools for a client that is already connected', function () {
+  it('offers each new session the tools registered at that moment', function () {
+    this.register(wordCount);
     waitsForPromise(async () => {
       await this.connect();
-      expect(await this.names()).not.toContain('myplugin_word_count');
-
-      this.register(wordCount);
       expect(await this.names()).toContain('myplugin_word_count');
-      expect(this.listChanges).toBe(1);
+      await this.client.close();
 
       McpToolRegistry.unregister('myplugin_word_count');
-      expect(await this.names()).not.toContain('myplugin_word_count');
-      expect(this.listChanges).toBe(2);
-
-      this.stopFollowing();
-      this.register(wordCount);
+      await this.connect();
       expect(await this.names()).not.toContain('myplugin_word_count');
     });
   });

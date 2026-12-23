@@ -9,14 +9,15 @@ export class McpHttpServer {
   private httpServer: http.Server | null = null;
   private transports: Record<string, StreamableHTTPServerTransport> = {};
 
-  private _createServer(): { server: McpServer; stopFollowingPluginTools: () => void } {
+  private _createServer(): McpServer {
     const server = new McpServer({
       name: 'mailspring',
       version: '1.0.0',
     });
     registerTools(server);
     registerResources(server);
-    return { server, stopFollowingPluginTools: registerPluginTools(server) };
+    registerPluginTools(server);
+    return server;
   }
 
   async start(port: number, getToken: () => string): Promise<void> {
@@ -105,14 +106,13 @@ export class McpHttpServer {
                 this.transports[sid] = newTransport;
               },
             });
-            const { server, stopFollowingPluginTools } = this._createServer();
             newTransport.onclose = () => {
-              stopFollowingPluginTools();
               const sid = newTransport.sessionId;
               if (sid) delete this.transports[sid];
             };
             transport = newTransport;
 
+            const server = this._createServer();
             await server.connect(transport);
             await transport.handleRequest(req, res, parsed);
             return;

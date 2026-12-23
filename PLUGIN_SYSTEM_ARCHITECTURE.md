@@ -385,6 +385,7 @@ export function activate() {
         Message.attributes.body
       );
       if (!(await isMessageVisible(message))) throw new Error('Message not found');
+      if (message.body === null) throw new Error('Message body not downloaded yet');
       return { words: message.body.split(/\s+/).length };
     },
   });
@@ -405,7 +406,8 @@ export function deactivate() {
   (`isAccountAllowed`, `isThreadAllowed`, `isMessageVisible`). A tool that returns mail must
   ask it, as the built-in tools do.
 - The MCP server runs in the main window: register from a package whose `windowTypes` include
-  `default`. Connected agents are told when a tool is added or removed.
+  `default`, and do it in `activate()`. An agent gets the tools registered when it connects;
+  one added or removed later reaches it on its next connection.
 - A tool cannot take the name of a built-in one. Prefix names with the plugin's name.
 
 ---
