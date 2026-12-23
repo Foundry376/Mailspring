@@ -4,7 +4,7 @@ import React from 'react';
 
 export default class ModeToggle extends React.Component<
   Record<string, unknown>,
-  { hidden: boolean; threadFocused: boolean }
+  { hidden: boolean; threadFocused: boolean; sidebarEnabled: boolean }
 > {
   static displayName = 'ModeToggle';
 
@@ -33,6 +33,7 @@ export default class ModeToggle extends React.Component<
     return {
       hidden: WorkspaceStore.isLocationHidden(this.column),
       threadFocused: WorkspaceStore.isThreadFocused(),
+      sidebarEnabled: WorkspaceStore.isThreadSidebarEnabled(),
     };
   }
 
@@ -59,7 +60,7 @@ export default class ModeToggle extends React.Component<
       <button
         className={`btn-ghost mode-toggle mode-${this.state.hidden}`}
         style={{ order: 500 }}
-        hidden={!this.state.threadFocused}
+        hidden={!this.state.threadFocused || !this.state.sidebarEnabled}
         title={this.state.hidden ? localized('Show Sidebar') : localized('Hide Sidebar')}
         aria-label={this.state.hidden ? localized('Show Sidebar') : localized('Hide Sidebar')}
         aria-pressed={!this.state.hidden}

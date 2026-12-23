@@ -55,4 +55,10 @@ describe('showing a View whose revision is about to be written', function () {
     showSidebarView(VIEW, {});
     expect(Actions.toggleWorkspaceLocationHidden).toHaveBeenCalledWith(sidebar);
   });
+
+  it('turns the sidebar back on if Preferences had it off', function () {
+    spyOn(WorkspaceStore, 'isThreadSidebarEnabled').andReturn(false);
+    showSidebarView(VIEW, {});
+    expect(AppEnv.config.set).toHaveBeenCalledWith('core.workspace.showMessageListSidebar', true);
+  });
 });
