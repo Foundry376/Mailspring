@@ -4,6 +4,13 @@ import { CSSTransition } from 'react-transition-group';
 
 type MultiselectToolbarProps = {
   toolbarElement: JSX.Element;
+  /**
+   * When true, keeps `toolbarElement` mounted in a visually hidden, non-interactive
+   * container even when `selectionCount === 0` so its global keyboard shortcuts stay
+   * active (and popover-based shortcuts retain toolbar coordinates) without showing
+   * the selection bar.
+   */
+  alwaysMountToolbar?: boolean;
   collection: 'thread' | 'draft';
   onClearSelection: (...args: any[]) => any;
   selectionCount: number;
@@ -32,7 +39,7 @@ function selectionLabel(selectionCount: number, collection: MultiselectToolbarPr
 }
 
 const MultiselectToolbar: React.FC<MultiselectToolbarProps> = React.memo(
-  ({ toolbarElement, collection, onClearSelection, selectionCount }) => (
+  ({ toolbarElement, alwaysMountToolbar, collection, onClearSelection, selectionCount }) => (
     <div className={'selection-bar'}>
       <CSSTransition
         in={selectionCount > 0}
@@ -42,7 +49,7 @@ const MultiselectToolbar: React.FC<MultiselectToolbarProps> = React.memo(
       >
         <div className="absolute">
           <div className="inner">
-            {toolbarElement}
+            {selectionCount > 0 ? toolbarElement : null}
             <div className="centered">{selectionLabel(selectionCount, collection)}</div>
             <button style={{ order: 100 }} className="btn btn-toolbar" onClick={onClearSelection}>
               {localized('Clear Selection')}
@@ -50,6 +57,11 @@ const MultiselectToolbar: React.FC<MultiselectToolbarProps> = React.memo(
           </div>
         </div>
       </CSSTransition>
+      {selectionCount === 0 && alwaysMountToolbar ? (
+        <div className="invisible-keyboard-focus-toolbar" aria-hidden="true" {...{ inert: '' }}>
+          {toolbarElement}
+        </div>
+      ) : null}
     </div>
   ),
   (prev, next) => Utils.isEqualReact(prev, next)
