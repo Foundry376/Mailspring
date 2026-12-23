@@ -367,11 +367,15 @@ class CategoryMailboxPerspective extends MailboxPerspective {
 
     // Note: We pick the display name and icon assuming that you won't create a
     // perspective with Inbox and Sent or anything crazy like that... todo?
-    this.name = this._categories[0].displayName;
-    if (this._categories[0].role) {
-      this.iconName = `${this._categories[0].role}.png`;
+    const first = this._categories[0];
+    const role = this.categoriesSharedRole() || (this.isArchive() ? 'archive' : null);
+    const unifiedName = this._categories.length > 1 && Category.LocalizedStringForRole[role];
+    this.name = unifiedName || first.displayName;
+    const iconRole = role || first.role;
+    if (iconRole) {
+      this.iconName = `${iconRole}.png`;
     } else {
-      this.iconName = this._categories[0] instanceof Label ? 'label.png' : 'folder.png';
+      this.iconName = first instanceof Label ? 'label.png' : 'folder.png';
     }
   }
 
