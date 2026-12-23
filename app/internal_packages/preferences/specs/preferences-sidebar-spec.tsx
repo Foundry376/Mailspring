@@ -62,6 +62,28 @@ describe('PreferencesSidebar', function () {
     expect(Actions.reorderAccount).toHaveBeenCalledWith('a', 2);
   });
 
+  it("draws a tab's own icon, and the cog for a plugin tab without one", function () {
+    const Shield = () => <svg className="shield" />;
+    tabs = [
+      new PreferencesUIStore.TabItem({
+        tabId: 'Shielded',
+        displayName: 'Shielded',
+        componentClassFn: () => null,
+        icon: Shield,
+      }),
+      new PreferencesUIStore.TabItem({
+        tabId: 'Plain',
+        displayName: 'Plain',
+        componentClassFn: () => null,
+      }),
+    ];
+    const { container } = render(<PreferencesSidebar />);
+    expect(item(container, 'Shielded').querySelectorAll('.icon svg.shield').length).toBe(1);
+    expect(item(container, 'Shielded').querySelectorAll('.icon svg').length).toBe(1);
+    expect(item(container, 'Plain').querySelectorAll('.icon svg').length).toBe(1);
+    expect(item(container, 'Plain').querySelector('.icon svg.shield')).toBe(null);
+  });
+
   it('marks a tab while it has a warning, naming it', function () {
     PreferencesUIStore.setTabWarning('General', 'Something is wrong');
     const { container } = render(<PreferencesSidebar />);

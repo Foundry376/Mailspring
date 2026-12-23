@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import { ipcRenderer } from 'electron';
 import _ from 'underscore';
 import MailspringStore from 'mailspring-store';
@@ -13,16 +14,24 @@ export class PreferencesUIStoreTab {
   tabId: string;
   displayName: string;
   componentClassFn: () => any;
+  icon?: ComponentType;
 
+  /**
+   * `icon` is the component drawn beside the tab's name in the sidebar, 16px and in
+   * `currentColor` like the icons in `SVGIcons`. A tab without one gets the icon the
+   * sidebar knows for its `tabId`, or else the settings cog.
+   */
   constructor(opts: {
     tabId: string;
     displayName: string;
     componentClassFn: () => any;
     order?: number;
+    icon?: ComponentType;
   }) {
     this.tabId = opts.tabId;
     this.componentClassFn = opts.componentClassFn;
     this.displayName = opts.displayName;
+    this.icon = opts.icon;
     this.order = opts.order || Infinity;
   }
 }
