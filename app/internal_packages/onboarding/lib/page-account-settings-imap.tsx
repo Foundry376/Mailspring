@@ -3,7 +3,7 @@ import React from 'react';
 import { localized, Account } from 'mailspring-exports';
 import CreatePageForForm from './decorators/create-page-for-form';
 import FormField from './form-field';
-import { isValidCalDAVServer, serversOutsideDomain } from './onboarding-helpers';
+import { isValidDAVServer, serversOutsideDomain, usesDAV } from './onboarding-helpers';
 
 const StandardIMAPPorts = [143, 993];
 const StandardSMTPPorts = [25, 465, 587];
@@ -20,22 +20,24 @@ interface AccountIMAPSettingsFormProps {
   onFieldKeyPress: () => void;
 }
 
-const CALENDAR_FIELDS = ['caldav_url', 'caldav_username', 'caldav_password'];
+const hasDAVSettings = (account: Account) =>
+  ['dav_url', 'dav_username', 'dav_password'].some((field) => !!account.settings[field]);
 
-// The window fits the two columns; the calendar row, once open, needs more.
-const WINDOW_SIZE = { width: 900, height: 660 };
-const WINDOW_SIZE_WITH_CALENDAR = { width: 900, height: 740 };
+// Fits the two columns; the open DAV row scrolls under the pinned buttons.
+const WINDOW_SIZE = { width: 900, height: 610 };
 
 class AccountIMAPSettingsForm extends React.Component<
   AccountIMAPSettingsFormProps,
-  { calendarOpen: boolean }
+  { davOpen: boolean }
 > {
   static displayName = 'AccountIMAPSettingsForm';
 
-  // Open from the start when the account has calendar settings, so none is in effect unseen.
+  _davRowEl: HTMLDivElement | null = null;
+
+  // Open from the start when the account has DAV settings, so none is in effect unseen.
   // Values only get in through the open row, so it never needs to open for an error.
   state = {
-    calendarOpen: CALENDAR_FIELDS.some((field) => !!this.props.account.settings[field]),
+    davOpen: hasDAVSettings(this.props.account),
   };
 
   static submitLabel = () => {
@@ -101,31 +103,43 @@ class AccountIMAPSettingsForm extends React.Component<
       }
     }
 
-    if (!isValidCalDAVServer(account.settings.caldav_url)) {
-      errorMessage = localized('Please provide a valid https:// address for the calendar server.');
-      errorFieldNames.push('settings.caldav_url');
+    if (!isValidDAVServer(account.settings.dav_url)) {
+      errorMessage = localized(
+        'Please provide a valid https:// address for the CalDAV/CardDAV server.'
+      );
+      errorFieldNames.push('settings.dav_url');
     }
 
-    // Without its own password a calendar username would be sent with the mail password, to a
+    // Without its own password a DAV username would be sent with the mail password, to a
     // server that may not be the mail provider's.
-    if (account.settings.caldav_username?.trim() && !account.settings.caldav_password) {
-      errorMessage = localized('Please enter the password for the calendar username too.');
-      errorFieldNames.push('settings.caldav_password');
+    if (account.settings.dav_username?.trim() && !account.settings.dav_password) {
+      errorMessage = localized('Please enter the password for the CalDAV/CardDAV username too.');
+      errorFieldNames.push('settings.dav_password');
+    }
+
+    if (
+      hasDAVSettings(account) &&
+      !usesDAV(account, 'dav_calendar') &&
+      !usesDAV(account, 'dav_contacts')
+    ) {
+      errorMessage = localized(
+        'Please select Calendar, Contacts or both to use this server and login.'
+      );
+      errorFieldNames.push('settings.dav_calendar', 'settings.dav_contacts');
     }
 
     return { errorMessage, errorFieldNames, populated: true };
   };
 
   componentDidMount() {
-    ipcRenderer.send(
-      'resize-window',
-      this.state.calendarOpen ? WINDOW_SIZE_WITH_CALENDAR : WINDOW_SIZE
-    );
+    ipcRenderer.send('resize-window', WINDOW_SIZE);
   }
 
-  onOpenCalendar = () => {
-    this.setState({ calendarOpen: true });
-    ipcRenderer.send('resize-window', WINDOW_SIZE_WITH_CALENDAR);
+  // The row opens below the pinned buttons, so bring its fields into view.
+  onOpenDAV = () => {
+    this.setState({ davOpen: true }, () =>
+      this._davRowEl?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    );
   };
 
   renderPortDropdown(protocol) {
@@ -176,7 +190,9 @@ class AccountIMAPSettingsForm extends React.Component<
 
     return (
       <span>
-        <label htmlFor={`settings.${field}`}>{localized('Port')}:</label>
+        <label htmlFor={`settings.${field}`} className="beside">
+          {localized('Port')}:
+        </label>
         <select
           id={`settings.${field}`}
           tabIndex={0}
@@ -231,8 +247,10 @@ class AccountIMAPSettingsForm extends React.Component<
 
     return (
       <div>
-        <span>
-          <label htmlFor={`settings.${protocol}_security`}>{localized('Security')}:</label>
+        <span className="security-select">
+          <label htmlFor={`settings.${protocol}_security`} className="beside">
+            {localized('Security')}:
+          </label>
           <select
             id={`settings.${protocol}_security`}
             tabIndex={0}
@@ -252,7 +270,7 @@ class AccountIMAPSettingsForm extends React.Component<
             </option>
           </select>
         </span>
-        <span style={{ paddingLeft: '20px', paddingTop: '10px' }}>
+        <span className="allow-insecure-ssl">
           <input
             type="checkbox"
             id={`settings.${protocol}_allow_insecure_ssl`}
@@ -299,39 +317,67 @@ class AccountIMAPSettingsForm extends React.Component<
     );
   }
 
-  // One row under both columns. The login is for a calendar hosted apart from the mail; left
-  // empty, the calendar server gets the IMAP login.
-  renderCalendarFields() {
-    if (!this.state.calendarOpen) {
+  renderDAVFields() {
+    if (!this.state.davOpen) {
       return (
-        <div className="calendar-row closed">
+        <div className="dav-row closed">
           <button
             type="button"
-            className="calendar-open"
+            className="dav-open"
             disabled={this.props.submitting}
-            onClick={this.onOpenCalendar}
+            onClick={this.onOpenDAV}
           >
-            {localized('Calendar server (CalDAV, optional)...')}
+            {localized('CalDAV/CardDAV server (optional)...')}
           </button>
         </div>
       );
     }
+    const { account, submitting, onFieldChange, onFieldKeyPress } = this.props;
+    const services = [
+      { field: 'dav_calendar' as const, label: localized('Calendar') },
+      { field: 'dav_contacts' as const, label: localized('Contacts') },
+    ];
     return (
-      <div className="calendar-row">
-        <div className="col-heading">{localized('Calendar (CalDAV, optional)')}:</div>
-        <div className="calendar-fields">
-          <FormField field={`settings.caldav_url`} title={localized('Server')} {...this.props} />
+      <div
+        className="dav-row"
+        ref={(el) => {
+          this._davRowEl = el;
+        }}
+      >
+        <div className="col-heading">{localized('CalDAV/CardDAV Server (optional)')}:</div>
+        <div className="dav-fields">
+          <FormField field={`settings.dav_url`} title={localized('Server')} {...this.props} />
           <FormField
-            field={`settings.caldav_username`}
+            field={`settings.dav_username`}
             title={localized('Username')}
             {...this.props}
           />
           <FormField
-            field={`settings.caldav_password`}
+            field={`settings.dav_password`}
             title={localized('Password')}
             type="password"
             {...this.props}
           />
+        </div>
+        <div className="dav-use-for" role="group" aria-labelledby="dav-use-for-label">
+          <label id="dav-use-for-label" className="beside">
+            {localized('Use for')}:
+          </label>
+          {services.map(({ field, label }) => (
+            <span key={field}>
+              <input
+                type="checkbox"
+                id={`settings.${field}`}
+                disabled={submitting}
+                checked={usesDAV(account, field)}
+                onKeyPress={onFieldKeyPress}
+                onChange={onFieldChange}
+              />
+              <label htmlFor={`settings.${field}`} className="checkbox">
+                {label}
+              </label>
+            </span>
+          ))}
         </div>
       </div>
     );
@@ -350,7 +396,7 @@ class AccountIMAPSettingsForm extends React.Component<
             {this.renderFieldsForType('smtp')}
           </div>
         </div>
-        {this.renderCalendarFields()}
+        {this.renderDAVFields()}
       </>
     );
   }

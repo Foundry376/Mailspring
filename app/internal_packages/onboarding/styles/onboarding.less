@@ -393,24 +393,40 @@
   .logo-container {
     display: none;
   }
-  // Scrolls on screens shorter than the window, so the buttons stay in reach.
+  // Scrolls once the DAV row is open, or on screens shorter than the window. The buttons sit at
+  // the window's bottom edge either way, so opening the row doesn't move them.
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  // `margin: auto` from the shared rules would split the column's free height too.
+  .message,
+  .twocol {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+  .footer {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    padding: 12px 0;
+    background-color: inherit;
+  }
   .twocol {
     padding-top: 10px;
     padding-bottom: 10px;
   }
-  .calendar-row {
+  .dav-row {
     width: 700px;
     margin: 0 auto;
     padding: 10px 20px 16px;
     border-top: 1px solid #ddd;
   }
-  .calendar-row.closed {
+  .dav-row.closed {
     border-top: none;
     padding: 0 20px 10px;
     text-align: left;
   }
-  .calendar-open {
+  .dav-open {
     border: none;
     background: none;
     padding: 0;
@@ -420,12 +436,31 @@
       text-decoration: underline;
     }
   }
-  .calendar-fields {
+  .dav-fields {
     display: flex;
     gap: 16px;
     > * {
       flex: 1;
       min-width: 0;
+    }
+  }
+  // Onboarding's labels sit above their control; these sit on its line.
+  label.beside {
+    width: auto;
+    margin-right: 8px;
+  }
+  .security-select {
+    margin-right: 20px;
+  }
+  // Wraps below the dropdown as a whole where a language's text doesn't fit beside it.
+  .allow-insecure-ssl {
+    display: inline-block;
+    white-space: nowrap;
+  }
+  .dav-use-for {
+    text-align: left;
+    > span {
+      padding-right: 20px;
     }
   }
 }

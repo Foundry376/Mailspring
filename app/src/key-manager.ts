@@ -50,7 +50,7 @@ class KeyManager {
       delete keys[`${account.emailAddress}-imap`];
       delete keys[`${account.emailAddress}-smtp`];
       delete keys[`${account.emailAddress}-refresh-token`];
-      delete keys[`${account.emailAddress}-caldav`];
+      delete keys[`${account.emailAddress}-dav`];
       await this._writeKeyHash(keys);
     } catch (err) {
       this._reportFatalError(err);
@@ -63,7 +63,7 @@ class KeyManager {
       keys[`${account.emailAddress}-imap`] = account.settings.imap_password;
       keys[`${account.emailAddress}-smtp`] = account.settings.smtp_password;
       keys[`${account.emailAddress}-refresh-token`] = account.settings.refresh_token;
-      keys[`${account.emailAddress}-caldav`] = account.settings.caldav_password;
+      keys[`${account.emailAddress}-dav`] = account.settings.dav_password;
       await this._writeKeyHash(keys);
     } catch (err) {
       this._reportFatalError(err);
@@ -72,7 +72,7 @@ class KeyManager {
     delete next.settings.imap_password;
     delete next.settings.smtp_password;
     delete next.settings.refresh_token;
-    delete next.settings.caldav_password;
+    delete next.settings.dav_password;
     return next;
   }
 
@@ -82,7 +82,7 @@ class KeyManager {
     next.settings.imap_password = keys[`${account.emailAddress}-imap`];
     next.settings.smtp_password = keys[`${account.emailAddress}-smtp`];
     next.settings.refresh_token = keys[`${account.emailAddress}-refresh-token`];
-    next.settings.caldav_password = keys[`${account.emailAddress}-caldav`];
+    next.settings.dav_password = keys[`${account.emailAddress}-dav`];
     return next;
   }
 

@@ -127,6 +127,7 @@ describe('interpreting a mailsync exit', function () {
       1
     );
     expect(err.isNetworkError).toBe(false);
+    expect(err.errorCode).toBe('ErrorAuthentication');
   });
 
   it('does not flag a result from an engine that predates the field', async function () {

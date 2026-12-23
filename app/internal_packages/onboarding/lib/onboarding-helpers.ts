@@ -546,9 +546,9 @@ export function buildO365AuthURL({ withGraphSend = true }: { withGraphSend?: boo
   })}`;
 }
 
-// A CalDAV server is optional, and can be a bare host. The account's password goes to it, so a URL
+// A DAV server is optional, and can be a bare host. The account's password goes to it, so a URL
 // must be https.
-export function isValidCalDAVServer(value: string | undefined) {
+export function isValidDAVServer(value: string | undefined) {
   const server = (value || '').trim();
   if (!server) return true;
   // Chromium's URL parser accepts and escapes a space in the host.
@@ -561,6 +561,33 @@ export function isValidCalDAVServer(value: string | undefined) {
   }
 }
 
+// The sync engine reads a missing one as true, so it counts as checked.
+export const usesDAV = (account: Account, service: 'dav_calendar' | 'dav_contacts') =>
+  account.settings[service] !== false;
+
+// With both checked, the engine checks both, so one not found means the other was found: the
+// server has only one of the two, and unchecking the missing one is the fix.
+export function missingDAVService(errorCode: string | undefined, account: Account) {
+  if (!usesDAV(account, 'dav_calendar') || !usesDAV(account, 'dav_contacts')) return null;
+  if (errorCode === 'ErrorContactsNotFound') {
+    return {
+      field: 'settings.dav_contacts',
+      message: localized(
+        'This server has calendars but no address book. Uncheck Contacts to use it for calendars only.'
+      ),
+    };
+  }
+  if (errorCode === 'ErrorCalendarNotFound') {
+    return {
+      field: 'settings.dav_calendar',
+      message: localized(
+        'This server has an address book but no calendars. Uncheck Calendar to use it for contacts only.'
+      ),
+    };
+  }
+  return null;
+}
+
 export async function finalizeAndValidateAccount(account: Account) {
   if (account.settings.imap_host) {
     account.settings.imap_host = account.settings.imap_host.trim();
@@ -568,12 +595,12 @@ export async function finalizeAndValidateAccount(account: Account) {
   if (account.settings.smtp_host) {
     account.settings.smtp_host = account.settings.smtp_host.trim();
   }
-  if (account.settings.caldav_url) {
+  if (account.settings.dav_url) {
     // The sync engine matches the scheme in lower case.
-    account.settings.caldav_url = account.settings.caldav_url.trim().replace(/^https:/i, 'https:');
+    account.settings.dav_url = account.settings.dav_url.trim().replace(/^https:/i, 'https:');
   }
-  if (account.settings.caldav_username) {
-    account.settings.caldav_username = account.settings.caldav_username.trim();
+  if (account.settings.dav_username) {
+    account.settings.dav_username = account.settings.dav_username.trim();
   }
 
   account.id = idForAccount(account.emailAddress, account.settings);

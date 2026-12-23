@@ -5,7 +5,7 @@ import { RetinaImg, LoadingSpinner } from 'mailspring-component-kit';
 import { localized, Account } from 'mailspring-exports';
 
 import * as OnboardingActions from '../onboarding-actions';
-import { finalizeAndValidateAccount } from '../onboarding-helpers';
+import { finalizeAndValidateAccount, missingDAVService } from '../onboarding-helpers';
 import FormErrorMessage from '../form-error-message';
 import AccountProviders from '../account-providers';
 import { forgetCertificateIfServerChanged } from '../certificate-review';
@@ -204,17 +204,22 @@ const CreatePageForForm = (FormComponent: React.ComponentType<any> & Record<stri
             OnboardingActions.moveToPage('account-settings-imap');
             return;
           }
+          let errorMessage = err.message;
           const errorFieldNames = [];
-          if (err.errorService === 'caldav') {
-            // The calendar check runs last, so the mail settings are fine.
-            if (err.message.includes('Authentication Error')) {
-              errorFieldNames.push('settings.caldav_username');
-              errorFieldNames.push('settings.caldav_password');
+          if (['caldav', 'carddav', 'dav'].includes(err.errorService)) {
+            // The DAV checks run only once IMAP has connected, so the fault is in the DAV fields.
+            const missing = missingDAVService(err.errorCode, account);
+            if (missing) {
+              errorMessage = missing.message;
+              errorFieldNames.push(missing.field);
+            } else if (err.errorCode === 'ErrorAuthentication') {
+              errorFieldNames.push('settings.dav_username');
+              errorFieldNames.push('settings.dav_password');
             } else {
-              errorFieldNames.push('settings.caldav_url');
+              errorFieldNames.push('settings.dav_url');
             }
-          } else if (err.message.includes('Authentication Error')) {
-            if (/smtp/i.test(err.message)) {
+          } else if (err.errorCode === 'ErrorAuthentication') {
+            if (err.errorService === 'smtp') {
               errorFieldNames.push('settings.smtp_username');
               errorFieldNames.push('settings.smtp_password');
             } else {
@@ -234,7 +239,7 @@ const CreatePageForForm = (FormComponent: React.ComponentType<any> & Record<stri
             err.rawLog = note + '\n\n' + err.rawLog;
           }
           this.setState({
-            errorMessage: err.message,
+            errorMessage,
             errorStatusCode: err.statusCode,
             errorLog: err.rawLog,
             errorFieldNames,
@@ -358,7 +363,7 @@ const CreatePageForForm = (FormComponent: React.ComponentType<any> & Record<stri
             onFieldKeyPress={this.onFieldKeyPress}
             onConnect={this.onConnect}
           />
-          <div>
+          <div className="footer">
             <div className="btn btn-large btn-gradient" onClick={this.onBack}>
               {localized('Back')}
             </div>

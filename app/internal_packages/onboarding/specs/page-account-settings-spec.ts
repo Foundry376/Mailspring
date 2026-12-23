@@ -1,4 +1,6 @@
 import dns from 'dns';
+import React from 'react';
+import ReactDOMServer from 'react-dom/server';
 import { Account, AccountStore } from 'mailspring-exports';
 import * as OnboardingActions from '../lib/onboarding-actions';
 import * as OnboardingHelpers from '../lib/onboarding-helpers';
@@ -77,7 +79,7 @@ describe('AccountBasicSettingsForm submit', function basicSettingsSubmitTests() 
 });
 
 describe('IMAP settings page', function imapSettingsPageTests() {
-  function pageWithPins() {
+  function pageWithPins(settings = {}) {
     const account = new Account({
       name: 'Test',
       emailAddress: 'user@proton.me',
@@ -89,6 +91,7 @@ describe('IMAP settings page', function imapSettingsPageTests() {
         smtp_port: 1025,
         imap_certificate_sha256: 'aa',
         smtp_certificate_sha256: 'aa',
+        ...settings,
       },
     } as any);
     const page = new (AccountIMAPSettingsPage as any)({ account });
@@ -113,59 +116,138 @@ describe('IMAP settings page', function imapSettingsPageTests() {
     expect(page.state.account.settings.smtp_certificate_sha256).toEqual('aa');
   });
 
-  it('accepts an empty, https or bare-host calendar server and rejects the rest', () => {
+  it('accepts an empty, https or bare-host DAV server and rejects the rest', () => {
     const page = pageWithPins();
     page.onFieldChange({ target: { id: 'settings.imap_username', value: 'user' } });
     page.onFieldChange({ target: { id: 'settings.imap_password', value: 'secret' } });
     const errorsFor = (value: string) => {
-      page.onFieldChange({ target: { id: 'settings.caldav_url', value } });
+      page.onFieldChange({ target: { id: 'settings.dav_url', value } });
       return page.state.errorFieldNames;
     };
     for (const server of ['', 'https://dav.example.test/servlet/dav/', 'dav.example.test']) {
       expect(errorsFor(server)).toEqual([]);
     }
     for (const server of ['http://dav.example.test/', 'https://', 'not a host']) {
-      expect(errorsFor(server)).toEqual(['settings.caldav_url']);
+      expect(errorsFor(server)).toEqual(['settings.dav_url']);
     }
   });
 
-  it('asks for the calendar password when a calendar username is entered', () => {
+  it('asks for the DAV password when a DAV username is entered', () => {
     const page = pageWithPins();
     page.onFieldChange({ target: { id: 'settings.imap_username', value: 'user' } });
     page.onFieldChange({ target: { id: 'settings.imap_password', value: 'secret' } });
-    page.onFieldChange({ target: { id: 'settings.caldav_username', value: 'calendar-user' } });
-    expect(page.state.errorFieldNames).toEqual(['settings.caldav_password']);
-    page.onFieldChange({ target: { id: 'settings.caldav_password', value: 'calendar-pass' } });
+    page.onFieldChange({ target: { id: 'settings.dav_username', value: 'dav-user' } });
+    expect(page.state.errorFieldNames).toEqual(['settings.dav_password']);
+    page.onFieldChange({ target: { id: 'settings.dav_password', value: 'dav-pass' } });
     expect(page.state.errorFieldNames).toEqual([]);
     // A password alone is fine: it goes with the IMAP username.
-    page.onFieldChange({ target: { id: 'settings.caldav_username', value: '' } });
+    page.onFieldChange({ target: { id: 'settings.dav_username', value: '' } });
     expect(page.state.errorFieldNames).toEqual([]);
   });
-  describe('when the calendar server check fails', () => {
-    const failWith = async (message: string) => {
-      const err = Object.assign(new Error(message), { rawLog: 'log', errorService: 'caldav' });
-      spyOn(OnboardingHelpers, 'finalizeAndValidateAccount').andReturn(Promise.reject(err));
-      const page = pageWithPins();
-      page.onConnect();
-      // The spec runner fakes timers; the rejection settles within a few microtasks.
-      for (let i = 0; i < 5; i++) await Promise.resolve();
-      return page;
-    };
 
-    it('marks the calendar login when it was refused', async () => {
-      const page = await failWith(
-        'Authentication Error - Check your username and password. (CALDAV)'
-      );
+  it('refuses a server or login that neither calendars nor contacts use', () => {
+    const page = pageWithPins();
+    page.onFieldChange({ target: { id: 'settings.imap_username', value: 'user' } });
+    page.onFieldChange({ target: { id: 'settings.imap_password', value: 'secret' } });
+    const tick = (field: string, checked: boolean) =>
+      page.onFieldChange({
+        target: { id: `settings.${field}`, value: 'on', type: 'checkbox', checked },
+      });
+    const bothBoxes = ['settings.dav_calendar', 'settings.dav_contacts'];
+
+    tick('dav_calendar', false);
+    tick('dav_contacts', false);
+    expect(page.state.errorFieldNames).toEqual([]);
+    page.onFieldChange({ target: { id: 'settings.dav_url', value: 'dav.example.test' } });
+    expect(page.state.errorFieldNames).toEqual(bothBoxes);
+    tick('dav_contacts', true);
+    expect(page.state.errorFieldNames).toEqual([]);
+
+    tick('dav_contacts', false);
+    page.onFieldChange({ target: { id: 'settings.dav_url', value: '' } });
+    page.onFieldChange({ target: { id: 'settings.dav_password', value: 'dav-pass' } });
+    expect(page.state.errorFieldNames).toEqual(bothBoxes);
+  });
+
+  it('ticks a service whose setting is missing, as the sync engine reads it', () => {
+    const account = new Account({
+      name: 'Test',
+      emailAddress: 'user@example.test',
+      provider: 'imap',
+      settings: { dav_url: 'dav.example.test', dav_contacts: false },
+    } as any);
+    const html = ReactDOMServer.renderToStaticMarkup(
+      React.createElement(AccountIMAPSettingsPage as any, { account })
+    );
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const box = (setting: string) => doc.getElementById(`settings.${setting}`) as HTMLInputElement;
+    expect(box('dav_calendar').checked).toBe(true);
+    expect(box('dav_contacts').checked).toBe(false);
+  });
+  const failCheck = async (errorService: string, errorCode: string, settings = {}) => {
+    const err = Object.assign(new Error(`${errorCode} (${errorService.toUpperCase()})`), {
+      rawLog: 'log',
+      errorService,
+      errorCode,
+    });
+    spyOn(OnboardingHelpers, 'finalizeAndValidateAccount').andReturn(Promise.reject(err));
+    const page = pageWithPins(settings);
+    page.onConnect();
+    // The spec runner fakes timers; the rejection settles within a few microtasks.
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    return page;
+  };
+
+  for (const errorService of ['imap', 'smtp']) {
+    it(`marks the ${errorService} login when it was refused`, async () => {
+      const page = await failCheck(errorService, 'ErrorAuthentication');
       expect(page.state.errorFieldNames).toEqual([
-        'settings.caldav_username',
-        'settings.caldav_password',
+        `settings.${errorService}_username`,
+        `settings.${errorService}_password`,
       ]);
-      expect(page.state.submitting).toBe(false);
+    });
+  }
+
+  for (const errorService of ['caldav', 'carddav']) {
+    describe(`when the ${errorService} server check fails`, () => {
+      it('marks the DAV login when it was refused', async () => {
+        const page = await failCheck(errorService, 'ErrorAuthentication');
+        expect(page.state.errorFieldNames).toEqual([
+          'settings.dav_username',
+          'settings.dav_password',
+        ]);
+        expect(page.state.submitting).toBe(false);
+      });
+
+      it('marks the DAV server for any other failure', async () => {
+        const page = await failCheck(errorService, 'ErrorConnection');
+        expect(page.state.errorFieldNames).toEqual(['settings.dav_url']);
+      });
+    });
+  }
+
+  describe('when the DAV server has only one of the two services', () => {
+    const cases = [
+      ['carddav', 'ErrorContactsNotFound', 'settings.dav_contacts', 'Uncheck Contacts'],
+      ['caldav', 'ErrorCalendarNotFound', 'settings.dav_calendar', 'Uncheck Calendar'],
+    ];
+    for (const [errorService, errorCode, box, advice] of cases) {
+      it(`points at the box to uncheck when both are checked (${errorCode})`, async () => {
+        const page = await failCheck(errorService, errorCode);
+        expect(page.state.errorFieldNames).toEqual([box]);
+        expect(page.state.errorMessage).toContain(advice);
+      });
+    }
+
+    it('marks the server when the missing service was the only one checked', async () => {
+      const page = await failCheck('carddav', 'ErrorContactsNotFound', { dav_calendar: false });
+      expect(page.state.errorFieldNames).toEqual(['settings.dav_url']);
+      expect(page.state.errorMessage).toEqual('ErrorContactsNotFound (CARDDAV)');
     });
 
-    it('marks the calendar server for any other failure', async () => {
-      const page = await failWith('No calendar was found at this address. (CALDAV)');
-      expect(page.state.errorFieldNames).toEqual(['settings.caldav_url']);
+    it('marks the server when neither service was found', async () => {
+      const page = await failCheck('dav', 'ErrorDAVNotFound');
+      expect(page.state.errorFieldNames).toEqual(['settings.dav_url']);
     });
   });
 });

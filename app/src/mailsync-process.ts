@@ -59,12 +59,21 @@ export const LocalizedErrorStrings = {
   ErrorNeedsConnectToWebmail: localized('The server said you must sign in via your webmail.'),
   ErrorNoValidServerFound: localized('No valid server found.'),
   ErrorAuthenticationRequired: localized('Authentication required.'),
-  // The calendar server entered in the account's settings, checked when connecting.
+  // The DAV server entered in the account's settings, checked when connecting.
   ErrorCalendarCertificate: localized(
     `The calendar server's certificate is not trusted by this computer. Self-signed certificates are not accepted.`
   ),
   ErrorCalendarNotFound: localized(
-    'No calendar was found at this address. Check the calendar server address.'
+    'No calendar was found at this address. Check the CalDAV/CardDAV server address.'
+  ),
+  ErrorContactsCertificate: localized(
+    `The contacts server's certificate is not trusted by this computer. Self-signed certificates are not accepted.`
+  ),
+  ErrorContactsNotFound: localized(
+    'No address book was found at this address. Check the CalDAV/CardDAV server address.'
+  ),
+  ErrorDAVNotFound: localized(
+    'No calendars or address book were found at this address. Check the CalDAV/CardDAV server address.'
   ),
 
   // sending related
@@ -276,7 +285,7 @@ export class MailsyncProcess extends EventEmitter {
       'access_token',
       'imap_password',
       'smtp_password',
-      'caldav_password',
+      'dav_password',
     ];
     for (const key of SENSITIVE_JSON_KEYS) {
       // Match "key":"<anything-but-unescaped-quote>" allowing escaped quotes inside.
@@ -289,7 +298,7 @@ export class MailsyncProcess extends EventEmitter {
       cachedSettings.refresh_token,
       cachedSettings.imap_password,
       cachedSettings.smtp_password,
-      cachedSettings.caldav_password,
+      cachedSettings.dav_password,
     ].filter((v): v is string => typeof v === 'string' && v.length > 0);
 
     for (const v of cachedValues) {
@@ -364,6 +373,7 @@ export class MailsyncProcess extends EventEmitter {
             // Certificates that failed validation, for the user to review and accept.
             (error as any).certificates = response.certificates || null;
             (error as any).errorService = response.error_service || null;
+            (error as any).errorCode = response.error;
             // Set when the engine classified the failure as this machine being unable to
             // reach the network, rather than a server refusing or rejecting us.
             (error as any).isNetworkError = response.error_offline === true;
