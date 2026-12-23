@@ -358,7 +358,7 @@ const CreatePageForForm = (FormComponent: React.ComponentType<any> & Record<stri
             onFieldKeyPress={this.onFieldKeyPress}
             onConnect={this.onConnect}
           />
-          <div>
+          <div className="footer">
             <div className="btn btn-large btn-gradient" onClick={this.onBack}>
               {localized('Back')}
             </div>

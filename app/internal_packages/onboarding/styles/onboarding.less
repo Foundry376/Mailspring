@@ -393,8 +393,24 @@
   .logo-container {
     display: none;
   }
-  // Scrolls on screens shorter than the window, so the buttons stay in reach.
+  // Scrolls once the DAV row is open, or on screens shorter than the window. The buttons sit at
+  // the window's bottom edge either way, so opening the row doesn't move them.
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  // `margin: auto` from the shared rules would split the column's free height too.
+  .message,
+  .twocol {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+  .footer {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    padding: 12px 0;
+    background-color: inherit;
+  }
   .twocol {
     padding-top: 10px;
     padding-bottom: 10px;

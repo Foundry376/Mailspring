@@ -26,15 +26,19 @@ const DAV_FIELDS = ['dav_url', 'dav_username', 'dav_password'];
 const usesDAV = (account: Account, service: 'dav_calendar' | 'dav_contacts') =>
   account.settings[service] !== false;
 
-// The window fits the two columns; the DAV row, once open, needs more.
+// Onboarding's labels sit above their control; this style puts one beside it.
+const LABEL_BESIDE = { width: 'auto', marginRight: 8 };
+
+// Fits the two columns. The open DAV row scrolls under the pinned buttons instead.
 const WINDOW_SIZE = { width: 900, height: 660 };
-const WINDOW_SIZE_WITH_DAV = { width: 900, height: 740 };
 
 class AccountIMAPSettingsForm extends React.Component<
   AccountIMAPSettingsFormProps,
   { davOpen: boolean }
 > {
   static displayName = 'AccountIMAPSettingsForm';
+
+  _davRowEl: HTMLDivElement | null = null;
 
   // Open from the start when the account has DAV settings, so none is in effect unseen.
   // Values only get in through the open row, so it never needs to open for an error.
@@ -131,12 +135,14 @@ class AccountIMAPSettingsForm extends React.Component<
   };
 
   componentDidMount() {
-    ipcRenderer.send('resize-window', this.state.davOpen ? WINDOW_SIZE_WITH_DAV : WINDOW_SIZE);
+    ipcRenderer.send('resize-window', WINDOW_SIZE);
   }
 
+  // The row opens below the pinned buttons, so bring its fields into view.
   onOpenDAV = () => {
-    this.setState({ davOpen: true });
-    ipcRenderer.send('resize-window', WINDOW_SIZE_WITH_DAV);
+    this.setState({ davOpen: true }, () =>
+      this._davRowEl?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    );
   };
 
   renderPortDropdown(protocol) {
@@ -334,7 +340,12 @@ class AccountIMAPSettingsForm extends React.Component<
       { field: 'dav_contacts' as const, label: localized('Contacts') },
     ];
     return (
-      <div className="dav-row">
+      <div
+        className="dav-row"
+        ref={(el) => {
+          this._davRowEl = el;
+        }}
+      >
         <div className="col-heading">{localized('CalDAV/CardDAV Server (optional)')}:</div>
         <div className="dav-fields">
           <FormField field={`settings.dav_url`} title={localized('Server')} {...this.props} />
@@ -350,10 +361,10 @@ class AccountIMAPSettingsForm extends React.Component<
             {...this.props}
           />
         </div>
-        <div className="dav-use-for">
-          {localized('Use for')}:
+        <div style={{ textAlign: 'left' }}>
+          <label style={LABEL_BESIDE}>{localized('Use for')}:</label>
           {services.map(({ field, label }) => (
-            <span key={field}>
+            <span key={field} style={{ paddingRight: '20px' }}>
               <input
                 type="checkbox"
                 id={`settings.${field}`}
