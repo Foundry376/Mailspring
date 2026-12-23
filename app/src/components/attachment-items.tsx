@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { pathToFileURL } from 'url';
 import classnames from 'classnames';
 import React, { Component, CSSProperties } from 'react';
 import ReactDOM from 'react-dom';
@@ -224,7 +225,7 @@ export class AttachmentItem extends Component<AttachmentItemProps> {
             draggable={false}
             className="file-thumbnail-preview"
             style={{
-              background: `url('file://${filePreviewPath.replace(/\\/g, '\\\\')}') 0% 1% / cover`,
+              background: `url("${pathToFileURL(filePreviewPath).href}") 0% 1% / cover`,
             }}
           />
         ) : null}
