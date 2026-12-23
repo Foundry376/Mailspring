@@ -1,4 +1,6 @@
 const proxyquire = require('proxyquire');
+import path from 'path';
+import { fileURLToPath } from 'url';
 import React from 'react';
 import ReactTestUtils from 'react-dom/test-utils';
 
@@ -319,5 +321,25 @@ Message
         });
       });
     });
+  });
+});
+
+describe('MessageItemBody inline images', function () {
+  const renderedImage = (filePath: string) => {
+    spyOn(AttachmentStore, 'pathForFile').andReturn(filePath);
+    const message = new Message({ id: '111', accountId: TEST_ACCOUNT_ID, files: [file_inline] });
+    const component = new MessageItemBody.default({ message, downloads: {} });
+    const html = component._mergeBodyWithFiles(`<img src="cid:${file_inline.contentId}">`);
+    return new DOMParser().parseFromString(html, 'text/html').querySelector('img');
+  };
+
+  it('does not let a file name add attributes to the image', function () {
+    const img = renderedImage('/files/$` onerror=alert(1) srcset=x x=.png');
+    expect(img.getAttributeNames()).toEqual(['src']);
+  });
+
+  it('points at the file when its name has characters that are special in a URL or HTML', function () {
+    const filePath = path.resolve("/files/Sam's 100%20 $& &sol;..&sol; photo.png");
+    expect(fileURLToPath(renderedImage(filePath).src)).toEqual(filePath);
   });
 });

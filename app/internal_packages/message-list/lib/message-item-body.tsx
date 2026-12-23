@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { pathToFileURL } from 'url';
 import { escapeHTML } from 'underscore.string';
 
 import React from 'react';
@@ -156,7 +157,10 @@ export default class MessageItemBody extends React.Component<
           merged = merged.replace(inlineImgRegexp, (match) => {
             const filePath = AttachmentStore.pathForFile(file);
             if (!filePath) return match;
-            return match.replace(`cid:${file.contentId}`, `file://${filePath}`);
+            // The sender chooses the file name and the body is already sanitized, so the name must
+            // not add markup, via HTML entities or replacement patterns like $`.
+            const src = escapeHTML(pathToFileURL(filePath).href);
+            return match.replace(`cid:${file.contentId}`, () => src);
           });
         }
       });
