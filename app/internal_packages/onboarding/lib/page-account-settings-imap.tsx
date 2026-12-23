@@ -3,7 +3,7 @@ import React from 'react';
 import { localized, Account } from 'mailspring-exports';
 import CreatePageForForm from './decorators/create-page-for-form';
 import FormField from './form-field';
-import { isValidDAVServer, serversOutsideDomain } from './onboarding-helpers';
+import { isValidDAVServer, serversOutsideDomain, usesDAV } from './onboarding-helpers';
 
 const StandardIMAPPorts = [143, 993];
 const StandardSMTPPorts = [25, 465, 587];
@@ -21,10 +21,6 @@ interface AccountIMAPSettingsFormProps {
 }
 
 const DAV_FIELDS = ['dav_url', 'dav_username', 'dav_password'];
-
-// The sync engine reads a missing one as true, so the boxes show it ticked.
-const usesDAV = (account: Account, service: 'dav_calendar' | 'dav_contacts') =>
-  account.settings[service] !== false;
 
 // Onboarding's labels sit above their control; this style puts one beside it.
 const LABEL_BESIDE = { width: 'auto', marginRight: 8 };

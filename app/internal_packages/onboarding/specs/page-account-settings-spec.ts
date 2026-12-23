@@ -79,7 +79,7 @@ describe('AccountBasicSettingsForm submit', function basicSettingsSubmitTests() 
 });
 
 describe('IMAP settings page', function imapSettingsPageTests() {
-  function pageWithPins() {
+  function pageWithPins(settings = {}) {
     const account = new Account({
       name: 'Test',
       emailAddress: 'user@proton.me',
@@ -91,6 +91,7 @@ describe('IMAP settings page', function imapSettingsPageTests() {
         smtp_port: 1025,
         imap_certificate_sha256: 'aa',
         smtp_certificate_sha256: 'aa',
+        ...settings,
       },
     } as any);
     const page = new (AccountIMAPSettingsPage as any)({ account });
@@ -183,23 +184,24 @@ describe('IMAP settings page', function imapSettingsPageTests() {
     expect(box('dav_calendar').checked).toBe(true);
     expect(box('dav_contacts').checked).toBe(false);
   });
+  const failDAVCheck = async (errorService: string, errorCode: string, settings = {}) => {
+    const err = Object.assign(new Error(`${errorCode} (${errorService.toUpperCase()})`), {
+      rawLog: 'log',
+      errorService,
+      errorCode,
+    });
+    spyOn(OnboardingHelpers, 'finalizeAndValidateAccount').andReturn(Promise.reject(err));
+    const page = pageWithPins(settings);
+    page.onConnect();
+    // The spec runner fakes timers; the rejection settles within a few microtasks.
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    return page;
+  };
+
   for (const errorService of ['caldav', 'carddav']) {
     describe(`when the ${errorService} server check fails`, () => {
-      const failWith = async (message: string) => {
-        const err = Object.assign(new Error(`${message} (${errorService.toUpperCase()})`), {
-          rawLog: 'log',
-          errorService,
-        });
-        spyOn(OnboardingHelpers, 'finalizeAndValidateAccount').andReturn(Promise.reject(err));
-        const page = pageWithPins();
-        page.onConnect();
-        // The spec runner fakes timers; the rejection settles within a few microtasks.
-        for (let i = 0; i < 5; i++) await Promise.resolve();
-        return page;
-      };
-
       it('marks the DAV login when it was refused', async () => {
-        const page = await failWith('Authentication Error - Check your username and password.');
+        const page = await failDAVCheck(errorService, 'ErrorAuthentication');
         expect(page.state.errorFieldNames).toEqual([
           'settings.dav_username',
           'settings.dav_password',
@@ -208,11 +210,34 @@ describe('IMAP settings page', function imapSettingsPageTests() {
       });
 
       it('marks the DAV server for any other failure', async () => {
-        const page = await failWith(
-          'Connection Error - Unable to connect to the server / port you provided.'
-        );
+        const page = await failDAVCheck(errorService, 'ErrorConnection');
         expect(page.state.errorFieldNames).toEqual(['settings.dav_url']);
       });
     });
   }
+
+  describe('when the DAV server has only one of the two services', () => {
+    const cases = [
+      ['carddav', 'ErrorContactsNotFound', 'settings.dav_contacts', 'Uncheck Contacts'],
+      ['caldav', 'ErrorCalendarNotFound', 'settings.dav_calendar', 'Uncheck Calendar'],
+    ];
+    for (const [errorService, errorCode, box, advice] of cases) {
+      it(`points at the box to uncheck when both are checked (${errorCode})`, async () => {
+        const page = await failDAVCheck(errorService, errorCode);
+        expect(page.state.errorFieldNames).toEqual([box]);
+        expect(page.state.errorMessage).toContain(advice);
+      });
+    }
+
+    it('marks the server when the missing service was the only one checked', async () => {
+      const page = await failDAVCheck('carddav', 'ErrorContactsNotFound', { dav_calendar: false });
+      expect(page.state.errorFieldNames).toEqual(['settings.dav_url']);
+      expect(page.state.errorMessage).toEqual('ErrorContactsNotFound (CARDDAV)');
+    });
+
+    it('marks the server when neither service was found', async () => {
+      const page = await failDAVCheck('dav', 'ErrorDAVNotFound');
+      expect(page.state.errorFieldNames).toEqual(['settings.dav_url']);
+    });
+  });
 });

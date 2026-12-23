@@ -72,6 +72,9 @@ export const LocalizedErrorStrings = {
   ErrorContactsNotFound: localized(
     'No address book was found at this address. Check the CalDAV/CardDAV server address.'
   ),
+  ErrorDAVNotFound: localized(
+    'No calendars or address book were found at this address. Check the CalDAV/CardDAV server address.'
+  ),
 
   // sending related
   ErrorSendMessageNotAllowed: localized('Sending is not enabled for this account.'),
@@ -370,6 +373,7 @@ export class MailsyncProcess extends EventEmitter {
             // Certificates that failed validation, for the user to review and accept.
             (error as any).certificates = response.certificates || null;
             (error as any).errorService = response.error_service || null;
+            (error as any).errorCode = response.error;
             // Set when the engine classified the failure as this machine being unable to
             // reach the network, rather than a server refusing or rejecting us.
             (error as any).isNetworkError = response.error_offline === true;

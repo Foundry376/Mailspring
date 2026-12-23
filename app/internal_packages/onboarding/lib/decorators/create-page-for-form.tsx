@@ -5,7 +5,7 @@ import { RetinaImg, LoadingSpinner } from 'mailspring-component-kit';
 import { localized, Account } from 'mailspring-exports';
 
 import * as OnboardingActions from '../onboarding-actions';
-import { finalizeAndValidateAccount } from '../onboarding-helpers';
+import { finalizeAndValidateAccount, missingDAVService } from '../onboarding-helpers';
 import FormErrorMessage from '../form-error-message';
 import AccountProviders from '../account-providers';
 import { forgetCertificateIfServerChanged } from '../certificate-review';
@@ -204,10 +204,15 @@ const CreatePageForForm = (FormComponent: React.ComponentType<any> & Record<stri
             OnboardingActions.moveToPage('account-settings-imap');
             return;
           }
+          let errorMessage = err.message;
           const errorFieldNames = [];
-          if (err.errorService === 'caldav' || err.errorService === 'carddav') {
+          if (['caldav', 'carddav', 'dav'].includes(err.errorService)) {
             // The DAV checks run only once IMAP has connected, so the fault is in the DAV fields.
-            if (err.message.includes('Authentication Error')) {
+            const missing = missingDAVService(err.errorCode, account);
+            if (missing) {
+              errorMessage = missing.message;
+              errorFieldNames.push(missing.field);
+            } else if (err.errorCode === 'ErrorAuthentication') {
               errorFieldNames.push('settings.dav_username');
               errorFieldNames.push('settings.dav_password');
             } else {
@@ -234,7 +239,7 @@ const CreatePageForForm = (FormComponent: React.ComponentType<any> & Record<stri
             err.rawLog = note + '\n\n' + err.rawLog;
           }
           this.setState({
-            errorMessage: err.message,
+            errorMessage,
             errorStatusCode: err.statusCode,
             errorLog: err.rawLog,
             errorFieldNames,
