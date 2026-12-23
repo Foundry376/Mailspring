@@ -2,6 +2,7 @@ import {
   AccountStore,
   MailboxPerspective,
   TaskFactory,
+  Category,
   Label,
   Folder,
   CategoryStore,
@@ -113,6 +114,45 @@ describe('MailboxPerspective', function mailboxPerspective() {
       it('returns false if it is a locked category', () => {
         this.perspective._categories.push(new Label({ role: 'sent', path: 'c4', accountId: 'a1' }));
         expect(this.perspective.canReceiveThreadsFromAccountIds(['a2'])).toBe(false);
+      });
+    });
+
+    describe('name', () => {
+      it('uses the category displayName for a single-category perspective', () => {
+        const perspective = MailboxPerspective.forCategories([
+          new Folder({ id: 'sent-1', accountId: 'a1', role: 'sent', path: 'Sent Items' } as any),
+        ]);
+        expect(perspective.name).toBe('Sent Items');
+      });
+
+      it('uses the localized role name for unified perspectives sharing a standard role', () => {
+        const perspective = MailboxPerspective.forCategories([
+          new Folder({
+            id: 'sent-1',
+            accountId: 'a1',
+            role: 'sent',
+            path: '[Google Mail]/Gesendet',
+          } as any),
+          new Folder({ id: 'sent-2', accountId: 'a2', role: 'sent', path: 'Sent' } as any),
+        ]);
+        expect(perspective.name).toBe(Category.LocalizedStringForRole.sent);
+      });
+
+      it('uses the localized role name for unified archive/all-mail perspectives', () => {
+        const perspective = MailboxPerspective.forCategories([
+          new Folder({
+            id: 'all-1',
+            accountId: 'a1',
+            role: 'all',
+            path: '[Google Mail]/Alle Nachrichten',
+          } as any),
+          new Folder({ id: 'arch-2', accountId: 'a2', role: 'archive', path: 'Archive' } as any),
+        ]);
+        expect(perspective.name).toBe(Category.LocalizedStringForRole.all);
+      });
+
+      it('falls back to the first category displayName when categories have no standard role', () => {
+        expect(this.perspective.name).toBe('c1');
       });
     });
 
