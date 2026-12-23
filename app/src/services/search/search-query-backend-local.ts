@@ -14,6 +14,7 @@ import {
   ToQueryExpression,
 } from './search-query-ast';
 import { DateUtils } from 'mailspring-exports';
+import { Category } from '../../flux/models/category';
 import { imapUtf7 } from '../../utils/imap-utf7';
 import {
   ADDRESS_FIELDS,
@@ -21,9 +22,6 @@ import {
   sqlString,
   wholeAddress as parseWholeAddress,
 } from '../message-address-sql';
-
-// Category.displayName drops one of these and the delimiter after it.
-const DISPLAY_NAME_PREFIXES = ['INBOX', '[Gmail]', '[Mailspring]', 'Mailspring'];
 
 type Chain = typeof AndQueryExpression | typeof OrQueryExpression;
 
@@ -342,7 +340,7 @@ class StructuredSearchQueryVisitor extends SearchQueryExpressionVisitor {
 
     const pathMatches = [...new Set([name, imapUtf7.encode(name)])].flatMap((path) => [
       `\`path\` = ${sqlString(path)} COLLATE NOCASE`,
-      ...DISPLAY_NAME_PREFIXES.map(
+      ...Category.DisplayNamePrefixes.map(
         (prefix) =>
           `\`path\` LIKE ${sqlString(`${likeEscape(prefix)}_${likeEscape(path)}`)} ESCAPE '\\'`
       ),
