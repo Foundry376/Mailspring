@@ -23,6 +23,23 @@ export default {
             default: 0,
             title: localized('Enable verbose IMAP / SMTP logging'),
           },
+          // Days of mail whose bodies mailsync downloads ahead of time and keeps; 0 keeps all.
+          bodySyncDays: {
+            type: 'integer',
+            default: 90,
+            enum: [90, 180, 365, 730, 0],
+            enumLabels: [
+              localized('3 months'),
+              localized('6 months'),
+              localized('1 year'),
+              localized('2 years'),
+              localized('All mail'),
+            ],
+            title: localized('Message bodies to keep offline'),
+            note: localized(
+              'Older messages are downloaded when you open them. A longer period uses more disk space.'
+            ),
+          },
         },
       },
       updates: {
