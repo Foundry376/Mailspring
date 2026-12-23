@@ -220,6 +220,7 @@ describe('LocalSearchQueryBackend', function () {
       const folder = db.prepare('INSERT INTO Folder VALUES (?, ?, ?)');
       folder.run('f-inbox', 'INBOX', 'inbox');
       folder.run('f-spam', '[Gmail]/Spam', 'spam');
+      folder.run('f-google-mail-sent', '[Google Mail]/Sent Mail', 'sent');
       folder.run('f-archive', "Bob's Archive", null);
       folder.run('f-work', 'INBOX/Work', null);
       folder.run('f-dotted', 'INBOX.Dotted', null);
@@ -242,6 +243,7 @@ describe('LocalSearchQueryBackend', function () {
         ['t7', 'f-snoozed', 'Mailspring/Snoozed ', 'Other'],
         ['t8', 'f-utf7', 'INBOX/&AMk-t&AOk- ', 'Other'],
         ['t9', 'f-under', 'INBOX/a_b ', 'Other'],
+        ['t10', 'f-google-mail-sent', '[Google Mail]/Sent Mail ', 'Other'],
       ]) {
         thread.run(id, 0);
         search.run(id, subject || 'Hello', '', '', categories, 'body');
@@ -264,6 +266,7 @@ describe('LocalSearchQueryBackend', function () {
       expect(run('in:work')).toEqual(['t5']);
       expect(run('in:Dotted')).toEqual(['t6']);
       expect(run('in:Snoozed')).toEqual(['t7']);
+      expect(run('in:"Sent Mail"')).toEqual(['t10']);
       expect(run('in:"INBOX/Work"')).toEqual(['t5']);
       expect(run('in:ork')).toEqual([]);
     });

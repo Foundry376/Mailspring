@@ -77,13 +77,14 @@ export class Category extends Model {
   get displayName() {
     const decoded = imapUtf7.decode(this.path) as string;
 
-    for (const prefix of ['INBOX', '[Gmail]', '[Mailspring]']) {
-      if (decoded.startsWith(prefix) && decoded.length > prefix.length + 1) {
+    for (const prefix of Category.DisplayNamePrefixes) {
+      if (
+        decoded.startsWith(prefix) &&
+        decoded.length > prefix.length + 1 &&
+        ['/', '.', '\\'].includes(decoded[prefix.length])
+      ) {
         return decoded.substr(prefix.length + 1); // + delimiter
       }
-    }
-    if (decoded.startsWith('Mailspring/') || decoded.startsWith('Mailspring.')) {
-      return decoded.substr(11);
     }
     if (decoded === 'INBOX') {
       return 'Inbox';
@@ -123,6 +124,7 @@ export class Category extends Model {
   static LockedRoles = Object.keys(LockedRoleMap);
   static HiddenRoles = Object.keys(HiddenRoleMap);
   static LocalizedStringForRole = LocalizedStringForRole;
+  static DisplayNamePrefixes = ['INBOX', '[Gmail]', '[Google Mail]', '[Mailspring]', 'Mailspring'];
 
   static categoriesSharedRole(cats: Category[]) {
     if (!cats || cats.length === 0) {

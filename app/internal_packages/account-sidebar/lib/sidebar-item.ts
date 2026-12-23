@@ -9,6 +9,7 @@ import {
   SyncbackCategoryTask,
   DestroyCategoryTask,
   GetManyRFC2822Task,
+  Category,
   CategoryStore,
   Actions,
   RegExpUtils,
@@ -206,7 +207,7 @@ function detectFolderSeparator(accountId: string): string {
   // Check category paths for known prefixes — most reliable signal
   for (const cat of CategoryStore.categories(accountId)) {
     const catPath = cat.path;
-    for (const prefix of ['INBOX', '[Gmail]', '[Mailspring]', 'Mailspring']) {
+    for (const prefix of Category.DisplayNamePrefixes) {
       if (catPath.startsWith(prefix) && catPath.length > prefix.length) {
         const ch = catPath[prefix.length];
         if (ch === '.' || ch === '/' || ch === '\\') return ch;
