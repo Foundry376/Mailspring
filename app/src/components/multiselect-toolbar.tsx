@@ -1,9 +1,16 @@
 import { Utils, localized } from 'mailspring-exports';
 import React from 'react';
-import { CSSTransition, TransitionGroup } from 'react-transition-group';
+import { CSSTransition } from 'react-transition-group';
 
 type MultiselectToolbarProps = {
   toolbarElement: JSX.Element;
+  /**
+   * When true, keeps `toolbarElement` mounted in a visually hidden, non-interactive
+   * container even when `selectionCount === 0` so its global keyboard shortcuts stay
+   * active (and popover-based shortcuts retain toolbar coordinates) without showing
+   * the selection bar.
+   */
+  alwaysMountToolbar?: boolean;
   collection: 'thread' | 'draft';
   onClearSelection: (...args: any[]) => any;
   selectionCount: number;
@@ -32,22 +39,30 @@ function selectionLabel(selectionCount: number, collection: MultiselectToolbarPr
 }
 
 const MultiselectToolbar: React.FC<MultiselectToolbarProps> = React.memo(
-  ({ toolbarElement, collection, onClearSelection, selectionCount }) => (
-    <TransitionGroup className={'selection-bar'} component="div">
-      {selectionCount > 0 ? (
-        <CSSTransition key="absolute" classNames="selection-bar-absolute" timeout={200}>
-          <div className="absolute">
-            <div className="inner">
-              {toolbarElement}
-              <div className="centered">{selectionLabel(selectionCount, collection)}</div>
-              <button style={{ order: 100 }} className="btn btn-toolbar" onClick={onClearSelection}>
-                {localized('Clear Selection')}
-              </button>
-            </div>
+  ({ toolbarElement, alwaysMountToolbar, collection, onClearSelection, selectionCount }) => (
+    <div className={'selection-bar'}>
+      <CSSTransition
+        in={selectionCount > 0}
+        classNames="selection-bar-absolute"
+        timeout={200}
+        unmountOnExit
+      >
+        <div className="absolute">
+          <div className="inner">
+            {selectionCount > 0 ? toolbarElement : null}
+            <div className="centered">{selectionLabel(selectionCount, collection)}</div>
+            <button style={{ order: 100 }} className="btn btn-toolbar" onClick={onClearSelection}>
+              {localized('Clear Selection')}
+            </button>
           </div>
-        </CSSTransition>
-      ) : undefined}
-    </TransitionGroup>
+        </div>
+      </CSSTransition>
+      {selectionCount === 0 && alwaysMountToolbar ? (
+        <div className="invisible-keyboard-focus-toolbar" aria-hidden="true" {...{ inert: '' }}>
+          {toolbarElement}
+        </div>
+      ) : null}
+    </div>
   ),
   (prev, next) => Utils.isEqualReact(prev, next)
 );

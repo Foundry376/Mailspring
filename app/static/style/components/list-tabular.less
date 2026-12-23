@@ -48,6 +48,17 @@
   z-index: 10000;
   -webkit-app-region: drag;
 
+  .invisible-keyboard-focus-toolbar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 33px;
+    display: flex;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
   .absolute {
     position: absolute;
     left: 0;
