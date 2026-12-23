@@ -89,6 +89,12 @@ export default {
             default: false,
             title: localized('Show unread counts for all folders / labels'),
           },
+          showMessageListSidebar: {
+            type: 'boolean',
+            default: true,
+            title: localized('Show the sidebar beside open conversations'),
+            note: localized('Turning it off also removes its button from the toolbar.'),
+          },
           use24HourClock: {
             type: 'boolean',
             default: DateUtils.localeUses24HourClock(),
