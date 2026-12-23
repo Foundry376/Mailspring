@@ -50,8 +50,8 @@ const PreferencesSectionList = ({
     <OutlineView
       items={tabs
         .filter(({ tabId }) => tabId !== 'Account')
-        .map(({ tabId, displayName }) => {
-          const Icon = ICONS_BY_TAB_ID[tabId] || SVGIcons.Settings;
+        .map(({ tabId, displayName, icon }) => {
+          const Icon = icon || ICONS_BY_TAB_ID[tabId] || SVGIcons.Settings;
           return {
             id: tabId,
             name: displayName,
