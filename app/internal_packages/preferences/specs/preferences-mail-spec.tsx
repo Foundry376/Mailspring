@@ -8,6 +8,17 @@ import PreferencesMail from '../lib/tabs/preferences-mail';
 describe('PreferencesMail', function () {
   afterEach(cleanup);
 
+  it("turns off each account's folders below All Accounts", function () {
+    const Page = PreferencesMail as any;
+    const { getByLabelText } = render(
+      <ConfigPropContainer>
+        <Page />
+      </ConfigPropContainer>
+    );
+    fireEvent.click(getByLabelText("Show each account's folders / labels below All Accounts"));
+    expect(AppEnv.config.get('core.workspace.showAccountFoldersInUnifiedSidebar')).toBe(false);
+  });
+
   describe('Default Container Folder', function () {
     const typeFolder = () => {
       // AccountStore writes its own copy over the config whenever it saves accounts, so a value
