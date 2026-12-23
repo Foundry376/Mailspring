@@ -123,8 +123,7 @@ export class Account extends ModelWithMetadata {
     // host. The sync engine discovers one when this is empty.
     dav_url?: string;
     // A login for that server only, for one hosted apart from the mail (a NAS, Nextcloud).
-    // Empty means the IMAP login; a password alone goes with the IMAP username. The password
-    // is kept in the keychain like the others.
+    // Empty means the IMAP login; a password alone goes with the IMAP username.
     dav_username?: string;
     dav_password?: string;
     // Whether calendars and contacts use the server and login above; missing means they do.

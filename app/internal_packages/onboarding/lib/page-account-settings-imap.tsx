@@ -20,9 +20,10 @@ interface AccountIMAPSettingsFormProps {
   onFieldKeyPress: () => void;
 }
 
-const DAV_FIELDS = ['dav_url', 'dav_username', 'dav_password'];
+const hasDAVSettings = (account: Account) =>
+  ['dav_url', 'dav_username', 'dav_password'].some((field) => !!account.settings[field]);
 
-// Fits the two columns. The open DAV row scrolls under the pinned buttons instead.
+// Fits the two columns; the open DAV row scrolls under the pinned buttons.
 const WINDOW_SIZE = { width: 900, height: 610 };
 
 class AccountIMAPSettingsForm extends React.Component<
@@ -36,7 +37,7 @@ class AccountIMAPSettingsForm extends React.Component<
   // Open from the start when the account has DAV settings, so none is in effect unseen.
   // Values only get in through the open row, so it never needs to open for an error.
   state = {
-    davOpen: DAV_FIELDS.some((field) => !!this.props.account.settings[field]),
+    davOpen: hasDAVSettings(this.props.account),
   };
 
   static submitLabel = () => {
@@ -116,10 +117,13 @@ class AccountIMAPSettingsForm extends React.Component<
       errorFieldNames.push('settings.dav_password');
     }
 
-    const davEntered = DAV_FIELDS.some((field) => !!account.settings[field]);
-    if (davEntered && !usesDAV(account, 'dav_calendar') && !usesDAV(account, 'dav_contacts')) {
+    if (
+      hasDAVSettings(account) &&
+      !usesDAV(account, 'dav_calendar') &&
+      !usesDAV(account, 'dav_contacts')
+    ) {
       errorMessage = localized(
-        'Please tick Calendar, Contacts or both to use this server and login.'
+        'Please select Calendar, Contacts or both to use this server and login.'
       );
       errorFieldNames.push('settings.dav_calendar', 'settings.dav_contacts');
     }
@@ -313,9 +317,6 @@ class AccountIMAPSettingsForm extends React.Component<
     );
   }
 
-  // One row under both columns, for calendars and contacts hosted apart from the mail. A ticked
-  // service uses the server, or discovery without one, and the login, or the IMAP login without
-  // one.
   renderDAVFields() {
     if (!this.state.davOpen) {
       return (
