@@ -138,17 +138,27 @@ describe('MailboxPerspective', function mailboxPerspective() {
         expect(perspective.name).toBe(Category.LocalizedStringForRole.sent);
       });
 
-      it('uses the localized role name for unified archive/all-mail perspectives', () => {
-        const perspective = MailboxPerspective.forCategories([
-          new Folder({
-            id: 'all-1',
-            accountId: 'a1',
-            role: 'all',
-            path: '[Google Mail]/Alle Nachrichten',
-          } as any),
-          new Folder({ id: 'arch-2', accountId: 'a2', role: 'archive', path: 'Archive' } as any),
-        ]);
-        expect(perspective.name).toBe(Category.LocalizedStringForRole.all);
+      it('is Archive for mixed archive/all-mail perspectives, whichever account is first', () => {
+        const all = new Folder({
+          id: 'all-1',
+          accountId: 'a1',
+          role: 'all',
+          path: '[Google Mail]/Alle Nachrichten',
+        } as any);
+        const archive = new Folder({
+          id: 'arch-2',
+          accountId: 'a2',
+          role: 'archive',
+          path: 'Archive',
+        } as any);
+        for (const categories of [
+          [all, archive],
+          [archive, all],
+        ]) {
+          const perspective = MailboxPerspective.forCategories(categories);
+          expect(perspective.name).toBe(Category.LocalizedStringForRole.archive);
+          expect(perspective.iconName).toBe('archive.png');
+        }
       });
 
       it('falls back to the first category displayName when categories have no standard role', () => {
