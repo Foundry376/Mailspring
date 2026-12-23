@@ -175,6 +175,10 @@ export type {
 export type ServiceRegistry = typeof import('../registries/service-registry').default;
 export const ServiceRegistry: ServiceRegistry;
 
+export type McpToolRegistry = typeof import('../registries/mcp-tool-registry').default;
+export const McpToolRegistry: McpToolRegistry;
+export type { McpToolContext, McpToolDefinition } from '../registries/mcp-tool-registry';
+
 // Decorators
 export type InflatesDraftClientId = typeof import('../decorators/inflates-draft-client-id').default;
 export const InflatesDraftClientId: InflatesDraftClientId;

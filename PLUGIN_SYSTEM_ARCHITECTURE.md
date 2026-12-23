@@ -364,6 +364,49 @@ class MyMessageExtension extends MessageViewExtension {
 | `SoundRegistry` | Notification sounds | `register()`, `playSound()` |
 | `ServiceRegistry` | Service injection | `registerService()`, `withService()` |
 | `DatabaseObjectRegistry` | Custom data models | `register()`, `deserialize()` |
+| `McpToolRegistry` | Tools for AI agents on the MCP server | `register()`, `unregister()` |
+
+### McpToolRegistry
+
+Mailspring's MCP server (Preferences > MCP Server) lets AI agents work with the user's mail. A
+plugin adds its own tools to it:
+
+```typescript
+import { DatabaseStore, McpToolRegistry, Message } from 'mailspring-exports';
+
+export function activate() {
+  McpToolRegistry.register({
+    name: 'myplugin_word_count',
+    description: 'Count the words in a message body.',
+    schema: (z) => ({ messageId: z.string().describe('The message ID') }),
+    access: 'read',
+    handler: async ({ messageId }, { isMessageVisible }) => {
+      const message = await DatabaseStore.find<Message>(Message, messageId).include(
+        Message.attributes.body
+      );
+      if (!(await isMessageVisible(message))) throw new Error('Message not found');
+      return { words: message.body.split(/\s+/).length };
+    },
+  });
+}
+
+export function deactivate() {
+  McpToolRegistry.unregister('myplugin_word_count');
+}
+```
+
+- `schema` builds the arguments as a zod shape from the `z` it is handed, so the plugin does
+  not bundle zod.
+- `access` is the level the user must have granted in Preferences: `read`, `write` (changes
+  that can be undone) or `send` (what cannot be taken back). A call below that level is
+  refused before the handler runs, and every call lands in the MCP activity log.
+- The handler returns a JSON-serializable value; an error it throws is reported to the agent.
+  Its second argument checks the accounts and folders the user has opened to agents
+  (`isAccountAllowed`, `isThreadAllowed`, `isMessageVisible`). A tool that returns mail must
+  ask it, as the built-in tools do.
+- The MCP server runs in the main window: register from a package whose `windowTypes` include
+  `default`. Connected agents are told when a tool is added or removed.
+- A tool cannot take the name of a built-in one. Prefix names with the plugin's name.
 
 ---
 
@@ -496,6 +539,7 @@ Optional plugins can be disabled via config:
 | `app/src/app-env.ts` | AppEnv singleton, initializes PackageManager |
 | `app/src/registries/component-registry.ts` | UI component registration |
 | `app/src/registries/extension-registry.ts` | Extension registration |
+| `app/src/registries/mcp-tool-registry.ts` | MCP tools added by plugins |
 | `app/src/extensions/composer-extension.ts` | ComposerExtension base class |
 | `app/src/extensions/message-view-extension.ts` | MessageViewExtension base class |
 | `app/src/components/injected-component.tsx` | Renders registered components |

@@ -162,6 +162,7 @@ lazyLoad(`LocalModelPrompt`, 'flux/stores/local-model-prompt');
 lazyLoad(`LocalModelSummaries`, 'flux/stores/local-model-summaries');
 
 lazyLoad(`ServiceRegistry`, `registries/service-registry`);
+lazyLoad(`McpToolRegistry`, 'registries/mcp-tool-registry');
 
 // Decorators
 lazyLoad(`InflatesDraftClientId`, 'decorators/inflates-draft-client-id');

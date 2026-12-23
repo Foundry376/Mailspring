@@ -3,20 +3,20 @@ import { randomUUID, createHash, timingSafeEqual } from 'crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
-import { registerTools, registerResources } from './mcp-tools';
+import { registerTools, registerResources, registerPluginTools } from './mcp-tools';
 
 export class McpHttpServer {
   private httpServer: http.Server | null = null;
   private transports: Record<string, StreamableHTTPServerTransport> = {};
 
-  private _createServer(): McpServer {
+  private _createServer(): { server: McpServer; stopFollowingPluginTools: () => void } {
     const server = new McpServer({
       name: 'mailspring',
       version: '1.0.0',
     });
     registerTools(server);
     registerResources(server);
-    return server;
+    return { server, stopFollowingPluginTools: registerPluginTools(server) };
   }
 
   async start(port: number, getToken: () => string): Promise<void> {
@@ -105,13 +105,14 @@ export class McpHttpServer {
                 this.transports[sid] = newTransport;
               },
             });
+            const { server, stopFollowingPluginTools } = this._createServer();
             newTransport.onclose = () => {
+              stopFollowingPluginTools();
               const sid = newTransport.sessionId;
               if (sid) delete this.transports[sid];
             };
             transport = newTransport;
 
-            const server = this._createServer();
             await server.connect(transport);
             await transport.handleRequest(req, res, parsed);
             return;
