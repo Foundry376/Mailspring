@@ -218,8 +218,8 @@ const CreatePageForForm = (FormComponent: React.ComponentType<any> & Record<stri
             } else {
               errorFieldNames.push('settings.dav_url');
             }
-          } else if (err.message.includes('Authentication Error')) {
-            if (/smtp/i.test(err.message)) {
+          } else if (err.errorCode === 'ErrorAuthentication') {
+            if (err.errorService === 'smtp') {
               errorFieldNames.push('settings.smtp_username');
               errorFieldNames.push('settings.smtp_password');
             } else {

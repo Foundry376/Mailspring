@@ -184,7 +184,7 @@ describe('IMAP settings page', function imapSettingsPageTests() {
     expect(box('dav_calendar').checked).toBe(true);
     expect(box('dav_contacts').checked).toBe(false);
   });
-  const failDAVCheck = async (errorService: string, errorCode: string, settings = {}) => {
+  const failCheck = async (errorService: string, errorCode: string, settings = {}) => {
     const err = Object.assign(new Error(`${errorCode} (${errorService.toUpperCase()})`), {
       rawLog: 'log',
       errorService,
@@ -198,10 +198,20 @@ describe('IMAP settings page', function imapSettingsPageTests() {
     return page;
   };
 
+  for (const errorService of ['imap', 'smtp']) {
+    it(`marks the ${errorService} login when it was refused`, async () => {
+      const page = await failCheck(errorService, 'ErrorAuthentication');
+      expect(page.state.errorFieldNames).toEqual([
+        `settings.${errorService}_username`,
+        `settings.${errorService}_password`,
+      ]);
+    });
+  }
+
   for (const errorService of ['caldav', 'carddav']) {
     describe(`when the ${errorService} server check fails`, () => {
       it('marks the DAV login when it was refused', async () => {
-        const page = await failDAVCheck(errorService, 'ErrorAuthentication');
+        const page = await failCheck(errorService, 'ErrorAuthentication');
         expect(page.state.errorFieldNames).toEqual([
           'settings.dav_username',
           'settings.dav_password',
@@ -210,7 +220,7 @@ describe('IMAP settings page', function imapSettingsPageTests() {
       });
 
       it('marks the DAV server for any other failure', async () => {
-        const page = await failDAVCheck(errorService, 'ErrorConnection');
+        const page = await failCheck(errorService, 'ErrorConnection');
         expect(page.state.errorFieldNames).toEqual(['settings.dav_url']);
       });
     });
@@ -223,20 +233,20 @@ describe('IMAP settings page', function imapSettingsPageTests() {
     ];
     for (const [errorService, errorCode, box, advice] of cases) {
       it(`points at the box to uncheck when both are checked (${errorCode})`, async () => {
-        const page = await failDAVCheck(errorService, errorCode);
+        const page = await failCheck(errorService, errorCode);
         expect(page.state.errorFieldNames).toEqual([box]);
         expect(page.state.errorMessage).toContain(advice);
       });
     }
 
     it('marks the server when the missing service was the only one checked', async () => {
-      const page = await failDAVCheck('carddav', 'ErrorContactsNotFound', { dav_calendar: false });
+      const page = await failCheck('carddav', 'ErrorContactsNotFound', { dav_calendar: false });
       expect(page.state.errorFieldNames).toEqual(['settings.dav_url']);
       expect(page.state.errorMessage).toEqual('ErrorContactsNotFound (CARDDAV)');
     });
 
     it('marks the server when neither service was found', async () => {
-      const page = await failDAVCheck('dav', 'ErrorDAVNotFound');
+      const page = await failCheck('dav', 'ErrorDAVNotFound');
       expect(page.state.errorFieldNames).toEqual(['settings.dav_url']);
     });
   });
