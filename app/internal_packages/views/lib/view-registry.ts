@@ -93,6 +93,28 @@ export function allViews(): ViewManifest[] {
   return [...views.values()];
 }
 
+/** `name`, or `name 2`, `name 3`… when a View already has it, so copies can be told apart. */
+export function uniqueViewName(name: string) {
+  const taken = new Set(allViews().map((v) => v.name.trim().toLowerCase()));
+  let candidate = name;
+  for (let n = 2; taken.has(candidate.trim().toLowerCase()); n++) candidate = `${name} ${n}`;
+  return candidate;
+}
+
+/** The manifest under uniqueViewName(), with its sidebar title numbered to match. */
+export function withUniqueName(manifest: { [key: string]: any }) {
+  const name = uniqueViewName(manifest.name);
+  if (name === manifest.name) return manifest;
+  const suffix = name.slice(manifest.name.length);
+  const sidebar = manifest.sidebar;
+  const title = sidebar && typeof sidebar.title === 'string' ? sidebar.title.trim() : '';
+  return {
+    ...manifest,
+    name,
+    ...(title ? { sidebar: { ...sidebar, title: `${title}${suffix}` } } : {}),
+  };
+}
+
 /**
  * Emits `changed` with the ids of Views whose bundles changed on disk, and whether the change
  * may affect the set of Views or their manifests (`structural`). The package reloads the

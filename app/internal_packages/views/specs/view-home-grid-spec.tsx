@@ -189,6 +189,10 @@ describe('Views home grid', function () {
   });
 
   it('adds a starter with Enter', function () {
+    // beforeEach already added one, so adding another asks first.
+    spyOn(require('@electron/remote').dialog, 'showMessageBoxSync').andCallFake(({ buttons }) =>
+      buttons.indexOf('Add Another Copy')
+    );
     const openView = spyOn(authoring, 'openView');
     const starter = listStarters().find((s) => s.placement === 'page');
     Simulate.mouseDown(card(`starter:${starter.id}`));

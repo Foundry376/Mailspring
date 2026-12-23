@@ -1,5 +1,5 @@
 import { localized } from 'mailspring-exports';
-import { ViewManifest, allViews } from '../view-registry';
+import { ViewManifest, allViews, withUniqueName } from '../view-registry';
 import { apiVersionOf, compatibility } from '../api-version';
 import { writeView } from '../authoring/revisions';
 import { checkSignature } from '../agent/signing';
@@ -77,9 +77,10 @@ export async function installSharedView({
   PROVENANCE_KEYS.forEach((key) => delete manifest[key]);
   const name = typeof manifest.name === 'string' ? manifest.name.trim().slice(0, 60) : '';
   manifest.name = name || localized('Shared View');
-  const viewId = newViewId(manifest.name);
+  const named = withUniqueName(manifest);
+  const viewId = newViewId(named.name);
   const revision = {
-    manifest: { ...manifest, id: viewId, shared: { shareId } },
+    manifest: { ...named, id: viewId, shared: { shareId } },
     files: bundle.files,
   };
   // writeView applies the same checks as every revision (file names, sizes, a View.jsx);

@@ -400,6 +400,26 @@ describe('Views sharing: publish and install', function () {
       expect(config['core.views.approvals']).toBeUndefined();
     });
 
+    it('numbers a second copy of the same share, sidebar title included', async function () {
+      const k = keypair();
+      const manifest = {
+        ...BUNDLE.manifest,
+        placement: 'thread-sidebar',
+        sidebar: { mode: 'panel', title: 'Payroll' },
+      };
+      const transport = stubTransport({
+        install: async () => signedBundle(k, { ...BUNDLE, manifest }),
+      });
+      const install = () =>
+        installSharedView({ shareId: SHARE_ID, transport, publicKey: k.publicKey });
+      const first = viewNamed(await install());
+      const second = viewNamed(await install());
+
+      expect([first.name, first.json.sidebar.title]).toEqual(['Payroll runs', 'Payroll']);
+      expect([second.name, second.json.sidebar.title]).toEqual(['Payroll runs 2', 'Payroll 2']);
+      expect(second.json.shared).toEqual({ shareId: SHARE_ID });
+    });
+
     it('writes nothing when the signature or files are wrong', async function () {
       const k = keypair();
       const forged = {

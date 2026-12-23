@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { ViewManifest, readManifest } from '../view-registry';
+import { ViewManifest, allViews, readManifest, withUniqueName } from '../view-registry';
 import { ViewRevision, writeView } from '../authoring/revisions';
 import { newViewId } from '../agent/store';
 
@@ -57,14 +57,23 @@ export function readStarterRevision(starter: ViewManifest, viewId: string): View
   const manifest = {
     ...starter.json,
     id: viewId,
+    name: starter.name,
     starter: { id: starter.id, version: starter.json.version || null },
   };
   return { manifest, files };
 }
 
-/** Copies a starter to a new View and returns its id. */
+/** Copies a starter to a new View, numbered if its name is taken, and returns its id. */
 export function installStarter(starter: ViewManifest) {
   const viewId = newViewId(starter.name);
-  writeView(viewId, readStarterRevision(starter, viewId));
+  const revision = readStarterRevision(starter, viewId);
+  writeView(viewId, { ...revision, manifest: withUniqueName(revision.manifest) });
   return viewId;
+}
+
+/** The user's Views copied from the starter `starterId`. */
+export function installedFromStarter(starterId: string): ViewManifest[] {
+  return allViews().filter(
+    (v) => v.source === 'user' && v.json && v.json.starter && v.json.starter.id === starterId
+  );
 }
