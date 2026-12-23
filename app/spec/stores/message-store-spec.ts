@@ -409,4 +409,35 @@ describe('MessageStore', function () {
       expect(MessageStore._itemsExpanded).toEqual({ c: 'explicit' });
     });
   });
+
+  describe('_setWindowTitle', function () {
+    let win: any;
+
+    beforeEach(function () {
+      win = require('@electron/remote').getCurrentWindow();
+      spyOn(win, 'setTitle');
+    });
+
+    it('uses "Mailspring" when not in dev mode', function () {
+      spyOn(AppEnv, 'inDevMode').andReturn(false);
+      MessageStore._thread = null;
+      MessageStore._setWindowTitle();
+      expect(win.setTitle).toHaveBeenCalledWith('Mailspring');
+
+      MessageStore._thread = new Thread({ id: '123', accountId: TEST_ACCOUNT_ID, subject: 'Hello' });
+      MessageStore._setWindowTitle();
+      expect(win.setTitle).toHaveBeenCalledWith('Mailspring · Hello');
+    });
+
+    it('uses "DEV Mailspring" when in dev mode', function () {
+      spyOn(AppEnv, 'inDevMode').andReturn(true);
+      MessageStore._thread = null;
+      MessageStore._setWindowTitle();
+      expect(win.setTitle).toHaveBeenCalledWith('DEV Mailspring');
+
+      MessageStore._thread = new Thread({ id: '123', accountId: TEST_ACCOUNT_ID, subject: 'Hello' });
+      MessageStore._setWindowTitle();
+      expect(win.setTitle).toHaveBeenCalledWith('DEV Mailspring · Hello');
+    });
+  });
 });

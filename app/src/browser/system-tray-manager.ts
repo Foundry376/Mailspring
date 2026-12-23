@@ -41,7 +41,7 @@ function _getMenuTemplate(application: Application): MenuItemConstructorOptions[
       click: () => application.emit('application:open-preferences'),
     },
     {
-      label: localized('Quit Mailspring'),
+      label: application.devMode ? 'Quit DEV Mailspring' : localized('Quit Mailspring'),
       click: () => application.emit('application:quit'),
     },
   ];
