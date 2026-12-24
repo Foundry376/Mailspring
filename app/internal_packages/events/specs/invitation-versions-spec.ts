@@ -355,8 +355,8 @@ describe('emailedEventIn', function () {
 
   function stubEmails(...emails: ReturnType<typeof email>[]) {
     const paths = new Map(emails.map((e) => [e.message.files[0].id, e.filePath]));
-    spyOn(AttachmentStore, 'resolvePathForFile').andCallFake((file: File) =>
-      Promise.resolve(paths.get(file.id))
+    spyOn(AttachmentStore, 'withLocalFile').andCallFake((file: File, fn: (p: string) => any) =>
+      Promise.resolve(fn(paths.get(file.id)))
     );
     return emails.map((e) => e.message);
   }

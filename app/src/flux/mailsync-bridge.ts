@@ -1,5 +1,7 @@
 import path from 'path';
 import fs from 'fs';
+import { randomUUID } from 'crypto';
+import { installEngineBarrier } from './attachment-cache/engine-barrier';
 import { ipcRenderer } from 'electron';
 import { localized } from '../intl';
 import _ from 'underscore';
@@ -140,7 +142,12 @@ export default class MailsyncBridge {
   _crashTracker = new CrashTracker();
   _clients: { [accountId: string]: MailsyncProcess } = {};
   _resettingAccountIds = new Set<string>();
+  // Attachment downloads sent to a client and not yet answered. Kept per client so that a
+  // client exiting fails only the requests it was given.
+  _attachmentRequestsInFlight = new Map<string, { client: MailsyncProcess; accountId: string }>();
   _lastWait: number;
+  _cacheBarrier: Promise<void> | null = null;
+  _cacheCapabilities = new Map<string, (version: number) => void>();
 
   constructor() {
     if (!AppEnv.isMainWindow() || AppEnv.inSpecMode()) {
@@ -148,14 +155,22 @@ export default class MailsyncBridge {
       return;
     }
 
+    installEngineBarrier(() => this._acquireCacheBarrier());
     ipcRenderer.on('run-calendar-sync', (_event, accountId?: string) =>
       this.sendSyncCalendarNow(accountId)
     );
+    // The engine reads this preference at launch, so a change relaunches each account's sync.
+    AppEnv.config.onDidChange('core.attachments.automaticDownload', () => {
+      for (const account of AccountStore.accounts()) {
+        this._onRestartAccountSync(account);
+      }
+    });
 
     Actions.queueTask.listen(this._onQueueTask, this);
     Actions.queueTasks.listen(this._onQueueTasks, this);
     Actions.cancelTask.listen(this._onCancelTask, this);
     Actions.fetchBodies.listen(this._onFetchBodies, this);
+    Actions.attachmentSyncRequested.listen(this._onAttachmentSyncRequested, this);
     Actions.restartAccountSync.listen(this._onRestartAccountSync, this);
 
     AccountStore.listen(this.ensureClients, this);
@@ -376,7 +391,9 @@ export default class MailsyncBridge {
     if (verbose) {
       console.warn(`Verbose mailsync logging is enabled until ${new Date(verboseUntil)}`);
     }
-    return { configDirPath, resourcePath, verbose };
+    const automaticAttachmentDownloads =
+      AppEnv.config.get('core.attachments.automaticDownload') !== false;
+    return { configDirPath, resourcePath, verbose, automaticAttachmentDownloads };
   }
 
   async _launchClient(
@@ -398,11 +415,14 @@ export default class MailsyncBridge {
 
     client.account = fullAccountJSON;
     client.identity = IdentityStore.identity();
+    if (this._cacheBarrier) await this._cacheBarrier;
+    if (this._clients[account.id] !== client) return;
     client.sync();
     client.on('deltas', this._onIncomingMessages);
     client.on('close', ({ code, error, signal }: MailsyncProcessExit) => {
       // Also for a client already replaced (restart, reset, relaunch): it answers nothing more.
       Actions.mailsyncProcessExited(client);
+      this._failAttachmentRequestsOf(client);
       if (this._clients[account.id] !== client) {
         return;
       }
@@ -528,6 +548,14 @@ export default class MailsyncBridge {
         modelJSONs.forEach((result) => Actions.remoteSearchResultReceived(result));
         continue;
       }
+      if (modelClass === 'ProcessAttachmentCacheCapability') {
+        modelJSONs.forEach((result) => this._cacheCapabilities.get(result.id)?.(result.version));
+        continue;
+      }
+      if (modelClass === 'ProcessAttachmentResult') {
+        modelJSONs.forEach((result) => this._onAttachmentSyncResult(result));
+        continue;
+      }
 
       // dispatch the message to other windows
       ipcRenderer.send('mailsync-bridge-rebroadcast-to-all', msg);
@@ -583,6 +611,99 @@ export default class MailsyncBridge {
       })
     );
   };
+
+  async _acquireCacheBarrier(): Promise<() => void> {
+    if (this._cacheBarrier) {
+      throw new Error('Attachment cleanup is already running.');
+    }
+    let finish: () => void;
+    this._cacheBarrier = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const release = () => {
+      this._cacheBarrier = null;
+      finish();
+    };
+    try {
+      await Promise.all(
+        Object.values(this._clients)
+          .filter((client) => client.canReceiveCommands())
+          .map(
+            (client) =>
+              new Promise<void>((resolve, reject) => {
+                const id = randomUUID();
+                const timer = setTimeout(() => {
+                  this._cacheCapabilities.delete(id);
+                  reject(
+                    new Error(
+                      'Attachment cleanup requires an updated sync engine. Restart Mailspring and try again.'
+                    )
+                  );
+                }, 5000);
+                this._cacheCapabilities.set(id, (version) => {
+                  clearTimeout(timer);
+                  this._cacheCapabilities.delete(id);
+                  if (version === 1) resolve();
+                  else
+                    reject(new Error('The sync engine does not support safe attachment cleanup.'));
+                });
+                client.sendMessage({ type: 'attachment-cache-capability', requestId: id });
+              })
+          )
+      );
+      return release;
+    } catch (error) {
+      release();
+      throw error;
+    }
+  }
+
+  _onAttachmentSyncRequested = ({
+    requestId,
+    accountId,
+    fileId,
+  }: {
+    requestId: string;
+    accountId: string;
+    fileId: string;
+  }) => {
+    const client = this._clients[accountId];
+    if (!client?.canReceiveCommands()) {
+      Actions.attachmentSyncResult({
+        id: requestId,
+        fileId,
+        status: 'failed',
+        errorKind: 'connection',
+        retryable: true,
+        message: localized('Mailspring is not syncing this account right now.'),
+      });
+      return;
+    }
+    this._attachmentRequestsInFlight.set(requestId, { client, accountId });
+    client.sendMessage({ type: 'attachment-fetch', requestId, fileId });
+  };
+
+  _onAttachmentSyncResult(result: { id: string; status: string }) {
+    if (result.status === 'complete' || result.status === 'failed') {
+      this._attachmentRequestsInFlight.delete(result.id);
+    }
+    Actions.attachmentSyncResult(result);
+  }
+
+  // A client that exits before answering leaves its requests with nobody to answer them.
+  _failAttachmentRequestsOf(client: MailsyncProcess) {
+    for (const [requestId, request] of this._attachmentRequestsInFlight) {
+      if (request.client !== client) continue;
+      this._attachmentRequestsInFlight.delete(requestId);
+      Actions.attachmentSyncResult({
+        id: requestId,
+        status: 'failed',
+        errorKind: 'connection',
+        retryable: true,
+        message: localized('The sync process stopped before this attachment finished downloading.'),
+      });
+    }
+  }
 
   _onFetchBodies(messages: { id: string; accountId: string }[]) {
     const byAccountId: { [accountId: string]: string[] } = {};

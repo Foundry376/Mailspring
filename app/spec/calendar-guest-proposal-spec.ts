@@ -555,8 +555,8 @@ describe('proposedTimesFor', function () {
     spyOn(DatabaseStore, 'findAll').andCallFake((klass: any) => ({
       where: () => Promise.resolve(klass === File ? files : messages),
     }));
-    spyOn(AttachmentStore, 'resolvePathForFile').andCallFake((file: File) =>
-      Promise.resolve(file.id)
+    spyOn(AttachmentStore, 'withLocalFile').andCallFake((file: File, fn: (p: string) => any) =>
+      Promise.resolve(fn(file.id))
     );
     spyOn(fs.promises, 'readFile').andCallFake((path: string) =>
       Promise.resolve(contents.get(path))

@@ -3,6 +3,7 @@ import React from 'react';
 import fs from 'fs';
 import { localized } from 'mailspring-exports';
 import { SettingsGroup, SettingsPageHeading } from 'mailspring-component-kit';
+import AttachmentCacheSection from './attachment-cache-section';
 import { ResetRow } from './reset-row';
 import WorkspaceSection from './workspace-section';
 import LanguageSection from './language-section';
@@ -55,6 +56,7 @@ class PreferencesGeneral extends React.Component<{
             onReset={this._onResetAccountsAndSettings}
           />
         </SettingsGroup>
+        <AttachmentCacheSection config={this.props.config} />
       </div>
     );
   }

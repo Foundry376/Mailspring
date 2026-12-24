@@ -1,6 +1,7 @@
 import os from 'os';
 import _fs from 'fs';
 import path from 'path';
+import { randomUUID } from 'crypto';
 import { pipeline } from 'stream/promises';
 import { shell } from 'electron';
 import MailspringStore from 'mailspring-store';
@@ -16,11 +17,19 @@ import {
   canPossiblyPreviewExtension,
   displayQuickPreviewWindow,
 } from '../../quickpreview';
+import {
+  holdFileLeases,
+  FileLease,
+  leaseKeyForFileId,
+  markUsed,
+} from '../attachment-cache/lease-client';
+import { AttachmentCacheAuthority } from '../attachment-cache/cache-authority';
+import { retentionSettingsFromConfig } from '../attachment-cache/config';
 
 Promise.promisifyAll(_fs);
 const fs = _fs as any;
 
-const fileAccessibleAtPath = async (filePath) => {
+const fileAccessibleAtPath = async (filePath: string) => {
   try {
     await fs.accessAsync(filePath, fs.F_OK);
     return true;
@@ -29,7 +38,101 @@ const fileAccessibleAtPath = async (filePath) => {
   }
 };
 
-export type AttachmentDownloadData = null;
+// Progress of a download in flight for a file, shown on the attachment's progress bar.
+export type AttachmentDownloadData = { state: 'downloading'; percent: number } | null;
+
+export type AttachmentErrorKind =
+  | 'connection'
+  | 'server-missing'
+  | 'not-found'
+  | 'incomplete'
+  | 'local-filesystem'
+  | 'server-error';
+
+// Why an attachment could not be produced. Retryable failures are transient (the network dropped,
+// the sync process restarted); the rest would fail the same way again.
+export class AttachmentAcquisitionError extends Error {
+  errorKind: AttachmentErrorKind;
+  retryable: boolean;
+
+  constructor(errorKind: AttachmentErrorKind, retryable: boolean, message: string) {
+    super(message);
+    Object.setPrototypeOf(this, AttachmentAcquisitionError.prototype);
+    this.name = 'AttachmentAcquisitionError';
+    this.errorKind = errorKind;
+    this.retryable = retryable;
+  }
+}
+
+export interface AttachmentAcquisitionProgress {
+  bytesReceived: number;
+  totalBytes: number;
+}
+
+// The sync engine's answer to an attachmentSyncRequested action, keyed by requestId.
+export interface AttachmentSyncResult {
+  id: string;
+  fileId?: string;
+  status: 'progress' | 'complete' | 'failed';
+  path?: string;
+  bytesReceived?: number;
+  totalBytes?: number;
+  errorKind?: AttachmentErrorKind;
+  retryable?: boolean;
+  message?: string;
+}
+
+interface AttachmentAcquisition {
+  promise: Promise<string>;
+  progress: AttachmentAcquisitionProgress;
+  downloading: boolean;
+}
+
+interface PendingSyncRequest {
+  acquisition: AttachmentAcquisition;
+  resolve: (filePath: string) => void;
+  reject: (error: Error) => void;
+  stallTimer: ReturnType<typeof setTimeout> | null;
+}
+
+const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+// Size on disk, or -1 when nothing is there.
+const sizeOnDisk = async (filePath: string): Promise<number> => {
+  try {
+    const stats = await fs.statAsync(filePath);
+    return stats.size;
+  } catch (err) {
+    return -1;
+  }
+};
+
+// The attachment's only file in its directory, for when the engine saved it under another name.
+// Partial downloads, .DS_Store and the thumbnail of the expected name are not the attachment.
+// A missing directory holds no attachment.
+const loneAttachmentIn = async (filePath: string | null): Promise<string | null> => {
+  if (!filePath) {
+    return null;
+  }
+  const dir = path.dirname(filePath);
+  const expectedName = path.basename(filePath);
+  let names: string[];
+  try {
+    names = await _fs.promises.readdir(dir);
+  } catch (err) {
+    return null;
+  }
+  const candidates = names.filter(
+    (name) =>
+      name !== '.DS_Store' && !name.startsWith('.partial-') && name !== `${expectedName}.png`
+  );
+  return candidates.length === 1 ? path.join(dir, candidates[0]) : null;
+};
+
+// A file the engine or a draft copy is still writing. Dot-prefixed so the lone-file fallback in
+// loneAttachmentIn never mistakes it for the attachment.
+const partialPathFor = (filePath: string) =>
+  path.join(path.dirname(filePath), `.partial-${Utils.generateTempId()}`);
 
 // The most a draft's attachments may add up to, whoever attaches them.
 export const MAX_DRAFT_ATTACHMENT_BYTES = 25 * 1000000;
@@ -38,12 +141,23 @@ export function totalAttachmentBytes(files: File[]) {
   return files.reduce((total, f) => total + f.size, 0);
 }
 
-class AttachmentStore extends MailspringStore {
+export class AttachmentStore extends MailspringStore {
+  // Waits before the second and third attempt at a download that failed in a retryable way.
+  static retryDelaysMs = [2000, 5000];
+  // A download the sync engine reports no progress on for this long is treated as a lost connection.
+  static stallTimeoutMs = 5 * 60 * 1000;
+
   _filePreviewPaths = {};
   _filesDirectory: string = path.join(AppEnv.getConfigDirPath(), 'files');
   _lastDownloadDirectory: string;
   _pendingAddsByDraft: { [headerMessageId: string]: Promise<void> } = {};
   _failedAddCountByDraft: { [headerMessageId: string]: number } = {};
+
+  _acquisitions = new Map<string, AttachmentAcquisition>();
+  _syncRequests = new Map<string, PendingSyncRequest>();
+  // Leases held for copies handed to other apps; they last for the session.
+  _externalPins = new Map<string, FileLease>();
+  _cacheAuthority: AttachmentCacheAuthority | null = null;
 
   constructor() {
     super();
@@ -54,6 +168,10 @@ class AttachmentStore extends MailspringStore {
     this.listenTo(Actions.fetchAndSaveFile, this._fetchAndSave);
     this.listenTo(Actions.fetchAndSaveAllFiles, this._fetchAndSaveAll);
     this.listenTo(Actions.quickPreviewFile, this._quickPreviewFile);
+    this.listenTo(Actions.attachmentSyncResult, this._onAttachmentSyncResult);
+    this.listenTo(Actions.attachmentCacheEvicted, ({ fileIds }: { fileIds: string[] }) =>
+      this._onCacheEvicted(fileIds)
+    );
 
     // sending
     this.listenTo(Actions.addAttachment, this._onAddAttachment);
@@ -67,6 +185,36 @@ class AttachmentStore extends MailspringStore {
     );
 
     fs.mkdirSync(this._filesDirectory, { recursive: true });
+
+    // The main window owns the sync bridge, so it also hosts the one cache authority. Specs build
+    // their own authority over a temporary directory.
+    if (AppEnv.isMainWindow() && !AppEnv.inSpecMode()) {
+      this._cacheAuthority = new AttachmentCacheAuthority({
+        root: this._filesDirectory,
+        retentionSettings: retentionSettingsFromConfig,
+        externalPinsPath: path.join(
+          path.dirname(this._filesDirectory),
+          'attachment-external-pins.json'
+        ),
+      });
+      this._cacheAuthority.scheduleRetention();
+      AppEnv.config.onDidChange('core.attachments.retentionEnabled', ({ newValue }) => {
+        if (newValue === true) this._cacheAuthority?.scheduleRetention();
+      });
+    }
+  }
+
+  _onCacheEvicted(fileIds: string[]) {
+    let changed = false;
+    for (const fileId of fileIds) {
+      if (this._filePreviewPaths[fileId]) {
+        delete this._filePreviewPaths[fileId];
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.trigger();
+    }
   }
 
   // Returns a path on disk for saving the file. Note that we must account
@@ -92,7 +240,15 @@ class AttachmentStore extends MailspringStore {
   }
 
   getDownloadDataForFile(fileId: string): AttachmentDownloadData {
-    // if we ever support downloads again, put this back
+    for (const [key, acquisition] of this._acquisitions) {
+      if (key.endsWith(`/${fileId}`)) {
+        const { bytesReceived, totalBytes } = acquisition.progress;
+        return {
+          state: 'downloading',
+          percent: totalBytes > 0 ? (100 * bytesReceived) / totalBytes : 0,
+        };
+      }
+    }
     return null;
   }
 
@@ -114,32 +270,239 @@ class AttachmentStore extends MailspringStore {
   }
 
   previewPathForFile(fileId: string): string {
-    return this._filePreviewPaths[fileId];
+    return this._filePreviewPaths[leaseKeyForFileId(fileId)];
   }
 
-  // Public: Resolve a file's on-disk path, falling back to the lone item in the file's
-  // directory when the sync engine saved it under a different name.
-  resolvePathForFile(file: File): Promise<string> {
-    return this._prepareAndResolveFilePath(file);
+  // Public: Runs fn with a path holding the attachment's complete bytes, downloading the copy from
+  // the mail server when it is not on disk. The copy is held against eviction until fn settles.
+  // Callers asking for the same file share one download; a failed download is forgotten so the
+  // next call starts a new one.
+  async withFile<T>(file: File, fn: (filePath: string) => Promise<T> | T): Promise<T> {
+    const lease = await holdFileLeases([file.id]);
+    try {
+      const filePath = await this._acquireShared(file);
+      markUsed(filePath);
+      return await fn(filePath);
+    } finally {
+      lease.release();
+    }
   }
 
-  async _prepareAndResolveFilePath(file: File) {
-    let filePath = this.pathForFile(file);
+  // Public: Like withFile for passive readers. Never downloads, so fn receives a path that may
+  // not exist; the copy is held against eviction until fn settles.
+  async withLocalFile<T>(file: File, fn: (filePath: string) => Promise<T> | T): Promise<T> {
+    const lease = await holdFileLeases([file.id]);
+    try {
+      const filePath = await this._prepareAndResolveFilePath(file);
+      markUsed(filePath);
+      return await fn(filePath);
+    } finally {
+      lease.release();
+    }
+  }
 
-    if (await fileAccessibleAtPath(filePath)) {
-      this._ensurePreviewOfFile(file);
-    } else {
-      // try to find the file in the directory (it should be the only file)
-      // this allows us to handle obscure edge cases where the sync engine
-      // the file with an altered name.
-      const dir = path.dirname(filePath);
-      const items = fs.readdirSync(dir).filter((i) => i !== '.DS_Store');
-      if (items.length === 1) {
-        filePath = path.join(dir, items[0]);
-      }
+  // Pins the copy across restarts for readers whose end cannot be observed:
+  // an app opened with shell.openPath, a quick preview window, a path handed to an MCP client.
+  async pinForSession(file: File) {
+    const key = leaseKeyForFileId(file.id);
+    if (!this._externalPins.has(key)) {
+      this._externalPins.set(key, await holdFileLeases([file.id], 'external'));
+    }
+  }
+
+  _acquireShared(file: File): Promise<string> {
+    const key = this._acquisitionKey(file);
+    const running = this._acquisitions.get(key);
+    if (running) {
+      return running.promise;
     }
 
+    const acquisition: AttachmentAcquisition = {
+      promise: null,
+      progress: { bytesReceived: 0, totalBytes: file.size || 0 },
+      downloading: false,
+    };
+    acquisition.promise = this._runAcquisition(file, acquisition).finally(() => {
+      if (this._acquisitions.get(key) === acquisition) {
+        this._acquisitions.delete(key);
+      }
+      if (acquisition.downloading) {
+        this.trigger();
+      }
+    });
+    this._acquisitions.set(key, acquisition);
+    return acquisition.promise;
+  }
+
+  // Public: Download progress for a file being acquired, or null when none is running.
+  acquisitionProgressForFile(file: File): AttachmentAcquisitionProgress | null {
+    const acquisition = this._acquisitions.get(this._acquisitionKey(file));
+    return acquisition && acquisition.downloading ? { ...acquisition.progress } : null;
+  }
+
+  _acquisitionKey(file: File) {
+    return `${file.accountId}/${file.id}`;
+  }
+
+  async _runAcquisition(file: File, acquisition: AttachmentAcquisition): Promise<string> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this._acquireOnce(file, acquisition);
+      } catch (error) {
+        const retryable = error instanceof AttachmentAcquisitionError && error.retryable;
+        if (!retryable || attempt > AttachmentStore.retryDelaysMs.length) {
+          throw error;
+        }
+        await delay(AttachmentStore.retryDelaysMs[attempt - 1]);
+        acquisition.progress = { ...acquisition.progress, bytesReceived: 0 };
+      }
+    }
+  }
+
+  async _acquireOnce(file: File, acquisition: AttachmentAcquisition): Promise<string> {
+    if (!this.pathForFile(file)) {
+      throw new AttachmentAcquisitionError(
+        'local-filesystem',
+        false,
+        localized('Mailspring cannot save %@ under its file name.', file.displayName())
+      );
+    }
+    const localPath = await this._findLocalPath(file);
+    if (localPath && (await this._isComplete(localPath, file))) {
+      return localPath;
+    }
+    if (!file.messageId) {
+      throw new AttachmentAcquisitionError(
+        'server-missing',
+        false,
+        localized('%@ is not on the mail server.', file.displayName())
+      );
+    }
+
+    // The engine checked the bytes against its own size for this file, which is authoritative: this
+    // client's File may still carry the estimated size it had before the download.
+    const filePath = await this._downloadThroughSyncEngine(file, acquisition);
+    if ((await sizeOnDisk(filePath)) < 0) {
+      throw new AttachmentAcquisitionError(
+        'incomplete',
+        true,
+        localized('The download of %@ was incomplete.', file.displayName())
+      );
+    }
     return filePath;
+  }
+
+  // Where the file is on disk, or null. Like _prepareAndResolveFilePath, a lone file in its
+  // directory counts when the sync engine saved it under a different name. Unlike that method,
+  // nothing is previewed or created.
+  async _findLocalPath(file: File): Promise<string | null> {
+    const filePath = this.pathForFile(file);
+    if (!filePath) {
+      return null;
+    }
+    if (await fileAccessibleAtPath(filePath)) {
+      return filePath;
+    }
+    return loneAttachmentIn(filePath);
+  }
+
+  // Only a file of the expected size counts as complete. A file cut short by an interrupted write
+  // is downloaded again rather than handed to the caller.
+  async _isComplete(filePath: string, file: File): Promise<boolean> {
+    const size = await sizeOnDisk(filePath);
+    if (size < 0) {
+      return false;
+    }
+    return typeof file.size === 'number' ? size === file.size : true;
+  }
+
+  _downloadThroughSyncEngine(file: File, acquisition: AttachmentAcquisition): Promise<string> {
+    return new Promise<string>((resolve, reject) => {
+      // Random rather than derived from this window's state: every window sends requests through the
+      // one sync bridge, so an id must be unique across all of them.
+      const requestId = randomUUID();
+      if (!acquisition.downloading) {
+        acquisition.downloading = true;
+        this.trigger();
+      }
+      this._syncRequests.set(requestId, { acquisition, resolve, reject, stallTimer: null });
+      this._armStallTimer(requestId);
+      Actions.attachmentSyncRequested({
+        requestId,
+        accountId: file.accountId,
+        fileId: file.id,
+      });
+    });
+  }
+
+  _armStallTimer(requestId: string) {
+    const request = this._syncRequests.get(requestId);
+    clearTimeout(request.stallTimer);
+    request.stallTimer = setTimeout(() => {
+      this._settleSyncRequest(
+        requestId,
+        null,
+        new AttachmentAcquisitionError(
+          'connection',
+          true,
+          localized(
+            'Mailspring stopped hearing from the sync process while downloading this attachment.'
+          )
+        )
+      );
+    }, AttachmentStore.stallTimeoutMs);
+  }
+
+  _settleSyncRequest(requestId: string, filePath: string | null, error: Error | null) {
+    const request = this._syncRequests.get(requestId);
+    if (!request) {
+      return;
+    }
+    this._syncRequests.delete(requestId);
+    clearTimeout(request.stallTimer);
+    if (error) {
+      request.reject(error);
+    } else {
+      request.resolve(filePath);
+    }
+  }
+
+  _onAttachmentSyncResult = (result: AttachmentSyncResult) => {
+    const request = this._syncRequests.get(result.id);
+    if (!request) {
+      return;
+    }
+    if (result.status === 'progress') {
+      request.acquisition.progress = {
+        bytesReceived: result.bytesReceived || 0,
+        totalBytes: result.totalBytes || request.acquisition.progress.totalBytes,
+      };
+      this._armStallTimer(result.id);
+      this.trigger();
+      return;
+    }
+    if (result.status === 'complete') {
+      this._settleSyncRequest(result.id, result.path, null);
+      return;
+    }
+    this._settleSyncRequest(
+      result.id,
+      null,
+      new AttachmentAcquisitionError(
+        result.errorKind || 'server-error',
+        result.retryable === true,
+        result.message || localized('Mailspring could not download this attachment.')
+      )
+    );
+  };
+
+  async _prepareAndResolveFilePath(file: File) {
+    const filePath = this.pathForFile(file);
+    if (await fileAccessibleAtPath(filePath)) {
+      Promise.resolve(this._ensurePreviewOfFile(file)).catch(() => {});
+      return filePath;
+    }
+    return (await loneAttachmentIn(filePath)) || filePath;
   }
 
   async _ensurePreviewOfFile(file: File) {
@@ -150,27 +513,40 @@ class AttachmentStore extends MailspringStore {
       return;
     }
 
+    // Writes next to the copy, so the copy is held while the preview is made.
+    const lease = await holdFileLeases([file.id]);
+    try {
+      await this._writePreviewIfMissing(file);
+    } finally {
+      lease.release();
+    }
+  }
+
+  async _writePreviewIfMissing(file: File) {
     const filePath = this.pathForFile(file);
     const previewPath = `${filePath}.png`;
 
     if (await fileAccessibleAtPath(previewPath)) {
       // If the preview file already exists, set our state and bail
-      this._filePreviewPaths[file.id] = previewPath;
+      this._filePreviewPaths[leaseKeyForFileId(file.id)] = previewPath;
       this.trigger();
       return;
     }
 
     // If the preview file doesn't exist yet, generate it
     if (await generatePreview({ file, filePath, previewPath })) {
-      this._filePreviewPaths[file.id] = previewPath;
+      this._filePreviewPaths[leaseKeyForFileId(file.id)] = previewPath;
       this.trigger();
     }
   }
 
   // Section: Retrieval of Files
 
-  _quickPreviewFile = (filePath: string) => {
-    displayQuickPreviewWindow(filePath);
+  _quickPreviewFile = (file: File) => {
+    return this.withFile(file, async (filePath) => {
+      await this.pinForSession(file);
+      await displayQuickPreviewWindow(filePath);
+    }).catch((error) => this._presentError({ file, error }));
   };
 
   _fetch = (file: File) => {
@@ -182,12 +558,17 @@ class AttachmentStore extends MailspringStore {
     );
   };
 
+  // shell.openPath resolving means the app was launched, not that it closed the file, so an
+  // opened copy stays pinned for the session.
   _fetchAndOpen = (file: File) => {
-    return this._prepareAndResolveFilePath(file)
-      .then(async (filePath) => {
-        await markFileAsFromInternet(filePath);
-        return shell.openPath(filePath);
-      })
+    return this.withFile(file, async (filePath) => {
+      await markFileAsFromInternet(filePath);
+      const failure = await shell.openPath(filePath);
+      if (failure) {
+        throw new AttachmentAcquisitionError('local-filesystem', false, failure);
+      }
+      await this.pinForSession(file);
+    })
       .catch(this._catchFSErrors)
       .catch((error) => {
         this._presentError({ file, error });
@@ -218,8 +599,7 @@ class AttachmentStore extends MailspringStore {
         actualSavePath += defaultExtension;
       }
 
-      this._prepareAndResolveFilePath(file)
-        .then((filePath) => this._writeToExternalPath(filePath, actualSavePath))
+      this.withFile(file, (filePath) => this._writeToExternalPath(filePath, actualSavePath))
         .then(() => {
           if (AppEnv.savedState.lastDownloadDirectory !== newDownloadDirectory) {
             AppEnv.savedState.lastDownloadDirectory = newDownloadDirectory;
@@ -271,9 +651,9 @@ class AttachmentStore extends MailspringStore {
             }
             seenPaths.add(externalPath);
 
-            return this._prepareAndResolveFilePath(file)
-              .then((filePath) => this._writeToExternalPath(filePath, externalPath))
-              .then(() => lastSavePaths.push(externalPath));
+            return this.withFile(file, (filePath) =>
+              this._writeToExternalPath(filePath, externalPath)
+            ).then(() => lastSavePaths.push(externalPath));
           });
 
           Promise.all(savePromises)
@@ -339,7 +719,8 @@ class AttachmentStore extends MailspringStore {
 
   _presentError({ file, error }: { file?: File; error?: Error } = {}) {
     const name = file ? file.displayName() : localized('one or more files');
-    const errorString = error ? error.toString() : '';
+    const errorString =
+      error instanceof AttachmentAcquisitionError ? error.message : error ? error.toString() : '';
 
     require('@electron/remote').dialog.showMessageBoxSync({
       type: 'warning',
@@ -643,8 +1024,8 @@ class AttachmentStore extends MailspringStore {
 
   // Public: Gives a new draft (forward, send again) its own copy of each file, under a new id,
   // so removing an attachment from the draft or purging the original message's files leaves
-  // the other intact. A file that is not on disk, or fails to copy, is returned unchanged.
-  async copyFilesForDraft(files: File[]): Promise<File[]> {
+  // the other intact. A file that cannot be obtained is reported and returned unchanged.
+  async copyFilesForDraft(files: File[], { localOnly = false } = {}): Promise<File[]> {
     return Promise.all(
       files.map(async (original) => {
         const copy = original.clone();
@@ -652,16 +1033,34 @@ class AttachmentStore extends MailspringStore {
         copy.messageId = null;
         copy.localFilename = copy.safeDisplayName();
         try {
-          const sourcePath = await this.resolvePathForFile(original);
-          if (!(await fileAccessibleAtPath(sourcePath))) {
-            return original;
-          }
-          const targetPath = this.pathForFile(copy);
-          await _fs.promises.mkdir(path.dirname(targetPath), { recursive: true });
-          // Copy-on-write clone on APFS, btrfs and ReFS; a plain copy elsewhere.
-          await _fs.promises.copyFile(sourcePath, targetPath, _fs.constants.COPYFILE_FICLONE);
-          return copy;
+          const copyFrom = async (sourcePath: string) => {
+            if (localOnly && !(await this._isComplete(sourcePath, original))) {
+              return original;
+            }
+            const targetPath = this.pathForFile(copy);
+            await _fs.promises.mkdir(path.dirname(targetPath), { recursive: true });
+            // Copy-on-write clone on APFS, btrfs and ReFS; a plain copy elsewhere. Written under a
+            // partial name and renamed, so an interrupted copy never sits under the draft's name.
+            const partialPath = partialPathFor(targetPath);
+            try {
+              await _fs.promises.copyFile(sourcePath, partialPath, _fs.constants.COPYFILE_FICLONE);
+              await _fs.promises.rename(partialPath, targetPath);
+            } catch (copyErr) {
+              await _fs.promises.unlink(partialPath).catch(() => {});
+              throw copyErr;
+            }
+            copy.size = await sizeOnDisk(targetPath);
+            return copy;
+          };
+          // A missing local copy stays linked to the original message so Send can fetch it.
+          return await (localOnly
+            ? this.withLocalFile(original, copyFrom)
+            : this.withFile(original, copyFrom));
         } catch (err) {
+          // A file that could not be downloaded is reported; the draft keeps the original, as before.
+          if (err instanceof AttachmentAcquisitionError) {
+            this._presentError({ file: original, error: err });
+          }
           return original;
         }
       })
@@ -676,6 +1075,10 @@ class AttachmentStore extends MailspringStore {
     await this._applySessionChanges(headerMessageId, (files) =>
       files.filter(({ id }) => id !== fileToRemove.id)
     );
+
+    if (!Utils.isTempId(fileToRemove.id)) {
+      return;
+    }
 
     try {
       await this._deleteFile(fileToRemove);

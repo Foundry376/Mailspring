@@ -268,7 +268,7 @@ class DraftFactory {
     if (message.cc.length > 0) fields.push(`${localized('Cc')}: ${formatContact(message.cc)}`);
 
     const body = await this.prepareBodyForQuoting(message);
-    const files = await AttachmentStore.copyFilesForDraft(message.files);
+    const files = await AttachmentStore.copyFilesForDraft(message.files, { localOnly: true });
 
     return this.createDraft({
       subject: Utils.subjectWithPrefix(message.subject, 'Fwd:'),
@@ -298,7 +298,7 @@ class DraftFactory {
 
   async createDraftForSendAgain(message: Message) {
     // Shares forwarding's attachment path, so the draft owns its copies of the files.
-    const files = await AttachmentStore.copyFilesForDraft(message.files);
+    const files = await AttachmentStore.copyFilesForDraft(message.files, { localOnly: true });
 
     const draft = await this.createDraft({
       to: [...message.to],

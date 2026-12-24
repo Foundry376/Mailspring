@@ -346,8 +346,9 @@ export class EventHeader extends React.Component<EventHeaderProps, EventHeaderSt
     let data: string;
     try {
       // Mailsync sometimes saves an attachment under a sanitized name only the store can find.
-      const filePath = await AttachmentStore.resolvePathForFile(file);
-      data = await fs.promises.readFile(filePath, 'utf8');
+      data = await AttachmentStore.withLocalFile(file, (filePath) =>
+        fs.promises.readFile(filePath, 'utf8')
+      );
     } catch (e) {
       return; // not downloaded yet - componentDidUpdate retries
     }

@@ -498,6 +498,39 @@ export const selectAttachment = create('selectAttachment', ActionScopeWindow);
 export const removeAttachment = create('removeAttachment', ActionScopeWindow);
 
 export const fetchBodies = create('fetchBodies', ActionScopeMainWindow);
+// Asks the sync client of accountId to download one attachment. The engine answers with
+// attachmentSyncResult, which carries the same requestId.
+export const attachmentSyncRequested = create('attachmentSyncRequested', ActionScopeMainWindow);
+export const attachmentSyncResult = create('attachmentSyncResult', ActionScopeGlobal);
+
+// Leases on downloaded attachment copies, held by the main window's cache authority so every
+// window's readers are checked against one record. Granted leases are answered with requestId.
+export const attachmentLeaseRequested = create('attachmentLeaseRequested', ActionScopeMainWindow);
+export const attachmentLeaseGranted = create('attachmentLeaseGranted', ActionScopeGlobal);
+export const attachmentLeaseReleased = create('attachmentLeaseReleased', ActionScopeMainWindow);
+export const attachmentLeasesReleasedForOwner = create(
+  'attachmentLeasesReleasedForOwner',
+  ActionScopeMainWindow
+);
+// Runs a cache pass in the authority ('preview' | 'clear' | 'retention'). The authority acknowledges
+// it with attachmentCacheAccepted and answers with attachmentCacheReported when the pass ends.
+export const attachmentCacheRequested = create('attachmentCacheRequested', ActionScopeMainWindow);
+export const attachmentCacheAccepted = create('attachmentCacheAccepted', ActionScopeGlobal);
+export const attachmentCacheReported = create('attachmentCacheReported', ActionScopeGlobal);
+export const attachmentCacheEvicted = create('attachmentCacheEvicted', ActionScopeGlobal);
+// Every window sees the authority's status; a window asks for it on mount and gets the cached copy.
+export const attachmentCacheStatusRequested = create(
+  'attachmentCacheStatusRequested',
+  ActionScopeMainWindow
+);
+export const attachmentCacheStatusChanged = create(
+  'attachmentCacheStatusChanged',
+  ActionScopeGlobal
+);
+export const attachmentCacheCancelRequested = create(
+  'attachmentCacheCancelRequested',
+  ActionScopeMainWindow
+);
 export const fetchAndOpenFile = create('fetchAndOpenFile', ActionScopeWindow);
 export const fetchAndSaveFile = create('fetchAndSaveFile', ActionScopeWindow);
 export const fetchAndSaveAllFiles = create('fetchAndSaveAllFiles', ActionScopeWindow);
