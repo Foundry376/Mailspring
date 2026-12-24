@@ -1,5 +1,70 @@
 # Mailspring Changelog
 
+## 2.0.3 (12/23/2026)
+
+Features:
+
+- Enter your own CalDAV/CardDAV server and login in an IMAP account's settings, and use it for calendars, contacts or both. This helps when Mailspring can't find the server automatically. (#3177, #3213) Thanks @vbryan and @manilabui!
+- Added an Attio starter View that shows a person's Attio record, tasks, notes and deals beside the conversation. (#3204) Thanks @manilabui!
+- The Daily Briefing starter shows today's meetings, with an option to hide them. (#3170) Thanks @brhellman!
+- Remove an address from the composer's recipient suggestions with its remove button, the right-click menu or Shift+Delete. Contacts lists the addresses you've removed so you can restore them, and deleting from Found in Mail is now reversible too. (#3195, #3196, #3197) Thanks @brhellman!
+- MCP server: drafts can be sent from any of the account's aliases, and include the sender's signature. (#3188, #3205) Thanks @SirMacke!
+
+Security:
+
+- On Windows, attachments you open or save are marked as downloaded from the internet, so Office's Protected View and SmartScreen apply to them. (#3180) Thanks @SirMacke!
+- On Windows, a backslash in an attachment's name can no longer place the file outside its own folder.
+- Inline image file names can no longer add markup to the email they're shown in. (#3222)
+
+Bug Fixes:
+
+- Fixed text loss and the caret jumping while typing with an input method editor, such as Chinese Pinyin. (#3176) Thanks @dauphinYan!
+- Replying to mail from another of your own accounts answers that account instead of addressing yourself. (#3200) Thanks @manilabui!
+- Fixed a freeze when opening very large newsletters. (#3207) Thanks @wwwhynot3!
+- Fixed accented and non-Latin characters occasionally appearing as "�" in newly synced mail. (#3208) Thanks @petrsimon!
+- Fixed attachments with international or long file names appearing as "Unnamed Attachment". Thanks @ebiryo!
+- Fixed blank thumbnails for attachments with an apostrophe in their name. (#3212) Thanks @mutewinter!
+- Turning off "Use 24-hour clock" gives you 12-hour times again, and the default follows your locale. (#3192) Thanks @manilabui!
+- The calendar's week starts on the first day used in your system's region. (#3183) Thanks @emailshelp!
+- Fixed label, folder and True/False menus in new mail rules that couldn't be opened. (#3201) Thanks @manilabui!
+- Mark as Spam is available again when a new message in a spam conversation lands in your Inbox. (#3189) Thanks @SirMacke!
+- Gmail folders no longer show a "[Google Mail]" prefix, and folders under All Accounts use their standard names instead of the first account's. (#3218, #3219) Thanks @Philipp91!
+- The Family Plans starter lists events on every day they cover, places all-day events on the right day, and skips cancelled ones. Views you've already installed don't change. (#3202)
+- On Linux, fixed the Flatpak being unable to read passwords saved in 1.26, and Mailspring ignoring `--enable-features` flags. (#3186) Thanks @manilabui!
+- On Linux, fixed nearly invisible toolbar icons above the reading pane in the Ubuntu theme. (#3179)
+- On Linux and Windows, fixed the shape and alignment of some toolbar buttons. (#3173, #3179)
+- On macOS, fixed a stray scrollbar in the database migration window. (#3173)
+- Sync fixes:
+  - Fixed iCloud contacts never finishing their first sync. Thanks @manilabui!
+  - iCloud calendars no longer take about 30 seconds each on their first sync. Thanks @manilabui!
+  - Fixed calendar and contact sync stopping until restart when a calendar refresh overlapped a periodic sync. Thanks @manilabui!
+  - Calendar, contacts and sign-in requests identify themselves as Mailspring, so server firewalls that block unidentified requests no longer ban you. Thanks @manilabui!
+  - On macOS, fixed some mail server connections hanging for 30 seconds and then failing. Thanks @manilabui!
+  - The sync engine exits promptly if Mailspring crashes or is killed, instead of running on in the background. Thanks @brhellman!
+
+Improvements:
+
+- Account setup fills in IMAP servers for AT&T, Verizon, CenturyTel, Qwest, OCN, BIGLOBE and plala addresses, and connects nifty.com, PeoplePC, Soverin and Movistar over TLS. (#3182, #3184, #3185) Thanks @emailshelp!
+- Preferences pages start with their name, and the local AI model has its own section. (#3172) Thanks @manilabui!
+- Added a divider between the toolbar and the message in the bottom reading pane. (#3179)
+- The Views page has a new introduction. (#3175)
+
+Localization:
+
+- Completed and reviewed the Swedish translation. (#3191) Thanks @0xNorin!
+- Completed the Italian translation. (#3193) Thanks @mountaa!
+- Added the missing Korean strings. (#3199) Thanks @baejungsim591!
+- Translated the new View names in 10 languages. (#3190) Thanks @mountaa!
+- Open counts and selection counts read correctly in more languages. (#3194) Thanks @manilabui!
+
+Developer:
+
+- Plugins can add tools to the MCP server. (#3217) Thanks @grafst!
+- Plugins can give their preferences tab an icon. (#3216) Thanks @grafst!
+- Dev mode is shown in the window title and tray menu. (#3210) Thanks @Philipp91!
+- The README introduces Mailspring 2.0, and broken links in plugin READMEs are fixed. (#3178, #3187) Thanks @alicodezx!
+- Fixed flaky sync engine tests. Thanks @manilabui!
+
 ## 2.0.2 (12/15/2026)
 
 Welcome to Mailspring 2! This is our biggest update yet, with two major additions: **Views**, custom pages and panels that reshape Mailspring around your work, and a full **Calendar and Contacts** experience built into the main window. Mail, Calendar, Contacts, Activity, Views and Preferences now live side by side, one click apart in a new navigation rail. Take the full tour at https://www.getmailspring.com/mailspring-2.0.
