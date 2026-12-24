@@ -73,6 +73,20 @@ function renderNode(props, editor: Editor = null, next = () => {}) {
   return next();
 }
 
+// The default Enter moves from a void block to the next text node. At the end of the
+// document there is none, so insert a line to type on.
+function onKeyDown(event: React.KeyboardEvent, editor: Editor, next: () => void) {
+  const { startBlock, nextText } = editor.value;
+  const isPlainEnter = event.key === 'Enter' && !event.metaKey && !event.ctrlKey;
+
+  if (isPlainEnter && startBlock?.type === UNEDITABLE_TYPE && !nextText) {
+    event.preventDefault();
+    editor.insertBlock('div');
+    return;
+  }
+  return next();
+}
+
 const rules = [
   {
     deserialize(el: HTMLElement, next: (elements: NodeList) => any) {
@@ -104,6 +118,7 @@ const rules = [
 const plugins: ComposerEditorPlugin[] = [
   {
     renderNode,
+    onKeyDown,
     rules,
   },
 ];
