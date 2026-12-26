@@ -14,7 +14,7 @@ import {
   ToQueryExpression,
 } from './search-query-ast';
 import { DateUtils } from 'mailspring-exports';
-import { Category } from '../../flux/models/category';
+import { DisplayNamePrefixes } from '../../flux/models/category-display-name-prefixes';
 import { imapUtf7 } from '../../utils/imap-utf7';
 import {
   ADDRESS_FIELDS,
@@ -340,7 +340,7 @@ class StructuredSearchQueryVisitor extends SearchQueryExpressionVisitor {
 
     const pathMatches = [...new Set([name, imapUtf7.encode(name)])].flatMap((path) => [
       `\`path\` = ${sqlString(path)} COLLATE NOCASE`,
-      ...Category.DisplayNamePrefixes.map(
+      ...DisplayNamePrefixes.map(
         (prefix) =>
           `\`path\` LIKE ${sqlString(`${likeEscape(prefix)}_${likeEscape(path)}`)} ESCAPE '\\'`
       ),
