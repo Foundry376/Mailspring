@@ -102,6 +102,43 @@ export default class Application extends EventEmitter {
   _pendingLaunchOptions: any[] = [];
   _pendingUrls: string[] = [];
 
+  private _lastBadgeValue = '';
+  private _resumeBadgeTimers: ReturnType<typeof setTimeout>[] = [];
+
+  private _clearResumeBadgeTimers() {
+    for (const timer of this._resumeBadgeTimers.splice(0)) {
+      clearTimeout(timer);
+    }
+  }
+
+  private _applyBadgeValue(value: unknown, { forceLinuxRefresh = false } = {}) {
+    const normalized = value == null ? '' : String(value);
+    this._lastBadgeValue = normalized;
+
+    if (app.dock && app.dock.setBadge) {
+      app.dock.setBadge(normalized);
+      return;
+    }
+
+    if (!app.setBadgeCount) return;
+
+    const numericMatch = normalized.replace('+', '').match(/\d+/);
+    const count = numericMatch ? parseInt(numericMatch[0], 10) : 0;
+
+    if (process.platform === 'linux' && forceLinuxRefresh && count > 0) {
+      app.setBadgeCount(0);
+      const timer = setTimeout(() => {
+        if (!this.quitting && app.setBadgeCount) {
+          app.setBadgeCount(count);
+        }
+      }, 1500);
+      this._resumeBadgeTimers.push(timer);
+      return;
+    }
+
+    app.setBadgeCount(count);
+  }
+
   async start(options) {
     const { resourcePath, configDirPath, version, devMode, specMode, safeMode } = options;
 
@@ -324,7 +361,7 @@ export default class Application extends EventEmitter {
   // we close windows and log out, we need to wait for these processes to completely
   // exit and then delete the file. It's hard to tell when this happens, so we just
   // retry the deletion a few times.
-  deleteFileWithRetry(filePath, callback = () => {}, retries = 5) {
+  deleteFileWithRetry(filePath, callback = () => { }, retries = 5) {
     const callbackWithRetry = (err: NodeJS.ErrnoException | null) => {
       if (err && err.message.indexOf('no such file') === -1) {
         console.log(`File Error: ${err.message} - retrying in 150msec`);
@@ -553,6 +590,7 @@ export default class Application extends EventEmitter {
 
     this.on('application:install-update', () => {
       this.quitting = true;
+      this._clearResumeBadgeTimers();
       this.windowManager.cleanupBeforeAppQuit();
       this.autoUpdateManager.install();
     });
@@ -624,6 +662,7 @@ export default class Application extends EventEmitter {
     app.on('before-quit', () => {
       // Allow the main window to be closed.
       this.quitting = true;
+      this._clearResumeBadgeTimers();
       // Destroy hot windows so that they can't block the app from quitting.
       // (Electron will wait for them to finish loading before quitting.)
       this.windowManager.cleanupBeforeAppQuit();
@@ -656,11 +695,7 @@ export default class Application extends EventEmitter {
     });
 
     onFromMailspringWindows(ipcMain, 'set-badge-value', (event, value) => {
-      if (app.dock && app.dock.setBadge) {
-        app.dock.setBadge(value);
-      } else if (app.setBadgeCount) {
-        app.setBadgeCount(value.length ? value.replace('+', '') / 1 : 0);
-      }
+      this._applyBadgeValue(value);
     });
 
     app.whenReady().then(() => {
@@ -758,6 +793,15 @@ export default class Application extends EventEmitter {
       const main = this.windowManager.get(WindowManager.MAIN_WINDOW);
       if (main) {
         main.sendMessage('system-resumed');
+      }
+      if (process.platform === 'linux' && this._lastBadgeValue) {
+        this._clearResumeBadgeTimers();
+        const timer = setTimeout(() => {
+          if (!this.quitting) {
+            this._applyBadgeValue(this._lastBadgeValue, { forceLinuxRefresh: true });
+          }
+        }, 2000);
+        this._resumeBadgeTimers.push(timer);
       }
     };
     powerMonitor.on('resume', onSystemResumed);
