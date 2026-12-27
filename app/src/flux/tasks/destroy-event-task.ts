@@ -1,8 +1,9 @@
-import { Task } from './task';
+import { Task, TaskError } from './task';
 import * as Attributes from '../attributes';
 import { Event } from '../models/event';
 import { AttributeValues } from '../models/model';
 import { localized } from '../../intl';
+import { LocalizedErrorStrings } from '../../mailsync-process';
 
 export class DestroyEventTask extends Task {
   static attributes = {
@@ -37,5 +38,28 @@ export class DestroyEventTask extends Task {
   // deleteEvent removes only this row; a deleted series' exception rows go with the next full sync.
   async onSuccess() {
     AppEnv.mailsyncBridge.sendSyncCalendarNow(this.accountId);
+  }
+
+  // The engine leaves the event's row alone when a remote delete fails, so the event stays on the
+  // calendar. Without this the delete just appears to do nothing.
+  // Keys from TaskProcessor::performRemoteDestroyEvent, DAVWorker::deleteEvent, and
+  // MicrosoftCalendarWorker::deleteEvent.
+  onError({ key, debuginfo }: TaskError) {
+    const messages: { [key: string]: string } = {
+      'no-calendar': localized('The calendar this event belongs to is no longer available.'),
+      'shared-resource': localized(
+        'This occurrence shares a series with other events and cannot be deleted directly. Refresh the calendar and try again.'
+      ),
+      'delete-failed': localized('Some of the selected events could not be deleted.'),
+    };
+    const title =
+      this.events && this.events.length > 1
+        ? localized('Unable to delete events')
+        : localized('Unable to delete event');
+    const message =
+      messages[key] ||
+      LocalizedErrorStrings[key] ||
+      `${localized('An unknown error has occurred')}: ${key}`;
+    AppEnv.showErrorDialog({ title, message }, { detail: debuginfo });
   }
 }
