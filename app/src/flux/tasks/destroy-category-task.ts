@@ -1,5 +1,5 @@
 import { imapUtf7 } from '../../utils/imap-utf7';
-import { Task } from './task';
+import { Task, TaskError } from './task';
 import * as Attributes from '../attributes';
 import { localized } from '../../intl';
 import { AttributeValues } from '../models/model';
@@ -26,7 +26,7 @@ export class DestroyCategoryTask extends Task {
 
   // The engine leaves the folder's rows alone when a delete fails, so the folder stays in the
   // sidebar. Without this the delete just appears to do nothing.
-  onError({ key, debuginfo }: { key: string; debuginfo: string }) {
+  onError({ key, debuginfo }: TaskError) {
     const name = imapUtf7.decode(this.path);
     let message: string;
     if (key === 'folder-has-role-children') {

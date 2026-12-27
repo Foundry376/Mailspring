@@ -1,4 +1,4 @@
-import { Task } from './task';
+import { Task, TaskError } from './task';
 import * as Attributes from '../attributes';
 import { Event } from '../models/event';
 import { AttributeValues } from '../models/model';
@@ -235,7 +235,7 @@ export class SyncbackEventTask extends Task {
   // Keys from TaskProcessor::perform{Local,Remote}SyncbackEvent and DAVWorker::writeAndResyncEvent.
   // A refused write's rows already hold the server's copy again: the engine stores it before it
   // reports the error (DAVWorker::storeServerCopy, MicrosoftCalendarWorker::restoreEvent).
-  async onError({ key, debuginfo }: { key: string; debuginfo: string }) {
+  async onError({ key, debuginfo }: TaskError) {
     if (key === 'etag-conflict' && this.rsvp && !this.rsvp.retried) {
       if (await this._answerAgainOnCurrentCopy()) return;
     }
