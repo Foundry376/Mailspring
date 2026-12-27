@@ -103,7 +103,13 @@ export default class Application extends EventEmitter {
   _pendingUrls: string[] = [];
 
   private _lastBadgeValue = '';
+  private _badgeUpdateVersion = 0;
   private _resumeBadgeTimers: ReturnType<typeof setTimeout>[] = [];
+
+  private _parseBadgeCount(value: string): number {
+    const numericMatch = value.replace('+', '').match(/\d+/);
+    return numericMatch ? parseInt(numericMatch[0], 10) : 0;
+  }
 
   private _clearResumeBadgeTimers() {
     for (const timer of this._resumeBadgeTimers.splice(0)) {
@@ -114,6 +120,9 @@ export default class Application extends EventEmitter {
   private _applyBadgeValue(value: unknown, { forceLinuxRefresh = false } = {}) {
     const normalized = value == null ? '' : String(value);
     this._lastBadgeValue = normalized;
+    const version = ++this._badgeUpdateVersion;
+
+    this._clearResumeBadgeTimers();
 
     if (app.dock && app.dock.setBadge) {
       app.dock.setBadge(normalized);
@@ -122,14 +131,17 @@ export default class Application extends EventEmitter {
 
     if (!app.setBadgeCount) return;
 
-    const numericMatch = normalized.replace('+', '').match(/\d+/);
-    const count = numericMatch ? parseInt(numericMatch[0], 10) : 0;
+    const count = this._parseBadgeCount(normalized);
 
     if (process.platform === 'linux' && forceLinuxRefresh && count > 0) {
       app.setBadgeCount(0);
       const timer = setTimeout(() => {
-        if (!this.quitting && app.setBadgeCount) {
-          app.setBadgeCount(count);
+        if (this.quitting || version !== this._badgeUpdateVersion || !app.setBadgeCount) {
+          return;
+        }
+        const latestCount = this._parseBadgeCount(this._lastBadgeValue);
+        if (latestCount > 0) {
+          app.setBadgeCount(latestCount);
         }
       }, 1500);
       this._resumeBadgeTimers.push(timer);
