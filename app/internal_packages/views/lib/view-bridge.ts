@@ -31,13 +31,7 @@ import {
   threadsPage,
 } from './bridge/handlers';
 import { countMessages } from './bridge/counts';
-import {
-  eventQuery,
-  eventsForExtraction,
-  freeBusy,
-  parseRange,
-  serializeEvents,
-} from './bridge/events';
+import { eventsForExtraction, freeBusy, observeEvents, parseRange } from './bridge/events';
 import { calendarsQuery, listCalendars } from './bridge/calendar';
 import {
   ExtractJob,
@@ -324,22 +318,12 @@ export class ViewBridge {
       case 'events': {
         requirePermission(grant, 'calendar.read');
         const range = parseRange(params);
-        return Rx.Observable.combineLatest(
-          Rx.Observable.fromQuery(eventQuery(range)),
-          Rx.Observable.fromQuery(calendarsQuery()),
-          (events, calendars) => ({ data: serializeEvents(grant, events, calendars, range) })
-        );
+        return observeEvents(grant, range).map((events) => ({ data: events }));
       }
       case 'freeBusy': {
         requirePermission(grant, 'calendar.read');
         const range = parseRange({ ...params, includeDeclined: false });
-        return Rx.Observable.combineLatest(
-          Rx.Observable.fromQuery(eventQuery(range)),
-          Rx.Observable.fromQuery(calendarsQuery()),
-          (events, calendars) => ({
-            data: freeBusy(serializeEvents(grant, events, calendars, range), range),
-          })
-        );
+        return observeEvents(grant, range).map((events) => ({ data: freeBusy(events, range) }));
       }
       case 'calendars': {
         requirePermission(grant, 'calendar.read');

@@ -7,7 +7,10 @@ import {
   DatabaseStore,
   Event,
   ICSEventHelpers,
+  QuerySubscriptionPool,
 } from 'mailspring-exports';
+import { HANDLERS } from '../lib/bridge/handlers';
+import { ViewBridge } from '../lib/view-bridge';
 import { FULL_GRANT } from '../../../src/services/mail-access/grant';
 import { ViewGrant, ViewPermission } from '../lib/bridge/grant';
 import { freeBusy, parseRange, serializeEvents } from '../lib/bridge/events';
@@ -189,6 +192,69 @@ describe('Views calendar API', function () {
       expect(
         serializeEvents(WRITE, events, calendars, onlyShared).map((e) => e.calendarId)
       ).toEqual(['ro']);
+    });
+
+    describe('when a calendar is unchecked in the calendar', () => {
+      const DISABLED_CALENDARS = 'mailspring.disabledCalendars';
+      const RANGE = { start: '2026-10-12T00:00:00Z', end: '2026-10-13T00:00:00Z' };
+      const row = (calendarId: string) =>
+        new Event({
+          id: `event-${calendarId}`,
+          accountId: 'a1',
+          calendarId,
+          ics: invitationICS({ attendees: [] }).replace('abc@', `${calendarId}@`),
+          icsuid: `${calendarId}@example.com`,
+          recurrenceStart: Date.parse('2026-10-12T17:00:00Z') / 1000,
+          recurrenceEnd: Date.parse('2026-10-12T18:00:00Z') / 1000,
+        } as any);
+      const calendars = ['work', 'old'].map((id) => new Calendar({ id, accountId: 'a1' } as any));
+      const events = [row('work'), row('old')];
+      const rowsFor = (query: any) =>
+        query.objectClass() === Calendar.name
+          ? calendars
+          : events.filter((e) => query._matchers.every((m) => m.evaluate(e)));
+      const subscribeTo = (kind: string, params: any) => {
+        const results = [];
+        (ViewBridge.prototype as any).observableFor
+          .call({ grant: WRITE }, kind, params)
+          .subscribe(({ data }) => results.push(data));
+        return results;
+      };
+      const calendarIds = (found: any[]) => found.map((e) => e.calendarId);
+
+      beforeEach(() => {
+        AppEnv.config.set(DISABLED_CALENDARS, ['old']);
+        spyOn(DatabaseStore, 'run').andCallFake((query) => Promise.resolve(rowsFor(query)));
+        spyOn(QuerySubscriptionPool, 'add').andCallFake((query, callback) => {
+          callback(rowsFor(query));
+          return () => {};
+        });
+      });
+
+      it('leaves its events out of one-time reads', async () => {
+        const found = await HANDLERS['events.find']({ grant: WRITE } as any, RANGE);
+        expect(calendarIds(found)).toEqual(['work']);
+      });
+
+      it('includes its events when the View asks for that calendar', async () => {
+        const params = { ...RANGE, calendarIds: ['old'] };
+        const found = await HANDLERS['events.find']({ grant: WRITE } as any, params);
+        expect(calendarIds(found)).toEqual(['old']);
+      });
+
+      it('updates a live list of events when the calendar is checked again', () => {
+        const results = subscribeTo('events', RANGE);
+        expect(results.map(calendarIds)).toEqual([['work']]);
+        AppEnv.config.set(DISABLED_CALENDARS, []);
+        expect(calendarIds(results[results.length - 1]).sort()).toEqual(['old', 'work']);
+      });
+
+      it('updates live busy time when every calendar is unchecked', () => {
+        const results = subscribeTo('freeBusy', RANGE);
+        expect(results[results.length - 1].busyMinutes).toBe(60);
+        AppEnv.config.set(DISABLED_CALENDARS, ['old', 'work']);
+        expect(results[results.length - 1].busyMinutes).toBe(0);
+      });
     });
 
     it('reports an invitation we have not answered as tentative', () => {
