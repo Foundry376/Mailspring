@@ -72,8 +72,10 @@ export function nextDayStartUnix(date: CalendarDate): number {
 }
 
 /**
- * Calls `onChange` once the local date moves past `today`: shortly after each midnight, and when
- * the window shows again, since a timer set before the machine slept fires late. Dispose to stop.
+ * Calls `onChange` once the local date moves past `today`: shortly after each midnight, at least
+ * once a minute, and when the window shows again. Chromium timers do not advance during suspend,
+ * so a wait until midnight fires late by the whole sleep; the one-minute cap notices the new day
+ * shortly after wake even when the window stayed visible. Dispose to stop.
  */
 export function onDayChange(
   today: CalendarDate,
@@ -92,10 +94,12 @@ export function onDayChange(
     schedule(now);
   };
   // The extra second keeps a timer that fires slightly early from landing on the same day and
-  // scheduling a second near-zero wait.
+  // scheduling a second near-zero wait. Capping at 60 seconds is what notices a new day after
+  // suspend, when the remaining wait until midnight would otherwise still be hours.
   const schedule = (now: number) => {
     window.clearTimeout(timer);
-    timer = window.setTimeout(check, Math.max(1, nextDayStartUnix(today) - now + 1) * 1000);
+    const delaySeconds = Math.min(60, Math.max(1, nextDayStartUnix(today) - now + 1));
+    timer = window.setTimeout(check, delaySeconds * 1000);
   };
   const onVisibilityChange = () => {
     if (!document.hidden) check();
