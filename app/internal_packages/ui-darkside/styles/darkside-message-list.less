@@ -63,13 +63,11 @@
     select {
       color-scheme: dark;
 
-      option,
-      optgroup {
+      option {
         background-color: @sidebar;
         color: @white;
       }
     }
-    .text-field:hover,
     .text-select:hover,
     .editable:hover,
     .event-panel-invitee-add .tokenizing-field-input:hover,
@@ -81,7 +79,6 @@
     .time-options {
       background: @sidebar;
       border-color: fade(@white, 16%);
-      color: @white;
 
       .option {
         &.focused,
@@ -113,8 +110,7 @@
     }
     .event-panel-invitees-toggle:hover,
     .event-panel-invitee-answer:hover,
-    .event-panel-invitee-answer[aria-expanded='true'],
-    .event-panel-invitee-add .tokenizing-field-input .clear-button {
+    .event-panel-invitee-answer[aria-expanded='true'] {
       color: @white;
     }
     .event-panel-title,
@@ -125,7 +121,9 @@
     .event-panel-card {
       background: fade(@white, 6%);
       border-color: fade(@white, 10%);
-
+    }
+    .event-panel-card,
+    .event-panel-hidden-calendar {
       .btn:not(.btn-emphasis) {
         background: fade(@white, 8%);
         color: @white;
