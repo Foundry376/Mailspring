@@ -107,7 +107,7 @@ class DraftFactory {
   }
 
   async createDraftForMailto(urlString: string) {
-    const match = /mailto:\/*([^?&]*)((.|\n|\r)*)/.exec(urlString);
+    const match = /mailto:\/*([^?&]*)((.|\n|\r)*)/i.exec(urlString);
     if (!match) {
       throw new Error(`${urlString} is not a valid mailto URL.`);
     }
@@ -151,6 +151,10 @@ class DraftFactory {
         openValueStart = querySplit.lastIndex;
       }
     }
+    // The user's account is the sender, never an address chosen by the link. "from" is still split
+    // on above so that it doesn't become part of the value before it.
+    delete query.from;
+
     const contacts = {};
     for (const attr of ['to', 'cc', 'bcc']) {
       if (query[attr]) {
