@@ -143,6 +143,7 @@ class ContactStore extends MailspringStore {
     const detected: Contact[] = [];
     const emailRegex = RegExpUtils.emailRegex();
     const searchable = contactString.replace(QuotedNameRegex, (name) => '_'.repeat(name.length));
+    let lastMatchStart = 0;
     let lastMatchEnd = 0;
     let match = null;
 
@@ -165,11 +166,15 @@ class ContactStore extends MailspringStore {
       const hasTrailingParen = [')', '>'].includes(searchable[end]);
 
       if (hasLeadingParen && hasTrailingParen) {
-        const [separator] = searchable.slice(lastMatchEnd, start - 1).match(SeparatorRegex);
-        name = contactString.slice(lastMatchEnd + separator.length, start - 1).trim();
+        // Look from the start of the previous address, so the comma after it is seen as one
+        // even with text in between: jane@example.com (Jane Doe), John <john@example.com>
+        const [separator] = searchable.slice(lastMatchStart, start - 1).match(SeparatorRegex);
+        const nameStart = Math.max(lastMatchEnd, lastMatchStart + separator.length);
+        name = contactString.slice(nameStart, start - 1).trim();
       }
 
       // The name of the next match must begin after lastMatchEnd
+      lastMatchStart = match.index;
       lastMatchEnd = hasTrailingParen ? end + 1 : end;
 
       if (!name || name.length === 0) {

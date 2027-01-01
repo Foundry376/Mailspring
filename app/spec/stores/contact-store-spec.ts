@@ -302,6 +302,16 @@ describe('ContactStore.parseContactsInString', () => {
     'john@intranet, Roe, Jane <jane@mailspring.com>': [
       new Contact({ name: 'Roe, Jane', email: 'jane@mailspring.com' }),
     ],
+
+    // Text between an address and the comma after it is not part of the next name
+    'john@mailspring.com (John Doe), Jane <jane@mailspring.com>': [
+      new Contact({ name: 'john@mailspring.com', email: 'john@mailspring.com' }),
+      new Contact({ name: 'Jane', email: 'jane@mailspring.com' }),
+    ],
+    'John < john@mailspring.com >, Roe, Jane <jane@mailspring.com>': [
+      new Contact({ name: 'john@mailspring.com', email: 'john@mailspring.com' }),
+      new Contact({ name: 'Roe, Jane', email: 'jane@mailspring.com' }),
+    ],
   };
 
   _.forEach(testCases, (value, key) =>
