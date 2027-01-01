@@ -9,6 +9,7 @@ import DatabaseStore from '../stores/database-store';
 import CategoryStore from '../stores/category-store';
 import { AccountStore } from '../stores/account-store';
 import MailRulesProcessor from '../../mail-rules-processor';
+import SpamFollowUps from '../../spam-follow-ups';
 import { localized } from '../../intl';
 
 import {
@@ -150,7 +151,19 @@ class MailRulesStore extends MailspringStore {
         !this._isSentToOthers(m)
     );
 
-    if (newMessages.length > 0) {
+    if (newMessages.length === 0) return;
+
+    // Follow-ups moved to Spam skip the rules, as mail the server files in Spam does. Rule
+    // actions apply to the whole thread and could pull the conversation back out of Spam.
+    if (SpamFollowUps.isEnabled()) {
+      SpamFollowUps.moveFollowUpsToSpam(newMessages).then(
+        (rest) => MailRulesProcessor.processMessages(rest),
+        (err) => {
+          console.warn('Could not check new messages for spam follow-ups', err);
+          MailRulesProcessor.processMessages(newMessages);
+        }
+      );
+    } else {
       MailRulesProcessor.processMessages(newMessages);
     }
   };

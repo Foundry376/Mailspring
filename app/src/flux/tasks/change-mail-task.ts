@@ -60,6 +60,16 @@ export class ChangeMailTask extends Task {
     this.canBeUndone = canBeUndone !== undefined ? canBeUndone : true;
   }
 
+  // The engine takes the thread path whenever the `threadIds` key is present, even empty, and
+  // would find no messages for a task that names only messages.
+  toJSON() {
+    const json = super.toJSON();
+    if (this.threadIds?.length === 0 && this.messageIds?.length > 0) {
+      delete json.threadIds;
+    }
+    return json;
+  }
+
   // Task lifecycle
 
   createUndoTask(): this {
