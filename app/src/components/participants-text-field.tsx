@@ -18,11 +18,19 @@ import {
   SVGIcons,
 } from 'mailspring-component-kit';
 
+// The sender of a message or a mailto: link chooses the name, so it can hold an address that
+// isn't where the mail goes: "ceo@example.com" <someone@else.com>
+const nameHasOtherAddress = ({ name, email }: Contact) =>
+  name
+    .match(RegExpUtils.emailRegex())
+    // The regex takes a leading "'" as part of the address
+    ?.some((found) => found.replace(/^'/, '').toLowerCase() !== email?.toLowerCase());
+
 const TokenRenderer = (props: { token: object }) => {
   const contact = props.token as Contact;
   let chipText = contact.email;
   if (contact.name && contact.name.length > 0 && contact.name !== contact.email) {
-    chipText = contact.fullName();
+    chipText = nameHasOtherAddress(contact) ? contact.toString() : contact.fullName();
   }
   return (
     <div className="participant">

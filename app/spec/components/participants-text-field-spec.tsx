@@ -19,6 +19,41 @@ const participant3 = new Contact({
   name: 'Evan Morikawa',
 });
 
+describe('ParticipantsTextField recipients', function () {
+  afterEach(cleanup);
+
+  const chipText = (name: string, email: string) => {
+    const { container } = render(
+      <ParticipantsTextField
+        field="to"
+        label="to"
+        participants={{ to: [new Contact({ name, email })], cc: [], bcc: [], replyTo: [] }}
+        change={jasmine.createSpy('change')}
+      />
+    );
+    return container.querySelector('.token .participant-primary').textContent;
+  };
+
+  it('shows the name alone, or the address when there is no name', function () {
+    expect(chipText('Ben Gotow', 'ben@example.com')).toBe('Ben Gotow');
+    cleanup();
+    expect(chipText('', 'ben@example.com')).toBe('ben@example.com');
+  });
+
+  it('also shows the address when the name holds a different one', function () {
+    for (const name of ['ceo@example.com', "'ceo@example.com'", 'The CEO (ceo@example.com)']) {
+      expect(chipText(name, 'ben@mailspring.com')).toBe(`${name} <ben@mailspring.com>`);
+      cleanup();
+    }
+  });
+
+  it('shows the name alone when it holds the same address', function () {
+    expect(chipText('Ben@Example.com', 'ben@example.com')).toBe('Ben@Example.com');
+    cleanup();
+    expect(chipText("'ben@example.com'", 'ben@example.com')).toBe('ben@example.com');
+  });
+});
+
 describe('ParticipantsTextField suggestions', function () {
   const group = new ContactGroup({ id: 'g1', name: 'Bens' });
   const flush = async () => {
