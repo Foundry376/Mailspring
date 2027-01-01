@@ -724,6 +724,7 @@ export default class Application extends EventEmitter {
         type: 'warning',
         buttons: [localized('Reset Theme and Restart'), localized('Continue')],
         defaultId: 0,
+        cancelId: 1,
         message,
         detail: `${detail}\n\n${localized(
           'Reset Theme and Restart restores the bundled automatic, light, and dark themes, clears cached theme styles, and restarts Mailspring. Your accounts, mail, plugins, and other settings are not changed.'
@@ -742,6 +743,30 @@ export default class Application extends EventEmitter {
         app.quit();
       }
     });
+
+    const reportedPlugins = new Set<string>();
+
+    onFromMailspringWindows(
+      ipcMain,
+      'encountered-plugin-error',
+      (event, { name, message, detail }) => {
+        if (reportedPlugins.has(name)) return;
+        reportedPlugins.add(name);
+
+        if (this.specMode) {
+          console.error(`${message}\n${detail}`);
+          return;
+        }
+        dialog.showMessageBox({
+          type: 'warning',
+          buttons: [localized('Continue')],
+          message,
+          detail: `${detail}\n\n${localized(
+            'The rest of Mailspring is not affected. Update the plugin, or delete its folder to stop seeing this message.'
+          )}`,
+        });
+      }
+    );
 
     onFromMailspringWindows(ipcMain, 'inline-style-parse', (event, { html, key }) => {
       const out = inlineStyles(html);

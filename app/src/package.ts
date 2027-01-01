@@ -16,6 +16,15 @@ export function isValidPackageName(name: unknown): name is string {
   );
 }
 
+/**
+ * Packages that declare no engines are assumed to be for Mailspring. Ones that only name other
+ * engines are not, such as plugins for N1 (`"engines": {"nylas": "*"}`).
+ */
+export function enginesIncludeMailspring(engines: unknown) {
+  if (!engines || Object.keys(engines).length === 0) return true;
+  return !!(engines as { mailspring?: string }).mailspring;
+}
+
 export default class Package {
   static NoPackageJSONError = NoPackageJSONError;
   static InvalidPackageNameError = InvalidPackageNameError;
@@ -80,11 +89,15 @@ export default class Package {
     // console.log(`Loading ${this.name} took ${Date.now() - start}`);
   }
 
-  deactivate() {
+  disposeResources() {
     for (const d of this.disposables) {
       d.dispose();
     }
     this.disposables = [];
+  }
+
+  deactivate() {
+    this.disposeResources();
 
     if (this.json.main) {
       const root = path.join(this.directory, this.json.main);
@@ -101,7 +114,7 @@ export default class Package {
   }
 
   isEngineSet() {
-    return !!this.json.engines.mailspring;
+    return enginesIncludeMailspring(this.json.engines);
   }
 
   isIdentityRequired() {

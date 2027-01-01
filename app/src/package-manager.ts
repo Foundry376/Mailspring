@@ -1,14 +1,15 @@
 import path from 'path';
 import fs from 'fs';
-import { shell } from 'electron';
+import { ipcRenderer, shell } from 'electron';
 import { localized } from './intl';
-import Package, { isValidPackageName } from './package';
+import Package, { enginesIncludeMailspring, isValidPackageName } from './package';
 
 export default class PackageManager {
   packageDirectories: string[] = [];
   waiting: Package[] = [];
   available: { [packageName: string]: Package } = {};
   active: { [packageName: string]: Package } = {};
+  private overriddenBuiltIns: { [packageName: string]: Package } = {};
   resourcePath: string;
   configDirPath: string;
   identityPresent: boolean;
@@ -77,6 +78,10 @@ export default class PackageManager {
         let pkg = null;
         try {
           pkg = new Package(path.join(dir, filename));
+          const existing = this.available[pkg.name];
+          if (existing && this.isBuiltIn(existing)) {
+            this.overriddenBuiltIns[pkg.name] = existing;
+          }
           this.available[pkg.name] = pkg;
         } catch (err) {
           if (err instanceof Package.NoPackageJSONError) {
@@ -101,7 +106,7 @@ export default class PackageManager {
 
       if (pkg.windowTypes[windowType] || pkg.windowTypes.all) {
         if (pkg.syncInit) {
-          this.activatePackage(pkg);
+          this.activatePackageOrReport(pkg);
         } else {
           this.waiting.push(pkg);
         }
@@ -110,13 +115,30 @@ export default class PackageManager {
 
     setTimeout(() => {
       for (const w of this.waiting) {
-        this.activatePackage(w);
+        this.activatePackageOrReport(w);
       }
       this.waiting = [];
     }, 800);
   }
 
-  activatePackage(pkg: Package) {
+  private activatePackageOrReport(pkg: Package) {
+    const error = this.activatePackage(pkg);
+    if (error && !this.isBuiltIn(pkg)) {
+      this.reportPluginError(pkg, error.message);
+    }
+  }
+
+  // The main process shows this once per plugin, however many windows the plugin fails in.
+  reportPluginError(pkg: Package, detail: string) {
+    ipcRenderer.send('encountered-plugin-error', {
+      name: pkg.name,
+      message: localized(`There was a problem loading the plugin "%@".`, pkg.displayName),
+      detail: `${detail}\n\n${pkg.directory}`,
+    });
+  }
+
+  // Returns the error if the package threw while activating.
+  activatePackage(pkg: Package): Error | undefined {
     if (this.active[pkg.name]) {
       return;
     }
@@ -151,24 +173,22 @@ export default class PackageManager {
       pkg.activate();
     } catch (err) {
       delete this.active[pkg.name];
-      for (const d of pkg.disposables) {
-        d.dispose();
-      }
-      pkg.disposables = [];
+      pkg.disposeResources();
       const message = localized(
         `Failed to activate plugin %@: %@`,
         pkg.name,
-        err.message || err.toString()
+        err?.message || String(err)
       );
       // Only report activation failures for built-in packages. User-installed
       // third-party plugins can fail for many reasons outside our control
       // (stale APIs, missing deps, etc.) and reporting them to Sentry creates
       // noise that we cannot act on.
-      if (pkg.directory.startsWith(this.resourcePath)) {
+      if (this.isBuiltIn(pkg)) {
         AppEnv.reportError(new Error(message));
       } else {
         console.error(message, err);
       }
+      return new Error(message);
     }
   }
 
@@ -184,6 +204,21 @@ export default class PackageManager {
 
   getPackageNamed(packageName: string) {
     return this.available[packageName];
+  }
+
+  getPackageContaining(filePath: string) {
+    return this.getAvailablePackages().find((pkg) => filePath.startsWith(pkg.directory + path.sep));
+  }
+
+  isBuiltIn(pkg: Package) {
+    return pkg.directory.startsWith(path.join(this.resourcePath, path.sep));
+  }
+
+  // Undoes a user package replacing the built-in package of the same name.
+  restoreBuiltIn(packageName: string) {
+    if (this.overriddenBuiltIns[packageName]) {
+      this.available[packageName] = this.overriddenBuiltIns[packageName];
+    }
   }
 
   isPackageActive(packageName: string) {
@@ -250,7 +285,7 @@ export default class PackageManager {
       );
     }
 
-    if (!json.engines || !json.engines.mailspring) {
+    if (!enginesIncludeMailspring(json.engines)) {
       return callback(
         new Error(
           localized(
@@ -312,8 +347,11 @@ export default class PackageManager {
     this.available[pkg.name] = pkg;
     if (pkg.isTheme()) {
       AppEnv.themes.setActiveTheme(pkg.name);
+      // ThemeManager has already shown the user why the theme failed.
+      if (AppEnv.themes.getActiveTheme() !== pkg) return;
     } else {
-      this.activatePackage(pkg);
+      const error = this.activatePackage(pkg);
+      if (error) return callback(error);
     }
     callback(null, pkg.name);
   }
