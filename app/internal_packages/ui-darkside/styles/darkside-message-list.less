@@ -60,18 +60,90 @@
     img.content-mask {
       background-color: @white;
     }
+    select {
+      color-scheme: dark;
+
+      option {
+        background-color: @sidebar;
+        color: @white;
+      }
+    }
+    .text-select:hover,
+    .editable:hover,
+    .event-panel-invitee-add .tokenizing-field-input:hover,
+    .time-picker-wrap input:hover,
+    .date-picker .day-text:hover {
+      background: fade(@white, 8%);
+      box-shadow: 0 0 0 4px fade(@white, 8%);
+    }
+    .time-options {
+      background: @sidebar;
+      border-color: fade(@white, 16%);
+
+      .option {
+        &.focused,
+        &:hover {
+          background: fade(@white, 10%);
+        }
+        .rel-text {
+          color: fade(@white, 60%);
+        }
+      }
+    }
     .event-panel-subtle,
     .event-panel-icon,
     .event-panel-more,
+    .event-panel-view,
     .answer-section-note,
     .event-panel-invitee-add .placeholder,
+    .event-panel-invitee-add .attendee-status,
+    .event-panel-invitee-add .event-attendees-hint,
+    .event-panel-alert-add .attendee-status,
+    .event-panel-invitee-remove,
+    .event-panel-alert-remove,
+    .event-panel-invitee.removed .event-panel-invitee-name,
+    .event-panel-invitees-toggle,
+    .event-panel-invitee-answer,
+    .event-panel-change-values > s,
     ::placeholder {
       color: fade(@white, 60%);
+    }
+    .event-panel-invitees-toggle:hover,
+    .event-panel-invitee-answer:hover,
+    .event-panel-invitee-answer[aria-expanded='true'] {
+      color: @white;
     }
     .event-panel-title,
     .event-panel-section,
     .event-panel-collapse .event-panel-section:last-child {
       border-color: fade(@white, 10%);
+    }
+    .event-panel-card {
+      background: fade(@white, 6%);
+      border-color: fade(@white, 10%);
+    }
+    .event-panel-card,
+    .event-panel-hidden-calendar {
+      .btn:not(.btn-emphasis) {
+        background: fade(@white, 8%);
+        color: @white;
+        box-shadow: 0 0 0 1px fade(@white, 16%);
+
+        &:hover {
+          background: fade(@white, 14%);
+        }
+        &:active {
+          background: fade(@white, 18%);
+        }
+      }
+    }
+    .event-panel-proposal-comment {
+      background: fade(@white, 8%);
+      border-color: fade(@white, 16%);
+
+      &:focus {
+        border-color: @accent-primary;
+      }
     }
     .event-panel-answer {
       background: color-mix(in srgb, @accent-primary 12%, @sidebar);
