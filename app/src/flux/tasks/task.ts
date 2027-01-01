@@ -4,6 +4,14 @@ import { Model } from '../models/model';
 import * as Attributes from '../attributes';
 import { generateTempId } from '../models/utils';
 
+export interface TaskError {
+  key: string;
+  debuginfo: string;
+  what?: string;
+  retryable?: boolean;
+  offline?: boolean;
+}
+
 const Status = {
   Local: 'local', // means the task has NOT run the local phase yet
   Remote: 'remote',
@@ -32,7 +40,7 @@ export class Task extends Model {
 
   status: string;
   source: string;
-  error: string;
+  error: TaskError;
 
   /** Set in subclasses to enable undo support. Defaults to falsy (undefined). */
   canBeUndone: boolean;
@@ -51,7 +59,9 @@ export class Task extends Model {
   // `super`.
   //
   // On construction, all Tasks instances are given a unique `id`.
-  constructor(data: { version?: string; status?: string; source?: string; error?: string } = {}) {
+  constructor(
+    data: { version?: string; status?: string; source?: string; error?: TaskError } = {}
+  ) {
     super(data);
     this.status = this.status || Status.Local;
     this.id = this.id || generateTempId();
@@ -115,7 +125,7 @@ export class Task extends Model {
     return 1;
   }
 
-  onError(err: any) {
+  onError(err: TaskError) {
     // noop
   }
 

@@ -1,6 +1,6 @@
 /* eslint global-require: 0 */
 import { AccountStore } from '../stores/account-store';
-import { Task } from './task';
+import { Task, TaskError } from './task';
 import * as Actions from '../actions';
 import * as Attributes from '../attributes';
 import { Message } from '../models/message';
@@ -160,7 +160,7 @@ export class SendDraftTask extends Task {
     }
   }
 
-  onError({ key, debuginfo }: { key: string; debuginfo: string }) {
+  onError({ key, debuginfo }: TaskError) {
     let errorMessage = null;
     let errorDetail = null;
 
