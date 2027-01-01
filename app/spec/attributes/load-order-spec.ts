@@ -2,14 +2,14 @@ import { dirname, join, sep } from 'path';
 
 const SRC = dirname(dirname(require.resolve('../../src/flux/attributes')));
 
-// Requires a module of app/src as if it were the first of the flux modules to load.
+// Requires a module of app/src as if it were the first of the app's modules to load.
 function requireFirst(name: string) {
-  const roots = ['flux', 'services'].map((dir) => join(SRC, dir) + sep);
-  const isFlux = (path: string) => roots.some((root) => path.startsWith(root));
-  const cached = Object.entries(require.cache).filter(([path]) => isFlux(path));
+  const isAppSource = (path: string) =>
+    path.startsWith(SRC + sep) && !path.startsWith(join(SRC, 'global') + sep);
+  const cached = Object.entries(require.cache).filter(([path]) => isAppSource(path));
   const clear = () =>
     Object.keys(require.cache)
-      .filter(isFlux)
+      .filter(isAppSource)
       .forEach((path) => delete require.cache[path]);
 
   clear();
