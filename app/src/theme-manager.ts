@@ -86,7 +86,6 @@ function buildSystemAccentCSS(systemColor: string): string {
 export default class ThemeManager {
   private activeThemePackage: Package | null = null;
   private failedThemes = new Set<Package>();
-  private reportedThemeError = false;
   private baseThemeOnly = false;
   private emitter = new Emitter();
   private styleSheetDisposablesBySourcePath = {};
@@ -172,7 +171,6 @@ export default class ThemeManager {
 
   updateThemePackageAndRecomputeLESS() {
     this.failedThemes.clear();
-    this.reportedThemeError = false;
     this.activateThemePackage();
 
     // reload all stylesheets attached to the dom
@@ -324,12 +322,10 @@ export default class ThemeManager {
     }
   }
 
+  // The main process shows this once per theme, however many windows and stylesheets it breaks.
   private reportThemeError(theme: Package, detail: string) {
-    // One broken theme can fail every stylesheet in the app, and the window kept ready for the
-    // next popout loads the same theme as the main window.
-    if (this.reportedThemeError || AppEnv.isEmptyWindow()) return;
-    this.reportedThemeError = true;
     ipcRenderer.send('encountered-theme-error', {
+      name: theme.name,
       message: localized(`There was a problem loading the theme "%@".`, theme.displayName),
       detail,
     });

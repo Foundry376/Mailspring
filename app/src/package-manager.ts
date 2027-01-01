@@ -254,7 +254,9 @@ export default class PackageManager {
         this.installPackageFromPath(filenames[0], (err, packageName) => {
           if (err) {
             AppEnv.showErrorDialog({
-              title: localized('Could not install plugin'),
+              title: packageName
+                ? localized('Plugin installed, but it failed to load')
+                : localized('Could not install plugin'),
               message: err.message,
             });
           } else {
@@ -269,7 +271,11 @@ export default class PackageManager {
     );
   }
 
-  installPackageFromPath(packagePath: string, callback) {
+  // Calls back with both an error and a name if the plugin was installed but failed to load.
+  installPackageFromPath(
+    packagePath: string,
+    callback: (err: Error | null, packageName?: string) => void
+  ) {
     // check that the path contains a package.json file
     let json = null;
     try {
@@ -351,7 +357,9 @@ export default class PackageManager {
       if (AppEnv.themes.getActiveTheme() !== pkg) return;
     } else {
       const error = this.activatePackage(pkg);
-      if (error) return callback(error);
+      if (error) {
+        return callback(new Error(`${error.message}\n\n${pkg.directory}`), pkg.name);
+      }
     }
     callback(null, pkg.name);
   }

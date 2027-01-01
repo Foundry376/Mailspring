@@ -709,8 +709,11 @@ export default class Application extends EventEmitter {
       }
     );
 
-    onFromMailspringWindows(ipcMain, 'encountered-theme-error', (event, { message, detail }) => {
-      if (userResetTheme) return;
+    const reportedPackages = new Set<string>();
+
+    onFromMailspringWindows(ipcMain, 'encountered-theme-error', (_, { name, message, detail }) => {
+      if (userResetTheme || reportedPackages.has(name)) return;
+      reportedPackages.add(name);
 
       // showMessageBoxSync blocks the main process indefinitely in headless
       // test environments (xvfb can't render or accept input), hanging the
@@ -744,14 +747,12 @@ export default class Application extends EventEmitter {
       }
     });
 
-    const reportedPlugins = new Set<string>();
-
     onFromMailspringWindows(
       ipcMain,
       'encountered-plugin-error',
       (event, { name, message, detail }) => {
-        if (reportedPlugins.has(name)) return;
-        reportedPlugins.add(name);
+        if (reportedPackages.has(name)) return;
+        reportedPackages.add(name);
 
         if (this.specMode) {
           console.error(`${message}\n${detail}`);

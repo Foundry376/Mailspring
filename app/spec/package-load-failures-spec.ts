@@ -86,6 +86,7 @@ describe('package load failures', () => {
       expect(document.body.classList.contains('theme-broken')).toBe(false);
       expect(themes.getImportPaths().some((p) => p.includes('broken'))).toBe(false);
       const [error] = errorsSent('encountered-theme-error');
+      expect(error.name).toEqual('broken');
       expect(error.message).toContain('Broken Theme');
       expect(error.detail).toContain('boom');
     });
@@ -154,6 +155,26 @@ describe('package load failures', () => {
       expect(packages.isPackageActive('a-broken')).toBe(false);
       expect(packages.isPackageActive('b-working')).toBe(true);
       expect(errorsSent('encountered-plugin-error').map((e) => e.name)).toEqual(['a-broken']);
+    });
+
+    it('says where a plugin is when it was installed but failed to load', () => {
+      load();
+      const source = path.join(configDirPath, 'download');
+      fs.mkdirSync(source);
+      fs.writeFileSync(
+        path.join(source, 'package.json'),
+        JSON.stringify({ name: 'new-broken', main: './main' })
+      );
+      fs.writeFileSync(path.join(source, 'main.js'), `throw new Error('boom');`);
+      const callback = jasmine.createSpy('callback');
+      packages.installPackageFromPath(source, callback);
+
+      const [error, name] = callback.calls[0].args;
+      const installedPath = path.join(configDirPath, 'packages', 'new-broken');
+      expect(name).toEqual('new-broken');
+      expect(error.message).toContain('boom');
+      expect(error.message).toContain(installedPath);
+      expect(fs.existsSync(installedPath)).toBe(true);
     });
   });
 

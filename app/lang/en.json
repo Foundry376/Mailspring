@@ -1156,6 +1156,7 @@
   "Please select Calendar, Contacts or both to use this server and login.": "Please select Calendar, Contacts or both to use this server and login.",
   "Please select a specific account from the sidebar before importing contacts.": "Please select a specific account from the sidebar before importing contacts.",
   "Plugin installed! 🎉": "Plugin installed! 🎉",
+  "Plugin installed, but it failed to load": "Plugin installed, but it failed to load",
   "Pop thread in": "Pop thread in",
   "Popout composer…": "Popout composer…",
   "Popout thread": "Popout thread",
