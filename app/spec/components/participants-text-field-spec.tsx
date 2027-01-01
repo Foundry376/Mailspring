@@ -31,7 +31,7 @@ describe('ParticipantsTextField recipients', function () {
         change={jasmine.createSpy('change')}
       />
     );
-    return container.querySelector('.token .participant-primary').textContent;
+    return container.querySelector('.token .participant').textContent;
   };
 
   it('shows the name alone, or the address when there is no name', function () {
@@ -42,7 +42,7 @@ describe('ParticipantsTextField recipients', function () {
 
   it('also shows the address when the name holds a different one', function () {
     for (const name of ['ceo@example.com', "'ceo@example.com'", 'The CEO (ceo@example.com)']) {
-      expect(chipText(name, 'ben@mailspring.com')).toBe(`${name} <ben@mailspring.com>`);
+      expect(chipText(name, 'ben@mailspring.com')).toBe(`${name}\u00a0<ben@mailspring.com>`);
       cleanup();
     }
   });

@@ -29,8 +29,10 @@ const nameHasOtherAddress = ({ name, email }: Contact) =>
 const TokenRenderer = (props: { token: object }) => {
   const contact = props.token as Contact;
   let chipText = contact.email;
+  let showAddress = false;
   if (contact.name && contact.name.length > 0 && contact.name !== contact.email) {
-    chipText = nameHasOtherAddress(contact) ? contact.toString() : contact.fullName();
+    showAddress = nameHasOtherAddress(contact);
+    chipText = showAddress ? contact.name : contact.fullName();
   }
   return (
     <div className="participant">
@@ -41,6 +43,9 @@ const TokenRenderer = (props: { token: object }) => {
         inline
       />
       <span className="participant-primary">{chipText}</span>
+      {showAddress && (
+        <span className="participant-primary participant-address">{`\u00a0<${contact.email}>`}</span>
+      )}
     </div>
   );
 };

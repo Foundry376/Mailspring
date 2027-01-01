@@ -813,6 +813,13 @@ body.platform-win32 {
 
     .participant-primary {
       font-weight: @font-weight-semi-bold;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+
+    // A long name is cut off before the address behind it
+    .participant-address {
+      flex-shrink: 0;
     }
 
     .participant-secondary {
