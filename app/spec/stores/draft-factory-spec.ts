@@ -1060,6 +1060,27 @@ describe('DraftFactory', function draftFactory() {
           );
         });
       });
+
+      it('accepts the scheme in any case', () => {
+        waitsForPromise(async () => {
+          const draft = await DraftFactory.createDraftForMailto('MAILTO:a@example.com?subject=Hi');
+          expect(draft.to.map((c) => c.email)).toEqual(['a@example.com']);
+          expect(draft.subject).toEqual('Hi');
+        });
+      });
+
+      it("keeps the user's own account as the sender when the link has a from", () => {
+        waitsForPromise(async () => {
+          const plain = await DraftFactory.createDraftForMailto('mailto:a@example.com');
+          const draft = await DraftFactory.createDraftForMailto(
+            'mailto:a@example.com?subject=Hi&from=b@example.com&body=Hello'
+          );
+          expect(draft.from).toEqual(plain.from);
+          expect(draft.subject).toEqual('Hi');
+          expect(draft.body).toEqual('Hello');
+        });
+      });
+
       ['mailto', 'mail', ''].forEach((url) => {
         it(`rejects gracefully on super mangled mailto link: ${url}`, () => {
           waitsForPromise(() => {
