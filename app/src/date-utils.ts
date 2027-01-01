@@ -17,13 +17,46 @@ export function firstDayOfWeekInRegion(locale: string): number | null {
   }
 }
 
+/**
+ * Converts a POSIX locale string (e.g. `de_CH.UTF-8`, `sr_RS@latin`) to a BCP-47 tag (`de-CH`,
+ * `sr-RS`), or null for empty/generic POSIX locales (`C`, `POSIX`).
+ */
+export function posixLocaleToBcp47(posixLocale: string | undefined): string | null {
+  if (!posixLocale) return null;
+  const base = posixLocale.split(/[.@]/)[0].trim();
+  if (!base || base === 'C' || base === 'POSIX') return null;
+  return base.replace(/_/g, '-');
+}
+
+/**
+ * The first day of the week for the current OS region, 0 for Sunday, or null when unreadable.
+ * On Linux, Electron's `app.getSystemLocale()` follows `LANG`/`LC_MESSAGES` and ignores `LC_TIME`,
+ * so an English desktop configured with a regional format like `LC_TIME=de_CH.UTF-8` reports
+ * `en-US`. Respect POSIX `LC_ALL` / `LC_TIME` first on Linux before falling back to `systemLocale`.
+ */
+export function firstDayOfWeekForSystem(
+  systemLocale: string,
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform
+): number | null {
+  if (platform === 'linux') {
+    const timeLocale = posixLocaleToBcp47(env.LC_ALL || env.LC_TIME);
+    if (timeLocale) {
+      const fromTimeLocale = firstDayOfWeekInRegion(timeLocale);
+      if (fromTimeLocale !== null) return fromTimeLocale;
+    }
+  }
+  return firstDayOfWeekInRegion(systemLocale);
+}
+
 // Dates follow the OS, never the language chosen in Preferences. Formats come from
 // navigator.language (see below). The first day of the week comes from the OS region instead,
 // because navigator.language follows the display language: English macOS or Windows set to
-// Finland's region reports en-US, which starts weeks on Sunday. Moving the start keeps the
+// Finland's region reports en-US, which starts weeks on Sunday. On Linux, regional date formats
+// live in LC_TIME while app.getSystemLocale() still reports LANG. Moving the start keeps the
 // locale's rule for which January day falls in week 1.
 moment.locale(navigator.language);
-const regionFirstDay = firstDayOfWeekInRegion(require('@electron/remote').app.getSystemLocale());
+const regionFirstDay = firstDayOfWeekForSystem(require('@electron/remote').app.getSystemLocale());
 if (regionFirstDay !== null) {
   const week = moment.localeData();
   moment.updateLocale(moment.locale(), {

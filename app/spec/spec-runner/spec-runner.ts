@@ -1,5 +1,6 @@
 /* eslint global-require:0 */
 import _ from 'underscore';
+import moment from 'moment';
 import ReactTestUtils from 'react-dom/test-utils';
 import Config from '../../src/config';
 import SpecLoader from './spec-loader';
@@ -109,6 +110,8 @@ class SpecRunner {
     AppEnv.config.settings = fakePersistedConfig;
 
     AppEnv.restoreWindowDimensions();
+    // Calendar specs assume en-US Sunday-first weeks; date-utils updates 'en' from the OS region.
+    moment.updateLocale('en', { week: { dow: 0, doy: 6 } });
     AppEnv.themes.loadStaticStylesheets();
     AppEnv.themes.requireStylesheet('../static/style/jasmine');
     AppEnv.keymaps.loadKeymaps();
