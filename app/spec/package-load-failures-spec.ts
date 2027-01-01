@@ -73,6 +73,27 @@ describe('package load failures', () => {
     fs.rmSync(configDirPath, { recursive: true, force: true });
   });
 
+  describe('packages that take the name of a built-in one', () => {
+    it('skips them', () => {
+      writePackage('ui-light', { theme: 'ui' });
+      load();
+
+      expect(packages.isBuiltIn(packages.getPackageNamed('ui-light'))).toBe(true);
+    });
+
+    it('does not install them', () => {
+      load();
+      const source = path.join(configDirPath, 'download');
+      fs.mkdirSync(source);
+      fs.writeFileSync(path.join(source, 'package.json'), JSON.stringify({ name: 'ui-light' }));
+      const callback = jasmine.createSpy('callback');
+      packages.installPackageFromPath(source, callback);
+
+      expect(callback.calls[0].args[0].message).toContain('already includes');
+      expect(fs.existsSync(path.join(configDirPath, 'packages', 'ui-light'))).toBe(false);
+    });
+  });
+
   describe('themes', () => {
     const THROWS_ON_IMPORT = { 'main.js': `throw new Error('boom');` };
 
@@ -89,16 +110,6 @@ describe('package load failures', () => {
       expect(error.name).toEqual('broken');
       expect(error.message).toContain('Broken Theme');
       expect(error.detail).toContain('boom');
-    });
-
-    it('falls back to the built-in theme that a broken theme replaces', () => {
-      writePackage('ui-light', { theme: 'ui' }, THROWS_ON_IMPORT);
-      load();
-      themes.activateThemePackage();
-
-      expect(packages.isBuiltIn(themes.getBaseTheme())).toBe(true);
-      expect(themes.getActiveTheme()).toBe(themes.getBaseTheme());
-      expect(errorsSent('encountered-theme-error').length).toBe(1);
     });
 
     it('tries a failed theme again when the theme settings change', () => {

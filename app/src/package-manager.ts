@@ -9,7 +9,6 @@ export default class PackageManager {
   waiting: Package[] = [];
   available: { [packageName: string]: Package } = {};
   active: { [packageName: string]: Package } = {};
-  private overriddenBuiltIns: { [packageName: string]: Package } = {};
   resourcePath: string;
   configDirPath: string;
   identityPresent: boolean;
@@ -79,8 +78,11 @@ export default class PackageManager {
         try {
           pkg = new Package(path.join(dir, filename));
           const existing = this.available[pkg.name];
-          if (existing && this.isBuiltIn(existing)) {
-            this.overriddenBuiltIns[pkg.name] = existing;
+          if (existing) {
+            console.error(
+              `Skipped the package in ${pkg.directory} because ${existing.directory} has the same name`
+            );
+            continue;
           }
           this.available[pkg.name] = pkg;
         } catch (err) {
@@ -214,13 +216,6 @@ export default class PackageManager {
     return pkg.directory.startsWith(path.join(this.resourcePath, path.sep));
   }
 
-  // Undoes a user package replacing the built-in package of the same name.
-  restoreBuiltIn(packageName: string) {
-    if (this.overriddenBuiltIns[packageName]) {
-      this.available[packageName] = this.overriddenBuiltIns[packageName];
-    }
-  }
-
   isPackageActive(packageName: string) {
     return packageName in this.active;
   }
@@ -309,6 +304,13 @@ export default class PackageManager {
             `The plugin or theme you selected has an invalid or missing "name" field in its package.json. Names must match /^[a-zA-Z0-9._-]+$/.`
           )
         )
+      );
+    }
+
+    const existing = this.available[json.name];
+    if (existing && this.isBuiltIn(existing)) {
+      return callback(
+        new Error(localized(`Mailspring already includes a plugin or theme named "%@".`, json.name))
       );
     }
 

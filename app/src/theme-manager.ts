@@ -85,7 +85,7 @@ function buildSystemAccentCSS(systemColor: string): string {
  */
 export default class ThemeManager {
   private activeThemePackage: Package | null = null;
-  private failedThemes = new Set<Package>();
+  private failedTheme: Package | null = null;
   private baseThemeOnly = false;
   private emitter = new Emitter();
   private styleSheetDisposablesBySourcePath = {};
@@ -170,7 +170,7 @@ export default class ThemeManager {
   }
 
   updateThemePackageAndRecomputeLESS() {
-    this.failedThemes.clear();
+    this.failedTheme = null;
     this.activateThemePackage();
 
     // reload all stylesheets attached to the dom
@@ -223,7 +223,7 @@ export default class ThemeManager {
         : this.getConfiguredLightThemeName();
     }
     const theme = this.packageManager.getPackageNamed(name);
-    return theme && !this.failedThemes.has(theme) ? theme : this.getBaseTheme();
+    return theme && theme !== this.failedTheme ? theme : this.getBaseTheme();
   }
 
   getConfiguredLightThemeName(): string {
@@ -296,8 +296,8 @@ export default class ThemeManager {
 
   /**
    * Themes can run code, and this runs while AppEnv is being constructed, where an exception
-   * keeps the app from starting. A theme that throws is replaced by the built-in theme it
-   * overrides or the base theme. Only the built-in base theme failing is fatal.
+   * keeps the app from starting. A theme that throws is replaced by the base theme, and only the
+   * base theme failing is fatal.
    */
   private activateThemeOrFallBack(): Package {
     const theme = this.getActiveTheme();
@@ -306,10 +306,9 @@ export default class ThemeManager {
       theme.activate();
       return theme;
     } catch (error) {
+      if (theme === this.getBaseTheme()) throw error;
       theme.disposeResources();
-      this.failedThemes.add(theme);
-      this.packageManager.restoreBuiltIn(theme.name);
-      if (this.getActiveTheme() === theme) throw error;
+      this.failedTheme = theme;
 
       console.error(`Theme ${theme.name} failed to activate`, error);
       this.reportThemeError(
