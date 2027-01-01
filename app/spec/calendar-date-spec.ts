@@ -383,14 +383,29 @@ describe('onDayChange', function () {
     expect(changes).toEqual(['2026-10-23']);
   });
 
+  it('reports a new day within a minute of waking from suspend, with the window still visible', function () {
+    // Tuesday evening, then the clock jumps to Wednesday morning as it does across a suspend.
+    // Chromium does not advance the pending timer, and visibilitychange never fires.
+    watch.dispose();
+    now = at('2026-10-20T22:00:00');
+    watch = watchFrom('2026-10-20');
+
+    now = at('2026-10-21T08:00:00');
+    advanceClock(60 * 1000);
+    expect(changes).toEqual(['2026-10-21']);
+  });
+
   it('waits the 25 hours of the day the clocks go back', function () {
     watch.dispose();
     now = at('2026-11-01T00:00:01');
     watch = watchFrom('2026-11-01');
 
-    now = at('2026-11-02T00:00:01');
+    // 24 elapsed hours on the fall-back day is still 11:00 PM, not the next date.
+    now = at('2026-11-01T00:00:01') + 24 * 3600;
     advanceClock(24 * 3600 * 1000);
     expect(changes).toEqual([]);
+
+    now = at('2026-11-02T00:00:01');
     advanceClock(3600 * 1000);
     expect(changes).toEqual(['2026-11-02']);
   });

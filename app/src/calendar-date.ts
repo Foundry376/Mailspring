@@ -7,6 +7,8 @@
 export type CalendarDate = number & { readonly __calendarDate: unique symbol };
 
 const MS_PER_DAY = 86400000;
+// Timers stop while the machine sleeps, so a day that changed then is noticed within this of waking.
+const LONGEST_DAY_CHECK_WAIT = 60;
 
 /** ~12x the cost of a Date component read, so build one per zone, not per call */
 const partFormatters = new Map<string, Intl.DateTimeFormat>();
@@ -72,8 +74,8 @@ export function nextDayStartUnix(date: CalendarDate): number {
 }
 
 /**
- * Calls `onChange` once the local date moves past `today`: shortly after each midnight, and when
- * the window shows again, since a timer set before the machine slept fires late. Dispose to stop.
+ * Calls `onChange` once each time the local date changes from `today`. Checks the date shortly
+ * after midnight, at least once a minute, and when the window shows again. Dispose to stop.
  */
 export function onDayChange(
   today: CalendarDate,
@@ -95,7 +97,8 @@ export function onDayChange(
   // scheduling a second near-zero wait.
   const schedule = (now: number) => {
     window.clearTimeout(timer);
-    timer = window.setTimeout(check, Math.max(1, nextDayStartUnix(today) - now + 1) * 1000);
+    const wait = Math.min(nextDayStartUnix(today) - now + 1, LONGEST_DAY_CHECK_WAIT);
+    timer = window.setTimeout(check, Math.max(wait, 1) * 1000);
   };
   const onVisibilityChange = () => {
     if (!document.hidden) check();
