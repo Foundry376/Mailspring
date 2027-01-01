@@ -2,6 +2,7 @@
 import { imapUtf7 } from '../../utils/imap-utf7';
 import { Model, AttributeValues } from './model';
 import * as Attributes from '../attributes';
+import { DisplayNamePrefixes } from './category-display-name-prefixes';
 import { localized } from '../../intl';
 
 // We look for a few standard categories and display them in the Mailboxes
@@ -124,7 +125,7 @@ export class Category extends Model {
   static LockedRoles = Object.keys(LockedRoleMap);
   static HiddenRoles = Object.keys(HiddenRoleMap);
   static LocalizedStringForRole = LocalizedStringForRole;
-  static DisplayNamePrefixes = ['INBOX', '[Gmail]', '[Google Mail]', '[Mailspring]', 'Mailspring'];
+  static DisplayNamePrefixes = DisplayNamePrefixes;
 
   static categoriesSharedRole(cats: Category[]) {
     if (!cats || cats.length === 0) {
