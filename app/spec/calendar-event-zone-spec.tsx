@@ -133,7 +133,8 @@ describe("an event's own time zone", function () {
     );
 
     expect(startField.value).toBe('9:30AM');
-    expect(host.textContent).toContain('Tue, Nov 10, 6:30\u2009–\u20097:30PM your time');
+    // The label includes the year once 2026 is no longer the current year.
+    expect(host.textContent).toMatch(/Tue, Nov 10(, 2026)?, 6:30\u2009–\u20097:30PM your time/);
 
     fireEvent.change(startField, { target: { value: '10:00am' } });
     fireEvent.blur(startField);
