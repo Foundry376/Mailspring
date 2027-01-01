@@ -7,6 +7,8 @@
 export type CalendarDate = number & { readonly __calendarDate: unique symbol };
 
 const MS_PER_DAY = 86400000;
+// Timers stop while the machine sleeps, so a day that changed then is noticed within this of waking.
+const LONGEST_DAY_CHECK_WAIT = 60;
 
 /** ~12x the cost of a Date component read, so build one per zone, not per call */
 const partFormatters = new Map<string, Intl.DateTimeFormat>();
@@ -72,10 +74,8 @@ export function nextDayStartUnix(date: CalendarDate): number {
 }
 
 /**
- * Calls `onChange` once the local date moves past `today`: shortly after each midnight, at least
- * once a minute, and when the window shows again. Chromium timers do not advance during suspend,
- * so a wait until midnight fires late by the whole sleep; the one-minute cap notices the new day
- * shortly after wake even when the window stayed visible. Dispose to stop.
+ * Calls `onChange` once each time the local date changes from `today`. Checks the date shortly
+ * after midnight, at least once a minute, and when the window shows again. Dispose to stop.
  */
 export function onDayChange(
   today: CalendarDate,
@@ -94,12 +94,11 @@ export function onDayChange(
     schedule(now);
   };
   // The extra second keeps a timer that fires slightly early from landing on the same day and
-  // scheduling a second near-zero wait. Capping at 60 seconds is what notices a new day after
-  // suspend, when the remaining wait until midnight would otherwise still be hours.
+  // scheduling a second near-zero wait.
   const schedule = (now: number) => {
     window.clearTimeout(timer);
-    const delaySeconds = Math.min(60, Math.max(1, nextDayStartUnix(today) - now + 1));
-    timer = window.setTimeout(check, delaySeconds * 1000);
+    const wait = Math.min(nextDayStartUnix(today) - now + 1, LONGEST_DAY_CHECK_WAIT);
+    timer = window.setTimeout(check, Math.max(wait, 1) * 1000);
   };
   const onVisibilityChange = () => {
     if (!document.hidden) check();
