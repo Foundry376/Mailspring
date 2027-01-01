@@ -31,7 +31,7 @@ import { AttachmentsArea } from './attachments-area';
 import { QuotedTextControl } from './quoted-text-control';
 import Fields from './fields';
 
-const { hasBlockquote, hasNonTrailingBlockquote, hideQuotedTextByDefault } =
+const { hasBlockquote, hasNonTrailingBlockquote, hideQuotedTextByDefault, isCursorInQuotedText } =
   ComposerSupport.BaseBlockPlugins;
 
 interface ComposerViewProps {
@@ -121,7 +121,12 @@ export default class ComposerView extends React.Component<ComposerViewProps, Com
     // If the user has added an inline blockquote, show all the quoted text
     // note: this is necessary because it's hidden with CSS that can't be
     // made more specific.
-    if (this.state.quotedTextHidden && hasNonTrailingBlockquote(draft.bodyEditorState)) {
+    // Show it when the cursor enters it too (eg: with the arrow keys), so typing is never invisible.
+    if (
+      this.state.quotedTextHidden &&
+      (hasNonTrailingBlockquote(draft.bodyEditorState) ||
+        isCursorInQuotedText(draft.bodyEditorState))
+    ) {
       this.setState({ quotedTextHidden: false });
     }
   }

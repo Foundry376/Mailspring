@@ -1,8 +1,9 @@
 import React from 'react';
-import { Editor } from 'slate';
+import { Block, Editor } from 'slate';
 import { RetinaImg } from 'mailspring-component-kit';
 import { localized, SanitizeTransformer } from 'mailspring-exports';
 import { ComposerEditorPlugin } from './types';
+import { BLOCKQUOTE_TYPE } from './base-block-plugins';
 
 export const UNEDITABLE_TYPE = 'uneditable';
 export const UNEDITABLE_TAGS = ['table', 'img', 'center', 'signature'];
@@ -73,6 +74,26 @@ function renderNode(props, editor: Editor = null, next = () => {}) {
   return next();
 }
 
+// Slate's default Enter moves from a void block to the next text node, which may not exist or may
+// be inside collapsed quoted text, where typing is invisible. Insert a line to type on instead.
+// Within a blockquote, the base block plugin handles Enter by breaking out of the quote.
+function onKeyDown(event: React.KeyboardEvent, editor: Editor, next: () => void) {
+  const { startBlock, selection, document } = editor.value;
+  const isPlainEnter = event.key === 'Enter' && !event.metaKey && !event.ctrlKey;
+
+  if (
+    isPlainEnter &&
+    selection.isCollapsed &&
+    startBlock?.type === UNEDITABLE_TYPE &&
+    !document.getClosest(startBlock.key, (n) => (n as Block).type === BLOCKQUOTE_TYPE)
+  ) {
+    event.preventDefault();
+    editor.insertBlock('div');
+    return;
+  }
+  return next();
+}
+
 const rules = [
   {
     deserialize(el: HTMLElement, next: (elements: NodeList) => any) {
@@ -104,6 +125,7 @@ const rules = [
 const plugins: ComposerEditorPlugin[] = [
   {
     renderNode,
+    onKeyDown,
     rules,
   },
 ];

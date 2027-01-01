@@ -45,6 +45,10 @@ function convertToShapeWithoutContent(value: Value) {
   return Conversion.convertToShapeWithoutContent(value);
 }
 
+function resolveBaseBlockPlugins() {
+  return require('../../components/composer-editor/composer-support').BaseBlockPlugins;
+}
+
 const MetadataChangePrefix = 'metadata.';
 let DraftStore = null;
 
@@ -107,6 +111,12 @@ function hotwireDraftBodyState(draft: any, session: DraftEditingSession): Messag
 
           // Note: We must re-focus the body or the composer is blurred after this operation
           edits = edits.moveToStart().focus();
+
+          // The cursor is now at the end of the document, which in a reply is the collapsed quote.
+          const { isCursorInQuotedText, lastUnquotedNode } = resolveBaseBlockPlugins();
+          if (isCursorInQuotedText(edits.value)) {
+            edits = edits.moveToEndOfNode(lastUnquotedNode(edits.value) as Block);
+          }
 
           _bodyEditorValue = edits.value;
         } catch (err) {
