@@ -35,6 +35,17 @@ import {
 } from '../lib/event-header';
 import * as calendarDataSource from '../../main-calendar/lib/core/calendar-data-source';
 import * as calendarRsvp from '../../main-calendar/lib/core/calendar-rsvp';
+import { installTestCacheAuthority } from '../../../spec/attachment-cache/test-authority';
+// Reads of attachment copies go through the cache authority's leases; specs stand in for it.
+const useTestCacheAuthority = () => {
+  let authority: { dispose: () => void } = null;
+  beforeEach(() => {
+    authority = installTestCacheAuthority(os.tmpdir());
+  });
+  afterEach(() => {
+    authority.dispose();
+  });
+};
 
 // A LOCATION as Zoom rooms write it: the join URL, then the rooms booked for the meeting.
 const ZOOM_WITH_ROOMS =
@@ -61,6 +72,7 @@ const rsvpButtons = (header: React.Component) =>
   ) as HTMLElement[];
 
 describe('EventHeader location', function () {
+  useTestCacheAuthority();
   it('links a join URL to itself', function () {
     const node = renderLocation('https://meet.google.com/abc-defg-hij');
     expect(linksIn(node)).toEqual([
@@ -176,6 +188,7 @@ describe('EventHeader location', function () {
 });
 
 describe('EventHeader for an invitation to one occurrence of a series', function () {
+  useTestCacheAuthority();
   const vcalendar = (...vevents: string[][]) =>
     [
       'BEGIN:VCALENDAR',
@@ -366,6 +379,7 @@ describe('EventHeader for an invitation to one occurrence of a series', function
 });
 
 describe('EventHeader answering an invitation', function () {
+  useTestCacheAuthority();
   const GROUP_ORGANIZER = 'mailto:c_abc123@group.calendar.google.com';
   const INVITE = [
     'BEGIN:VCALENDAR',
@@ -1184,6 +1198,7 @@ describe('EventHeader answering an invitation', function () {
 });
 
 describe('EventHeader for an invitation a later email revised', function () {
+  useTestCacheAuthority();
   const invitation = (...lines: string[]) =>
     [
       'BEGIN:VCALENDAR',
@@ -1379,6 +1394,7 @@ describe('EventHeader for an invitation a later email revised', function () {
 
 // The runner pins TZ to America/Chicago (scripts/test.js), where midnight UTC is the day before.
 describe('EventHeader time line', function () {
+  useTestCacheAuthority();
   const time = (...lines: string[]) =>
     invitationTime(
       CalendarUtils.parseICSString(
@@ -1419,6 +1435,7 @@ describe('EventHeader time line', function () {
 });
 
 describe('EventHeader repeat summary', function () {
+  useTestCacheAuthority();
   const summary = (rrule?: string) =>
     repeatSummary(
       CalendarUtils.parseICSString(
@@ -1467,6 +1484,7 @@ describe('EventHeader repeat summary', function () {
 });
 
 describe('EventHeader organizer name', function () {
+  useTestCacheAuthority();
   const named = (organizer: string) =>
     organizerName(
       CalendarUtils.parseICSString(

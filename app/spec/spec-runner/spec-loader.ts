@@ -79,7 +79,11 @@ class N1SpecLoader {
     for (const specFilePath of (fs.readdirSync(specDirectory, { recursive: true }) as string[]).map(
       (f) => path.join(specDirectory, f)
     )) {
-      if (specFile.test(specFilePath) && (!pattern || pattern.test(specFilePath))) {
+      if (
+        specFile.test(specFilePath) &&
+        (!pattern || pattern.test(specFilePath)) &&
+        fs.statSync(specFilePath).isFile()
+      ) {
         try {
           require(specFilePath);
         } catch (err) {

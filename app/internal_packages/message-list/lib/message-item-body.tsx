@@ -15,6 +15,7 @@ import {
 import { InjectedComponentSet, LoadingSpinner } from 'mailspring-component-kit';
 
 import EmailFrame from './email-frame';
+import { HeldFileLeases } from '../../../src/flux/attachment-cache/lease-client';
 import { BrowserWindow } from '@electron/remote';
 import { developerToolsAvailable } from '../../../src/developer-tools';
 
@@ -49,6 +50,14 @@ interface MessageItemBodyState {
   processedBody: string;
   clipped: boolean;
   showQuotedText: boolean;
+  // False until inline copies are pinned. Missing images must not delay the message text.
+  inlineReady: boolean;
+}
+
+function inlineFilesOf(message: Message) {
+  return (message.files || []).filter(
+    (file) => file.contentId && (message.body || '').includes(`cid:${file.contentId}`)
+  );
 }
 
 export default class MessageItemBody extends React.Component<
@@ -59,6 +68,9 @@ export default class MessageItemBody extends React.Component<
 
   _mounted = false;
   _unsub: () => void;
+  // Inline images are displayed from disk, so their copies stay put while this body is shown.
+  _inlineLeases = new HeldFileLeases();
+  _inlineGeneration = 0;
 
   constructor(props: MessageItemBodyProps, context: object) {
     super(props, context);
@@ -69,11 +81,13 @@ export default class MessageItemBody extends React.Component<
       showQuotedText: props.message.isForwarded(),
       processedBody: cached ? cached.body : null,
       clipped: cached ? cached.clipped : false,
+      inlineReady: inlineFilesOf(props.message).length === 0,
     };
   }
 
   componentDidMount() {
     this._mounted = true;
+    this._holdInlineFiles();
     const needInitialCallback = this.state.processedBody === null;
     this._unsub = MessageBodyProcessor.subscribe(
       this.props.message,
@@ -88,14 +102,45 @@ export default class MessageItemBody extends React.Component<
         this._unsub();
       }
       this._unsub = MessageBodyProcessor.subscribe(this.props.message, true, this._onBodyProcessed);
+      this._holdInlineFiles();
+    } else if (
+      this.props.message.body !== prevProps.message.body ||
+      this.props.message.files !== prevProps.message.files
+    ) {
+      this._holdInlineFiles();
     }
   }
 
   componentWillUnmount() {
     this._mounted = false;
+    this._inlineGeneration++;
+    this._inlineLeases.release();
     if (this._unsub) {
       this._unsub();
     }
+  }
+
+  // Inline images download with their message even when automatic downloads are off, so a copy
+  // evicted since the last view is fetched again here, once per view. Passive list previews never do this.
+  // Renders the body once its lease is granted, while missing images recover in the background. A newer
+  // call (another message, or unmount) makes this one's results stale, so they are dropped.
+  async _holdInlineFiles() {
+    const inlineFiles = inlineFilesOf(this.props.message);
+    const generation = ++this._inlineGeneration;
+    if (inlineFiles.length === 0) {
+      this._inlineLeases.release();
+      this.setState({ inlineReady: true });
+      return;
+    }
+    this.setState({ inlineReady: false });
+    const granted = await this._inlineLeases.hold(inlineFiles.map((file) => file.id));
+    if (!granted || !this._mounted || generation !== this._inlineGeneration) {
+      return;
+    }
+    this.setState({ inlineReady: true });
+    await Promise.all(
+      inlineFiles.map((file) => AttachmentStore.withFile(file, () => {}).catch(() => {}))
+    );
   }
 
   _onBodyProcessed = ({ body, clipped }) => this.setState({ processedBody: body, clipped });
@@ -177,7 +222,11 @@ export default class MessageItemBody extends React.Component<
     const { message } = this.props;
     const { showQuotedText, processedBody } = this.state;
 
-    if (typeof message.body === 'string' && typeof processedBody === 'string') {
+    if (
+      typeof message.body === 'string' &&
+      typeof processedBody === 'string' &&
+      this.state.inlineReady
+    ) {
       return (
         <EmailFrame
           showQuotedText={showQuotedText}

@@ -635,6 +635,16 @@ class DraftStore extends MailspringStore {
     const files = draft.files.filter((f) => {
       return !(f.contentId && !draft.body.includes(`cid:${f.contentId}`));
     });
+    try {
+      await Promise.all(
+        files.filter((f) => f.messageId).map((f) => AttachmentStore.withFile(f, () => {}))
+      );
+    } catch (err) {
+      this._draftsSending[headerMessageId] = false;
+      this.trigger({ headerMessageId });
+      AppEnv.showErrorDialog(localized('Sorry, this message could not be sent. %@', err.message));
+      return;
+    }
     if (files.length !== draft.files.length) {
       // draftDeliverySucceeded only carries the files that are sent, so delete these now.
       AttachmentStore.deleteFilesOwnedByDraft(draft.files.filter((f) => !files.includes(f)));

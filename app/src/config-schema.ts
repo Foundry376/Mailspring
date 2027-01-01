@@ -150,6 +150,30 @@ export default {
             ),
             platforms: ['win32'],
           },
+          automaticDownload: {
+            type: 'boolean',
+            default: true,
+            title: localized(
+              'Download attachments with their messages. When off, ordinary attachments download when you open, save or preview them; inline images still load.'
+            ),
+          },
+          // Downloaded copies only: messages and attachments stay on the server. Off by default so
+          // existing offline copies are kept until the user opts in.
+          retentionEnabled: {
+            type: 'boolean',
+            default: false,
+            advanced: true,
+          },
+          retentionMaxGigabytes: {
+            type: 'number',
+            default: 5,
+            advanced: true,
+          },
+          retentionMaxDays: {
+            type: 'number',
+            default: 30,
+            advanced: true,
+          },
         },
       },
       reading: {

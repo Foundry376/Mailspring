@@ -1,5 +1,7 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
+import { installTestCacheAuthority } from '../../../spec/attachment-cache/test-authority';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -57,10 +59,12 @@ const writtenFixtureDirs: string[] = [];
 
 // Writes contents to the exact on-disk path AttachmentStore resolves for the
 // file — the same location the sync engine writes to when it fetches a body.
+// The file's size is set to match, since a file of another size is incomplete.
 function writeAttachmentToDisk(file: File, contents: Buffer | string) {
   const filePath = AttachmentStore.pathForFile(file);
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, contents);
+  file.size = Buffer.byteLength(contents);
   writtenFixtureDirs.push(path.dirname(filePath));
   return filePath;
 }
@@ -71,6 +75,7 @@ function writeAttachmentToDisk(file: File, contents: Buffer | string) {
 
 describe('MCP attachment tools', function () {
   beforeEach(function () {
+    this.authority = installTestCacheAuthority(os.tmpdir());
     this.server = new McpServer({ name: 'mailspring-spec', version: '0.0.1' });
     registerTools(this.server);
     registerResources(this.server);
@@ -83,6 +88,7 @@ describe('MCP attachment tools', function () {
   });
 
   afterEach(function () {
+    this.authority.dispose();
     clearAuditLog();
     while (writtenFixtureDirs.length > 0) {
       fs.rmSync(writtenFixtureDirs.pop(), { recursive: true, force: true });
@@ -97,9 +103,8 @@ describe('MCP attachment tools', function () {
     });
   };
 
-  // For specs that pump the faked clock: the SDK's own request timeout runs
-  // on that same clock, so give the request a deadline the pumping can't
-  // reach, and fold rejections into the result so nothing goes unhandled.
+  // Specs run on a fake clock and actions are delivered on it, so a download only makes progress
+  // while the clock advances. The caller pumps the clock until onResult runs.
   const callGetAttachmentWhilePumping = function (
     client: Client,
     message: Message,
@@ -224,58 +229,89 @@ describe('MCP attachment tools', function () {
       });
     });
 
-    it('fetches the message body and waits for the attachment to appear on disk', function () {
-      const file = makeFile({ id: 'file-late', filename: 'late.txt', contentType: 'text/plain' });
-      const message = makeMessage([file], { body: null });
+    it('downloads a missing attachment through the sync engine', function () {
+      const file = makeFile({
+        id: 'file-late',
+        filename: 'late.txt',
+        contentType: 'text/plain',
+        messageId: 'msg-1',
+      });
+      const message = makeMessage([file]);
       spyOn(DatabaseStore, 'find').andCallFake(() => stubMessageQuery(message));
 
-      // Simulate the sync engine: fetching the body writes the file to disk.
-      spyOn(Actions, 'fetchBodies').andCallFake(() => writeAttachmentToDisk(file, TXT_CONTENTS));
+      // The engine answers the request by writing the complete file and reporting it.
+      const requested = spyOn(Actions, 'attachmentSyncRequested').andCallFake(
+        ({ requestId, fileId }) => {
+          const filePath = writeAttachmentToDisk(file, TXT_CONTENTS);
+          Actions.attachmentSyncResult({
+            id: requestId,
+            fileId,
+            status: 'complete',
+            path: filePath,
+          });
+        }
+      );
 
       let result: any = null;
       runs(function () {
         callGetAttachmentWhilePumping(this.client, message, file, (r) => (result = r));
       });
-      // The tool's poll loop sleeps on the (faked) clock — pump it until the
-      // call resolves.
       waitsFor(
         function () {
-          advanceClock(500);
+          advanceClock(10);
           return result !== null;
         },
         'get_attachment to resolve',
-        4000
+        5000
       );
       runs(function () {
-        expect(Actions.fetchBodies).toHaveBeenCalledWith([message]);
+        expect(requested.calls.length).toBe(1);
+        expect(requested.mostRecentCall.args[0].fileId).toBe('file-late');
         expect(result.isError).toBeFalsy();
         expect(JSON.parse(result.content[0].text).data).toBe(TXT_CONTENTS);
       });
     });
 
-    it('errors helpfully when the attachment cannot be downloaded', function () {
-      const file = makeFile({ id: 'file-gone', filename: 'gone.txt', contentType: 'text/plain' });
+    it('reports why an attachment could not be downloaded, without retrying a missing copy', function () {
+      const file = makeFile({
+        id: 'file-gone',
+        filename: 'gone.txt',
+        contentType: 'text/plain',
+        messageId: 'msg-1',
+      });
       const message = makeMessage([file]);
       spyOn(DatabaseStore, 'find').andCallFake(() => stubMessageQuery(message));
-      spyOn(Actions, 'fetchBodies');
+      const requested = spyOn(Actions, 'attachmentSyncRequested').andCallFake(
+        ({ requestId, fileId }) => {
+          Actions.attachmentSyncResult({
+            id: requestId,
+            fileId,
+            status: 'failed',
+            errorKind: 'server-missing',
+            retryable: false,
+            message: 'The mail server no longer has this attachment.',
+          });
+        }
+      );
 
       let result: any = null;
       runs(function () {
         callGetAttachmentWhilePumping(this.client, message, file, (r) => (result = r));
       });
-      // The body is already local, so the tool gives up after its short
-      // real-time recheck deadline rather than the full download timeout.
       waitsFor(
         function () {
-          advanceClock(500);
+          advanceClock(10);
           return result !== null;
         },
         'get_attachment to give up',
-        10000
+        5000
       );
       runs(function () {
+        expect(requested.calls.length).toBe(1);
         expect(result.isError).toBe(true);
-        expect(JSON.parse(result.content[0].text).error).toContain('could not be downloaded');
+        const { error } = JSON.parse(result.content[0].text);
+        expect(error).toContain('could not be downloaded');
+        expect(error).toContain('The mail server no longer has this attachment.');
       });
     });
 
@@ -432,7 +468,7 @@ describe('MCP attachment tools', function () {
           () => {
             throw new Error('Expected readResource to reject');
           },
-          (err) => expect(`${err}`).toContain('has not been downloaded')
+          (err) => expect(`${err}`).toContain('could not be downloaded')
         )
       );
     });

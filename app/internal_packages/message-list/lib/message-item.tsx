@@ -21,6 +21,8 @@ import MessageTimestamp from './message-timestamp';
 import MessageControls from './message-controls';
 import { messageRenderPropsEqual } from './message-render-props-equal';
 
+import { HeldFileLeases } from '../../../src/flux/attachment-cache/lease-client';
+
 interface MessageItemProps {
   thread: Thread;
   message: Message;
@@ -33,8 +35,10 @@ interface MessageItemProps {
 
 interface MessageItemState {
   filePreviewPaths: { [fileId: string]: string };
+  // Preview paths are drawn only after this row's lease on them is granted.
+  thumbnailsReady: boolean;
   downloads: {
-    [fileId: string]: null;
+    [fileId: string]: { state: 'downloading'; percent: number } | null;
   };
   detailedHeaders: boolean;
 }
@@ -54,14 +58,40 @@ export default class MessageItem extends React.Component<MessageItemProps, Messa
       // keyed by a fileId. The value is the downloadData.
       downloads: AttachmentStore.getDownloadDataForFiles(fileIds),
       filePreviewPaths: AttachmentStore.previewPathsForFiles(fileIds),
+      thumbnailsReady: false,
       detailedHeaders: AppEnv.config.get('core.reading.detailedHeaders'),
     };
   }
 
   private _storeUnlisten?: () => void;
+  private _mounted = false;
+  // Thumbnails are drawn from disk while the row is shown; their copies are not evicted meanwhile.
+  private _thumbnailLeases = new HeldFileLeases();
 
   componentDidMount() {
+    this._mounted = true;
     this._storeUnlisten = AttachmentStore.listen(this._onDownloadStoreChange);
+    this._holdThumbnails();
+  }
+
+  componentDidUpdate(prevProps: MessageItemProps) {
+    if (
+      prevProps.message.id !== this.props.message.id ||
+      !Utils.isEqual(prevProps.message.fileIds(), this.props.message.fileIds())
+    ) {
+      this._holdThumbnails();
+    }
+  }
+
+  async _holdThumbnails() {
+    this.setState({ thumbnailsReady: false });
+    const granted = await this._thumbnailLeases.hold(this.props.message.fileIds());
+    if (granted && this._mounted) {
+      this.setState({
+        thumbnailsReady: true,
+        filePreviewPaths: AttachmentStore.previewPathsForFiles(this.props.message.fileIds()),
+      });
+    }
   }
 
   shouldComponentUpdate(nextProps: MessageItemProps, nextState: MessageItemState) {
@@ -71,9 +101,11 @@ export default class MessageItem extends React.Component<MessageItemProps, Messa
   }
 
   componentWillUnmount() {
+    this._mounted = false;
     if (this._storeUnlisten) {
       this._storeUnlisten();
     }
+    this._thumbnailLeases.release();
   }
 
   _onClickParticipants = (e: React.MouseEvent<any>) => {
@@ -148,7 +180,8 @@ export default class MessageItem extends React.Component<MessageItemProps, Messa
 
   _renderAttachments() {
     const { files = [], body, id } = this.props.message;
-    const { filePreviewPaths, downloads } = this.state;
+    const { downloads, thumbnailsReady } = this.state;
+    const filePreviewPaths = thumbnailsReady ? this.state.filePreviewPaths : {};
     let attachedFiles = files.filter(
       (f) => !f.contentId || !(body || '').includes(`cid:${f.contentId}`)
     );

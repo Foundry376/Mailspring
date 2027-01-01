@@ -250,8 +250,10 @@ export async function readEmailedInvitations(messages: Message[]): Promise<Email
       const file = bestICSAttachment(message.files);
       if (!file) return null;
       try {
-        const filePath = await AttachmentStore.resolvePathForFile(file);
-        return { message, ics: await fs.promises.readFile(filePath, 'utf8') };
+        const ics = await AttachmentStore.withLocalFile(file, (filePath) =>
+          fs.promises.readFile(filePath, 'utf8')
+        );
+        return { message, ics };
       } catch (e) {
         return null;
       }

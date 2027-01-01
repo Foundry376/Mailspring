@@ -323,9 +323,8 @@ export async function proposedTimesFor(occurrence: EventOccurrence): Promise<Pro
     for (const file of files.filter((f) => f.messageId === message.id)) {
       let proposal: ProposedTime;
       try {
-        const data = await fs.promises.readFile(
-          await AttachmentStore.resolvePathForFile(file),
-          'utf8'
+        const data = await AttachmentStore.withLocalFile(file, (filePath) =>
+          fs.promises.readFile(filePath, 'utf8')
         );
         const { root } = CalendarUtils.parseICSString(data);
         if (String(root.getFirstPropertyValue('method')).toUpperCase() !== 'COUNTER') continue;

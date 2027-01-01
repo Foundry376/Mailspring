@@ -4,7 +4,6 @@ import { pathToFileURL } from 'url';
 import classnames from 'classnames';
 import React, { Component, CSSProperties } from 'react';
 import ReactDOM from 'react-dom';
-import * as Actions from '../flux/actions';
 import { pickHTMLProps } from 'pick-react-known-prop';
 import { RetinaImg } from './retina-img';
 import { Flexbox } from './flexbox';
@@ -126,6 +125,7 @@ interface AttachmentItemProps {
   filePreviewPath?: string;
   onOpenAttachment?: () => void;
   onSaveAttachment?: () => void;
+  onPreviewAttachment?: () => void;
   onRemoveAttachment: () => void;
 }
 
@@ -158,10 +158,10 @@ export class AttachmentItem extends Component<AttachmentItemProps> {
   };
 
   _onAttachmentKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === SPACE && this.props.filePreviewPath) {
+    if (event.key === SPACE) {
       event.preventDefault();
       event.stopPropagation();
-      Actions.quickPreviewFile(this.props.filePath);
+      this.props.onPreviewAttachment?.();
     }
     if (event.key === 'Escape') {
       const attachmentNode = ReactDOM.findDOMNode(this) as HTMLElement;
@@ -176,7 +176,7 @@ export class AttachmentItem extends Component<AttachmentItemProps> {
       event.preventDefault();
       event.stopPropagation();
     }
-    Actions.quickPreviewFile(this.props.filePath);
+    this.props.onPreviewAttachment?.();
   };
 
   render() {
@@ -191,6 +191,7 @@ export class AttachmentItem extends Component<AttachmentItemProps> {
       filePreviewPath,
       onOpenAttachment,
       onSaveAttachment,
+      onPreviewAttachment,
       ...extraProps
     } = this.props;
     const classes = classnames({
@@ -213,7 +214,7 @@ export class AttachmentItem extends Component<AttachmentItemProps> {
         onDragStart={this._onDragStart}
         onContextMenu={() =>
           buildContextMenu({
-            onPreviewAttachment: this._onClickQuicklookIcon,
+            onPreviewAttachment: onPreviewAttachment ? this._onClickQuicklookIcon : undefined,
             onOpenAttachment,
             onSaveAttachment,
           })
@@ -326,8 +327,15 @@ export class ImageAttachmentItem extends Component<ImageAttachmentItemProps> {
   }
 
   render() {
-    const { className, displayName, download, onOpenAttachment, onSaveAttachment, ...extraProps } =
-      this.props;
+    const {
+      className,
+      displayName,
+      download,
+      onOpenAttachment,
+      onSaveAttachment,
+      onPreviewAttachment,
+      ...extraProps
+    } = this.props;
 
     return (
       <div
@@ -345,7 +353,9 @@ export class ImageAttachmentItem extends Component<ImageAttachmentItemProps> {
           <div
             className="file-preview"
             onDoubleClick={onOpenAttachment}
-            onContextMenu={() => buildContextMenu({ onOpenAttachment, onSaveAttachment })}
+            onContextMenu={() =>
+              buildContextMenu({ onPreviewAttachment, onOpenAttachment, onSaveAttachment })
+            }
           >
             <div className="file-name-container">
               <div className="file-name" title={displayName}>
