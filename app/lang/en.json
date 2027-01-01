@@ -1655,6 +1655,7 @@
   "This contact will be removed from your address book. This cannot be undone.": "This contact will be removed from your address book. This cannot be undone.",
   "This downloads the account's mail again. Its drafts and scheduled messages saved only on this computer will be lost.": "This downloads the account's mail again. Its drafts and scheduled messages saved only on this computer will be lost.",
   "This downloads the account's mail again. Its drafts, scheduled messages and folder mapping saved only on this computer will be lost.": "This downloads the account's mail again. Its drafts, scheduled messages and folder mapping saved only on this computer will be lost.",
+  "This event changed since it was last loaded, so it wasn't deleted. Please try again.": "This event changed since it was last loaded, so it wasn't deleted. Please try again.",
   "This event changed since it was last loaded, so your change wasn't saved. Please make your change again on its latest version.": "This event changed since it was last loaded, so your change wasn't saved. Please make your change again on its latest version.",
   "This event has been cancelled": "This event has been cancelled",
   "This event has been cancelled by %@": "This event has been cancelled by %@",

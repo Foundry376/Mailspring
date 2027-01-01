@@ -51,6 +51,10 @@ export class DestroyEventTask extends Task {
         'This occurrence shares a series with other events and cannot be deleted directly. Refresh the calendar and try again.'
       ),
       'delete-failed': localized('Some of the selected events could not be deleted.'),
+      // The server's copy no longer has the etag we sent, so it refused the DELETE (If-Match).
+      'Invalid Response Code: 412': localized(
+        "This event changed since it was last loaded, so it wasn't deleted. Please try again."
+      ),
     };
     const title =
       this.events && this.events.length > 1
@@ -60,6 +64,8 @@ export class DestroyEventTask extends Task {
       messages[key] ||
       LocalizedErrorStrings[key] ||
       `${localized('An unknown error has occurred')}: ${key}`;
+    // Our copy may be out of date: until a sync replaces it, deleting again fails the same way.
+    AppEnv.mailsyncBridge.sendSyncCalendarNow(this.accountId);
     AppEnv.showErrorDialog({ title, message }, { detail: debuginfo });
   }
 }

@@ -6,6 +6,7 @@ describe('DestroyEventTask', () => {
 
     beforeEach(() => {
       showErrorDialog = spyOn(AppEnv, 'showErrorDialog');
+      spyOn(AppEnv.mailsyncBridge, 'sendSyncCalendarNow');
     });
 
     it('shows a localized message for known engine keys', () => {
@@ -20,6 +21,35 @@ describe('DestroyEventTask', () => {
       expect(title).toBe('Unable to delete event');
       expect(message).toContain('no longer available');
       expect(detail).toBe('Calendar not found for event deletion');
+    });
+
+    it('explains that the event changed on the server when the delete is refused (412)', () => {
+      const task = new DestroyEventTask({
+        accountId: 'account-1',
+        events: [{ id: 'e1' }],
+      } as any);
+
+      task.onError({
+        key: 'Invalid Response Code: 412',
+        debuginfo: 'https://example.test/event.ics RETURNED Precondition Failed',
+      });
+
+      const [{ title, message }, { detail }] = showErrorDialog.mostRecentCall.args;
+      expect(title).toBe('Unable to delete event');
+      expect(message).toContain('changed since it was last loaded');
+      expect(message).not.toContain('412');
+      expect(detail).toContain('Precondition Failed');
+    });
+
+    it('syncs the calendar so that deleting again uses the current copy', () => {
+      const task = new DestroyEventTask({
+        accountId: 'account-1',
+        events: [{ id: 'e1' }],
+      } as any);
+
+      task.onError({ key: 'Invalid Response Code: 412', debuginfo: '' });
+
+      expect(AppEnv.mailsyncBridge.sendSyncCalendarNow).toHaveBeenCalledWith('account-1');
     });
 
     it('uses a plural title when deleting multiple events', () => {
