@@ -48,6 +48,27 @@ function convertToShapeWithoutContent(value: Value) {
 const MetadataChangePrefix = 'metadata.';
 let DraftStore = null;
 
+// Matched against lowercase text without accents. "Joindre" also means to reach or to join
+// someone, so the verb only counts when something you would attach follows it.
+const FrenchAttachmentPhrases = [
+  /(?<![\w-])ci[\s-]joint/,
+  /\b(?:piece|fichier|document)s? joint/,
+  /\ben pj\b/,
+  /\bjointe?s? a (?:ce|cet|mon) (?:e-?mail|mail|message|courriel)\b/,
+  /\b(?:je (?:vous |te )?joins|vous joindre|ai joint) (?:l['’]|(?:les?|la|mon|ma|mes|notre|nos|une?|des|ce|cette|ces) )(?:attestation|contrat|copie|cv|devis|document|dossier|facture|fichier|formulaire|justificatif|lettre|photo|piece|rapport)/,
+];
+
+function mentionsAttachment(html: string) {
+  const text = html.toLowerCase();
+  const unaccented = text
+    .replace(/&nbsp;/g, ' ')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  return (
+    text.includes('attach') || FrenchAttachmentPhrases.some((phrase) => phrase.test(unaccented))
+  );
+}
+
 function hotwireDraftBodyState(draft: any, session: DraftEditingSession): MessageWithEditorState {
   // Populate the bodyEditorState and override the draft properties
   // so that they're kept in sync with minimal recomputation.
@@ -306,7 +327,7 @@ export class DraftEditingSession extends MailspringStore {
       cleaned = cleaned.substr(0, signatureIndex - 1);
     }
 
-    if (cleaned.toLowerCase().includes('attach') && !hasAttachment) {
+    if (!hasAttachment && mentionsAttachment(cleaned)) {
       miscWarnings.push(localized('The message mentions an attachment but none are attached.'));
     }
 

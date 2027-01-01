@@ -3,6 +3,7 @@
  * DS102: Remove unnecessary code created because of implicit returns
  * Full docs: https://github.com/decaffeinate/decaffeinate/blob/master/docs/suggestions.md
  */
+import { File } from '../../src/flux/models/file';
 import { Message } from '../../src/flux/models/message';
 import * as Actions from '../../src/flux/actions';
 import DatabaseStore from '../../src/flux/stores/database-store';
@@ -310,5 +311,84 @@ describe('DraftEditingSession.applyMountedEditorValue', () => {
   it('does nothing without a mounted editor', () => {
     session.applyMountedEditorValue();
     expect(session.changes.add).not.toHaveBeenCalled();
+  });
+});
+
+describe('DraftEditingSession.validateDraftForSending', () => {
+  const warning = 'The message mentions an attachment but none are attached.';
+
+  const warningsFor = (body: string, files: File[] = []) => {
+    const draft = new Message({ headerMessageId: 'h-1', draft: true, subject: 'Hi', body, files });
+    const session = new DraftEditingSession('h-1', draft);
+    const { miscWarnings } = session.validateDraftForSending();
+    session.teardown();
+    return miscWarnings;
+  };
+
+  [
+    'I attached the report.',
+    'Voir le document attaché.',
+    'Ci-joint le devis.',
+    'Vous trouverez la facture ci-jointe.',
+    'Les documents ci-joints sont à signer.',
+    'Veuillez trouver ci joint mon CV.',
+    'Voir la pièce jointe.',
+    'Voir les PIÈCES JOINTES.',
+    'Voir la piece jointe.',
+    'Voir la pi&egrave;ce&nbsp;jointe.',
+    'Voir la pie\u0300ce jointe.',
+    'Voir le fichier joint.',
+    'Je vous joins le devis.',
+    'Je joins l’attestation.',
+    'Veuillez trouver le devis en PJ.',
+    'Je me permets de vous joindre mon CV.',
+    'J’ai joint une copie du contrat.',
+    'Je vous joins des photos.',
+    'Le devis est joint à ce mail.',
+    'Les photos sont jointes à cet e-mail.',
+  ].forEach((text) => {
+    it(`warns about a missing attachment for "${text}"`, () => {
+      expect(warningsFor(`<div>Bonjour,</div><div>${text}</div>`)).toEqual([warning]);
+    });
+  });
+
+  [
+    'Le joint de la porte est usé.',
+    'Nous allons rejoindre les autres à midi.',
+    'Je rejoins le bureau demain.',
+    'Vous pouvez me joindre au 01 23 45 67 89.',
+    'Vous pouvez nous joindre le lundi.',
+    'Veuillez joindre le service client au 01 23 45 67 89.',
+    'J’ai joint le client hier.',
+    'Je vous joins par téléphone demain.',
+    'Je vous joins dès que possible.',
+    'Je vous joins ce soir pour en discuter.',
+    'Je joins le client et je vous tiens au courant.',
+    'Puis-je vous joindre une fois rentré ?',
+    'Comment puis-je vous joindre ?',
+    'J’ai du mal à joindre les deux bouts.',
+    'Nous joignons nos efforts.',
+    'Je me joins à vous pour le remercier.',
+    'Celui-ci joint l’utile à l’agréable.',
+  ].forEach((text) => {
+    it(`does not warn for "${text}"`, () => {
+      expect(warningsFor(`<div>Bonjour,</div><div>${text}</div>`)).toEqual([]);
+    });
+  });
+
+  it('does not warn when a file is attached', () => {
+    const file = new File({ id: 'f-1', filename: 'devis.pdf' });
+    expect(warningsFor('<div>Ci-joint le devis.</div>', [file])).toEqual([]);
+  });
+
+  it('ignores quoted text and signatures', () => {
+    expect(
+      warningsFor(
+        '<div>Merci !</div><div class="gmail_quote"><blockquote>Ci-joint le devis.</blockquote></div>'
+      )
+    ).toEqual([]);
+    expect(
+      warningsFor('<div>Merci !</div><signature id="1">Voir la pièce jointe.</signature>')
+    ).toEqual([]);
   });
 });
