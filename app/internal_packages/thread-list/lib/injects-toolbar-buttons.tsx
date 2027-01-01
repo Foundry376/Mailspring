@@ -14,11 +14,11 @@ function InjectsToolbarButtons(
   {
     getObservable,
     extraRoles = [],
-  }: { getObservable?: () => Rx.Observable<any>; extraRoles: string[] }
+  }: { getObservable?: () => Rx.Observable<Thread[]>; extraRoles: string[] }
 ) {
   const roles = [ToolbarRole].concat(extraRoles);
 
-  class ComposedComponent extends Component<{ items: any[] }> {
+  class ComposedComponent extends Component<{ items: Thread[] }> {
     static displayName = ToolbarComponent.displayName;
 
     static containerRequired = false;

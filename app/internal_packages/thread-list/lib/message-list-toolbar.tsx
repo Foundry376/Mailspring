@@ -1,5 +1,5 @@
 import React from 'react';
-import { CSSTransition, TransitionGroup } from 'react-transition-group';
+import { CSSTransition } from 'react-transition-group';
 import { Rx, FocusedContentStore, Thread } from 'mailspring-exports';
 import ThreadListStore from './thread-list-store';
 import InjectsToolbarButtons, { ToolbarRole } from './injects-toolbar-buttons';
@@ -30,13 +30,11 @@ const MessageListToolbar = ({
   const shouldRender = items.length > 0;
 
   return (
-    <TransitionGroup className="message-toolbar-items" component="div">
-      {shouldRender ? (
-        <CSSTransition key="buttons" classNames="opacity-125ms" timeout={125}>
-          {injectedButtons}
-        </CSSTransition>
-      ) : undefined}
-    </TransitionGroup>
+    <div className="message-toolbar-items">
+      <CSSTransition in={shouldRender} classNames="opacity-125ms" timeout={125} unmountOnExit>
+        {injectedButtons}
+      </CSSTransition>
+    </div>
   );
 };
 MessageListToolbar.displayName = 'MessageListToolbar';
