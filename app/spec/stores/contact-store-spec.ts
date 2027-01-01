@@ -216,77 +216,116 @@ xdescribe('ContactStore', function () {
     it("returns false if we're not passed a contact", () =>
       expect(ContactStore.isValidContact(undefined as unknown as Contact)).toBe(false));
   });
+});
 
-  describe('parseContactsInString', function () {
-    const testCases = {
-      // Single contact test cases
-      'evan@mailspring.com': [
-        new Contact({ name: 'evan@mailspring.com', email: 'evan@mailspring.com' }),
-      ],
-      'Evan Morikawa': [],
-      "'evan@mailspring.com'": [
-        new Contact({ name: 'evan@mailspring.com', email: 'evan@mailspring.com' }),
-      ],
-      '"evan@mailspring.com"': [
-        new Contact({ name: 'evan@mailspring.com', email: 'evan@mailspring.com' }),
-      ],
-      "'evan@mailspring.com": [
-        new Contact({ name: "'evan@mailspring.com", email: "'evan@mailspring.com" }),
-      ],
-      'Evan Morikawa <evan@mailspring.com>': [
+describe('ContactStore.parseContactsInString', () => {
+  const testCases = {
+    // Single contact test cases
+    'evan@mailspring.com': [
+      new Contact({ name: 'evan@mailspring.com', email: 'evan@mailspring.com' }),
+    ],
+    'Evan Morikawa': [],
+    "'evan@mailspring.com'": [
+      new Contact({ name: 'evan@mailspring.com', email: 'evan@mailspring.com' }),
+    ],
+    '"evan@mailspring.com"': [
+      new Contact({ name: 'evan@mailspring.com', email: 'evan@mailspring.com' }),
+    ],
+    "'evan@mailspring.com": [
+      new Contact({ name: "'evan@mailspring.com", email: "'evan@mailspring.com" }),
+    ],
+    'Evan Morikawa <evan@mailspring.com>': [
+      new Contact({ name: 'Evan Morikawa', email: 'evan@mailspring.com' }),
+    ],
+    'Evan Morikawa (evan@mailspring.com)': [
+      new Contact({ name: 'Evan Morikawa', email: 'evan@mailspring.com' }),
+    ],
+    'spang (Christine Spang) <noreply+phabricator@nilas.com>': [
+      new Contact({ name: 'spang (Christine Spang)', email: 'noreply+phabricator@nilas.com' }),
+    ],
+    "spang 'Christine Spang' <noreply+phabricator@nilas.com>": [
+      new Contact({ name: "spang 'Christine Spang'", email: 'noreply+phabricator@nilas.com' }),
+    ],
+    'spang "Christine Spang" <noreply+phabricator@nilas.com>': [
+      new Contact({ name: 'spang "Christine Spang"', email: 'noreply+phabricator@nilas.com' }),
+    ],
+    'Evan (evan@mailspring.com)': [new Contact({ name: 'Evan', email: 'evan@mailspring.com' })],
+    '"Michael" (mg@mailspring.com)': [new Contact({ name: 'Michael', email: 'mg@mailspring.com' })],
+    'announce-uc.1440659566.kankcagcmaacemjlnoma-security=mailspring.com@lists.openwall.com': [
+      new Contact({
+        name: 'announce-uc.1440659566.kankcagcmaacemjlnoma-security=mailspring.com@lists.openwall.com',
+        email:
+          'announce-uc.1440659566.kankcagcmaacemjlnoma-security=mailspring.com@lists.openwall.com',
+      }),
+    ],
+
+    // Multiple contact test cases
+    'Evan Morikawa <evan@mailspring.com>, Ben <ben@mailspring.com>': [
+      new Contact({ name: 'Evan Morikawa', email: 'evan@mailspring.com' }),
+      new Contact({ name: 'Ben', email: 'ben@mailspring.com' }),
+    ],
+    'Evan Morikawa <evan@mailspring.com>; Ben <ben@mailspring.com>': [
+      new Contact({ name: 'Evan Morikawa', email: 'evan@mailspring.com' }),
+      new Contact({ name: 'Ben', email: 'ben@mailspring.com' }),
+    ],
+    'mark@mailspring.com\nGleb (gleb@mailspring.com)\rEvan Morikawa <evan@mailspring.com>, spang (Christine Spang) <noreply+phabricator@nilas.com>':
+      [
+        new Contact({ name: '', email: 'mark@mailspring.com' }),
+        new Contact({ name: 'Gleb', email: 'gleb@mailspring.com' }),
         new Contact({ name: 'Evan Morikawa', email: 'evan@mailspring.com' }),
-      ],
-      'Evan Morikawa (evan@mailspring.com)': [
-        new Contact({ name: 'Evan Morikawa', email: 'evan@mailspring.com' }),
-      ],
-      'spang (Christine Spang) <noreply+phabricator@nilas.com>': [
         new Contact({ name: 'spang (Christine Spang)', email: 'noreply+phabricator@nilas.com' }),
       ],
-      "spang 'Christine Spang' <noreply+phabricator@nilas.com>": [
-        new Contact({ name: "spang 'Christine Spang'", email: 'noreply+phabricator@nilas.com' }),
-      ],
-      'spang "Christine Spang" <noreply+phabricator@nilas.com>': [
-        new Contact({ name: 'spang "Christine Spang"', email: 'noreply+phabricator@nilas.com' }),
-      ],
-      'Evan (evan@mailspring.com)': [new Contact({ name: 'Evan', email: 'evan@mailspring.com' })],
-      '"Michael" (mg@mailspring.com)': [
-        new Contact({ name: 'Michael', email: 'mg@mailspring.com' }),
-      ],
-      'announce-uc.1440659566.kankcagcmaacemjlnoma-security=mailspring.com@lists.openwall.com': [
-        new Contact({
-          name: 'announce-uc.1440659566.kankcagcmaacemjlnoma-security=mailspring.com@lists.openwall.com',
-          email:
-            'announce-uc.1440659566.kankcagcmaacemjlnoma-security=mailspring.com@lists.openwall.com',
-        }),
-      ],
 
-      // Multiple contact test cases
-      'Evan Morikawa <evan@mailspring.com>, Ben <ben@mailspring.com>': [
-        new Contact({ name: 'Evan Morikawa', email: 'evan@mailspring.com' }),
-        new Contact({ name: 'Ben', email: 'ben@mailspring.com' }),
-      ],
-      'Evan Morikawa <evan@mailspring.com>; Ben <ben@mailspring.com>': [
-        new Contact({ name: 'Evan Morikawa', email: 'evan@mailspring.com' }),
-        new Contact({ name: 'Ben', email: 'ben@mailspring.com' }),
-      ],
-      'mark@mailspring.com\nGleb (gleb@mailspring.com)\rEvan Morikawa <evan@mailspring.com>, spang (Christine Spang) <noreply+phabricator@nilas.com>':
-        [
-          new Contact({ name: '', email: 'mark@mailspring.com' }),
-          new Contact({ name: 'Gleb', email: 'gleb@mailspring.com' }),
-          new Contact({ name: 'Evan Morikawa', email: 'evan@mailspring.com' }),
-          new Contact({ name: 'spang (Christine Spang)', email: 'noreply+phabricator@nilas.com' }),
-        ],
-    };
+    // Quoted names and addresses, the way mail clients write them
+    '"Doe, John" <john@mailspring.com>,\n"Roe, Jane" <jane@mailspring.com>': [
+      new Contact({ name: 'Doe, John', email: 'john@mailspring.com' }),
+      new Contact({ name: 'Roe, Jane', email: 'jane@mailspring.com' }),
+    ],
+    "'Doe, John' <john@mailspring.com>; 'jane@mailspring.com' <jane@mailspring.com>": [
+      new Contact({ name: 'Doe, John', email: 'john@mailspring.com' }),
+      new Contact({ name: 'jane@mailspring.com', email: 'jane@mailspring.com' }),
+    ],
+    "'john@mailspring.com'; 'jane@mailspring.com'": [
+      new Contact({ name: 'john@mailspring.com', email: 'john@mailspring.com' }),
+      new Contact({ name: 'jane@mailspring.com', email: 'jane@mailspring.com' }),
+    ],
+    '"john@mailspring.com", "Roe; Jane (jane@nilas.com)" <jane@mailspring.com>': [
+      new Contact({ name: 'john@mailspring.com', email: 'john@mailspring.com' }),
+      new Contact({ name: 'Roe; Jane (jane@nilas.com)', email: 'jane@mailspring.com' }),
+    ],
 
-    _.forEach(testCases, (value, key) =>
-      it(`works for ${key}`, () =>
-        waitsForPromise(() =>
-          ContactStore.parseContactsInString(key).then(function (contacts) {
-            const contactStrings = contacts.map((c) => c.toString());
-            const expectedContacts = value.map((c) => c.toString());
-            expect(contactStrings).toEqual(expectedContacts);
-          })
-        ))
-    );
-  });
+    // Names with a comma and no quotes: Outlook, and a recipient that is being edited
+    'Doe, John <john@mailspring.com>; Roe, Jane <jane@mailspring.com>': [
+      new Contact({ name: 'Doe, John', email: 'john@mailspring.com' }),
+      new Contact({ name: 'Roe, Jane', email: 'jane@mailspring.com' }),
+    ],
+    'john@intranet, Roe, Jane <jane@mailspring.com>': [
+      new Contact({ name: 'Roe, Jane', email: 'jane@mailspring.com' }),
+    ],
+
+    // Text between an address and the comma after it is not part of the next name
+    'john@mailspring.com (John Doe), Jane <jane@mailspring.com>': [
+      new Contact({ name: 'john@mailspring.com', email: 'john@mailspring.com' }),
+      new Contact({ name: 'Jane', email: 'jane@mailspring.com' }),
+    ],
+    'john@mailspring.com (Doe, John), Roe, Jane <jane@mailspring.com>': [
+      new Contact({ name: 'john@mailspring.com', email: 'john@mailspring.com' }),
+      new Contact({ name: 'Roe, Jane', email: 'jane@mailspring.com' }),
+    ],
+    'John < john@mailspring.com >, Roe, Jane <jane@mailspring.com>': [
+      new Contact({ name: 'john@mailspring.com', email: 'john@mailspring.com' }),
+      new Contact({ name: 'Roe, Jane', email: 'jane@mailspring.com' }),
+    ],
+  };
+
+  _.forEach(testCases, (value, key) =>
+    it(`works for ${key}`, () =>
+      waitsForPromise(() =>
+        ContactStore.parseContactsInString(key, { skipNameLookup: true }).then(function (contacts) {
+          const contactStrings = contacts.map((c) => c.toString());
+          const expectedContacts = value.map((c) => c.toString());
+          expect(contactStrings).toEqual(expectedContacts);
+        })
+      ))
+  );
 });

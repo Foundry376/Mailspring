@@ -8,6 +8,19 @@ import { ContactGroup } from 'mailspring-exports';
 
 const REMOVED_SUGGESTIONS_KEY = 'core.contacts.removedSuggestions';
 
+// A quoted name in front of its address. It may hold separators or an address of its own:
+//   "Doe, John" <john@example.com>
+//   'john@example.com' <john@example.com>
+const QuotedNameRegex =
+  /(?:"(?:[^"\\\r\n]|\\.)*"|(?<=^|[,;\r\n]\s*)'[^'<>\r\n]*')\s*(?=[<(][^\s<>()]+@[^\s<>()]+\.[a-z]{2,63}[>)])/gi;
+
+// A comment without an address, which may hold separators: john@example.com (Doe, John)
+const CommentRegex = /\([^()@]*\)/g;
+
+// Everything in front of a name. Like in Thunderbird, a comma only separates once there was
+// an address, because Outlook writes: Doe, John <john@example.com>; Roe, Jane <jane@example.com>
+const SeparatorRegex = /^(?:[^]*(?:[;\r\n]|@[^,@]*,))?[\s,]*/;
+
 /**
 Public: ContactStore provides convenience methods for searching contacts and
 formatting contacts. When Contacts become editable, this store will be expanded
@@ -132,38 +145,42 @@ class ContactStore extends MailspringStore {
   ) {
     const detected: Contact[] = [];
     const emailRegex = RegExpUtils.emailRegex();
+    const searchable = contactString
+      .replace(QuotedNameRegex, (name) => '_'.repeat(name.length))
+      .replace(CommentRegex, (comment) => comment.replace(/[,;\r\n]/g, '_'));
+    let lastMatchStart = 0;
     let lastMatchEnd = 0;
     let match = null;
 
-    while ((match = emailRegex.exec(contactString))) {
+    while ((match = emailRegex.exec(searchable))) {
       let email = match[0];
+      let start = match.index;
+      let end = start + email.length;
       let name = null;
 
-      const startsWithQuote = ["'", '"'].includes(email[0]);
-      const hasTrailingQuote = ["'", '"'].includes(contactString[match.index + email.length]);
-      if (startsWithQuote && hasTrailingQuote) {
-        email = email.slice(1, email.length - 1);
+      // The regex takes a leading "'" as part of the address, but never the closing one
+      if (email[0] === "'" && searchable[end] === "'") {
+        email = email.slice(1);
+        end += 1;
+      } else if (searchable[start - 1] === '"' && searchable[end] === '"') {
+        start -= 1;
+        end += 1;
       }
 
-      const hasLeadingParen = ['(', '<'].includes(contactString[match.index - 1]);
-      const hasTrailingParen = [')', '>'].includes(contactString[match.index + email.length]);
+      const hasLeadingParen = ['(', '<'].includes(searchable[start - 1]);
+      const hasTrailingParen = [')', '>'].includes(searchable[end]);
 
       if (hasLeadingParen && hasTrailingParen) {
-        let nameStart = lastMatchEnd;
-        for (const char of [',', ';', '\n', '\r']) {
-          const i = contactString.lastIndexOf(char, match.index);
-          if (i + 1 > nameStart) {
-            nameStart = i + 1;
-          }
-        }
-        name = contactString.substr(nameStart, match.index - 1 - nameStart).trim();
+        // Look from the start of the previous address, so the comma after it is seen as one
+        // even with text in between: jane@example.com (Jane Doe), John <john@example.com>
+        const [separator] = searchable.slice(lastMatchStart, start - 1).match(SeparatorRegex);
+        const nameStart = Math.max(lastMatchEnd, lastMatchStart + separator.length);
+        name = contactString.slice(nameStart, start - 1).trim();
       }
 
-      // The "nameStart" for the next match must begin after lastMatchEnd
-      lastMatchEnd = match.index + email.length;
-      if (hasTrailingParen) {
-        lastMatchEnd += 1;
-      }
+      // The name of the next match must begin after lastMatchEnd
+      lastMatchStart = match.index;
+      lastMatchEnd = hasTrailingParen ? end + 1 : end;
 
       if (!name || name.length === 0) {
         name = email;
