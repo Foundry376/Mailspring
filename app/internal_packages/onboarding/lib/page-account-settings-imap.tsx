@@ -7,6 +7,13 @@ import { isValidDAVServer, serversOutsideDomain, usesDAV } from './onboarding-he
 
 const StandardIMAPPorts = [143, 993];
 const StandardSMTPPorts = [25, 465, 587];
+const StandardPortSecurity = {
+  25: 'none',
+  143: 'none',
+  465: 'SSL / TLS',
+  587: 'STARTTLS',
+  993: 'SSL / TLS',
+};
 
 interface AccountIMAPSettingsFormProps {
   account: Account;
@@ -17,7 +24,7 @@ interface AccountIMAPSettingsFormProps {
     event: { target: { id: string; value: any; type?: string; checked?: boolean } },
     opts?: { afterSetState: () => void }
   ) => void;
-  onFieldKeyPress: () => void;
+  onFieldKeyPress: (event: React.KeyboardEvent<HTMLElement>) => void;
 }
 
 const hasDAVSettings = (account: Account) =>
@@ -33,6 +40,8 @@ class AccountIMAPSettingsForm extends React.Component<
   static displayName = 'AccountIMAPSettingsForm';
 
   _davRowEl: HTMLDivElement | null = null;
+  _customPortEls: { imap?: HTMLInputElement | null; smtp?: HTMLInputElement | null } = {};
+  _customPortOnFocus: string;
 
   // Open from the start when the account has DAV settings, so none is in effect unseen.
   // Values only get in through the open row, so it never needs to open for an error.
@@ -165,36 +174,39 @@ class AccountIMAPSettingsForm extends React.Component<
     // When you change the port, automatically switch the security setting to
     // the standard for that port. Lots of people don't update that field and
     // are getting confused.
-    const onPortChange = (value: string, custom: boolean) => {
-      const port = Number(value);
+    const matchSecurityToPort = (port: number, afterSetState?: () => void) =>
+      onFieldChange(
+        { target: { value: StandardPortSecurity[port], id: `settings.${protocol}_security` } },
+        { afterSetState }
+      );
 
-      this.setState({ customPort: { ...this.state.customPort, [protocol]: custom } });
+    const onPortPicked = (event: React.ChangeEvent<HTMLSelectElement>) => {
+      const port = Number(event.target.value);
+      const custom = port === 0;
+
+      this.setState({ customPort: { ...this.state.customPort, [protocol]: custom } }, () => {
+        if (custom) {
+          this._customPortEls[protocol]?.focus();
+          this._customPortEls[protocol]?.select();
+        }
+      });
       onFieldChange(
         { target: { value: port, id: `settings.${field}` } },
-        {
-          afterSetState: () => {
-            // Typing 2525 or 1430 passes through a port that would turn encryption off.
-            if (!values.includes(port) || (custom && (port === 25 || port === 143))) {
-              return;
-            }
-            if (port === 143 && settings.imap_security !== 'none') {
-              onFieldChange({ target: { value: 'none', id: 'settings.imap_security' } });
-            }
-            if (port === 993 && settings.imap_security !== 'SSL / TLS') {
-              onFieldChange({ target: { value: 'SSL / TLS', id: 'settings.imap_security' } });
-            }
-            if (port === 25 && settings.smtp_security !== 'none') {
-              onFieldChange({ target: { value: 'none', id: 'settings.smtp_security' } });
-            }
-            if (port === 465 && settings.smtp_security !== 'SSL / TLS') {
-              onFieldChange({ target: { value: 'SSL / TLS', id: 'settings.smtp_security' } });
-            }
-            if (port === 587 && settings.smtp_security !== 'STARTTLS') {
-              onFieldChange({ target: { value: 'STARTTLS', id: 'settings.smtp_security' } });
-            }
-          },
-        }
+        { afterSetState: () => !custom && matchSecurityToPort(port) }
       );
+    };
+
+    // Waits until the port is complete, since typing 5877 passes through 587. A typed port
+    // never turns encryption off, as the box also loses focus when you switch windows midway.
+    const onCustomPortDone = (input: HTMLInputElement, afterSetState?: () => void) => {
+      const port = Number(input.value);
+      // Keep a security setting chosen by hand if the port is only focused and left again.
+      const edited = input.value !== this._customPortOnFocus;
+      if (edited && values.includes(port) && StandardPortSecurity[port] !== 'none') {
+        matchSecurityToPort(port, afterSetState);
+      } else {
+        afterSetState?.();
+      }
     };
 
     return (
@@ -207,7 +219,7 @@ class AccountIMAPSettingsForm extends React.Component<
           tabIndex={0}
           value={isCustom ? 0 : settings[field]}
           disabled={submitting}
-          onChange={(e) => onPortChange(e.target.value, e.target.value === '0')}
+          onChange={onPortPicked}
         >
           {values.map((v) => (
             <option value={v} key={v}>
@@ -229,12 +241,28 @@ class AccountIMAPSettingsForm extends React.Component<
                 marginLeft: 6,
                 height: 23,
               }}
+              ref={(el) => {
+                this._customPortEls[protocol] = el;
+              }}
               id={`settings.${field}_custom`}
               tabIndex={0}
               value={settings[field]}
               disabled={submitting}
-              onKeyPress={onFieldKeyPress}
-              onChange={(e) => onPortChange(e.target.value, true)}
+              onFocus={(e) => {
+                this._customPortOnFocus = e.target.value;
+              }}
+              onBlur={(e) => onCustomPortDone(e.target)}
+              onKeyPress={(e) => {
+                // Enter submits the form without leaving the box.
+                if (e.key === 'Enter') {
+                  onCustomPortDone(e.currentTarget, () => onFieldKeyPress(e));
+                }
+              }}
+              onChange={(e) =>
+                onFieldChange({
+                  target: { value: Number(e.target.value), id: `settings.${field}` },
+                })
+              }
             />
           </>
         )}

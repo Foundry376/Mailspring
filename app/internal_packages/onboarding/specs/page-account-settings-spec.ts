@@ -306,7 +306,9 @@ describe('IMAP settings page ports', function imapSettingsPortTests() {
   // Replaces the port one key at a time, checking that the same box keeps the focus.
   function type(protocol: string, port: string) {
     const input = box(protocol);
+    const security = saved()[`${protocol}_security`];
     input.focus();
+    input.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     // React ignores a value set through the property it tracks on the element.
     const { set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
     for (let length = 1; length <= port.length; length++) {
@@ -314,25 +316,34 @@ describe('IMAP settings page ports', function imapSettingsPortTests() {
       input.dispatchEvent(new Event('input', { bubbles: true }));
       expect(box(protocol)).toBe(input);
       expect(document.activeElement).toBe(input);
+      expect(saved()[`${protocol}_security`]).toEqual(security);
     }
   }
 
+  // Dispatched by hand, since a window in the background gets no focus events.
+  const leave = (protocol: string) =>
+    box(protocol).dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+
   // The form opens with STARTTLS for IMAP and SSL / TLS for SMTP.
   const cases: [string, string, number, string, string][] = [
-    ['smtp', '5877', 5877, 'STARTTLS', 'STARTTLS'],
+    ['smtp', '5877', 5877, 'STARTTLS', 'SSL / TLS'],
     ['smtp', '4650', 4650, 'STARTTLS', 'SSL / TLS'],
     ['smtp', '2525', 2525, 'STARTTLS', 'SSL / TLS'],
     ['smtp', '1430', 1430, 'STARTTLS', 'SSL / TLS'],
     ['smtp', '9930', 9930, 'STARTTLS', 'SSL / TLS'],
     ['smtp', '587', 587, 'STARTTLS', 'STARTTLS'],
+    ['smtp', '25', 25, 'STARTTLS', 'SSL / TLS'],
     ['imap', '1430', 1430, 'STARTTLS', 'SSL / TLS'],
-    ['imap', '9930', 9930, 'SSL / TLS', 'SSL / TLS'],
+    ['imap', '9930', 9930, 'STARTTLS', 'SSL / TLS'],
+    ['imap', '993', 993, 'SSL / TLS', 'SSL / TLS'],
+    ['imap', '143', 143, 'STARTTLS', 'SSL / TLS'],
   ];
   for (const [protocol, typed, port, imapSecurity, smtpSecurity] of cases) {
-    it(`keeps the custom ${protocol} box and both protocols encrypted while typing ${typed}`, () => {
+    it(`keeps the custom ${protocol} box and both protocols encrypted when ${typed} is typed`, () => {
       openForm({ imap_security: 'STARTTLS' });
       pick(protocol, 'Custom');
       type(protocol, typed);
+      leave(protocol);
       expect(shownInMenu(protocol)).toEqual('Custom');
       expect(saved()[`${protocol}_port`]).toEqual(port);
       expect(saved().imap_security).toEqual(imapSecurity);
@@ -344,7 +355,47 @@ describe('IMAP settings page ports', function imapSettingsPortTests() {
     openForm({ smtp_port: 25, smtp_security: 'none' });
     pick('smtp', 'Custom');
     type('smtp', '587');
+    leave('smtp');
     expect(saved().smtp_security).toEqual('STARTTLS');
+  });
+
+  it('matches the security before Enter in the port box submits the form', () => {
+    openForm({ imap_username: 'u', imap_password: 'p' });
+    let submitted: string = null;
+    spyOn(page, 'onConnect').andCallFake(() => (submitted = saved().smtp_security));
+    pick('smtp', 'Custom');
+    type('smtp', '587');
+    box('smtp').dispatchEvent(
+      new KeyboardEvent('keypress', { key: 'Enter', charCode: 13, bubbles: true } as any)
+    );
+    expect(submitted).toEqual('STARTTLS');
+  });
+
+  it('keeps a security setting chosen by hand when the port box is left unedited', () => {
+    openForm({ smtp_port: 2587 });
+    type('smtp', '587');
+    leave('smtp');
+    page.onFieldChange({ target: { id: 'settings.smtp_security', value: 'SSL / TLS' } });
+    box('smtp').dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    leave('smtp');
+    expect(saved().smtp_security).toEqual('SSL / TLS');
+  });
+
+  it('does not move the focus to another field when leaving the box changes the security', () => {
+    openForm({ smtp_port: 2587 });
+    type('smtp', '587');
+    box('smtp').blur();
+    leave('smtp');
+    expect(saved().smtp_security).toEqual('STARTTLS');
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('focuses the port box with its contents selected when Custom is picked', () => {
+    openForm();
+    pick('smtp', 'Custom');
+    const input = box('smtp');
+    expect(document.activeElement).toBe(input);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, input.value.length]);
   });
 
   it('shows a preset in the menu and any other port in the box', () => {
