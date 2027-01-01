@@ -14,6 +14,9 @@ const REMOVED_SUGGESTIONS_KEY = 'core.contacts.removedSuggestions';
 const QuotedNameRegex =
   /(?:"(?:[^"\\\r\n]|\\.)*"|(?<=^|[,;\r\n]\s*)'[^'<>\r\n]*')\s*(?=[<(][^\s<>()]+@[^\s<>()]+\.[a-z]{2,63}[>)])/gi;
 
+// A comment without an address, which may hold separators: john@example.com (Doe, John)
+const CommentRegex = /\([^()@]*\)/g;
+
 // Everything in front of a name. Like in Thunderbird, a comma only separates once there was
 // an address, because Outlook writes: Doe, John <john@example.com>; Roe, Jane <jane@example.com>
 const SeparatorRegex = /^(?:[^]*(?:[;\r\n]|@[^,@]*,))?[\s,]*/;
@@ -142,7 +145,9 @@ class ContactStore extends MailspringStore {
   ) {
     const detected: Contact[] = [];
     const emailRegex = RegExpUtils.emailRegex();
-    const searchable = contactString.replace(QuotedNameRegex, (name) => '_'.repeat(name.length));
+    const searchable = contactString
+      .replace(QuotedNameRegex, (name) => '_'.repeat(name.length))
+      .replace(CommentRegex, (comment) => comment.replace(/[,;\r\n]/g, '_'));
     let lastMatchStart = 0;
     let lastMatchEnd = 0;
     let match = null;

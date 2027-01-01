@@ -308,6 +308,10 @@ describe('ContactStore.parseContactsInString', () => {
       new Contact({ name: 'john@mailspring.com', email: 'john@mailspring.com' }),
       new Contact({ name: 'Jane', email: 'jane@mailspring.com' }),
     ],
+    'john@mailspring.com (Doe, John), Roe, Jane <jane@mailspring.com>': [
+      new Contact({ name: 'john@mailspring.com', email: 'john@mailspring.com' }),
+      new Contact({ name: 'Roe, Jane', email: 'jane@mailspring.com' }),
+    ],
     'John < john@mailspring.com >, Roe, Jane <jane@mailspring.com>': [
       new Contact({ name: 'john@mailspring.com', email: 'john@mailspring.com' }),
       new Contact({ name: 'Roe, Jane', email: 'jane@mailspring.com' }),
