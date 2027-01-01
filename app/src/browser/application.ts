@@ -27,6 +27,7 @@ import FileListCache from './file-list-cache';
 import ConfigMigrator from './config-migrator';
 import ApplicationMenu from './application-menu';
 import AutoUpdateManager from './autoupdate-manager';
+import BadgeManager from './badge-manager';
 import SystemAccentWatcher from './system-accent-watcher';
 import SystemTrayManager from './system-tray-manager';
 import { DefaultClientHelper } from '../default-client-helper';
@@ -92,6 +93,7 @@ export default class Application extends EventEmitter {
   mailspringProtocolHandler: MailspringProtocolHandler;
   windowManager: WindowManager;
   autoUpdateManager: AutoUpdateManager;
+  badgeManager: BadgeManager;
   systemAccentWatcher: SystemAccentWatcher;
   systemTrayManager: SystemTrayManager;
   windowsTaskbarManager?: WindowsTaskbarManager;
@@ -195,6 +197,7 @@ export default class Application extends EventEmitter {
       initializeInBackground: initializeInBackground,
     });
     this.systemTrayManager = new SystemTrayManager(process.platform, this);
+    this.badgeManager = new BadgeManager(process.platform);
     this.systemAccentWatcher = new SystemAccentWatcher();
     this.systemAccentWatcher.on('change', (color: string) => {
       this.windowManager.sendToAllWindows('system-accent-color-changed', {}, color);
@@ -653,14 +656,6 @@ export default class Application extends EventEmitter {
     // System Tray
     onFromMailspringWindows(ipcMain, 'update-system-tray', (event, iconPath, unreadString) => {
       this.systemTrayManager.updateTraySettings(iconPath, unreadString);
-    });
-
-    onFromMailspringWindows(ipcMain, 'set-badge-value', (event, value) => {
-      if (app.dock && app.dock.setBadge) {
-        app.dock.setBadge(value);
-      } else if (app.setBadgeCount) {
-        app.setBadgeCount(value.length ? value.replace('+', '') / 1 : 0);
-      }
     });
 
     app.whenReady().then(() => {
