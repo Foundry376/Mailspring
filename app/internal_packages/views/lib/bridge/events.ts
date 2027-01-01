@@ -11,9 +11,8 @@ import {
 } from '../../../main-calendar/lib/core/calendar-data-source';
 import type { ViewGrant } from './grant';
 import { ViewError } from './errors';
-import { calendarsQuery, dateFromInput } from './calendar';
+import { DISABLED_CALENDARS, calendarsQuery, dateFromInput } from './calendar';
 
-const DISABLED_CALENDARS = 'mailspring.disabledCalendars';
 const MAX_RANGE_DAYS = 400;
 const MAX_EVENTS = 2000;
 

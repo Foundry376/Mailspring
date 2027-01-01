@@ -255,6 +255,25 @@ describe('Views calendar API', function () {
         AppEnv.config.set(DISABLED_CALENDARS, ['old', 'work']);
         expect(results[results.length - 1].busyMinutes).toBe(0);
       });
+
+      it('marks it as disabled in a one-time list of calendars', async () => {
+        const found: any[] = await HANDLERS['calendars.find']({ grant: WRITE } as any, {});
+        expect(found.map((c) => [c.id, c.isDisabled])).toEqual([
+          ['work', false],
+          ['old', true],
+        ]);
+      });
+
+      it('updates a live list of calendars when one is checked or unchecked', () => {
+        const results = subscribeTo('calendars', {});
+        const disabled = () =>
+          results[results.length - 1].filter((c) => c.isDisabled).map((c) => c.id);
+        expect(disabled()).toEqual(['old']);
+        AppEnv.config.set(DISABLED_CALENDARS, ['work']);
+        expect(disabled()).toEqual(['work']);
+        AppEnv.config.set(DISABLED_CALENDARS, undefined);
+        expect(disabled()).toEqual([]);
+      });
     });
 
     it('reports an invitation we have not answered as tentative', () => {

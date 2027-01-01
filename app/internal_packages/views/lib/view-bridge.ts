@@ -32,7 +32,7 @@ import {
 } from './bridge/handlers';
 import { countMessages } from './bridge/counts';
 import { eventsForExtraction, freeBusy, observeEvents, parseRange } from './bridge/events';
-import { calendarsQuery, listCalendars } from './bridge/calendar';
+import { observeCalendars } from './bridge/calendar';
 import {
   ExtractJob,
   Schema,
@@ -327,9 +327,7 @@ export class ViewBridge {
       }
       case 'calendars': {
         requirePermission(grant, 'calendar.read');
-        return Rx.Observable.fromQuery(calendarsQuery()).map((calendars) => ({
-          data: listCalendars(grant, calendars),
-        }));
+        return observeCalendars(grant).map((calendars) => ({ data: calendars }));
       }
       case 'accounts': {
         return Rx.Observable.fromStore<any>(AccountStore)

@@ -49,6 +49,23 @@ describe('Views mock data', function () {
     ).toEqual([]);
   });
 
+  it('leaves out events from disabled calendars unless the View asks for them', function () {
+    const withCalendars = expandMockData({
+      calendars: [{ name: 'Work' }, { name: 'Old', isDisabled: true }],
+      events: [
+        { title: 'Standup', calendar: 'Work', start: '2026-10-12T17:00:00Z' },
+        { title: 'Retired', calendar: 'Old', start: '2026-10-12T18:00:00Z' },
+      ],
+    });
+    const handlers = new MockSource('v-1', ['calendar.read'], withCalendars).handlers();
+    const range = { start: '2026-10-12T00:00:00Z', end: '2026-10-13T00:00:00Z' };
+    const titles = (params) => handlers['events.find'](null, params).map((e) => e.title);
+
+    expect(handlers['calendars.find'](null, {}).map((c) => c.isDisabled)).toEqual([false, true]);
+    expect(titles(range)).toEqual(['Standup']);
+    expect(titles({ ...range, calendarIds: ['cal2'] })).toEqual(['Retired']);
+  });
+
   it('counts the messages it holds', function () {
     const rows = countMockMessages(data, query(undefined) as any, ['sender']);
     expect(rows.map((r) => [r.key.sender, r.count, r.isMe.sender]).sort()).toEqual([
