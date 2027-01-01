@@ -16,7 +16,7 @@ import {
 } from './month-view-helpers';
 import { getEventsWithDragPreview, withNewEventPreview } from './calendar-drag-utils';
 import { withUnsentChange } from './unsent-change';
-import { DayPlacement, momentOf } from './calendar-helpers';
+import { DayPlacement, dateOf, momentOf } from './calendar-helpers';
 import { WeekdayHeader } from './weekday-header';
 
 const DAYS_IN_WEEK = 7;
@@ -52,6 +52,7 @@ export class MonthView extends React.Component<MailspringCalendarViewProps, Mont
 
   _topWeek: CalendarDate;
   _sub: EventRangeSubscription;
+  _dayChange?: { dispose(): void };
   /** The weeks on screen as last drawn, which hold the "+N more" a bar may be hidden in. */
   _visibleLayouts: WeekBarsLayout[] = [];
 
@@ -78,6 +79,8 @@ export class MonthView extends React.Component<MailspringCalendarViewProps, Mont
   componentDidMount() {
     this._subscribe();
     this._publishNavigation();
+    // Today's cell and weekday are worked out as the view renders.
+    this._dayChange = CalendarDateUtils.onDayChange(dateOf(moment()), () => this.forceUpdate());
   }
 
   componentDidUpdate() {
@@ -87,6 +90,7 @@ export class MonthView extends React.Component<MailspringCalendarViewProps, Mont
 
   componentWillUnmount() {
     this._sub.dispose();
+    this._dayChange?.dispose();
     CalendarHeaderStore.setViewNavigation(null);
   }
 

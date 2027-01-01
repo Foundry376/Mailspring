@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import moment, { Moment } from 'moment';
 import Rx from 'rx-lite';
+import { CalendarDateUtils } from 'mailspring-exports';
 
 import { MonthView } from '../internal_packages/main-calendar/lib/core/month-view';
 import { EventOccurrence } from '../internal_packages/main-calendar/lib/core/calendar-data-source';
@@ -131,5 +132,43 @@ describe('MonthView scrolling', function () {
     render(october, null, ['cal-2']);
     expect(dataSource.buildObservable.callCount).toBe(3);
     expect(dataSource.buildObservable.mostRecentCall.args[0].disabledCalendars).toEqual(['cal-2']);
+  });
+});
+
+describe('MonthView at midnight', function () {
+  let host: HTMLDivElement;
+  const todays = (selector: string) =>
+    Array.from(host.querySelectorAll(`${selector}.is-today`)).map((el) => el.textContent);
+
+  beforeEach(function () {
+    // Tuesday night. Month view reads the date through moment, which reads Date.now.
+    spyOn(Date, 'now').andReturn(new Date(2026, 9, 20, 23, 59, 30).getTime());
+    host = document.createElement('div');
+    document.body.appendChild(host);
+  });
+
+  afterEach(function () {
+    ReactDOM.unmountComponentAtNode(host);
+    host.remove();
+  });
+
+  it('moves today on a day, in the grid and the weekday row', function () {
+    ReactDOM.render(<MonthView {...calendarViewProps()} />, host);
+    expect(todays('.month-view-day-number')).toEqual(['20']);
+    expect(todays('.weekday-header')).toEqual(['Tue']);
+
+    (Date.now as jasmine.Spy).andReturn(new Date(2026, 9, 21, 0, 0, 1).getTime());
+    advanceClock(31 * 1000);
+
+    expect(todays('.month-view-day-number')).toEqual(['21']);
+    expect(todays('.weekday-header')).toEqual(['Wed']);
+  });
+
+  it('stops watching for midnight once closed', function () {
+    const dispose = jasmine.createSpy('dispose');
+    spyOn(CalendarDateUtils, 'onDayChange').andReturn({ dispose });
+    ReactDOM.render(<MonthView {...calendarViewProps()} />, host);
+    ReactDOM.unmountComponentAtNode(host);
+    expect(dispose).toHaveBeenCalled();
   });
 });
