@@ -1,3 +1,5 @@
+import { escapeURIOnce } from '../../../src/uri-utils';
+
 const { shell } = require('electron');
 
 /** How long to wait for a sender's server before giving up on a one-click unsubscribe. */
@@ -150,8 +152,7 @@ export function performMailtoUnsubscribe(mailtoUri: string): void {
 
   // Use the application's openUrl handler which routes to DraftStore._onHandleMailtoLink
   // This creates a draft and opens it in the composer for user review
-  const sanitizedUri = encodeURI(decodeURI(mailtoUri));
-  require('@electron/remote').getGlobal('application').openUrl(sanitizedUri);
+  require('@electron/remote').getGlobal('application').openUrl(escapeURIOnce(mailtoUri));
 }
 
 /**

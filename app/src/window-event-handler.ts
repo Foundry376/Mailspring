@@ -4,6 +4,7 @@ import url from 'url';
 import { localized } from './intl';
 import { developerToolsAvailable } from './developer-tools';
 import DOMUtils from './dom-utils';
+import { escapeURIOnce } from './uri-utils';
 
 let ComponentRegistry = null;
 
@@ -389,8 +390,7 @@ export default class WindowEventHandler {
       // We sometimes get mailto URIs that are not escaped properly, or have been only partially escaped.
       // (T1927) Be sure to escape them once, and completely, before we try to open them. This logic
       // *might* apply to http/https as well but it's unclear.
-      const sanitized = encodeURI(decodeURI(resolved));
-      require('@electron/remote').getGlobal('application').openUrl(sanitized);
+      require('@electron/remote').getGlobal('application').openUrl(escapeURIOnce(resolved));
     } else if (['http:', 'https:', 'tel:'].includes(protocol)) {
       shell.openExternal(resolved, { activate: !metaKey }).catch((err: Error) => {
         if (!this._openExternalErrorShown) {

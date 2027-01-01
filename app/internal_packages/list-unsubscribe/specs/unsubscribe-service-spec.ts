@@ -1,3 +1,5 @@
+import proxyquire from 'proxyquire';
+import { DraftFactory } from 'mailspring-exports';
 import {
   parseListUnsubscribeHeader,
   supportsOneClick,
@@ -297,5 +299,25 @@ describe('performOneClickUnsubscribe', function () {
     const result = await performOneClickUnsubscribe('https://example.com/unsub');
 
     expect(result).toEqual({ success: true });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// performMailtoUnsubscribe
+// ---------------------------------------------------------------------------
+
+describe('performMailtoUnsubscribe', function () {
+  it('opens a draft with the exact address and subject the sender asked for', () => {
+    const openUrl = jasmine.createSpy('openUrl');
+    const { performMailtoUnsubscribe } = proxyquire('../lib/unsubscribe-service', {
+      '@electron/remote': { getGlobal: () => ({ openUrl }) },
+    });
+    performMailtoUnsubscribe('mailto:unsub%2Btoken@example.com?subject=unsubscribe%3A123');
+
+    waitsForPromise(async () => {
+      const draft = await DraftFactory.createDraftForMailto(openUrl.calls[0].args[0]);
+      expect(draft.to.map((c) => c.email)).toEqual(['unsub+token@example.com']);
+      expect(draft.subject).toEqual('unsubscribe:123');
+    });
   });
 });
