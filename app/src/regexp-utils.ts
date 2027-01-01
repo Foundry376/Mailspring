@@ -106,6 +106,12 @@ const RegExpUtils = {
       'ly',
     ];
 
+    // Any character a path may contain (RFC 3986, section 3.3) except parentheses, which are
+    // only matched in pairs so that "(see https://a.com/b_(c))" keeps its last one as text.
+    const pathChar = "[\\w\\-.~%!$&'*+,;=:@\\/]";
+    // Not part of the path: the separator before another URL, a closing quote and a possessive 's.
+    const pathEnd = "[,;(][a-z]{3,9}:\\/\\/|'s?(?![\\w\\-\\/])";
+
     const parts = [
       '(',
       // one of:
@@ -114,6 +120,7 @@ const RegExpUtils = {
       // the top ten TLDs if the scheme is omitted.
       // YES - https://getmailspring.ai
       // YES - https://10.2.3.1
+      // YES - https://x.com
       // YES - getmailspring.com
       // NO  - getmailspring.ai
       '(',
@@ -126,7 +133,7 @@ const RegExpUtils = {
       // one of:
       '(',
       // domain with any tld
-      '([a-zA-Z0-9-_]+\\.)*[a-zA-Z0-9][a-zA-Z0-9-_]+\\.[a-zA-Z]{2,11}',
+      '([a-zA-Z0-9-_]+\\.)*[a-zA-Z0-9][a-zA-Z0-9-_]*\\.[a-zA-Z]{2,11}',
 
       '|',
 
@@ -166,8 +173,10 @@ const RegExpUtils = {
       // optionally followed by:
       '(',
       // URL components
-      // (last character must not be puncation, hence two groups)
-      '(?:[\\+=~%\\/\\.\\w\\-_@:]*[\\+~%\\/\\w\\-:_])?',
+      // (last character must not be punctuation, hence the lookbehind)
+      '(?:[\\w\\-.~%+=:@]*',
+      `(?:\\/(?:(?!${pathEnd})(?:${pathChar}|\\(${pathChar}*\\)))*)?`,
+      '(?<=[\\w\\-~%+:\\/)]))?',
 
       // optionally followed by one or more query string ?asd=asd&as=asd type sections
       "(?:\\?[\\-\\+=&;:%@$\\(\\)'\\*\\/~\\!\\.,\\w_]*[\\-\\+=&;~%@\\w_\\/])*",

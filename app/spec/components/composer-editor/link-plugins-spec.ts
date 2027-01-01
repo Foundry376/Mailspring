@@ -35,6 +35,20 @@ describe('composer URL autolinking', () => {
     });
   });
 
+  it('keeps a closing parenthesis that belongs to the URL', () => {
+    const link = 'https://en.wikipedia.org/wiki/Mercury_(planet)';
+    expect(splitTrailingPunctuation(matchBeforeCursor(link))).toEqual({
+      leading: '',
+      link,
+      trailing: '',
+    });
+    expect(splitTrailingPunctuation(matchBeforeCursor(`(see ${link}).`))).toEqual({
+      leading: '',
+      link,
+      trailing: ').',
+    });
+  });
+
   it('still links a URL with nothing after it', () => {
     expect(splitTrailingPunctuation(matchBeforeCursor('plain https://example.com'))).toEqual({
       leading: '',
