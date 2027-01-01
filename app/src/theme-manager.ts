@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { localized } from './intl';
 import LessCompileCache from './compile-cache-less';
+import Package from './package';
 import PackageManager from './package-manager';
 
 const CONFIG_THEME_KEY = 'core.theme';
@@ -83,7 +84,8 @@ function buildSystemAccentCSS(systemColor: string): string {
  *  - ThemeManager directly updates <style> tags when recompiling LESS.
  */
 export default class ThemeManager {
-  private activeThemePackage = null;
+  private activeThemePackage: Package | null = null;
+  private failedTheme: Package | null = null;
   private baseThemeOnly = false;
   private emitter = new Emitter();
   private styleSheetDisposablesBySourcePath = {};
@@ -168,11 +170,9 @@ export default class ThemeManager {
   }
 
   updateThemePackageAndRecomputeLESS() {
+    this.failedTheme = null;
     this.activateThemePackage();
 
-    if (this.lessCache) {
-      this.lessCache.setImportPaths(this.getImportPaths());
-    }
     // reload all stylesheets attached to the dom
     for (const styleEl of Array.from(document.head.querySelectorAll('[source-path]'))) {
       if ((styleEl as any).sourcePath.endsWith('.less')) {
@@ -216,14 +216,14 @@ export default class ThemeManager {
     if (this.baseThemeOnly) {
       return this.getBaseTheme();
     }
-    const configured = this.getConfiguredThemeName();
-    if (configured === AUTOMATIC_THEME_NAME) {
-      const resolvedName = this._systemDarkMode
+    let name = this.getConfiguredThemeName();
+    if (name === AUTOMATIC_THEME_NAME) {
+      name = this._systemDarkMode
         ? this.getConfiguredDarkThemeName()
         : this.getConfiguredLightThemeName();
-      return this.packageManager.getPackageNamed(resolvedName) || this.getBaseTheme();
     }
-    return this.packageManager.getPackageNamed(configured) || this.getBaseTheme();
+    const theme = this.packageManager.getPackageNamed(name);
+    return theme && theme !== this.failedTheme ? theme : this.getBaseTheme();
   }
 
   getConfiguredLightThemeName(): string {
@@ -265,17 +265,20 @@ export default class ThemeManager {
   }
 
   activateThemePackage() {
-    const next = this.getActiveTheme();
-    if (this.activeThemePackage === next) {
+    if (this.activeThemePackage === this.getActiveTheme()) {
       return;
     }
 
     // Turn off the old active theme and enable the new theme. This
     // allows the theme to have code and random stylesheets of it's own.
     if (this.activeThemePackage) {
-      this.activeThemePackage.deactivate();
+      try {
+        this.activeThemePackage.deactivate();
+      } catch (error) {
+        console.error(`Theme ${this.activeThemePackage.name} failed to deactivate`, error);
+      }
     }
-    next.activate();
+    this.activeThemePackage = this.activateThemeOrFallBack();
 
     // Update the body classList to include the theme name so plugin
     // developers can alter their plugin's styles based on the theme.
@@ -288,8 +291,67 @@ export default class ThemeManager {
     document.body.classList.add(`theme-${this.getActiveTheme().name}`);
 
     this.themeValueCache = {};
-    this.activeThemePackage = next;
     this.watchActiveThemeStyles();
+  }
+
+  /**
+   * Themes can run code, and this runs while AppEnv is being constructed, where an exception
+   * keeps the app from starting. A theme that throws is replaced by the base theme, and only the
+   * base theme failing is fatal.
+   */
+  private activateThemeOrFallBack(): Package {
+    const theme = this.getActiveTheme();
+    this.lessCache.setImportPaths(this.getImportPaths());
+    try {
+      theme.activate();
+      return theme;
+    } catch (error) {
+      if (theme === this.getBaseTheme()) throw error;
+      theme.disposeResources();
+      this.failedTheme = theme;
+
+      console.error(`Theme ${theme.name} failed to activate`, error);
+      this.reportThemeError(
+        theme,
+        `${error?.message || String(error)}\n\n${theme.directory}\n\n${localized(
+          'Mailspring is using a built-in theme instead.'
+        )}`
+      );
+      return this.activateThemeOrFallBack();
+    }
+  }
+
+  // The main process shows this once per theme, however many windows and stylesheets it breaks.
+  private reportThemeError(theme: Package, detail: string) {
+    ipcRenderer.send('encountered-theme-error', {
+      name: theme.name,
+      message: localized(`There was a problem loading the theme "%@".`, theme.displayName),
+      detail,
+    });
+  }
+
+  private reportStylesheetError(stylesheetPath: string, detail: string) {
+    const pkg = this.packageManager.getPackageContaining(stylesheetPath);
+    const isPlugin = pkg && !pkg.isTheme() && !this.packageManager.isBuiltIn(pkg);
+    if (isPlugin && !this.compilesWithBaseTheme(stylesheetPath)) {
+      this.packageManager.reportPluginError(pkg, detail);
+    } else {
+      this.reportThemeError(this.getActiveTheme(), detail);
+    }
+  }
+
+  // A plugin's stylesheet can fail because the active theme lacks a variable it uses.
+  private compilesWithBaseTheme(lessStylesheetPath: string) {
+    try {
+      new LessCompileCache({
+        configDirPath: this.configDirPath,
+        resourcePath: this.resourcePath,
+        importPaths: [this.getBaseTheme().getStylesheetsPath()],
+      }).cssForFile(lessStylesheetPath, fs.readFileSync(lessStylesheetPath, 'utf8'));
+      return true;
+    } catch (error) {
+      return false;
+    }
   }
 
   // Watch the active theme's stylesheets and recompile LESS when they change
@@ -423,7 +485,7 @@ export default class ThemeManager {
       console.error(message, { detail, dismissable: true });
       console.error(detail);
 
-      ipcRenderer.send('encountered-theme-error', { message, detail });
+      this.reportStylesheetError(lessStylesheetPath, `${message}\n${detail}`);
 
       return '';
     }

@@ -709,8 +709,11 @@ export default class Application extends EventEmitter {
       }
     );
 
-    onFromMailspringWindows(ipcMain, 'encountered-theme-error', (event, { message, detail }) => {
-      if (userResetTheme) return;
+    const reportedPackages = new Set<string>();
+
+    onFromMailspringWindows(ipcMain, 'encountered-theme-error', (_, { name, message, detail }) => {
+      if (userResetTheme || reportedPackages.has(name)) return;
+      reportedPackages.add(name);
 
       // showMessageBoxSync blocks the main process indefinitely in headless
       // test environments (xvfb can't render or accept input), hanging the
@@ -724,6 +727,7 @@ export default class Application extends EventEmitter {
         type: 'warning',
         buttons: [localized('Reset Theme and Restart'), localized('Continue')],
         defaultId: 0,
+        cancelId: 1,
         message,
         detail: `${detail}\n\n${localized(
           'Reset Theme and Restart restores the bundled automatic, light, and dark themes, clears cached theme styles, and restarts Mailspring. Your accounts, mail, plugins, and other settings are not changed.'
@@ -742,6 +746,28 @@ export default class Application extends EventEmitter {
         app.quit();
       }
     });
+
+    onFromMailspringWindows(
+      ipcMain,
+      'encountered-plugin-error',
+      (event, { name, message, detail }) => {
+        if (reportedPackages.has(name)) return;
+        reportedPackages.add(name);
+
+        if (this.specMode) {
+          console.error(`${message}\n${detail}`);
+          return;
+        }
+        dialog.showMessageBox({
+          type: 'warning',
+          buttons: [localized('Continue')],
+          message,
+          detail: `${detail}\n\n${localized(
+            'The rest of Mailspring is not affected. Update the plugin, or delete its folder to stop seeing this message.'
+          )}`,
+        });
+      }
+    );
 
     onFromMailspringWindows(ipcMain, 'inline-style-parse', (event, { html, key }) => {
       const out = inlineStyles(html);
