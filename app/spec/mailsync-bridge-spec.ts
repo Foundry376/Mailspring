@@ -1,7 +1,7 @@
 import _ from 'underscore';
 import { ipcRenderer } from 'electron';
 import { Account, AccountStore, Actions } from 'mailspring-exports';
-import MailsyncBridge from '../src/flux/mailsync-bridge';
+import MailsyncBridge, { BODY_SYNC_RESTART_DELAY } from '../src/flux/mailsync-bridge';
 import { MailsyncProcess } from '../src/mailsync-process';
 import KeyManager from '../src/key-manager';
 import { IdentityStore } from '../src/flux/stores/identity-store';
@@ -53,6 +53,122 @@ describe('MailsyncBridge account clients', function () {
     expect(second).not.toBe(first);
     expect((second.account as any).settings.graph_send).toBe(true);
     expect((MailsyncProcess.prototype.kill as jasmine.Spy).calls.length).toBe(1);
+  });
+
+  describe('when the body sync window changes', function () {
+    // The relaunch runs through a few awaits after the debounce fires.
+    const settle = async () => {
+      for (let i = 0; i < 10; i++) {
+        await Promise.resolve();
+      }
+    };
+    const spawned = () =>
+      (MailsyncProcess.prototype.sync as jasmine.Spy).calls.map((call) => call.object);
+    const killed = () =>
+      (MailsyncProcess.prototype.kill as jasmine.Spy).calls.map((call) => call.object);
+
+    beforeEach(function () {
+      accounts = [
+        account({ imap_host: 'outlook.office365.com' }),
+        new Account({
+          id: 'acct-2',
+          emailAddress: 'ben@example.com',
+          provider: 'imap',
+          syncState: Account.SYNC_STATE_OK,
+          settings: {},
+        } as any),
+      ];
+    });
+
+    it('relaunches every running client once, with the last value of a burst', async function () {
+      // The constructor subscribes only outside spec mode.
+      bridge._relaunchOnBodySyncDaysChange();
+      await bridge.ensureClients();
+      await settle();
+      const first = { ...bridge.clients() };
+      expect(first['acct-1'].bodySyncDays).toBe(90);
+      expect(first['acct-2'].bodySyncDays).toBe(90);
+
+      // Each change restarts the wait.
+      AppEnv.config.set('core.sync.bodySyncDays', 180);
+      advanceClock(BODY_SYNC_RESTART_DELAY - 1);
+      AppEnv.config.set('core.sync.bodySyncDays', 365);
+      advanceClock(BODY_SYNC_RESTART_DELAY - 1);
+      AppEnv.config.set('core.sync.bodySyncDays', 0);
+      advanceClock(BODY_SYNC_RESTART_DELAY - 1);
+      await settle();
+      expect(killed()).toEqual([]);
+
+      advanceClock(1);
+      await settle();
+      const second = bridge.clients();
+      expect(killed()).toEqual([first['acct-1'], first['acct-2']]);
+      expect(spawned()).toEqual([
+        first['acct-1'],
+        first['acct-2'],
+        second['acct-1'],
+        second['acct-2'],
+      ]);
+      expect(second['acct-1'].bodySyncDays).toBe(0);
+      expect(second['acct-2'].bodySyncDays).toBe(0);
+    });
+
+    it('does not relaunch an account removed while the keys were read', async function () {
+      bridge._relaunchOnBodySyncDaysChange();
+      await bridge.ensureClients();
+      await settle();
+      const first = { ...bridge.clients() };
+
+      let giveKeys: (keys: object) => void;
+      (KeyManager._getKeyHash as jasmine.Spy).andCallFake(
+        () => new Promise((resolve) => (giveKeys = resolve))
+      );
+      AppEnv.config.set('core.sync.bodySyncDays', 365);
+      advanceClock(BODY_SYNC_RESTART_DELAY);
+      accounts = [accounts[0]];
+      giveKeys({});
+      await settle();
+      expect(bridge.clients()['acct-1']).not.toBe(first['acct-1']);
+      expect(bridge.clients()['acct-2']).toBe(first['acct-2']);
+      expect(killed()).toEqual([first['acct-1']]);
+    });
+
+    it('starts only the last client when relaunches overlap', async function () {
+      await bridge.ensureClients();
+      await settle();
+      const first = bridge.clients()['acct-1'];
+
+      // The second restart replaces the first one's client before it has a process.
+      const restarts = [
+        bridge._onRestartAccountSync(accounts[0]),
+        bridge._onRestartAccountSync(accounts[0]),
+      ];
+      await Promise.all(restarts);
+      await settle();
+      const last = bridge.clients()['acct-1'];
+      const between = killed()[1];
+      expect(killed()[0]).toBe(first);
+      expect(between).not.toBe(first);
+      expect(between).not.toBe(last);
+      expect(spawned().filter((c) => c.account && c.account.id === 'acct-1')).toEqual([
+        first,
+        last,
+      ]);
+    });
+
+    it('passes mailsync its default for a value it would refuse', function () {
+      for (const value of [-1, 36501, 1.5, '365', null]) {
+        spyOn(AppEnv.config, 'get').andCallFake((key) =>
+          key === 'core.sync.bodySyncDays' ? value : undefined
+        );
+        expect(bridge._getClientConfiguration().bodySyncDays).toBe(90);
+        jasmine.unspy(AppEnv.config, 'get');
+      }
+      AppEnv.config.set('core.sync.bodySyncDays', 0);
+      expect(bridge._getClientConfiguration().bodySyncDays).toBe(0);
+      AppEnv.config.set('core.sync.bodySyncDays', 730);
+      expect(bridge._getClientConfiguration().bodySyncDays).toBe(730);
+    });
   });
 
   it('does not launch a client for an account it is not running', async function () {
