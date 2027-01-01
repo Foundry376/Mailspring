@@ -30,7 +30,7 @@ class SidebarStore extends MailspringStore {
     Standard: { title: '', items: [] },
     User: [],
   };
-  configSubscription: Disposable;
+  configSubscriptions: Disposable[];
 
   constructor() {
     super();
@@ -70,10 +70,10 @@ class SidebarStore extends MailspringStore {
     this.listenTo(ThreadCountsStore, this._updateSections);
     this.listenTo(CategoryStore, this._updateSections);
 
-    this.configSubscription = AppEnv.config.onDidChange(
+    this.configSubscriptions = [
       'core.workspace.showUnreadForAllCategories',
-      this._updateSections
-    );
+      'core.workspace.showAccountFoldersInUnifiedSidebar',
+    ].map((keyPath) => AppEnv.config.onDidChange(keyPath, this._updateSections));
   }
 
   _onSetCollapsedByKey = (itemKey: string, collapsed: boolean) => {
@@ -149,9 +149,13 @@ class SidebarStore extends MailspringStore {
       return;
     }
     const multiAccount = accounts.length > 1;
+    const accountsWithOwnSection =
+      multiAccount && !AppEnv.config.get('core.workspace.showAccountFoldersInUnifiedSidebar')
+        ? []
+        : accounts;
 
     this._sections[Sections.Standard] = SidebarSection.standardSectionForAccounts(accounts);
-    this._sections[Sections.User] = accounts.map(function (acc) {
+    this._sections[Sections.User] = accountsWithOwnSection.map(function (acc) {
       const opts: { title?: string; collapsible?: boolean } = {};
       if (multiAccount) {
         opts.title = acc.label;

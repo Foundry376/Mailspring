@@ -35,6 +35,13 @@ const PreferencesMail = ({
         keyPath="core.workspace.showUnreadForAllCategories"
         config={config}
       />
+      <ConfigSchemaItem
+        configSchema={
+          configSchema.properties.workspace.properties.showAccountFoldersInUnifiedSidebar
+        }
+        keyPath="core.workspace.showAccountFoldersInUnifiedSidebar"
+        config={config}
+      />
       <SettingsRow
         label={localized('Default Container Folder')}
         hint={localized(

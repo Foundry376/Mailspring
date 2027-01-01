@@ -89,6 +89,11 @@ export default {
             default: false,
             title: localized('Show unread counts for all folders / labels'),
           },
+          showAccountFoldersInUnifiedSidebar: {
+            type: 'boolean',
+            default: true,
+            title: localized("Show each account's folders / labels below All Accounts"),
+          },
           use24HourClock: {
             type: 'boolean',
             default: DateUtils.localeUses24HourClock(),
