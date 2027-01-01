@@ -140,7 +140,7 @@ Rx.Observable.fromConfig = (configKey: string) => {
       observer.onNext(AppEnv.config.get(configKey))
     );
     observer.onNext(AppEnv.config.get(configKey));
-    return Rx.Disposable.create(disposable.dispose);
+    return Rx.Disposable.create(() => disposable.dispose());
   });
 };
 
