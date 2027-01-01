@@ -51,11 +51,11 @@ let DraftStore = null;
 // Matched against lowercase text without accents. "Joindre" also means to reach or to join
 // someone, so the verb only counts when something you would attach follows it.
 const FrenchAttachmentPhrases = [
-  /(?<![\w-])ci[\s-]joint/,
-  /\b(?:piece|fichier|document)s? joint/,
+  /(?<![\w-])ci[\s-]jointe?s?\b(?!-)/,
+  /\b(?:piece|fichier|document)s? jointe?s?\b(?!-)/,
   /\ben pj\b/,
   /\bjointe?s? a (?:ce|cet|mon) (?:e-?mail|mail|message|courriel)\b/,
-  /\b(?:je (?:vous |te )?joins|vous joindre|ai joint) (?:l['’]|(?:les?|la|mon|ma|mes|notre|nos|une?|des|ce|cette|ces) )(?:attestation|contrat|copie|cv|devis|document|dossier|facture|fichier|formulaire|justificatif|lettre|photo|piece|rapport)/,
+  /\b(?:je (?:vous |te )?joins|vous joindre|ai joint) (?:l['’]|(?:les?|la|mon|ma|mes|notre|nos|une?|des|ce|cette|ces) )(?:attestation|contrat|copie|cv|devis|document|dossier|facture|fichier|formulaire|justificatif|lettre|photo|piece|rapport)s?\b/,
 ];
 
 function mentionsAttachment(html: string) {

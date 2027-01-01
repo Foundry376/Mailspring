@@ -370,6 +370,9 @@ describe('DraftEditingSession.validateDraftForSending', () => {
     'Nous joignons nos efforts.',
     'Je me joins à vous pour le remercier.',
     'Celui-ci joint l’utile à l’agréable.',
+    'Je joins la photographe demain.',
+    'We wrote this document jointly with legal.',
+    'Both teams own the documents jointly.',
   ].forEach((text) => {
     it(`does not warn for "${text}"`, () => {
       expect(warningsFor(`<div>Bonjour,</div><div>${text}</div>`)).toEqual([]);
