@@ -1,6 +1,8 @@
-import { Calendar, CalendarUtils, Contact, DatabaseStore, Event } from 'mailspring-exports';
+import Rx from 'rx-lite';
+import { Calendar, CalendarUtils, Contact, Event } from 'mailspring-exports';
 import { isAccountAllowed } from '../../../../src/services/mail-access/grant';
 import {
+  eventsInRangeQuery,
   occurrencesForEvents,
   readOnlyCalendarIds,
   occurrenceStartUnix,
@@ -11,6 +13,7 @@ import type { ViewGrant } from './grant';
 import { ViewError } from './errors';
 import { calendarsQuery, dateFromInput } from './calendar';
 
+const DISABLED_CALENDARS = 'mailspring.disabledCalendars';
 const MAX_RANGE_DAYS = 400;
 const MAX_EVENTS = 2000;
 
@@ -18,6 +21,7 @@ export interface EventRange {
   startUnix: number;
   endUnix: number;
   search?: string;
+  /** Only these calendars. Without it, every calendar that isn't unchecked in the calendar. */
   calendarIds?: string[];
   /** Only occurrences with this attendee (or organizer) email. */
   attendee?: string;
@@ -57,10 +61,9 @@ export function parseRange({
   };
 }
 
-export function eventQuery({ startUnix, endUnix }: EventRange) {
-  return DatabaseStore.findAll<Event>(Event).where(
-    CalendarUtils.eventsInRangeMatcher(startUnix, endUnix)
-  );
+export function eventQuery({ startUnix, endUnix, calendarIds }: EventRange) {
+  const disabledCalendars = calendarIds ? [] : AppEnv.config.get(DISABLED_CALENDARS);
+  return eventsInRangeQuery(startUnix, endUnix, disabledCalendars);
 }
 
 const ATTENDEE_STATUS = {
@@ -152,6 +155,17 @@ export function serializeEvents(
     .map((o) => serialized.get(o))
     .slice(0, MAX_EVENTS)
     .sort((a, b) => a.start.localeCompare(b.start));
+}
+
+/** The range's events, sent again when they change or a calendar is checked or unchecked. */
+export function observeEvents(grant: ViewGrant, range: EventRange) {
+  return Rx.Observable.fromConfig(DISABLED_CALENDARS).flatMapLatest(() =>
+    Rx.Observable.combineLatest(
+      Rx.Observable.fromQuery(eventQuery(range)),
+      Rx.Observable.fromQuery(calendarsQuery()),
+      (events: Event[], calendars: Calendar[]) => serializeEvents(grant, events, calendars, range)
+    )
+  );
 }
 
 export interface BusyInterval {
