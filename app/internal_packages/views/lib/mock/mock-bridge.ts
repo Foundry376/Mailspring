@@ -73,13 +73,20 @@ export class MockSource {
 
   private eventsIn(range: EventRange) {
     const needle = range.search && range.search.toLowerCase();
+    const disabled = this.data.calendars.filter((c) => c.isDisabled).map((c) => c.id);
     return this.data.events
       .map((e) => e.event)
       .filter((e) => {
         const start = Date.parse(e.start) / 1000;
         const end = Date.parse(e.end) / 1000;
         if (end <= range.startUnix || start >= range.endUnix) return false;
-        if (range.calendarIds && !range.calendarIds.includes(e.calendarId)) return false;
+        if (
+          range.calendarIds
+            ? !range.calendarIds.includes(e.calendarId)
+            : disabled.includes(e.calendarId)
+        ) {
+          return false;
+        }
         if (!range.includeDeclined && e.myStatus === 'declined') return false;
         if (range.attendee) {
           const emails = e.attendees.map((a) => a.email);

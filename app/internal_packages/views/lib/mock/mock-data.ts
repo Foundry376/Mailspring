@@ -311,6 +311,7 @@ export function expandMockData(input: any, now = new Date()): MockData {
     color: c.color || null,
     readOnly: !!c.readOnly,
     isDefault: c.isDefault !== undefined ? !!c.isDefault : idx === 0,
+    isDisabled: !!c.isDisabled,
   }));
   const calendarFor = (spec: any) =>
     calendars.find((c) => c.id === spec || c.name === spec) || calendars[0];

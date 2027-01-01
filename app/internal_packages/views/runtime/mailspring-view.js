@@ -99,7 +99,9 @@
     useLive('messages', { query: withOptions(query, options) }, query != null);
   const useCounts = (query, groupBy) => useLive('counts', { query, groupBy }, query != null);
   const useAccounts = () => useLive('accounts', {}, true);
-  // `range` is { start, end, search?, calendarIds?, attendee?, includeDeclined? }.
+  // `range` is { start, end, search?, calendarIds?, attendee?, includeDeclined? }. Events on
+  // calendars the user has unchecked (`isDisabled` in useCalendars) are left out, unless
+  // `calendarIds` names those calendars.
   function rangeParams(range) {
     return {
       start: new Date(range.start).toISOString(),
@@ -998,6 +1000,9 @@
   // (invitations, updates, cancellations, RSVPs) are confirmed by the user in a host dialog,
   // and reject with code 'cancelled' if they decline.
 
+  // Lists every calendar: [{ id, accountId, name, color, readOnly, isDefault, isDisabled }].
+  // `isDisabled` means the user unchecked it in the calendar sidebar. useEvents, useFreeBusy and
+  // their get* versions leave out its events unless its id is passed in `calendarIds`.
   const useCalendars = () => useLive('calendars', {}, true);
   const getCalendars = () => call('calendars.find', {});
   // Free/busy is one object, not a list: `data` is null until the first result arrives.

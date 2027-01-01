@@ -1,4 +1,5 @@
 import { ipcRenderer } from 'electron';
+import Rx from 'rx-lite';
 import { z } from 'zod';
 import {
   Actions,
@@ -30,7 +31,14 @@ import { queueNewCalendarEvent } from '../../../main-calendar/lib/core/calendar-
  * never email people on the user's behalf without them seeing it.
  */
 
-export function serializeCalendar(calendar: Calendar, defaultIds: Set<string>) {
+/** The ids of calendars that are unchecked in the calendar sidebar. */
+export const DISABLED_CALENDARS = 'mailspring.disabledCalendars';
+
+export function serializeCalendar(
+  calendar: Calendar,
+  defaultIds: Set<string>,
+  disabledIds: string[]
+) {
   return {
     id: calendar.id,
     accountId: calendar.accountId,
@@ -38,6 +46,7 @@ export function serializeCalendar(calendar: Calendar, defaultIds: Set<string>) {
     color: calendar.color || null,
     readOnly: !!calendar.readOnly,
     isDefault: defaultIds.has(calendar.id),
+    isDisabled: disabledIds.includes(calendar.id),
   };
 }
 
@@ -52,10 +61,20 @@ export function listCalendars(grant: ViewGrant, calendars: Calendar[]) {
       defaults.add(c.id);
     }
   }
-  return allowed.map((c) => serializeCalendar(c, defaults));
+  const disabled: string[] = AppEnv.config.get(DISABLED_CALENDARS) || [];
+  return allowed.map((c) => serializeCalendar(c, defaults, disabled));
 }
 
 export const calendarsQuery = () => DatabaseStore.findAll<Calendar>(Calendar);
+
+/** The calendars, sent again when they change or one is checked or unchecked. */
+export function observeCalendars(grant: ViewGrant) {
+  return Rx.Observable.combineLatest(
+    Rx.Observable.fromQuery(calendarsQuery()),
+    Rx.Observable.fromConfig(DISABLED_CALENDARS),
+    (calendars: Calendar[]) => listCalendars(grant, calendars)
+  );
+}
 
 const isMe = (email: string) => !!email && new Contact({ email }).isMe();
 
