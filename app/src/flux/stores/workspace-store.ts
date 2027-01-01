@@ -13,6 +13,8 @@ import { IMenuItem } from '../../menu-helpers';
 let Sheet = {} as SheetSet;
 let Location = {};
 
+const SHOW_THREAD_SIDEBAR = 'core.workspace.showMessageListSidebar';
+
 // Total TypeScript hack - expose sheet constants that we know will exist
 // and that the app commonly relies on eg: WorkspaceStore.Sheet.Bla, even
 // though this is built dynamically and assembled via plugin injection.
@@ -102,6 +104,7 @@ class WorkspaceStore extends MailspringStore {
     // Allow the user to override the interface zoom
     this._applyDesiredScale();
     AppEnv.config.observe('core.workspace.interfaceZoom', this._applyDesiredScale);
+    AppEnv.config.onDidChange(SHOW_THREAD_SIDEBAR, () => this.trigger(this));
     if (windowType === 'emptyWindow') {
       AppEnv.onWindowPropsReceived(this._applyDesiredScale);
     }
@@ -350,20 +353,26 @@ class WorkspaceStore extends MailspringStore {
   }
 
   // Public: Returns a {Boolean} indicating whether the location provided is hidden.
-  // You should provide one of the WorkspaceStore.Location constant values. The split layouts
-  // also hide the thread sidebar while no thread is open.
+  // You should provide one of the WorkspaceStore.Location constant values. The thread sidebar
+  // is also hidden while Preferences has it turned off, and in the split layouts while no
+  // thread is open.
   isLocationHidden(loc: { id: string } | null) {
     if (!loc) {
       return false;
     }
     if (
       loc === this.Location.MessageListSidebar &&
-      !this._threadFocused &&
-      this.layoutMode() !== 'list'
+      (!this.isThreadSidebarEnabled() || (!this._threadFocused && this.layoutMode() !== 'list'))
     ) {
       return true;
     }
     return this._hiddenLocations[loc.id] != null;
+  }
+
+  // Public: Returns false while Preferences > Appearance has the thread sidebar turned off.
+  // It then stays closed whatever its toolbar button last chose.
+  isThreadSidebarEnabled() {
+    return AppEnv.config.get(SHOW_THREAD_SIDEBAR) !== false;
   }
 
   isThreadFocused() {

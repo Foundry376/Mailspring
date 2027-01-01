@@ -392,6 +392,13 @@ class PreferencesAppearance extends React.Component<{ config: ConfigLike; config
             <AppearanceModeSwitch config={this.props.config} />
           </SettingsRow>
           <ConfigSchemaItem
+            configSchema={
+              this.props.configSchema.properties.workspace.properties.showMessageListSidebar
+            }
+            keyPath="core.workspace.showMessageListSidebar"
+            config={this.props.config}
+          />
+          <ConfigSchemaItem
             configSchema={this.props.configSchema.properties.appearance.properties.useSystemAccent}
             keyPath="core.appearance.useSystemAccent"
             config={this.props.config}

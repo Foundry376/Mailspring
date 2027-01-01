@@ -1,6 +1,7 @@
 import React from 'react';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { AccountStore } from 'mailspring-exports';
+import { ConfigPropContainer } from 'mailspring-component-kit';
 
 import PreferencesAppearance, { AppearanceScaleSlider } from '../lib/tabs/preferences-appearance';
 
@@ -49,6 +50,21 @@ describe('PreferencesAppearance', function () {
       expect(AppEnv.config.unset).not.toHaveBeenCalled();
       expect(AppEnv.commands.dispatch).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('PreferencesAppearance thread sidebar switch', function () {
+  afterEach(cleanup);
+
+  it('turns the sidebar beside open conversations off', function () {
+    const Page = PreferencesAppearance as any;
+    const { getByLabelText } = render(
+      <ConfigPropContainer>
+        <Page />
+      </ConfigPropContainer>
+    );
+    fireEvent.click(getByLabelText('Show the sidebar beside open conversations'));
+    expect(AppEnv.config.get('core.workspace.showMessageListSidebar')).toBe(false);
   });
 });
 

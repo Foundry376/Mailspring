@@ -57,6 +57,10 @@ export function showSidebarView(
     'core.messageListSidebar.panel',
     json?.sidebar?.mode === 'panel' ? `view:${viewId}` : 'contact'
   );
+  // Asking for a View in the sidebar outranks having turned the sidebar off in Preferences.
+  if (!WorkspaceStore.isThreadSidebarEnabled()) {
+    AppEnv.config.set('core.workspace.showMessageListSidebar', true);
+  }
   const sidebar = WorkspaceStore.Location.MessageListSidebar;
   if (WorkspaceStore.hiddenLocations().some((l: { id: string }) => l.id === sidebar.id)) {
     Actions.toggleWorkspaceLocationHidden(sidebar);
