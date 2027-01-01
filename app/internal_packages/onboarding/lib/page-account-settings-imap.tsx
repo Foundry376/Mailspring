@@ -28,7 +28,7 @@ const WINDOW_SIZE = { width: 900, height: 610 };
 
 class AccountIMAPSettingsForm extends React.Component<
   AccountIMAPSettingsFormProps,
-  { davOpen: boolean }
+  { davOpen: boolean; customPort: { imap: boolean; smtp: boolean } }
 > {
   static displayName = 'AccountIMAPSettingsForm';
 
@@ -38,6 +38,11 @@ class AccountIMAPSettingsForm extends React.Component<
   // Values only get in through the open row, so it never needs to open for an error.
   state = {
     davOpen: hasDAVSettings(this.props.account),
+    // Not derived from the port while typing, since 5877 passes through the standard 587.
+    customPort: {
+      imap: !StandardIMAPPorts.includes(this.props.account.settings.imap_port),
+      smtp: !StandardSMTPPorts.includes(this.props.account.settings.smtp_port),
+    },
   };
 
   static submitLabel = () => {
@@ -155,19 +160,23 @@ class AccountIMAPSettingsForm extends React.Component<
 
     const field = `${protocol}_port`;
     const values = protocol === 'imap' ? StandardIMAPPorts : StandardSMTPPorts;
-    const isStandard = Number.isInteger(settings[field]) && values.includes(settings[field]);
-    const customValue = isStandard ? '0' : settings[field];
+    const isCustom = this.state.customPort[protocol];
 
     // When you change the port, automatically switch the security setting to
     // the standard for that port. Lots of people don't update that field and
     // are getting confused.
-    const onPortChange = (event: { target: { value: string; id: string } }) => {
-      const port = Number(event.target.value);
+    const onPortChange = (value: string, custom: boolean) => {
+      const port = Number(value);
 
+      this.setState({ customPort: { ...this.state.customPort, [protocol]: custom } });
       onFieldChange(
-        { target: { value: port, id: event.target.id } },
+        { target: { value: port, id: `settings.${field}` } },
         {
           afterSetState: () => {
+            // Typing 2525 or 1430 passes through a port that would turn encryption off.
+            if (!values.includes(port) || (custom && (port === 25 || port === 143))) {
+              return;
+            }
             if (port === 143 && settings.imap_security !== 'none') {
               onFieldChange({ target: { value: 'none', id: 'settings.imap_security' } });
             }
@@ -196,20 +205,20 @@ class AccountIMAPSettingsForm extends React.Component<
         <select
           id={`settings.${field}`}
           tabIndex={0}
-          value={settings[field]}
+          value={isCustom ? 0 : settings[field]}
           disabled={submitting}
-          onChange={onPortChange}
+          onChange={(e) => onPortChange(e.target.value, e.target.value === '0')}
         >
           {values.map((v) => (
             <option value={v} key={v}>
               {v}
             </option>
           ))}
-          <option value={customValue} key="custom">
+          <option value={0} key="custom">
             {localized('Custom')}
           </option>
         </select>
-        {!isStandard && (
+        {isCustom && (
           <>
             <label htmlFor={`settings.${field}_custom`} className="sr-only">
               {localized('Custom Port')}
@@ -225,11 +234,7 @@ class AccountIMAPSettingsForm extends React.Component<
               value={settings[field]}
               disabled={submitting}
               onKeyPress={onFieldKeyPress}
-              onChange={(e) =>
-                onPortChange({
-                  target: { value: e.target.value, id: `settings.${field}` },
-                })
-              }
+              onChange={(e) => onPortChange(e.target.value, true)}
             />
           </>
         )}
