@@ -6,9 +6,12 @@ import { hostsFor } from '../authoring/hosts';
 import { ViewsNavStore } from '../views-nav';
 import { MOCK_DATA_FILE } from '../mock/mock-data';
 import {
+  ViewLabel,
   createUnbuiltView,
   currentRevisionOf,
   hasCheckpoint,
+  labelOf,
+  mergeAgentManifest,
   readViewBundle,
   revertView,
   saveCheckpoint,
@@ -64,6 +67,9 @@ export function acceptedAgentRevision(viewId: string): number {
 // on disk no longer matches, as after a revert, the next message starts a fresh session seeded
 // with the current code, so the agent never builds on files the View no longer has.
 const AGENT_CODE_CONFIG_KEY = 'core.views.agentCode';
+// The name and sidebar title the agent last saw, per View, so a rename since then survives its
+// next revision (mergeAgentManifest).
+const AGENT_LABEL_CONFIG_KEY = 'core.views.agentLabel';
 const SCREENSHOT_MAX_WIDTH = 1280;
 // A View that just mounted is often still loading its data. Before showing the user a
 // screenshot to approve, wait until consecutive captures stop changing (or give up).
@@ -135,6 +141,8 @@ export interface AgentStoreDeps {
   currentRevision: (viewId: string) => string | null;
   agentCode: (viewId: string) => string | null;
   setAgentCode: (viewId: string, hash: string | null) => void;
+  agentLabel: (viewId: string) => ViewLabel | null;
+  setAgentLabel: (viewId: string, label: ViewLabel | null) => void;
   saveCheckpoint: (viewId: string) => boolean;
   hasCheckpoint: (viewId: string) => boolean;
   revertView: (viewId: string) => void;
@@ -181,6 +189,13 @@ function defaultDeps(): AgentStoreDeps {
       if (hash) all[viewId] = hash;
       else delete all[viewId];
       AppEnv.config.set(AGENT_CODE_CONFIG_KEY, all);
+    },
+    agentLabel: (viewId) => (AppEnv.config.get(AGENT_LABEL_CONFIG_KEY) || {})[viewId] || null,
+    setAgentLabel: (viewId, label) => {
+      const all = { ...(AppEnv.config.get(AGENT_LABEL_CONFIG_KEY) || {}) };
+      if (label) all[viewId] = label;
+      else delete all[viewId];
+      AppEnv.config.set(AGENT_LABEL_CONFIG_KEY, all);
     },
     saveCheckpoint,
     hasCheckpoint,
@@ -783,8 +798,8 @@ class AgentSessionStoreImpl extends MailspringStore {
   }
 
   // Revisions go live as soon as they're written, so the first one for each user message
-  // keeps a copy of the View as it was. Whatever ends up on disk is what the agent now knows.
-  private async applyAndWait(viewId: string, revision: Parameters<ToolDeps['applyAndWait']>[1]) {
+  // keeps a copy of the View as it was. The code that ends up on disk is what the agent now knows.
+  private async applyAndWait(viewId: string, sent: Parameters<ToolDeps['applyAndWait']>[1]) {
     if (this.removed.has(viewId)) throw new Error('The user removed this View.');
     const rt = this.runtime(viewId);
     if (rt.checkpointDue) {
@@ -797,15 +812,30 @@ class AgentSessionStoreImpl extends MailspringStore {
         console.warn(`Views: couldn't checkpoint ${viewId}: ${err.message}`);
       }
     }
+    const lastSeen = this.d.agentLabel(viewId);
+    const mergeOntoDisk = () => {
+      const installed = this.d.currentBundle(viewId);
+      const onDisk = installed && installed.manifest;
+      return { ...sent, manifest: mergeAgentManifest(onDisk, sent.manifest, lastSeen) };
+    };
+    let revision = mergeOntoDisk();
     if (onlySampleDataChanged(this.d.currentBundle(viewId), revision)) {
       // Only share previews read sample data, so nothing on screen changes: there's no reason
       // to wait for the user to follow the View, or for it to render.
       this.d.writeRevision(viewId, revision);
+      this.d.setAgentLabel(viewId, labelOf(sent.manifest));
       return { status: 'ok' as const, diagnostics: [] };
     }
     await this.whenPresentable(viewId, revision.manifest);
+    // The user may have renamed the View while the revision waited to be shown.
+    revision = mergeOntoDisk();
+    this.d.setAgentLabel(viewId, labelOf(sent.manifest));
     try {
       return await this.d.applyAndWait(viewId, revision);
+    } catch (err) {
+      // Nothing was written, so a name the agent changed is still a change when it retries.
+      this.d.setAgentLabel(viewId, lastSeen);
+      throw err;
     } finally {
       this.d.setAgentCode(viewId, this.d.currentRevision(viewId));
     }
@@ -997,7 +1027,10 @@ class AgentSessionStoreImpl extends MailspringStore {
       rt.needsSession = null;
       rt.origin = null;
       if (!background) rt.unsent = null;
-      if (!created.resumed) this.d.setAgentCode(viewId, this.d.currentRevision(viewId));
+      if (!created.resumed) {
+        this.d.setAgentCode(viewId, this.d.currentRevision(viewId));
+        this.d.setAgentLabel(viewId, current ? labelOf(current.manifest) : null);
+      }
       // A new session numbers its revisions from 1 again. Replay protection still holds
       // within the session; across sessions the signature already binds identity and View.
       if (!created.resumed) this.d.setAcceptedRevision(viewId, 0);
@@ -1437,6 +1470,7 @@ class AgentSessionStoreImpl extends MailspringStore {
     this.close(viewId);
     this.d.setAcceptedRevision(viewId, 0);
     this.d.setAgentCode(viewId, null);
+    this.d.setAgentLabel(viewId, null);
   }
 
   /**

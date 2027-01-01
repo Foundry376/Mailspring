@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { webFrame } from 'electron';
 import { declaredCredentials } from '../credentials/store';
 import { openManageCredentials } from '../credentials/credential-sheet';
 import React from 'react';
@@ -10,6 +11,7 @@ import {
   SVGIcons,
   ScrollRegion,
   Switch,
+  TextField,
 } from 'mailspring-component-kit';
 import {
   ViewManifest,
@@ -17,15 +19,17 @@ import {
   allViews,
   examplesEnabled,
   setExamplesEnabled,
+  uniqueViewName,
 } from '../view-registry';
 import { isPinned, onPinsChanged, pinnedViewIds, setPinned } from '../nav/pins';
 import { ViewBadgeEvents, badgeFor } from '../nav/badges';
 import { openView } from '../authoring';
 import { openPanelForNewView, openPanelForView } from '../authoring-panel';
-import { Starter, installStarter, listStarters } from './starters';
+import { Starter, installStarter, installedFromStarter, listStarters } from './starters';
 import { ScrollingSection } from './scrolling-section';
 import { ThumbnailEvents, thumbnailPath } from './thumbnails';
-import { removeView } from './view-actions';
+import { renameView } from '../authoring/revisions';
+import { confirmAddAnother, removeView } from './view-actions';
 import { ModelBadge } from '../local-model/model-badge';
 import { canShare, openShareSheet } from '../sharing';
 import { AgentActions, AgentSessionStore } from '../agent/store';
@@ -42,6 +46,8 @@ interface ViewsHomeState {
   thumbnailStamps: { [viewId: string]: number };
   notice: string | null;
   selectedId: string | null;
+  /** The View whose card shows its name as a field. */
+  renamingId: string | null;
 }
 
 type MoveDirection = 'up' | 'down' | 'left' | 'right';
@@ -92,10 +98,12 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
     ...this._load(),
     notice: null,
     selectedId: null,
+    renamingId: null,
   };
 
   _contentEl: HTMLElement | null = null;
   _revealSelection = false;
+  _nameField = React.createRef<TextField>();
 
   // Local to the grids: they act once a card is clicked or a grid is tabbed to, and not while
   // focus is in the authoring panel, a modal, or anywhere else in the window.
@@ -127,6 +135,9 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
   }
 
   componentDidUpdate(prevProps: Record<string, never>, prevState: ViewsHomeState) {
+    if (this.state.renamingId && this.state.renamingId !== prevState.renamingId) {
+      this._nameField.current?.focus();
+    }
     const { selectedId } = this.state;
     // The selected View was removed, here or by another window.
     if (selectedId && !this._items().some((item) => item.key === selectedId)) {
@@ -280,6 +291,8 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
   };
 
   _onCardMouseDown = (item: HomeItem, event: React.MouseEvent) => {
+    // Focusing the grid would end a rename.
+    if ((event.target as HTMLElement).closest('input')) return;
     // Keeps focus on the grid, so Enter after clicking Pin opens the View rather than re-pinning.
     if ((event.target as HTMLElement).closest('button')) event.preventDefault();
     if (this.state.selectedId === item.key) {
@@ -292,7 +305,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
   };
 
   _onCardDoubleClick = (item: HomeItem, event: React.MouseEvent) => {
-    if ((event.target as HTMLElement).closest('button')) return;
+    if ((event.target as HTMLElement).closest('button, input')) return;
     this._guard(() => this._openItem(item));
   };
 
@@ -354,15 +367,16 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
 
   _onAddStarter = (starter: Starter) => {
     try {
+      const name = uniqueViewName(starter.name);
+      if (installedFromStarter(starter.id).length && !confirmAddAnother(starter.name, name)) {
+        return;
+      }
       const viewId = installStarter(starter);
       if (starter.placement === 'page') {
         openView(viewId);
       } else {
         this.setState({
-          notice: localized(
-            'Added “%@”. It appears beside conversations when you open one.',
-            starter.name
-          ),
+          notice: localized('Added “%@”. It appears beside conversations when you open one.', name),
         });
       }
     } catch (err) {
@@ -379,7 +393,12 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
   }
 
   // Pin, Share and Remove use the mail toolbar's icons, so the card names only its main action.
-  _renderIconButton(label: string, icon: React.ReactNode, onClick: () => void, pressed?: boolean) {
+  _renderIconButton(
+    label: string,
+    icon: React.ReactNode,
+    onClick: (event: React.MouseEvent<HTMLButtonElement>) => void,
+    pressed?: boolean
+  ) {
     return (
       <button
         className="btn views-home-icon-btn"
@@ -390,6 +409,41 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
       >
         {icon}
       </button>
+    );
+  }
+
+  // The pencil means editing everywhere in Views: on a View it opens the assistant, and here it
+  // offers renaming too.
+  _renderEditButton(view: ViewManifest) {
+    return this._renderIconButton(localized('Edit'), <SVGIcons.Pencil />, (event) => {
+      const { left, bottom } = event.currentTarget.getBoundingClientRect();
+      const zoom = webFrame.getZoomFactor();
+      require('@electron/remote')
+        .Menu.buildFromTemplate([
+          { label: localized('Rename'), click: () => this.setState({ renamingId: view.id }) },
+          {
+            label: localized('Edit with Assistant…'),
+            click: () => openPanelForView(view.id).catch(showError),
+          },
+        ])
+        .popup({ x: Math.round(left * zoom), y: Math.round((bottom + 4) * zoom) });
+    });
+  }
+
+  _renderName(view: ViewManifest) {
+    if (this.state.renamingId !== view.id) {
+      return <div className="views-home-card-name">{view.name}</div>;
+    }
+    return (
+      <TextField
+        ref={this._nameField}
+        className="views-home-card-name"
+        aria-label={localized('Name')}
+        placeholder={localized('Name')}
+        value={view.name}
+        onSave={(name) => renameView(view.id, name) ?? view.name}
+        onBlur={() => this.setState({ renamingId: null })}
+      />
     );
   }
 
@@ -495,7 +549,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
         {this._renderThumbnail(view)}
         <div className="views-home-card-body">
           <div className="views-home-card-header">
-            <div className="views-home-card-name">{view.name}</div>
+            {this._renderName(view)}
             {this._renderBadges(view)}
           </div>
           {manifestDescription(view) ? (
@@ -537,6 +591,7 @@ export class ViewsHome extends React.Component<Record<string, never>, ViewsHomeS
                 />,
                 () => openShareSheet(view.id)
               )}
+            {view.source === 'user' && this._renderEditButton(view)}
             {removable && this._renderRemoveButton(view)}
           </div>
         </div>

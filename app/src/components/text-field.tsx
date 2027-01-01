@@ -24,6 +24,8 @@ interface TextFieldProps {
   display?: React.ReactNode;
   /** Saves text still being edited when the field is removed, which doesn't blur it. */
   saveOnUnmount?: boolean;
+  /** Called once the field loses focus, after any save, e.g. to stop showing it. */
+  onBlur?: () => void;
 }
 
 interface TextFieldState {
@@ -103,11 +105,12 @@ export class TextField extends React.Component<TextFieldProps, TextFieldState> {
     const { draft } = this.state;
     if (this._reverting || !this._hasUnsavedDraft()) {
       this.setState({ draft: null });
-      return;
+    } else {
+      this.setState({ draft: null, saved: draft });
+      const saved = this.props.onSave(draft);
+      if (typeof saved === 'string') this.setState({ saved });
     }
-    this.setState({ draft: null, saved: draft });
-    const saved = this.props.onSave(draft);
-    if (typeof saved === 'string') this.setState({ saved });
+    this.props.onBlur?.();
   };
 
   _hasUnsavedDraft() {

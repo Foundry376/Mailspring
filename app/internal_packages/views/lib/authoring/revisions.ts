@@ -135,6 +135,61 @@ export function writeView(viewId: string, revision: ViewRevision) {
   return revisionOf(revision.files['View.jsx']);
 }
 
+/**
+ * Renames the View, trimmed to 60 characters, and returns the name saved, or null for a blank
+ * name. Its sidebar title goes too, so the label beside emails follows the new name.
+ */
+export function renameView(viewId: string, name: string) {
+  const trimmed = name.trim().slice(0, 60);
+  if (!trimmed) return null;
+  const dir = viewDirFor(viewId);
+  const { manifest, files } = readBundle(dir);
+  const next: ViewRevision['manifest'] = { ...manifest, name: trimmed };
+  if (next.sidebar) {
+    const { title, ...sidebar } = next.sidebar;
+    next.sidebar = sidebar;
+  }
+  writeBundle(dir, { manifest: next, files });
+  notifyViewsChanged([viewId], true);
+  return trimmed;
+}
+
+/** A View's name and sidebar title, which the user can change without the agent. */
+export interface ViewLabel {
+  name: string | null;
+  title: string | null;
+}
+
+export function labelOf(manifest: { [key: string]: any }): ViewLabel {
+  return { name: manifest.name ?? null, title: manifest.sidebar?.title ?? null };
+}
+
+/**
+ * The agent's manifest to write over `onDisk`. Where its name or sidebar title still matches
+ * what it last saw, the one on disk is kept, so the user's rename survives; where it changed
+ * one, the agent's wins. `starter` and `shared` are the host's, and always kept.
+ */
+export function mergeAgentManifest(
+  onDisk: { [key: string]: any } | null,
+  fromAgent: { [key: string]: any },
+  agentSaw: ViewLabel | null
+) {
+  if (!onDisk) return fromAgent;
+  const merged: { [key: string]: any } = { ...fromAgent };
+  for (const key of ['starter', 'shared']) {
+    if (onDisk[key] !== undefined) merged[key] = onDisk[key];
+  }
+  if (!agentSaw) return merged;
+  const sent = labelOf(fromAgent);
+  if (sent.name === agentSaw.name) merged.name = onDisk.name;
+  if (sent.title === agentSaw.title && merged.sidebar) {
+    const { title, ...sidebar } = merged.sidebar;
+    const kept = labelOf(onDisk).title;
+    merged.sidebar = kept === null ? sidebar : { ...sidebar, title: kept };
+  }
+  return merged;
+}
+
 /** The hash of the View's View.jsx as it is on disk, or null if the View doesn't exist. */
 export function currentRevisionOf(viewId: string) {
   try {

@@ -102,6 +102,21 @@ describe('TextField', function textField() {
     });
   });
 
+  it('calls onBlur after saving, and after Esc without saving', () => {
+    const onBlur = jasmine.createSpy('onBlur');
+    const { input, onSave, type } = renderField({ onBlur });
+    onSave.andCallFake(() => expect(onBlur).not.toHaveBeenCalled());
+    type('Home');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onSave.calls.length).toBe(1);
+    expect(onBlur.calls.length).toBe(1);
+
+    type('School');
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onSave.calls.length).toBe(1);
+    expect(onBlur.calls.length).toBe(2);
+  });
+
   describe('when removed while being edited', () => {
     it('saves the text with saveOnUnmount', () => {
       const { onSave, type, unmount } = renderField({ saveOnUnmount: true });

@@ -33,6 +33,19 @@ export function purgeView(viewId: string) {
   notifyViewsChanged([viewId], true);
 }
 
+/** Asks before adding a copy of a starter the user already has one of. */
+export function confirmAddAnother(starterName: string, copyName: string) {
+  const chosen = require('@electron/remote').dialog.showMessageBoxSync({
+    type: 'question',
+    buttons: [localized('Add Another Copy'), localized('Cancel')],
+    defaultId: 0,
+    cancelId: 1,
+    message: localized('Add another copy of “%@”?', starterName),
+    detail: localized('You already have one. The new copy will be called “%@”.', copyName),
+  });
+  return chosen === 0;
+}
+
 /** Removes a View after confirming. Bundled examples (dev mode) can't be removed. */
 export function removeView(view: ViewManifest) {
   const chosen = require('@electron/remote').dialog.showMessageBoxSync({
