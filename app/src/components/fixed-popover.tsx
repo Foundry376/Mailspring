@@ -75,7 +75,6 @@ class FixedPopover extends Component<FixedPopoverProps, FixedPopoverState> {
 
   componentDidMount() {
     this.mounted = true;
-    findDOMNode(this.refs.popoverContainer).addEventListener('animationend', this.onAnimationEnd);
     window.addEventListener('resize', this.onWindowResize);
     this.resizeObserver = new ResizeObserver(this.onPopoverResized);
     this.resizeObserver.observe(findDOMNode(this.refs.popover) as Element);
@@ -89,6 +88,9 @@ class FixedPopover extends Component<FixedPopoverProps, FixedPopoverState> {
     if (prevProps.direction !== this.props.direction) {
       this.setState({ direction: this.props.direction });
     }
+    if (!prevState.visible && this.state.visible) {
+      this.props.focusElementWithTabIndex?.();
+    }
     _.defer(this.onPopoverRendered);
   }
 
@@ -98,17 +100,9 @@ class FixedPopover extends Component<FixedPopoverProps, FixedPopoverState> {
 
   componentWillUnmount() {
     this.mounted = false;
-    findDOMNode(this.refs.popoverContainer).removeEventListener(
-      'animationend',
-      this.onAnimationEnd
-    );
     window.removeEventListener('resize', this.onWindowResize);
     this.resizeObserver.disconnect();
   }
-
-  onAnimationEnd = () => {
-    _.defer(this.props.focusElementWithTabIndex);
-  };
 
   onWindowResize() {
     Actions.closePopover();

@@ -387,4 +387,26 @@ describe('FixedPopover', function fixedPopover() {
       expect(popover.state.visible).toBe(true);
     });
   });
+
+  describe('focus', () => {
+    it('focuses the inner input as soon as the popover becomes visible without waiting for animationend', () => {
+      const outer = makePopover({
+        direction: Down,
+        originRect: { top: 20, left: 100, width: 50, height: 20 },
+        children: <input type="text" className="search" />,
+      });
+      const inner = ReactTestUtils.findAllInRenderedTree(
+        outer,
+        (c: any) => c !== outer && c.state && 'visible' in c.state
+      )[0] as any;
+      spyOn(inner, 'getWindowDimensions').andReturn({ width: 500, height: 500 });
+      const input = (findDOMNode(inner) as HTMLElement).querySelector('input');
+      const focusSpy = spyOn(input, 'focus').andCallThrough();
+
+      for (let i = 0; i < 5; i++) advanceClock(10);
+
+      expect(inner.state.visible).toBe(true);
+      expect(focusSpy).toHaveBeenCalled();
+    });
+  });
 });
