@@ -391,6 +391,11 @@ export function isQuoteNode(n: Node) {
   );
 }
 
+export function isCursorInQuotedText({ document, focusBlock, selection }: Value) {
+  if (!focusBlock || !selection.isFocused || !selection.isCollapsed) return false;
+  return isQuoteNode(focusBlock) || document.getAncestors(focusBlock.key).some(isQuoteNode);
+}
+
 export function lastUnquotedNode(value: Value) {
   const all = allNodesInBFSOrder(value);
   for (let idx = 0; idx < all.length; idx++) {

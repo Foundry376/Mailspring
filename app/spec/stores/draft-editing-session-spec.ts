@@ -312,3 +312,31 @@ describe('DraftEditingSession.applyMountedEditorValue', () => {
     expect(session.changes.add).not.toHaveBeenCalled();
   });
 });
+
+describe('DraftEditingSession replacing the body of a mounted editor', () => {
+  const { Editor } = require('slate');
+  const { schema, plugins } = require('../../src/components/composer-editor/conversion');
+  const {
+    isCursorInQuotedText,
+  } = require('../../src/components/composer-editor/base-block-plugins');
+  const quote =
+    `<div class="gmail_quote_attribution">On Monday, Ann wrote:</div>` +
+    `<blockquote class="gmail_quote"><div>quoted</div></blockquote>`;
+
+  it('leaves the cursor above the quoted text of a reply', () => {
+    const body = `<div>Hi</div><signature id="1">One</signature>${quote}`;
+    const draft = new Message({ headerMessageId: 'h-1', draft: true, body });
+    const session = new DraftEditingSession('h-1', draft);
+    const editor = new Editor({ plugins: [{ schema }, ...plugins] });
+    editor.setValue(session.draft().bodyEditorState);
+    session.setMountedEditor(editor);
+
+    session.changes.add({ body: body.replace('One', 'Two') });
+
+    const { value } = editor;
+    expect(session.draft().body).toContain('Two');
+    expect(value.document.getFurthestAncestor(value.selection.focus.key).type).toBe('uneditable');
+    expect(isCursorInQuotedText(value)).toBe(false);
+    session.teardown();
+  });
+});

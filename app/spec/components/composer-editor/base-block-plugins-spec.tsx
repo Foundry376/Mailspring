@@ -1,5 +1,13 @@
 import { Editor, Value } from 'slate';
-import { EditListPlugin } from '../../../src/components/composer-editor/base-block-plugins';
+import {
+  EditListPlugin,
+  isCursorInQuotedText,
+} from '../../../src/components/composer-editor/base-block-plugins';
+import {
+  schema,
+  plugins,
+  convertFromHTML,
+} from '../../../src/components/composer-editor/conversion';
 
 const text = (t: string) => ({ object: 'text', leaves: [{ object: 'leaf', text: t, marks: [] }] });
 const block = (type: string, nodes: any[]) => ({ object: 'block', type, data: {}, nodes });
@@ -91,5 +99,39 @@ describe('Slate withoutNormalizing patch', () => {
     ).toThrow();
 
     expect((editor as any).tmp.normalize).toBe(true);
+  });
+});
+
+describe('isCursorInQuotedText', () => {
+  let editor: Editor;
+  const nodeAt = (idx: number) => editor.value.document.nodes.get(idx);
+
+  beforeEach(() => {
+    editor = new Editor({ plugins: [{ schema }, ...(plugins as any)] });
+    editor.setValue(
+      convertFromHTML(
+        `<div>Hello</div>` +
+          `<div class="gmail_quote_attribution">On Monday, Ann wrote:</div>` +
+          `<blockquote class="gmail_quote"><div>quoted</div></blockquote>`
+      )
+    );
+  });
+
+  it('is false in the reply text and true in the attribution line and the quote', () => {
+    const results = [0, 1, 2].map((idx) => {
+      editor.moveToStartOfNode(nodeAt(idx)).focus();
+      return isCursorInQuotedText(editor.value);
+    });
+    expect(results).toEqual([false, true, true]);
+  });
+
+  it('is false when the editor is not focused', () => {
+    editor.moveToStartOfNode(nodeAt(2)).blur();
+    expect(isCursorInQuotedText(editor.value)).toBe(false);
+  });
+
+  it('is false for a selection that extends into the quote, such as select all', () => {
+    editor.moveToRangeOfDocument().focus();
+    expect(isCursorInQuotedText(editor.value)).toBe(false);
   });
 });
