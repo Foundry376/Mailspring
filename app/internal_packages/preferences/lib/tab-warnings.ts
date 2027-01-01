@@ -43,6 +43,11 @@ function aiWarning() {
   if (!AIStore.isEnabled()) return null;
   if (AIStore.backend().remote) {
     const remoteError = LocalModelStore.remoteError();
+    if (AIStore.backend().id === 'litellm') {
+      return remoteError
+        ? localized('The last request to the LiteLLM proxy failed: %@', remoteError)
+        : null;
+    }
     return remoteError ? localized('The last request to OpenRouter failed: %@', remoteError) : null;
   }
   const kind = LocalModelStore.status()?.state.kind;

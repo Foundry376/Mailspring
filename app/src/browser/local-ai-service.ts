@@ -23,7 +23,14 @@ import {
   selectBackend,
 } from './local-model-provider';
 import { OpenRouterEngine } from './openrouter';
-import { AI_CONFIG, DEFAULT_OPENROUTER_MODEL, OPENROUTER_KEY_NAME } from './ai-config';
+import { LiteLLMEngine, liteLLMBaseUrl } from './litellm';
+import {
+  AI_CONFIG,
+  DEFAULT_LITELLM_URL,
+  DEFAULT_OPENROUTER_MODEL,
+  LITELLM_KEY_NAME,
+  OPENROUTER_KEY_NAME,
+} from './ai-config';
 
 /**
  * Main-process owner of AI: prompts from any renderer feature (Views' ai.extract, ai.summarize
@@ -114,7 +121,9 @@ interface QueuedItem {
   resolve: (answer: LocalAIAnswer | null) => void;
 }
 
-export type AIEngineId = ModelBackendId | 'openrouter';
+export type AIEngineId = ModelBackendId | 'openrouter' | 'litellm';
+
+const isRemote = (backend: AIEngineId) => backend === 'openrouter' || backend === 'litellm';
 
 /** What the service needs to know about the user's choice of remote backend. */
 export interface RemoteSettings {
@@ -126,11 +135,29 @@ export interface RemoteSettings {
   apiKey: () => Promise<string | null>;
 }
 
+/** The user's LiteLLM proxy: its address, the model to ask for and an optional key. */
+export interface LiteLLMSettings {
+  /** AI is on and runs on the LiteLLM proxy. */
+  selected: () => boolean;
+  url: () => string;
+  model: () => string;
+  apiKey: () => Promise<string | null>;
+}
+
+const NO_LITELLM: LiteLLMSettings = {
+  selected: () => false,
+  url: () => DEFAULT_LITELLM_URL,
+  model: () => '',
+  apiKey: async () => null,
+};
+
 class LocalAIService {
   private configDirPath: string;
   private model: LocalModelController;
   private remote: RemoteSettings;
   private openrouter: OpenRouterEngine;
+  private liteLLM: LiteLLMSettings;
+  private liteLLMEngine: LiteLLMEngine;
   /** The last remote failure, shown in Preferences so a bad key or model isn't silent. */
   private remoteError: string | null = null;
   private worker: UtilityProcess | null = null;
@@ -147,32 +174,42 @@ class LocalAIService {
     configDirPath: string,
     model: LocalModelController,
     remote: RemoteSettings,
-    openrouter = new OpenRouterEngine()
+    openrouter = new OpenRouterEngine(),
+    liteLLM: LiteLLMSettings = NO_LITELLM,
+    liteLLMEngine = new LiteLLMEngine()
   ) {
     this.configDirPath = configDirPath;
     this.model = model;
     this.remote = remote;
     this.openrouter = openrouter;
+    this.liteLLM = liteLLM;
+    this.liteLLMEngine = liteLLMEngine;
   }
 
   /**
-   * OpenRouter when the user picked it; otherwise Apple's model when it's available and the
-   * user hasn't picked Qwen, and Qwen after that.
+   * OpenRouter or the LiteLLM proxy when the user picked one; otherwise Apple's model when it's
+   * available and the user hasn't picked Qwen, and Qwen after that.
    */
   backend(): AIEngineId {
     if (this.remote.selected()) return 'openrouter';
+    if (this.liteLLM.selected()) return 'litellm';
     return selectBackend(this.model.provider(), getSystemModel());
   }
 
   /** Part of every cache key, so switching backends or models never reuses answers. */
   modelVersion(backend = this.backend()) {
     if (backend === 'openrouter') return `openrouter:${this.remote.model()}`;
+    // One proxy's alias can name a different model on another proxy.
+    if (backend === 'litellm') return `litellm:${this.liteLLM.url()}:${this.liteLLM.model()}`;
     return backendModelVersion(backend, DOWNLOADABLE_MODEL_VERSION, getSystemModel());
   }
 
   /** AI is on, and the selected backend could answer. */
   private canRun(backend = this.backend()) {
     if (backend === 'openrouter') return this.remote.hasKey();
+    // The key is optional: a proxy started without a master key takes none.
+    if (backend === 'litellm')
+      return !!liteLLMBaseUrl(this.liteLLM.url()) && !!this.liteLLM.model();
     return this.model.isActive() && (backend === 'apple-fm' || !!this.model.modelPath());
   }
 
@@ -188,8 +225,8 @@ class LocalAIService {
     const backend = this.backend();
     return {
       available: this.canRun(backend),
-      remote: backend === 'openrouter',
-      remoteError: backend === 'openrouter' ? this.remoteError : null,
+      remote: isRemote(backend),
+      remoteError: isRemote(backend) ? this.remoteError : null,
       modelVersion: this.modelVersion(backend),
       backend,
       // Apple rate-limits background work on battery; answers are waiting, not failing.
@@ -281,7 +318,7 @@ class LocalAIService {
 
   /** Starts queued prompts up to the backend's concurrency: one locally, a few remotely. */
   private pump() {
-    const limit = this.backend() === 'openrouter' ? REMOTE_CONCURRENCY : 1;
+    const limit = isRemote(this.backend()) ? REMOTE_CONCURRENCY : 1;
     while (this.active < limit && this.queue.length) {
       this.queue.sort((a, b) => a.priority - b.priority || a.order - b.order);
       const next = this.queue.shift();
@@ -304,15 +341,17 @@ class LocalAIService {
       const result =
         backend === 'openrouter'
           ? await this.runRemote(next, this.remote.model())
-          : backend === 'apple-fm'
-            ? // A guardrail refusal comes back as `value: null`, the same "no value" callers
-              // already handle for an email that doesn't state a field.
-              await this.appleBackend().run({
-                prompt: next.item.prompt,
-                jsonSchema: next.jsonSchema,
-                maxTokens: next.maxTokens,
-              })
-            : await this.runOnWorker(next);
+          : backend === 'litellm'
+            ? await this.runLiteLLM(next, this.liteLLM.url(), this.liteLLM.model())
+            : backend === 'apple-fm'
+              ? // A guardrail refusal comes back as `value: null`, the same "no value" callers
+                // already handle for an email that doesn't state a field.
+                await this.appleBackend().run({
+                  prompt: next.item.prompt,
+                  jsonSchema: next.jsonSchema,
+                  maxTokens: next.maxTokens,
+                })
+              : await this.runOnWorker(next);
       answer = { id: next.item.id, value: result.value, cached: false, ms: result.ms };
       if (result.value) {
         this.cache()
@@ -351,6 +390,24 @@ class LocalAIService {
     }
   }
 
+  private async runLiteLLM(next: QueuedItem, url: string, model: string) {
+    try {
+      const result = await this.liteLLMEngine.run({
+        url,
+        apiKey: await this.liteLLM.apiKey(),
+        model,
+        prompt: next.item.prompt,
+        jsonSchema: next.jsonSchema,
+        maxTokens: next.maxTokens,
+      });
+      this.setRemoteError(null);
+      return result;
+    } catch (err) {
+      this.setRemoteError(err.message);
+      throw err;
+    }
+  }
+
   private setRemoteError(message: string | null) {
     if (message === this.remoteError) return;
     this.remoteError = message;
@@ -360,6 +417,19 @@ class LocalAIService {
   /** Checks a key before the user saves it: its label and spending, or why it failed. */
   keyInfo(apiKey: string) {
     return this.openrouter.keyInfo(apiKey);
+  }
+
+  /**
+   * Checks a LiteLLM proxy before the user saves its settings. Without a typed key it uses the
+   * saved one, so the model menu still loads after the key is in the keychain.
+   */
+  async liteLLMKeyInfo(url: string, apiKey: string | null) {
+    return this.liteLLMEngine.keyInfo(url, apiKey || (await this.liteLLM.apiKey()));
+  }
+
+  /** The models a LiteLLM proxy serves, for the model menu in Preferences. */
+  async liteLLMModels(url: string, apiKey: string | null) {
+    return this.liteLLMEngine.models(url, apiKey || (await this.liteLLM.apiKey()));
   }
 
   private async runOnWorker(next: QueuedItem) {
@@ -527,6 +597,15 @@ function secretReader(config: ConfigLike, name: string) {
   };
 }
 
+function liteLLMSettings(config: ConfigLike): LiteLLMSettings {
+  return {
+    selected: () => aiEnabled(config) && config.get(AI_CONFIG.backend) === 'litellm',
+    url: () => config.get(AI_CONFIG.liteLLMUrl) || DEFAULT_LITELLM_URL,
+    model: () => config.get(AI_CONFIG.liteLLMModel) || '',
+    apiKey: secretReader(config, LITELLM_KEY_NAME),
+  };
+}
+
 function remoteSettings(config: ConfigLike): RemoteSettings {
   return {
     selected: () => aiEnabled(config) && config.get(AI_CONFIG.backend) === 'openrouter',
@@ -560,7 +639,13 @@ function startLocalAI({ configDirPath, config, devMode }: LocalAIDeps) {
       broadcast('local-ai:model-status', status);
     },
   });
-  service = new LocalAIService(configDirPath, model, remoteSettings(config));
+  service = new LocalAIService(
+    configDirPath,
+    model,
+    remoteSettings(config),
+    new OpenRouterEngine(),
+    liteLLMSettings(config)
+  );
   onSystemModelChange(() => model.systemChanged());
   configureAppleFM({
     resourcePath: path.resolve(__dirname, '..', '..'),
@@ -621,6 +706,18 @@ export function registerLocalAIIPCHandlers(ipcMain: IpcMain, deps: LocalAIDeps) 
   handle('local-ai:openrouter-key-info', ({ service }, apiKey: string) =>
     service.keyInfo(String(apiKey)).then(
       (info) => ({ info }),
+      (err) => ({ error: err.message })
+    )
+  );
+  handle('local-ai:litellm-key-info', ({ service }, url: string, apiKey: string | null) =>
+    service.liteLLMKeyInfo(String(url), apiKey ? String(apiKey) : null).then(
+      (info) => ({ info }),
+      (err) => ({ error: err.message })
+    )
+  );
+  handle('local-ai:litellm-models', ({ service }, url: string, apiKey: string | null) =>
+    service.liteLLMModels(String(url), apiKey ? String(apiKey) : null).then(
+      (models) => ({ models }),
       (err) => ({ error: err.message })
     )
   );

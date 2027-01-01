@@ -2,7 +2,13 @@ import MailspringStore from 'mailspring-store';
 import { localized } from '../../intl';
 import KeyManager from '../../key-manager';
 import * as Actions from '../actions';
-import { AI_CONFIG, DEFAULT_OPENROUTER_MODEL, OPENROUTER_KEY_NAME } from '../../browser/ai-config';
+import {
+  AI_CONFIG,
+  DEFAULT_LITELLM_URL,
+  DEFAULT_OPENROUTER_MODEL,
+  LITELLM_KEY_NAME,
+  OPENROUTER_KEY_NAME,
+} from '../../browser/ai-config';
 import LocalModelStore from './local-model-store';
 import { chatPrompt } from './local-model-prompt';
 import type { LocalAIAnswer } from './local-model-store';
@@ -48,7 +54,7 @@ export interface AIRequest {
 
 export type AIAnswer = LocalAIAnswer;
 
-export type AIBackendId = 'local' | 'openrouter';
+export type AIBackendId = 'local' | 'openrouter' | 'litellm';
 
 /** Where prompts run. Both run in the main process's AI service, which routes by config. */
 export interface AIBackend {
@@ -107,6 +113,18 @@ export const OpenRouterBackend: AIBackend = {
 };
 
 /**
+ * A LiteLLM proxy the user runs or their company provides, with the model they pick from the
+ * ones it serves. Prompts and the mail in them go to the proxy and the provider it routes the
+ * model to, which may be hosted or on the user's own hardware.
+ */
+export const LiteLLMBackend: AIBackend = {
+  id: 'litellm',
+  displayName: 'LiteLLM',
+  remote: true,
+  capabilities: OpenRouterBackend.capabilities,
+};
+
+/**
  * The one switch for AI in Mailspring, in the mailbox and inside Views, and the backend it
  * runs on: this computer, or OpenRouter. AI is off until the user turns it on in
  * Preferences > AI or where a feature asks. Turning it on with the local backend downloads the
@@ -125,7 +143,10 @@ class AIStore extends MailspringStore {
   }
 
   backend(): AIBackend {
-    return AppEnv.config.get(AI_CONFIG.backend) === 'openrouter' ? OpenRouterBackend : LocalBackend;
+    const id = AppEnv.config.get(AI_CONFIG.backend);
+    if (id === 'openrouter') return OpenRouterBackend;
+    if (id === 'litellm') return LiteLLMBackend;
+    return LocalBackend;
   }
 
   setBackend(id: AIBackendId) {
@@ -146,7 +167,15 @@ class AIStore extends MailspringStore {
    * this computer instead (`turnOn`).
    */
   willRunRemotely(): boolean {
-    return this.backend().remote && (this.isEnabled() || this.hasOpenRouterKey());
+    return this.backend().remote && (this.isEnabled() || this.remoteIsSetUp());
+  }
+
+  /** The selected remote backend has what it needs: a key for OpenRouter, a model for LiteLLM. */
+  remoteIsSetUp(): boolean {
+    const { id } = this.backend();
+    if (id === 'openrouter') return this.hasOpenRouterKey();
+    if (id === 'litellm') return !!this.liteLLMModel();
+    return false;
   }
 
   /** Turns AI on where a feature asks for it, keeping OpenRouter only if it's ready to use. */
@@ -157,7 +186,7 @@ class AIStore extends MailspringStore {
 
   readiness(): AIReadiness {
     if (!this.isEnabled()) return 'off';
-    if (this.backend().remote) return this.hasOpenRouterKey() ? 'ready' : 'no-key';
+    if (this.backend().remote) return this.remoteIsSetUp() ? 'ready' : 'no-key';
     const status = LocalModelStore.status();
     if (!status) return 'checking';
     return status.state.kind === 'system' || status.state.kind === 'ready' ? 'ready' : 'preparing';
@@ -183,6 +212,37 @@ class AIStore extends MailspringStore {
     } else {
       await KeyManager.deletePassword(OPENROUTER_KEY_NAME);
       AppEnv.config.set(AI_CONFIG.openRouterHasKey, false);
+    }
+  }
+
+  liteLLMUrl(): string {
+    return AppEnv.config.get(AI_CONFIG.liteLLMUrl) || DEFAULT_LITELLM_URL;
+  }
+
+  setLiteLLMUrl(url: string) {
+    AppEnv.config.set(AI_CONFIG.liteLLMUrl, url.trim() || null);
+  }
+
+  liteLLMModel(): string {
+    return AppEnv.config.get(AI_CONFIG.liteLLMModel) || '';
+  }
+
+  setLiteLLMModel(model: string) {
+    AppEnv.config.set(AI_CONFIG.liteLLMModel, model.trim() || null);
+  }
+
+  hasLiteLLMKey(): boolean {
+    return AppEnv.config.get(AI_CONFIG.liteLLMHasKey) === true;
+  }
+
+  /** The key goes to the system keychain via KeyManager; config only records that one exists. */
+  async setLiteLLMKey(key: string | null) {
+    if (key) {
+      await KeyManager.replacePassword(LITELLM_KEY_NAME, key.trim());
+      AppEnv.config.set(AI_CONFIG.liteLLMHasKey, true);
+    } else {
+      await KeyManager.deletePassword(LITELLM_KEY_NAME);
+      AppEnv.config.set(AI_CONFIG.liteLLMHasKey, false);
     }
   }
 

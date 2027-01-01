@@ -1,4 +1,8 @@
-import AIStore, { LocalBackend, OpenRouterBackend } from '../../src/flux/stores/ai-store';
+import AIStore, {
+  LiteLLMBackend,
+  LocalBackend,
+  OpenRouterBackend,
+} from '../../src/flux/stores/ai-store';
 import LocalModelStore from '../../src/flux/stores/local-model-store';
 
 const SUMMARIES = {
@@ -72,6 +76,14 @@ describe('AIStore', function () {
       expect(AIStore.backend()).toBe(LocalBackend);
       config['core.ai.backend'] = 'openrouter';
       expect(AIStore.backend()).toBe(OpenRouterBackend);
+      config['core.ai.backend'] = 'litellm';
+      expect(AIStore.backend()).toBe(LiteLLMBackend);
+      expect(LiteLLMBackend.remote).toBe(true);
+    });
+
+    it('lets a LiteLLM proxy do everything OpenRouter can', function () {
+      config['core.ai.backend'] = 'litellm';
+      expect(AIStore.can('draft', 'multi-message')).toBe(true);
     });
   });
 
@@ -88,6 +100,39 @@ describe('AIStore', function () {
       expect(AIStore.readiness()).toBe('no-key');
       config['core.ai.openrouter.hasKey'] = true;
       expect(AIStore.readiness()).toBe('ready');
+    });
+  });
+
+  describe('LiteLLM settings', function () {
+    it('is ready once a model is picked; the key is optional', function () {
+      AIStore.setEnabled(true);
+      AIStore.setBackend('litellm');
+      expect(AIStore.readiness()).toBe('no-key');
+      expect(AIStore.liteLLMUrl()).toBe('http://localhost:4000');
+      AIStore.setLiteLLMModel('  gpt-4.1-mini ');
+      expect(AIStore.liteLLMModel()).toBe('gpt-4.1-mini');
+      expect(AIStore.hasLiteLLMKey()).toBe(false);
+      expect(AIStore.readiness()).toBe('ready');
+    });
+
+    it('keeps the proxy address the user typed, trimmed, and forgets an empty one', function () {
+      AIStore.setLiteLLMUrl(' https://gw.example.com/litellm ');
+      expect(AIStore.liteLLMUrl()).toBe('https://gw.example.com/litellm');
+      AIStore.setLiteLLMUrl('   ');
+      expect(AIStore.liteLLMUrl()).toBe('http://localhost:4000');
+    });
+
+    it('keeps LiteLLM when turning AI on only if a model is picked', function () {
+      AIStore.setBackend('litellm');
+      AIStore.turnOn();
+      expect(AIStore.backend()).toBe(LocalBackend);
+
+      AIStore.setEnabled(false);
+      AIStore.setBackend('litellm');
+      AIStore.setLiteLLMModel('gemini-2.5-flash');
+      expect(AIStore.willRunRemotely()).toBe(true);
+      AIStore.turnOn();
+      expect(AIStore.backend()).toBe(LiteLLMBackend);
     });
   });
 

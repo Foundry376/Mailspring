@@ -69,6 +69,25 @@ class LocalModelStore extends MailspringStore {
     return ipcRenderer.invoke('local-ai:openrouter-key-info', apiKey);
   }
 
+  /**
+   * Checks a LiteLLM proxy and key: the key's alias and spending, or why the proxy refused it.
+   * A null key checks the saved one.
+   */
+  liteLLMKeyInfo(
+    url: string,
+    apiKey: string | null
+  ): Promise<{ info?: { label?: string; usage?: number; limit?: number | null }; error?: string }> {
+    return ipcRenderer.invoke('local-ai:litellm-key-info', url, apiKey);
+  }
+
+  /** The model names a LiteLLM proxy serves for a key (null: the saved one). */
+  liteLLMModels(
+    url: string,
+    apiKey: string | null
+  ): Promise<{ models?: string[]; error?: string }> {
+    return ipcRenderer.invoke('local-ai:litellm-models', url, apiKey);
+  }
+
   /** `force` skips the free-space check. */
   startDownload(force: boolean) {
     return this._invoke('local-ai:download', force);
