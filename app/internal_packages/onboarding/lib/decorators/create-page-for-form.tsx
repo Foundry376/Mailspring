@@ -46,8 +46,12 @@ const CreatePageForForm = (FormComponent: React.ComponentType<any> & Record<stri
       this._applyFocus();
     }
 
-    componentDidUpdate() {
-      this._applyFocus();
+    componentDidUpdate(prevProps, prevState) {
+      // Connecting disables the fields, which drops the focus. Other updates must leave it
+      // alone, since a menu may have it or it may be moving between fields.
+      if (prevState.submitting && !this.state.submitting) {
+        this._applyFocus();
+      }
     }
 
     _applyFocus() {
