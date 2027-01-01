@@ -1094,6 +1094,9 @@ describe('DraftFactory', function draftFactory() {
         'mailto:email@address.com?&subject=test&body=type%20your%0Amessage%20here',
         'mailto:?body=type%20your%0D%0Amessage%0D%0Ahere',
         'mailto:?subject=Issues%20%C2%B7%20atom/electron%20%C2%B7%20GitHub&body=https://github.com/atom/electron/issues?utf8=&q=is%253Aissue+is%253Aopen+123%0A%0A',
+        'mailto:?subject=Sale%3A%2050%25%20off&body=See%20https%3A%2F%2Fexample.com%2Fmy%2520file.pdf',
+        'mailto:first%2Blast@example.com',
+        'mailto:a@example.com%2Cb@example.com',
       ];
       const expected = [
         new Message({} as any),
@@ -1183,6 +1186,20 @@ describe('DraftFactory', function draftFactory() {
           to: [],
           subject: 'Issues · atom/electron · GitHub',
           body: 'https://github.com/atom/electron/issues?utf8=&q=is%3Aissue+is%3Aopen+123<br/><br/>',
+        }),
+        new Message({
+          to: [],
+          subject: 'Sale: 50% off',
+          body: 'See https://example.com/my%20file.pdf',
+        }),
+        new Message({
+          to: [new Contact({ name: 'first+last@example.com', email: 'first+last@example.com' })],
+        }),
+        new Message({
+          to: [
+            new Contact({ name: 'a@example.com', email: 'a@example.com' }),
+            new Contact({ name: 'b@example.com', email: 'b@example.com' }),
+          ],
         }),
       ];
 

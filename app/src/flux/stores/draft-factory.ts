@@ -26,6 +26,19 @@ let DraftStore: typeof import('./draft-store').default = null;
 export type ReplyType = 'reply' | 'reply-all';
 export type ReplyBehavior = 'prefer-existing' | 'prefer-existing-if-pristine';
 
+/**
+ * Percent-decodes one part of a mailto: URL (RFC 6068 section 2), leaving it as is when it isn't
+ * valid percent-encoding. Each part is decoded exactly once: a second pass would turn an encoded
+ * "%2520" into a space, or fail on the "%" left by "%25" and keep escapes like "%3A".
+ */
+function decodeMailtoPart(part: string, decode: (part: string) => string = decodeURIComponent) {
+  try {
+    return decode(part);
+  } catch (err) {
+    return part;
+  }
+}
+
 class DraftFactory {
   useHTML() {
     const forcePlaintext = AppEnv.keymaps.getIsAltKeyDown();
@@ -94,22 +107,13 @@ class DraftFactory {
   }
 
   async createDraftForMailto(urlString: string) {
-    try {
-      urlString = decodeURI(urlString);
-    } catch (err) {
-      // no-op
-    }
-
     const match = /mailto:\/*([^?&]*)((.|\n|\r)*)/.exec(urlString);
     if (!match) {
       throw new Error(`${urlString} is not a valid mailto URL.`);
     }
 
-    let to = match[1];
+    const to = decodeMailtoPart(match[1]);
     const queryString = match[2];
-    if (to.length > 0 && to.indexOf('@') === -1) {
-      to = decodeURIComponent(to);
-    }
 
     // /many/ mailto links are malformed and do things like:
     //   &body=https://github.com/atom/electron/issues?utf8=&q=is%3Aissue+is%3Aopen+123&subject=...
@@ -136,16 +140,11 @@ class DraftFactory {
 
       if (openKey) {
         const openValueEnd = (queryMatch && queryMatch.index) || queryString.length;
-        let value = queryString.substr(openValueStart, openValueEnd - openValueStart);
+        const value = queryString.substr(openValueStart, openValueEnd - openValueStart);
+        // A raw "?" or "&" means the value isn't encoded as a whole (see above), so it gets
+        // decodeURI, which keeps the escapes of reserved characters such as "%3A"
         const valueIsntEscaped = value.indexOf('?') !== -1 || value.indexOf('&') !== -1;
-        try {
-          if (!valueIsntEscaped) {
-            value = decodeURIComponent(value);
-          }
-        } catch (err) {
-          // no-op
-        }
-        query[openKey] = value;
+        query[openKey] = decodeMailtoPart(value, valueIsntEscaped ? decodeURI : decodeURIComponent);
       }
       if (queryMatch) {
         openKey = queryMatch[1].toLowerCase();
