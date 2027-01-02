@@ -1,13 +1,16 @@
 import React from 'react';
 
-import { Mark, Editor } from 'slate';
+import { Mark, Editor, Value } from 'slate';
 import AutoReplace from 'slate-auto-replace';
 import { RegExpUtils } from 'mailspring-exports';
 
+import { BLOCKQUOTE_TYPE, EditListPlugin } from './base-block-plugins';
 import { BuildMarkButtonWithValuePicker, safeActiveMarks } from './toolbar-component-factories';
 import { ComposerEditorPlugin } from './types';
 
 export const LINK_TYPE = 'link';
+
+const isLinkMark = (mark: Mark) => mark.type === LINK_TYPE;
 
 function onPaste(event: React.ClipboardEvent, editor: Editor, next: () => void) {
   const html = event.clipboardData.getData('text/html');
@@ -62,23 +65,51 @@ const BARE_EMAIL_REGEX = new RegExp(`^${RegExpUtils.emailRegex().source}$`);
 
 type LinkSplitter = (text: string) => { leading: string; link: string; trailing: string };
 
-function buildAutoReplaceHandler(hrefPrefix: string, split: LinkSplitter) {
-  return function (editor: Editor, e, matches) {
-    if (safeActiveMarks(editor.value).find((m) => m.type === LINK_TYPE))
-      return editor.insertText(TriggerKeyValues[e.key]);
+function isListEnter(event: React.KeyboardEvent, value: Value) {
+  return (
+    event.key === 'Enter' &&
+    !event.shiftKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    !!value.startBlock &&
+    !!EditListPlugin.utils.getCurrentList(value) &&
+    // The quote handler takes precedence over the list handler.
+    !value.document.getClosest(
+      value.selection.focus.key,
+      (node) => node.object === 'block' && node.type === BLOCKQUOTE_TYPE
+    )
+  );
+}
 
+function buildAutoReplaceHandler(hrefPrefix: string, split: LinkSplitter) {
+  return function (editor: Editor, event: React.KeyboardEvent, matches) {
+    const { value } = editor;
     const matched = matches.before[0];
+    const listEnter = isListEnter(event, value);
+    const separator = listEnter ? '' : TriggerKeyValues[event.key];
+    if (listEnter) {
+      const end = value.selection.start.offset;
+      if (value.startText.getMarksBetweenOffsets(end - matched.length, end).some(isLinkMark)) {
+        return;
+      }
+    }
+    if (safeActiveMarks(value).some(isLinkMark)) {
+      if (separator) editor.insertText(separator);
+      return;
+    }
+
     const { leading, link, trailing } = split(matched);
     // urlRegex also accepts a scheme-less user@host, which needs mailto: to work.
     const href = BARE_EMAIL_REGEX.test(link) ? `mailto:${link}` : hrefPrefix + link;
     const mark = Mark.create({ type: LINK_TYPE, data: { href } });
-    return editor
+    editor
       .deleteBackward(matched.length)
       .insertText(leading)
       .addMark(mark)
       .insertText(link)
-      .removeMark(mark)
-      .insertText(trailing + TriggerKeyValues[e.key]);
+      .removeMark(mark);
+    if (trailing || separator) editor.insertText(trailing + separator);
   };
 }
 
@@ -138,6 +169,18 @@ const TriggerKeyValues = {
   Return: '\n',
 };
 
+const autoReplaceEmail = AutoReplace({
+  trigger: (e) => !!TriggerKeyValues[e.key],
+  before: EMAIL_BEFORE_CURSOR_REGEX,
+  change: buildAutoReplaceHandler('mailto:', splitEmailPunctuation),
+});
+
+const autoReplaceURL = AutoReplace({
+  trigger: (e) => !!TriggerKeyValues[e.key],
+  before: URL_BEFORE_CURSOR_REGEX,
+  change: buildAutoReplaceHandler('', splitTrailingPunctuation),
+});
+
 const BaseLinkPlugin: ComposerEditorPlugin = {
   toolbarComponents: [
     BuildMarkButtonWithValuePicker({
@@ -154,11 +197,29 @@ const BaseLinkPlugin: ComposerEditorPlugin = {
     if (!['Space', 'Enter', ' ', 'Return'].includes(event.key)) {
       return next();
     }
-    const mark = safeActiveMarks(editor.value).find((m) => m.type === LINK_TYPE);
+    const listEnter = isListEnter(event, editor.value);
+    const mark = safeActiveMarks(editor.value).find(isLinkMark);
     if (mark) {
       editor.removeMark(mark);
     }
-    return next();
+
+    // AutoReplace stops after a match; list Enter still needs to reach the list handler.
+    const afterAutoReplace = listEnter ? () => {} : next;
+    const result = autoReplaceEmail.onKeyDown(event, editor, () =>
+      autoReplaceURL.onKeyDown(event, editor, afterAutoReplace)
+    );
+    if (!listEnter) return result;
+
+    const previousTextKey = editor.value.selection.start.key;
+    const listResult = next();
+    const { startText } = editor.value;
+    // Slate copies the link mark onto the empty leaf when splitting at the end of a link.
+    if (startText && startText.key !== previousTextKey && startText.text === '') {
+      for (const mark of startText.getMarksAsArray().filter(isLinkMark)) {
+        editor.removeMarkByKey(startText.key, 0, 0, mark);
+      }
+    }
+    return listResult;
   },
   renderMark: ({ mark, children, targetIsHTML }, editor, next) => {
     return renderMark({ mark, children, targetIsHTML }, editor, next);
@@ -189,18 +250,4 @@ const BaseLinkPlugin: ComposerEditorPlugin = {
   },
 };
 
-const plugins: ComposerEditorPlugin[] = [
-  BaseLinkPlugin,
-  AutoReplace({
-    trigger: (e) => !!TriggerKeyValues[e.key],
-    before: EMAIL_BEFORE_CURSOR_REGEX,
-    change: buildAutoReplaceHandler('mailto:', splitEmailPunctuation),
-  }),
-  AutoReplace({
-    trigger: (e) => !!TriggerKeyValues[e.key],
-    before: URL_BEFORE_CURSOR_REGEX,
-    change: buildAutoReplaceHandler('', splitTrailingPunctuation),
-  }),
-];
-
-export default plugins;
+export default [BaseLinkPlugin];
