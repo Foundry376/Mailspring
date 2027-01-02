@@ -1,3 +1,9 @@
+import { Editor } from 'slate';
+import {
+  convertFromHTML,
+  convertToHTML,
+  plugins,
+} from '../../../src/components/composer-editor/conversion';
 import {
   EMAIL_BEFORE_CURSOR_REGEX,
   URL_BEFORE_CURSOR_REGEX,
@@ -97,5 +103,75 @@ describe('composer email autolinking', () => {
     });
     expect(matchEmail('https://user@example.com/a')).toBe(null);
     expect(matchEmail('no email here.')).toBe(null);
+  });
+});
+
+describe('Enter after a link in a list', () => {
+  function editorWith(html: string) {
+    const editor = new Editor({
+      plugins: plugins as any,
+      value: convertFromHTML(html),
+    });
+    editor.moveToEndOfDocument();
+    return editor;
+  }
+
+  function pressEnter(editor: Editor, modifiers: { shiftKey?: boolean; ctrlKey?: boolean } = {}) {
+    editor.run('onKeyDown', { key: 'Enter', preventDefault: () => {}, ...modifiers });
+  }
+
+  function draftItems(editor: Editor, selector = 'ul:first-of-type > li') {
+    const draft = new DOMParser().parseFromString(convertToHTML(editor.value), 'text/html');
+    return Array.from(draft.querySelectorAll(selector), (item) => ({
+      text: item.textContent,
+      hrefs: Array.from(item.querySelectorAll('a'), (link) => link.getAttribute('href')),
+      breaks: item.querySelectorAll('br').length,
+    }));
+  }
+
+  it('starts a new bullet and leaves its text unlinked when the caret returns to it', () => {
+    const editor = editorWith('<ul><li>See https://example.com</li></ul>');
+    pressEnter(editor);
+    editor.moveToStartOfDocument().moveToEndOfDocument().insertText('Next point');
+
+    expect(draftItems(editor)).toEqual([
+      { text: 'See https://example.com', hrefs: ['https://example.com'], breaks: 0 },
+      { text: 'Next point', hrefs: [], breaks: 0 },
+    ]);
+  });
+
+  it('keeps the destination of a link followed by punctuation', () => {
+    const editor = editorWith(
+      '<ul><li><a href="https://example.org/actual">https://example.com</a>.</li></ul>'
+    );
+    pressEnter(editor);
+    editor.insertText('Next point');
+
+    expect(draftItems(editor)).toEqual([
+      { text: 'https://example.com.', hrefs: ['https://example.org/actual'], breaks: 0 },
+      { text: 'Next point', hrefs: [], breaks: 0 },
+    ]);
+  });
+
+  ['Shift', 'Ctrl'].forEach((modifier) => {
+    it(`keeps ${modifier}+Enter after a link in the same bullet`, () => {
+      const editor = editorWith('<ul><li>See https://example.com</li></ul>');
+      pressEnter(editor, modifier === 'Shift' ? { shiftKey: true } : { ctrlKey: true });
+      editor.insertText('Next point');
+
+      expect(draftItems(editor)).toEqual([
+        { text: 'See https://example.comNext point', hrefs: ['https://example.com'], breaks: 1 },
+      ]);
+    });
+  });
+
+  it('keeps the line break after a link in a quoted list', () => {
+    const editor = editorWith('<blockquote><ul><li>See https://example.com</li></ul></blockquote>');
+    pressEnter(editor);
+    editor.insertText('Next point');
+
+    expect(draftItems(editor, 'blockquote ul > li')).toEqual([
+      { text: 'See https://example.comNext point', hrefs: ['https://example.com'], breaks: 1 },
+    ]);
   });
 });
