@@ -47,4 +47,26 @@ describe('TextSelect', function () {
     expect(onChange).toHaveBeenCalled();
     expect(document.activeElement).toBe(document.body);
   });
+
+  // Windows and Linux draw the open menu from these, over white.
+  it("colors its open menu as a plain select's, not as the text around it", function () {
+    render(
+      <>
+        <select className="plain" />
+        <div style={{ color: 'red' }}>
+          <TextSelect value="work" onChange={onChange}>
+            <optgroup label="Sam">
+              <option value="work">Work</option>
+            </optgroup>
+          </TextSelect>
+        </div>
+      </>
+    );
+    const plain = window.getComputedStyle(document.querySelector('.plain'));
+    for (const row of document.querySelectorAll('optgroup, option')) {
+      const { color, backgroundColor } = window.getComputedStyle(row);
+      expect(color).toBe(plain.color);
+      expect(backgroundColor).toBe(plain.backgroundColor);
+    }
+  });
 });

@@ -6,3 +6,15 @@ select {
   color: @dropdown-default-text-color;
   background: @dropdown-default-bg-color;
 }
+
+// Windows and Linux draw the open menu in white behind a select with no background, so its rows
+// set their own colors. `:where()` lets a theme's plain `option` rule outrank them.
+:where(select) option,
+:where(select) optgroup {
+  color: @dropdown-default-text-color;
+  background-color: @dropdown-default-bg-color;
+}
+// The default grey is meant for a white menu.
+:where(select) option:where(:disabled) {
+  color: color-mix(in srgb, GrayText, @dropdown-default-text-color);
+}
